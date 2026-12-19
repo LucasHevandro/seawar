@@ -1,0 +1,61 @@
+// Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
+import type { AmmoDef, AmmoKey, Circle } from './constants.ts';
+
+// ---------- cliente -> servidor ----------
+export type ClientMsg =
+  | { type: 'auth'; token: string }                 // primeira mensagem obrigatória
+  | { type: 'move'; x: number; y: number }
+  | { type: 'target'; id: number | null }
+  | { type: 'ammo'; ammo: AmmoKey }
+  | { type: 'chat'; text: string };
+
+// ---------- servidor -> cliente ----------
+/** Navio/criatura visível (nomes curtos para economizar banda). */
+export interface ShipSnap {
+  id: number;
+  k: 0 | 1;        // 0 = jogador, 1 = NPC
+  m: string;       // modelo (chave do sprite)
+  n: string;       // nome
+  x: number; y: number; a: number;
+  hp: number; mhp: number;
+  d: 0 | 1;        // afundado
+  sl: 0 | 1;       // lento
+  br: 0 | 1;       // em chamas
+  c?: string;      // cor do jogador
+}
+
+export interface MeSnap {
+  id: number;
+  gold: number;
+  kills: number;
+  ammo: AmmoKey;
+  target: number | null;
+  cd: number;      // recarga restante
+  respawn: number; // segundos para voltar (0 = vivo)
+}
+
+export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string }
+
+export interface Welcome {
+  type: 'welcome';
+  id: number;
+  name: string;
+  world: { w: number; h: number };
+  islands: readonly Circle[];
+  harbor: Circle;
+  ammo: Record<AmmoKey, AmmoDef>;
+}
+
+export type ServerMsg =
+  | Welcome
+  | { type: 'auth_error'; reason: string }
+  | { type: 'kicked'; reason: string }
+  | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeSnap; mini?: MiniEntry[]; online?: number }
+  | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey }
+  | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey }
+  | { type: 'sunk'; id: number; by?: string }
+  | { type: 'chat'; from: string; color: string; text: string };
+
+// ---------- API HTTP ----------
+export interface AuthRequest { username: string; password: string }
+export type AuthResponse = { ok: true; token: string; username: string } | { ok: false; error: string };

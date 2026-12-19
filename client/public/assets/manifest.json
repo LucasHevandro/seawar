@@ -1,0 +1,97 @@
+{
+  "version": 1797706168037,
+  "projection": {
+    "elevation": 45
+  },
+  "note": "Gerado por tools/bake.html — substitua os PNGs pela arte final (veja ASSETS.md).",
+  "sprites": {
+    "sloop": {
+      "type": "directional",
+      "image": "sloop.png",
+      "mask": "sloop_mask.png",
+      "frameW": 224,
+      "frameH": 216,
+      "anchorX": 112,
+      "anchorY": 128,
+      "directions": 32,
+      "frames": 8,
+      "fps": 6,
+      "scale": 1
+    },
+    "serpent": {
+      "type": "directional",
+      "image": "serpent.png",
+      "frameW": 176,
+      "frameH": 144,
+      "anchorX": 88,
+      "anchorY": 84,
+      "directions": 32,
+      "frames": 12,
+      "fps": 10,
+      "scale": 1
+    },
+    "island_0": {
+      "type": "static",
+      "image": "island_0.png",
+      "anchorX": 280,
+      "anchorY": 275,
+      "scale": 1
+    },
+    "island_1": {
+      "type": "static",
+      "image": "island_1.png",
+      "anchorX": 355,
+      "anchorY": 338,
+      "scale": 1
+    },
+    "island_2": {
+      "type": "static",
+      "image": "island_2.png",
+      "anchorX": 400,
+      "anchorY": 374,
+      "scale": 1
+    },
+    "island_3": {
+      "type": "static",
+      "image": "island_3.png",
+      "anchorX": 310,
+      "anchorY": 301,
+      "scale": 1
+    },
+    "island_4": {
+      "type": "static",
+      "image": "island_4.png",
+      "anchorX": 235,
+      "anchorY": 238,
+      "scale": 1
+    },
+    "island_5": {
+      "type": "static",
+      "image": "island_5.png",
+      "anchorX": 220,
+      "anchorY": 225,
+      "scale": 1
+    },
+    "island_6": {
+      "type": "static",
+      "image": "island_6.png",
+      "anchorX": 265,
+      "anchorY": 263,
+      "scale": 1
+    },
+    "island_7": {
+      "type": "static",
+      "image": "island_7.png",
+      "anchorX": 175,
+      "anchorY": 187,
+      "scale": 1
+    },
+    "harbor": {
+      "type": "static",
+      "image": "harbor.png",
+      "anchorX": 290,
+      "anchorY": 325,
+      "scale": 1
+    }
+  }
+}

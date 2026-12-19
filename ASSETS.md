@@ -2,7 +2,7 @@
 
 Este guia é para quem vai produzir a arte final, seja um artista contratado, assets comprados ou você mesmo no Blender.
 
-O jogo lê `public/assets/manifest.json`. Cada entrada aponta para um PNG ou WebP. Se a entrada não existir ou a imagem não carregar, o jogo desenha uma arte procedural simples no lugar. Por isso dá para trocar um sprite de cada vez.
+O jogo lê `client/public/assets/manifest.json`. Cada entrada aponta para um PNG ou WebP. Se a entrada não existir ou a imagem não carregar, o jogo desenha uma arte procedural simples no lugar. Por isso dá para trocar um sprite de cada vez.
 
 ## A câmera do jogo (leia isto primeiro)
 
@@ -18,12 +18,12 @@ A inclinação aparece no manifesto como `"projection": { "elevation": 45 }`. Se
 
 ## Fluxo de trabalho
 
-1. Rode o servidor com `npm start` e abra `http://localhost:3000/tools/bake.html`.
-2. Clique em **Gerar e salvar sprites**. Isso renderiza modelos 3D provisórios (navio, serpente, ilhas, porto) com a câmera e a luz descritas acima e grava os PNGs e o `manifest.json` em `public/assets/`. Use os arquivos gerados como **gabarito** de tamanho, âncora e ordem das direções.
+1. Rode o projeto com `npm run dev` e abra `http://localhost:5173/tools/bake.html`.
+2. Clique em **Gerar e salvar sprites**. Isso renderiza modelos 3D provisórios (navio, serpente, ilhas, porto) com a câmera e a luz descritas acima e grava os PNGs e o `manifest.json` em `client/public/assets/`. Use os arquivos gerados como **gabarito** de tamanho, âncora e ordem das direções.
 3. Substitua cada PNG pela arte final com o mesmo nome, ou crie um nome novo e aponte o manifesto para ele.
 4. Aumente o campo `"version"` do manifesto. Isso força o navegador a baixar as imagens novas.
 
-> Se você rodar o `bake.html` de novo, ele **sobrescreve** `public/assets/`. Depois de colocar a arte final, guarde os originais em outra pasta ou não use mais o gerador.
+> Se você rodar o `bake.html` de novo, ele **sobrescreve** `client/public/assets/`. Depois de colocar a arte final, guarde os originais em outra pasta ou não use mais o gerador.
 
 ## Tipos de sprite
 
@@ -90,7 +90,7 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | Campo | Significado |
 |---|---|
 | `type` | `directional`, `rotated` ou `static` |
-| `image` / `mask` | arquivos dentro de `public/assets/` |
+| `image` / `mask` | arquivos dentro de `client/public/assets/` |
 | `frameW`, `frameH` | tamanho de um quadro, em pixels |
 | `anchorX`, `anchorY` | ponto de contato com a água, dentro do quadro ou da imagem |
 | `directions` | número de linhas (32 para navios, 16 basta para criaturas) |
@@ -131,4 +131,4 @@ Folhas grandes pesam. 32 direções × 8 quadros de 224×216 ocupam cerca de 50 
 
 ## Ferramenta de desenvolvimento
 
-`POST /dev/save-asset`, usado pelo `bake.html`, só aceita conexões da própria máquina e fica **desligado quando `NODE_ENV=production`**. Defina essa variável ao publicar o jogo.
+`POST /dev/save-asset`, usado pelo `bake.html`, só aceita conexões da própria máquina e fica **desligado em produção** (`npm start` ou `NODE_ENV=production`).

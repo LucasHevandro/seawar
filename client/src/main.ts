@@ -1,0 +1,149 @@
+// Ponto de entrada do cliente: login → conexão → loop de render.
+// O cliente só desenha e envia intenções; quem decide tudo é o servidor.
+import type { ServerMsg } from '@seawar/shared';
+import { rnd } from './art.ts';
+import { clearToken, getToken, logout, showLogin } from './auth.ts';
+import { effects, impact, muzzle, sinkFx } from './fx.ts';
+import { connect, disconnect, send } from './net.ts';
+import { BODY_LIFT, frame, prepareWorldArt, resize } from './render.ts';
+import { Sprites } from './sprites.ts';
+import { cam, canvas, proj, renderPos, state, toScreen, toWorld } from './state.ts';
+import { buildActionBar, chatLine, clearChat, closeTopWindow, initUi, sys, updateHud } from './ui.ts';
+import './style.css';
+
+const chatInput = document.getElementById('chatInput') as HTMLInputElement;
+
+// ---------- mensagens do servidor ----------
+function handle(m: ServerMsg) {
+  const now = performance.now();
+  switch (m.type) {
+    case 'welcome':
+      Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, harbor: m.harbor, ammo: m.ammo });
+      state.ships.clear();
+      prepareWorldArt();
+      buildActionBar();
+      document.body.classList.add('playing');
+      sys(`Bem-vindo a bordo, capitão ${m.name}. Boa caçada!`);
+      break;
+    case 'snap': {
+      state.me = m.me;
+      if (m.mini) { state.mini = m.mini; state.online = m.online ?? m.mini.length; }
+      const seen = new Set<number>();
+      for (const s of m.ships) {
+        seen.add(s.id);
+        const cur = state.ships.get(s.id), snap = { x: s.x, y: s.y, a: s.a, t: now };
+        if (!cur) state.ships.set(s.id, { prev: snap, next: snap, info: s, wakeT: 0, seed: Math.random() * 10 });
+        else { cur.prev = cur.next; cur.next = snap; cur.info = s; }
+      }
+      for (const id of state.ships.keys()) if (!seen.has(id)) state.ships.delete(id);
+      updateHud();
+      break;
+    }
+    case 'shot': {
+      const shooter = state.ships.get(m.from);
+      let sx = m.x1, sy = m.y1;
+      if (shooter && shooter.info.k === 0) { // dispara pela lateral voltada ao alvo
+        const a = shooter.next.a, dx = m.x2 - m.x1, dy = m.y2 - m.y1;
+        const side = Math.cos(a) * dy - Math.sin(a) * dx > 0 ? 1 : -1;
+        sx += Math.cos(a + side * Math.PI / 2) * 20; sy += Math.sin(a + side * Math.PI / 2) * 20;
+      }
+      const npc = shooter?.info.k === 1;
+      effects.push({ kind: 'ball', x1: sx, y1: sy, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000, ammo: m.ammo, npc });
+      muzzle(sx, sy, Math.atan2(m.y2 - sy, m.x2 - sx), npc);
+      break;
+    }
+    case 'hit': {
+      const s = state.ships.get(m.id);
+      if (!s) break;
+      const color = m.ammo === 'brasa' ? '#ff8c42' : m.ammo === 'corrente' ? '#9ad1ff' : '#ffd166';
+      effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: '-' + m.dmg, t0: now, dur: 1100, color });
+      impact(s.next.x + rnd(-10, 10), s.next.y + rnd(-8, 8), m.ammo);
+      if (m.id === state.myId) cam.shake = Math.min(10, cam.shake + 5);
+      break;
+    }
+    case 'sunk': {
+      const s = state.ships.get(m.id);
+      if (s) sinkFx(s.next.x, s.next.y, s.info.k === 1);
+      if (m.id === state.myId) sys(`Seu navio afundou${m.by ? ' (por ' + m.by + ')' : ''}.`, 'bad');
+      else if (m.by && s) sys(`${s.info.n} afundou por ${m.by}.`);
+      break;
+    }
+    case 'chat': chatLine(m.from, m.text, m.color); break;
+    case 'auth_error': clearToken(); kickedReason = m.reason; break;
+    case 'kicked': kickedReason = m.reason; break;
+  }
+}
+
+// ---------- sessão ----------
+let kickedReason = '';
+let retry = 0;
+async function start(message = '') {
+  let token = getToken();
+  if (!token || message) token = await showLogin(message);
+  kickedReason = '';
+  clearChat();
+  connect(token, {
+    onMessage: (m) => { if (m.type === 'welcome') retry = 0; handle(m); },
+    onClose: (code) => {
+      state.myId = null; state.me = null; state.ships.clear();
+      document.body.classList.remove('playing');
+      if (code === 4003 || code === 4004 || kickedReason) { start(kickedReason || 'Sessão encerrada.'); return; }
+      // queda de rede: tenta voltar sozinho algumas vezes
+      if (++retry <= 5) { setTimeout(() => start(), 1000 * retry); return; }
+      retry = 0; start('Não foi possível conectar ao servidor.');
+    },
+  });
+}
+
+// ---------- entrada ----------
+function pickShip(sx: number, sy: number) {
+  let best: number | null = null, bestD = 60;
+  for (const [id, s] of state.ships) {
+    if (id === state.myId || s.info.d) continue;
+    const pos = renderPos(s, performance.now()), sc = toScreen(pos.x, pos.y, BODY_LIFT);
+    const d = Math.hypot(sc.x - sx, (sc.y - sy) * 1.2);
+    if (d < bestD) { best = id; bestD = d; }
+  }
+  return best;
+}
+canvas.addEventListener('mousemove', (e) => {
+  if (state.myId == null) return;
+  state.hoverId = pickShip(e.clientX, e.clientY);
+  canvas.style.cursor = state.hoverId ? 'pointer' : 'crosshair';
+});
+canvas.addEventListener('mousedown', (e) => {
+  if (state.myId == null || e.button !== 0) return;
+  chatInput.blur();
+  const best = pickShip(e.clientX, e.clientY);
+  if (best != null) send({ type: 'target', id: best });
+  else {
+    const p = toWorld(e.clientX, e.clientY);
+    send({ type: 'move', x: p.x, y: p.y });
+    effects.push({ kind: 'marker', x: p.x, y: p.y, t0: performance.now(), dur: 700 });
+  }
+});
+addEventListener('keydown', (e) => {
+  if (state.myId == null) return;
+  if (document.activeElement === chatInput) {
+    if (e.key === 'Enter') {
+      const t = chatInput.value.trim();
+      if (t) send({ type: 'chat', text: t });
+      chatInput.value = ''; chatInput.blur();
+    }
+    if (e.key === 'Escape') chatInput.blur();
+    return;
+  }
+  if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
+  const keys = Object.keys(state.ammo), n = e.key === '0' ? 10 : Number(e.key);
+  if (n >= 1 && n <= keys.length) send({ type: 'ammo', ammo: keys[n - 1] as never });
+  if (e.key === 'Escape' && !closeTopWindow()) send({ type: 'target', id: null });
+});
+addEventListener('resize', resize);
+
+// ---------- início ----------
+initUi(async () => { await logout(); disconnect(); });
+resize();
+requestAnimationFrame(frame);
+Sprites.load().then(() => {
+  if (Sprites.projection?.elevation) { proj.setElevation(Sprites.projection.elevation); resize(); }
+}).finally(() => start());

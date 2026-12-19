@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo Naval</title>
+</head>
+<body>
+<div id="login" hidden>
+  <form id="loginForm" class="panel">
+    <div class="crest">⚓</div>
+    <h1>PROTÓTIPO NAVAL</h1>
+    <p>Nome provisório — o mar ainda espera o nome deste jogo</p>
+    <div class="auth-tabs"><button type="button" id="tabLogin" class="on">Entrar</button><button type="button" id="tabRegister">Criar conta</button></div>
+    <input id="username" maxlength="16" placeholder="Nome do capitão" autocomplete="username" required>
+    <input id="password" type="password" maxlength="128" placeholder="Senha" autocomplete="current-password" required>
+    <p id="authHint"></p>
+    <p id="authError" role="alert"></p>
+    <button id="authSubmit" class="btn-gold">ZARPAR</button>
+  </form>
+</div>
+
+<canvas id="c"></canvas>
+
+<div id="captain" class="panel ui">
+  <div id="portrait">🏴‍☠️</div>
+  <div class="info">
+    <div class="name"><span id="capFlag" class="flag"></span> <span id="capName"></span></div>
+    <div class="bar hp"><div id="hpFill"></div><span id="hpText"></span></div>
+    <div class="row"><span><span class="coin"></span> <b id="gold">0</b> ouro</span><span>☠ <b id="kills">0</b> afundados</span></div>
+  </div>
+</div>
+
+<nav id="menu" class="panel ui">
+  <button data-open="navio"><span>⛵</span>Navio</button>
+  <button data-open="missoes"><span>📜</span>Missões</button>
+  <button data-open="cla"><span>🏴</span>Clã</button>
+  <button data-open="loja"><span>⚖</span>Loja</button>
+  <button data-open="ranking"><span>🏆</span>Ranking</button>
+  <button data-open="opcoes"><span>⚙</span>Opções</button>
+</nav>
+
+<div id="targetFrame" class="panel ui" hidden>
+  <span class="t-kind" id="tKind"></span><span class="t-name" id="tName"></span>
+  <div class="bar hp red"><div id="tHp"></div><span id="tHpText"></span></div>
+  <div id="tFx"></div>
+</div>
+
+<div id="miniwrap" class="panel ui">
+  <canvas id="mini" width="200" height="200"></canvas>
+  <div class="title"><span>CARTA NÁUTICA</span><span id="coords"></span></div>
+  <div id="online"></div>
+</div>
+
+<div id="chat" class="panel ui">
+  <div id="chatTabs">
+    <button data-tab="todos" class="on">Todos</button>
+    <button data-tab="geral">Geral</button>
+    <button data-tab="sistema">Sistema</button>
+  </div>
+  <div id="chatLog"></div>
+  <input id="chatInput" maxlength="140" placeholder="Enter para conversar…">
+</div>
+
+<div id="actionBar" class="panel ui"><div id="actions"></div></div>
+
+<section id="win-navio" class="window panel" hidden>
+  <header><h3>⛵ Navio</h3><button class="close">✕</button></header>
+  <div class="body" id="shipBody"></div>
+</section>
+<section id="win-ranking" class="window panel" hidden>
+  <header><h3>🏆 Ranking do mar</h3><button class="close">✕</button></header>
+  <div class="body" id="rankBody"></div>
+</section>
+<section id="win-missoes" class="window panel" hidden>
+  <header><h3>📜 Missões</h3><button class="close">✕</button></header>
+  <div class="body soon"><div class="big">📜</div>Quadro de missões do porto: caçadas, entregas e escoltas.<br><small>Em breve.</small></div>
+</section>
+<section id="win-cla" class="window panel" hidden>
+  <header><h3>🏴 Clã</h3><button class="close">✕</button></header>
+  <div class="body soon"><div class="big">🏴</div>Crie ou entre num clã, com bandeira e chat próprios.<br><small>Em breve.</small></div>
+</section>
+<section id="win-loja" class="window panel" hidden>
+  <header><h3>⚖ Loja do porto</h3><button class="close">✕</button></header>
+  <div class="body soon"><div class="big">⚖</div>Gaste ouro em casco, canhões, velas e munição.<br><small>Em breve.</small></div>
+</section>
+<section id="win-opcoes" class="window panel" hidden>
+  <header><h3>⚙ Opções</h3><button class="close">✕</button></header>
+  <div class="body">
+    <div class="stat"><span>Navegar</span><b>Clique no mar</b></div>
+    <div class="stat"><span>Atacar</span><b>Clique no inimigo</b></div>
+    <div class="stat"><span>Munição</span><b>Teclas 1 a 3</b></div>
+    <div class="stat"><span>Chat</span><b>Enter</b></div>
+    <div class="stat"><span>Soltar alvo / fechar janela</span><b>Esc</b></div>
+    <div class="stat"><span>Porto Seguro</span><b>sem dano, repara o casco</b></div>
+    <button id="logoutBtn" class="btn-gold" style="margin-top:12px;width:100%">Sair da conta</button>
+  </div>
+</section>
+
+<div id="dead"><div>☠ Naufragou!<small>Voltando ao porto em <span id="deadTimer"></span>s…</small></div></div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

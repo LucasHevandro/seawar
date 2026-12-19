@@ -1,0 +1,76 @@
+# Protótipo Naval (nome provisório)
+
+MMO naval para navegador: combate em tempo real entre navios e criaturas marinhas, vista isométrica e progresso salvo por conta.
+
+## Requisitos
+
+- Node.js **22.13 ou mais novo** (usa o SQLite embutido, `node:sqlite`)
+
+## Rodando em desenvolvimento
+
+```bash
+npm install
+npm run dev
+```
+
+Abra **http://localhost:5173**, crie uma conta e jogue. Para testar com dois capitães, use uma janela anônima.
+
+O `npm run dev` sobe duas coisas:
+
+| | Porta | O quê |
+|---|---|---|
+| cliente (Vite) | 5173 | a página do jogo, com recarga automática |
+| servidor | 3000 | simulação, contas, WebSocket (`/ws`), API (`/api/*`) |
+
+O Vite repassa `/api`, `/ws` e `/dev` para o servidor. O servidor reinicia sozinho quando você edita o código dele.
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | servidor + cliente em modo desenvolvimento |
+| `npm test` | testes do servidor (contas, banco, simulação) |
+| `npm run typecheck` | verificação de tipos dos três pacotes |
+| `npm run build` | gera o cliente em `client/dist/` |
+| `npm start` | servidor em modo produção, servindo `client/dist/` (rode `npm run build` antes) |
+
+## Estrutura
+
+```
+shared/   constantes do jogo e protocolo de mensagens (usados pelos dois lados)
+server/   servidor autoritativo
+  src/game/world.ts      simulação: movimento, tiros, dano, IA das serpentes (20 ticks/s)
+  src/net/game-server.ts WebSocket: autenticação, snapshots por área de visão, chat
+  src/net/http.ts        API de contas, arquivos estáticos, gravação de sprites (dev)
+  src/auth.ts            senhas (scrypt) e sessões (token)
+  src/db/                Repo (interface) e SqliteRepo
+client/   jogo no navegador (Vite + TypeScript)
+  src/render.ts   mar, navios, ilhas, minimapa (câmera isométrica)
+  src/fx.ts       partículas e efeitos
+  src/sprites.ts  carrega client/public/assets/manifest.json
+  src/art.ts      arte procedural usada quando falta um sprite
+  tools/bake.html gera sprites provisórios em 3D — veja ASSETS.md
+```
+
+O servidor decide tudo. O cliente só manda intenções (mover, mirar, trocar munição, conversar) e desenha o que o servidor envia.
+
+## Contas e banco de dados
+
+- O banco fica em `data/seawar.db` (fora do Git). Para começar do zero, apague a pasta `data/` com o servidor parado.
+- Senhas são guardadas com scrypt. O navegador guarda só um token de sessão (30 dias); o banco guarda o hash desse token.
+- O progresso (ouro, abates, naufrágios) é salvo a cada 10 segundos, ao desconectar e ao desligar o servidor (Ctrl+C).
+- Cada conta só pode estar conectada em uma janela. Ao entrar em outra, a anterior é desconectada.
+- **PostgreSQL depois:** todo acesso ao banco passa pela interface `Repo` (`server/src/db/repo.ts`). Basta escrever um `PostgresRepo` com os mesmos métodos e trocá-lo em `server/src/index.ts`.
+
+## Variáveis de ambiente
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `PORT` | 3000 | porta do servidor em produção |
+| `GAME_PORT` | 3000 | porta do servidor em desenvolvimento (se mudar, ajuste `client/vite.config.ts`) |
+| `DB_FILE` | `data/seawar.db` | arquivo do banco |
+| `NODE_ENV` | — | `production` tem o mesmo efeito de `npm start` |
+
+## Arte
+
+Os sprites em `client/public/assets/` são provisórios, gerados pela ferramenta de bake. O guia para a arte final (câmera, âncoras, direções, máscara de cor) está em [ASSETS.md](ASSETS.md).

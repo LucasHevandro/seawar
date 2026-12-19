@@ -1,0 +1,188 @@
+// Partículas (x, y no mar; z = altura) e efeitos com duração.
+import type { AmmoKey } from '@seawar/shared';
+import { TAU, rnd } from './art.ts';
+import { ctx, toScreen } from './state.ts';
+
+type PType = 'wake' | 'foam' | 'debris' | 'smoke' | 'spark';
+interface Particle {
+  type: PType; x: number; y: number; z: number; vx: number; vy: number; vz: number;
+  age: number; life: number; size: number;
+  air?: boolean; grav?: number; grow?: number; dark?: boolean; color?: string; rot?: number; vr?: number;
+}
+type ParticleInit = Omit<Particle, 'age' | 'z' | 'vz'> & { z?: number; vz?: number };
+
+export type Effect =
+  | { kind: 'ball'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number; ammo: AmmoKey; npc: boolean }
+  | { kind: 'flash'; x: number; y: number; z: number; t0: number; dur: number }
+  | { kind: 'boom'; x: number; y: number; z: number; t0: number; dur: number; ammo: AmmoKey }
+  | { kind: 'dmg'; x: number; y: number; z: number; t0: number; dur: number; text: string; color: string }
+  | { kind: 'sinkRing'; x: number; y: number; t0: number; dur: number }
+  | { kind: 'marker'; x: number; y: number; t0: number; dur: number };
+
+const particles: Particle[] = [];
+export const effects: Effect[] = [];
+
+export function emit(p: ParticleInit) {
+  if (particles.length < 1000) particles.push({ age: 0, z: 0, vz: 0, ...p });
+}
+
+export function muzzle(x: number, y: number, ang: number, npc: boolean) {
+  if (npc) {
+    for (let i = 0; i < 8; i++) emit({ type: 'foam', x, y, z: 6, vz: rnd(20, 50), vx: Math.cos(ang) * rnd(40, 90), vy: Math.sin(ang) * rnd(40, 90), life: 0.6, size: rnd(2, 4), air: true });
+    return;
+  }
+  effects.push({ kind: 'flash', x, y, z: 16, t0: performance.now(), dur: 130 });
+  for (let i = 0; i < 10; i++) {
+    const a = ang + rnd(-0.5, 0.5), v = rnd(20, 70);
+    emit({ type: 'smoke', x, y, z: 16, vz: rnd(6, 18), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(1, 1.8), size: rnd(5, 10), grow: 16 });
+  }
+}
+
+export function impact(x: number, y: number, ammo: AmmoKey) {
+  effects.push({ kind: 'boom', x, y, z: 18, t0: performance.now(), dur: 380, ammo });
+  const col = ammo === 'brasa' ? ['#ffb347', '#ff5e1a'] : ammo === 'corrente' ? ['#dfefff', '#9ad1ff'] : ['#ffe29a', '#ff9f1c'];
+  for (let i = 0; i < 14; i++) {
+    const a = rnd(0, TAU), v = rnd(60, 180);
+    emit({ type: 'spark', x, y, z: 18, vz: rnd(30, 120), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.6), size: rnd(1.5, 3), color: col[i % 2], grav: 300 });
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = rnd(0, TAU), v = rnd(30, 80);
+    emit({ type: 'debris', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(1.5, 2.5), size: rnd(3, 6), rot: rnd(0, TAU), vr: rnd(-6, 6) });
+  }
+  for (let i = 0; i < 6; i++) emit({ type: 'smoke', x, y, z: 18, vz: rnd(10, 25), vx: rnd(-20, 20), vy: rnd(-20, 20), life: rnd(0.9, 1.5), size: rnd(6, 10), grow: 20, dark: true });
+  for (let i = 0; i < 6; i++) emit({ type: 'foam', x: x + rnd(-12, 12), y: y + rnd(-8, 8), z: 2, vz: rnd(50, 110), vx: rnd(-15, 15), vy: rnd(-15, 15), life: 0.7, size: rnd(2, 4), air: true, grav: 260 });
+}
+
+export function sinkFx(x: number, y: number, npc: boolean) {
+  effects.push({ kind: 'sinkRing', x, y, t0: performance.now(), dur: 2000 });
+  for (let i = 0; i < 36; i++) {
+    const a = rnd(0, TAU), v = rnd(20, 130);
+    emit({ type: 'foam', x, y, z: 2, vz: rnd(20, 90), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.8, 1.6), size: rnd(2, 5), air: true, grav: 200 });
+  }
+  if (!npc) for (let i = 0; i < 16; i++) {
+    const a = rnd(0, TAU), v = rnd(15, 60);
+    emit({ type: 'debris', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(4, 7), size: rnd(4, 9), rot: rnd(0, TAU), vr: rnd(-2, 2) });
+  }
+  for (let i = 0; i < 12; i++) emit({ type: 'smoke', x, y, z: 10, vz: rnd(10, 30), vx: rnd(-25, 25), vy: rnd(-25, 25), life: rnd(1.5, 2.8), size: rnd(10, 16), grow: 24, dark: true });
+}
+
+export function updateParticles(dt: number) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]!;
+    p.age += dt;
+    if (p.age >= p.life) { particles.splice(i, 1); continue; }
+    const drag = p.type === 'spark' ? 0.92 : p.type === 'wake' ? 0.96 : 0.94;
+    p.vx *= Math.pow(drag, dt * 60); p.vy *= Math.pow(drag, dt * 60);
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.grav) p.vz -= p.grav * dt;
+    p.z = Math.max(0, p.z + p.vz * dt);
+    if (p.vr && p.rot != null) p.rot += p.vr * dt;
+  }
+}
+
+/** Espuma, rastro e destroços: desenhar dentro de groundBegin(). */
+export function drawGroundParticles() {
+  for (const p of particles) {
+    if (p.air || !(p.type === 'wake' || p.type === 'foam' || p.type === 'debris')) continue;
+    const k = p.age / p.life;
+    if (p.type === 'debris') {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot ?? 0); ctx.globalAlpha = 1 - k * k;
+      ctx.fillStyle = '#6b4a2b'; ctx.fillRect(-p.size, -p.size * 0.35, p.size * 2, p.size * 0.7);
+      ctx.restore(); ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = `rgba(230,248,255,${(1 - k) * (p.type === 'wake' ? 0.5 : 0.75)})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 + k * (p.type === 'wake' ? 2.4 : 0.6)), 0, TAU); ctx.fill();
+    }
+  }
+}
+
+/** Fumaça, faíscas e respingos: coordenadas de tela. */
+export function drawAirParticles() {
+  for (const p of particles) {
+    if (!(p.air || p.type === 'smoke' || p.type === 'spark')) continue;
+    const k = p.age / p.life, s = toScreen(p.x, p.y, p.z);
+    if (p.type === 'smoke') {
+      ctx.fillStyle = `rgba(${p.dark ? '55,50,46' : '228,228,222'},${(1 - k) * 0.5})`;
+      ctx.beginPath(); ctx.arc(s.x, s.y, p.size + (p.grow ?? 0) * k, 0, TAU); ctx.fill();
+    } else if (p.type === 'spark') {
+      ctx.fillStyle = p.color ?? '#fff'; ctx.globalAlpha = 1 - k;
+      ctx.fillRect(s.x - p.size / 2, s.y - p.size / 2, p.size, p.size); ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = `rgba(235,250,255,${(1 - k) * 0.85})`;
+      ctx.beginPath(); ctx.arc(s.x, s.y, p.size, 0, TAU); ctx.fill();
+    }
+  }
+}
+
+/** Efeitos no plano do mar (dentro de groundBegin). */
+export function drawGroundEffects(now: number) {
+  for (const e of effects) {
+    const p = (now - e.t0) / e.dur;
+    if (p >= 1) continue;
+    if (e.kind === 'sinkRing') {
+      for (let r = 0; r < 4; r++) {
+        const q = Math.min(1, p * 1.2 + r * 0.08);
+        ctx.strokeStyle = `rgba(235,250,255,${(1 - q) * 0.8})`; ctx.lineWidth = 3.5 - r * 0.6;
+        ctx.beginPath(); ctx.arc(e.x, e.y, 20 + q * 110 + r * 12, 0, TAU); ctx.stroke();
+      }
+      const grd = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, 60);
+      grd.addColorStop(0, `rgba(0,15,35,${(1 - p) * 0.55})`); grd.addColorStop(1, 'rgba(0,15,35,0)');
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(e.x, e.y, 60, 0, TAU); ctx.fill();
+    } else if (e.kind === 'marker') {
+      ctx.strokeStyle = `rgba(255,235,160,${1 - p})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(e.x, e.y, 10 + p * 26, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(e.x, e.y, 4 + p * 10, 0, TAU); ctx.stroke();
+    } else if (e.kind === 'ball') { // sombra da bala no mar
+      const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p;
+      ctx.fillStyle = 'rgba(0,15,35,0.35)'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, TAU); ctx.fill();
+    }
+  }
+}
+
+/** Balas, clarões, explosões e números de dano (coordenadas de tela). Remove os efeitos vencidos. */
+export function drawAirEffects(now: number) {
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const e = effects[i]!, p = (now - e.t0) / e.dur;
+    if (p >= 1) { effects.splice(i, 1); continue; }
+    if (e.kind === 'ball') {
+      const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p, z = 16 + Math.sin(p * Math.PI) * 45;
+      const s = toScreen(x, y, z);
+      if (e.npc) {
+        ctx.fillStyle = 'rgba(200,250,255,0.9)'; ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, TAU); ctx.fill();
+        emit({ type: 'foam', x, y, z, vx: 0, vy: 0, life: 0.3, size: 2, air: true });
+      } else if (e.ammo === 'brasa') {
+        ctx.fillStyle = '#ffb347'; ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+        emit({ type: 'spark', x, y, z, vz: rnd(-10, 10), vx: rnd(-15, 15), vy: rnd(-15, 15), life: 0.3, size: 2, color: '#ff8c42' });
+      } else if (e.ammo === 'corrente') {
+        const ang = now / 50;
+        const a1 = { x: s.x + Math.cos(ang) * 8, y: s.y + Math.sin(ang) * 4 }, a2 = { x: s.x - Math.cos(ang) * 8, y: s.y - Math.sin(ang) * 4 };
+        ctx.strokeStyle = '#d8e6f0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+        ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.arc(a1.x, a1.y, 3.2, 0, TAU); ctx.arc(a2.x, a2.y, 3.2, 0, TAU); ctx.fill();
+      } else {
+        const grd = ctx.createRadialGradient(s.x - 1.5, s.y - 1.5, 0.5, s.x, s.y, 5);
+        grd.addColorStop(0, '#999'); grd.addColorStop(1, '#111');
+        ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, TAU); ctx.fill();
+      }
+    } else if (e.kind === 'flash') {
+      const s = toScreen(e.x, e.y, e.z);
+      const grd = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 22);
+      grd.addColorStop(0, `rgba(255,255,225,${1 - p})`); grd.addColorStop(0.4, `rgba(255,190,60,${(1 - p) * 0.9})`); grd.addColorStop(1, 'rgba(255,120,0,0)');
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, 22, 0, TAU); ctx.fill();
+    } else if (e.kind === 'boom') {
+      const s = toScreen(e.x, e.y, e.z), r = 8 + p * 30;
+      const c = e.ammo === 'corrente' ? '200,230,255' : '255,200,90';
+      const grd = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
+      grd.addColorStop(0, `rgba(255,255,230,${1 - p})`); grd.addColorStop(0.45, `rgba(${c},${(1 - p) * 0.85})`); grd.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.fill();
+    } else if (e.kind === 'dmg') {
+      const s = toScreen(e.x, e.y, e.z + p * 40), scale = p < 0.15 ? 1 + (0.15 - p) * 4 : 1;
+      ctx.save(); ctx.translate(s.x, s.y); ctx.scale(scale, scale);
+      ctx.globalAlpha = p > 0.6 ? (1 - p) / 0.4 : 1;
+      ctx.font = 'bold 19px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#2a0a00'; ctx.strokeText(e.text, 0, 0);
+      ctx.fillStyle = e.color; ctx.fillText(e.text, 0, 0);
+      ctx.restore(); ctx.globalAlpha = 1;
+    }
+  }
+}

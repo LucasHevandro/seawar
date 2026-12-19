@@ -1,14 +1,26 @@
 {
-  "name": "naval-prototype",
+  "name": "seawar",
   "version": "0.1.0",
   "private": true,
-  "description": "Protótipo de MMO naval multiplayer no navegador",
-  "main": "server.js",
+  "description": "MMO naval multiplayer no navegador",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
   "scripts": {
-    "start": "node server.js"
+    "dev": "concurrently -k -n server,client -c yellow,cyan \"npm:dev -w server\" \"npm:dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm start -w server",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client",
+    "test": "npm test -w server"
   },
-  "dependencies": {
-    "three": "^0.187.0",
-    "ws": "^8.18.0"
+  "devDependencies": {
+    "concurrently": "^9.2.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

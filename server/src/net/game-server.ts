@@ -1,0 +1,155 @@
+// Liga a simulação (World) aos jogadores conectados e ao banco.
+import type { Server as HttpServer } from 'node:http';
+import { WebSocketServer, WebSocket } from 'ws';
+import {
+  AMMO, CHAT_MAX, HARBOR, ISLANDS, VIEW_RADIUS, WORLD, isAmmoKey,
+  type ClientMsg, type MiniEntry, type ServerMsg,
+} from '@seawar/shared';
+import type { AuthService } from '../auth.ts';
+import type { Repo } from '../db/repo.ts';
+import { World, type PlayerShip } from '../game/world.ts';
+
+interface Conn { ws: WebSocket; ship: PlayerShip | null; lastMsg: number; burst: number; lastChat: number }
+
+export class GameServer {
+  readonly world: World;
+  private conns = new Set<Conn>();
+  private dirty = new Set<PlayerShip>();
+  private tickCount = 0;
+
+  constructor(private repo: Repo, private auth: AuthService) {
+    this.world = new World({
+      near: (pos, msg) => this.near(pos, msg),
+      progress: (ship) => this.dirty.add(ship),
+    });
+  }
+
+  attach(http: HttpServer) {
+    const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096 });
+    wss.on('connection', (ws) => this.onConnection(ws));
+  }
+
+  // ---------- ciclo ----------
+  tick() {
+    this.world.tick();
+    this.tickCount++;
+    this.sendSnapshots();
+  }
+
+  /** Grava no banco o progresso que mudou. Chamado a cada poucos segundos e ao desligar. */
+  async flush() {
+    const batch = [...this.dirty];
+    this.dirty.clear();
+    for (const s of batch) await this.saveShip(s);
+  }
+
+  private saveShip(s: PlayerShip) {
+    return this.repo.saveProgress({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, color: s.color, shipModel: s.model });
+  }
+
+  // ---------- conexões ----------
+  private onConnection(ws: WebSocket) {
+    const c: Conn = { ws, ship: null, lastMsg: 0, burst: 0, lastChat: 0 };
+    this.conns.add(c);
+    // sem autenticar em 10s, cai
+    const authTimer = setTimeout(() => { if (!c.ship) ws.close(4001, 'auth timeout'); }, 10_000);
+    ws.on('message', (raw) => {
+      const now = Date.now();
+      if (now - c.lastMsg < 1000) { if (++c.burst > 30) return; } else { c.burst = 0; c.lastMsg = now; }
+      let msg: ClientMsg;
+      try { msg = JSON.parse(String(raw)); } catch { return; }
+      if (!msg || typeof msg !== 'object') return;
+      if (!c.ship) {
+        if (msg.type === 'auth') this.authenticate(c, msg.token).finally(() => clearTimeout(authTimer));
+        return;
+      }
+      this.handle(c, c.ship, msg, now);
+    });
+    ws.on('close', () => {
+      clearTimeout(authTimer);
+      this.conns.delete(c);
+      if (c.ship) {
+        const s = c.ship;
+        this.world.removeShip(s.id);
+        this.dirty.delete(s);
+        this.saveShip(s).catch((e) => console.error('[save]', e));
+      }
+    });
+  }
+
+  private async authenticate(c: Conn, token: unknown) {
+    const account = await this.auth.accountForToken(token);
+    if (!account) { this.send(c.ws, { type: 'auth_error', reason: 'Sessão inválida ou expirada. Entre de novo.' }); c.ws.close(4003); return; }
+    if (c.ws.readyState !== WebSocket.OPEN) return;
+    // a mesma conta conectada em outro lugar: salva e derruba a conexão antiga
+    // antes de ler o progresso, para a nova não carregar dados velhos
+    for (const other of [...this.conns]) {
+      if (other === c || other.ship?.accountId !== account.id) continue;
+      const old = other.ship;
+      other.ship = null;
+      this.world.removeShip(old.id);
+      this.dirty.delete(old);
+      await this.saveShip(old);
+      this.send(other.ws, { type: 'kicked', reason: 'Sua conta entrou em outra janela.' });
+      other.ws.close(4004);
+    }
+    if (c.ws.readyState !== WebSocket.OPEN) return;
+    const progress = await this.repo.getProgress(account.id);
+    if (!progress) { c.ws.close(4500); return; }
+    c.ship = this.world.addPlayer({
+      accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel,
+      gold: progress.gold, kills: progress.kills, deaths: progress.deaths,
+    });
+    this.send(c.ws, { type: 'welcome', id: c.ship.id, name: c.ship.name, world: WORLD, islands: ISLANDS, harbor: HARBOR, ammo: AMMO });
+  }
+
+  private handle(c: Conn, me: PlayerShip, msg: ClientMsg, now: number) {
+    switch (msg.type) {
+      case 'move': this.world.commandMove(me, Number(msg.x), Number(msg.y)); break;
+      case 'target': this.world.commandTarget(me, typeof msg.id === 'number' ? msg.id : null); break;
+      case 'ammo': if (isAmmoKey(msg.ammo)) this.world.commandAmmo(me, msg.ammo); break;
+      case 'chat': {
+        const text = String(msg.text ?? '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
+        if (!text || now - c.lastChat < 700) return;
+        c.lastChat = now;
+        this.broadcast({ type: 'chat', from: me.name, color: me.color, text });
+        break;
+      }
+    }
+  }
+
+  // ---------- envio ----------
+  private send(ws: WebSocket, msg: ServerMsg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
+
+  private broadcast(msg: ServerMsg) {
+    const data = JSON.stringify(msg);
+    for (const c of this.conns) if (c.ship && c.ws.readyState === WebSocket.OPEN) c.ws.send(data);
+  }
+
+  private near(pos: { x: number; y: number }, msg: ServerMsg) {
+    const data = JSON.stringify(msg);
+    for (const c of this.conns) {
+      if (c.ship && World.distance(c.ship, pos) < VIEW_RADIUS + 200 && c.ws.readyState === WebSocket.OPEN) c.ws.send(data);
+    }
+  }
+
+  private sendSnapshots() {
+    const ships = [...this.world.ships.values()];
+    let mini: MiniEntry[] | undefined;
+    if (this.tickCount % 10 === 0) { // minimapa e ranking: 2x por segundo
+      mini = ships.filter((s): s is PlayerShip => s.kind === 'player')
+        .map((p) => ({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), n: p.name, k: p.kills, c: p.color }));
+    }
+    for (const c of this.conns) {
+      const me = c.ship;
+      if (!me) continue;
+      const visible = ships.filter((s) => World.distance(me, s) < VIEW_RADIUS).map(World.pack);
+      this.send(c.ws, {
+        type: 'snap', t: Date.now(), ships: visible,
+        me: { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, target: me.targetId,
+              cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0 },
+        ...(mini ? { mini, online: mini.length } : {}),
+      });
+    }
+  }
+}

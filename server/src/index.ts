@@ -1,0 +1,33 @@
+import { TICK_RATE } from '@seawar/shared';
+import { AuthService } from './auth.ts';
+import { config } from './config.ts';
+import { SqliteRepo } from './db/sqlite.ts';
+import { GameServer } from './net/game-server.ts';
+import { createHttpServer } from './net/http.ts';
+
+// Para usar PostgreSQL no futuro: implemente Repo em db/postgres.ts e troque aqui.
+const repo = new SqliteRepo(config.dbFile);
+const auth = new AuthService(repo);
+const game = new GameServer(repo, auth);
+const http = createHttpServer(auth);
+game.attach(http);
+
+const tickTimer = setInterval(() => game.tick(), 1000 / TICK_RATE);
+const saveTimer = setInterval(() => game.flush().catch((e) => console.error('[save]', e)), config.saveIntervalMs);
+const cleanupTimer = setInterval(() => repo.deleteExpiredSessions(Date.now()), 3_600_000);
+
+http.listen(config.port, () => {
+  console.log(`Servidor de jogo em http://localhost:${config.port}  (WebSocket em /ws, banco: ${config.dbFile})`);
+});
+
+let stopping = false;
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  console.log('Salvando progresso e desligando…');
+  clearInterval(tickTimer); clearInterval(saveTimer); clearInterval(cleanupTimer);
+  http.close();
+  try { await game.flush(); } finally { await repo.close(); process.exit(0); }
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

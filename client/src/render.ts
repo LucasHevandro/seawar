@@ -1,0 +1,233 @@
+// Desenho do mundo: mar, objetos em pé (ordenados por profundidade), efeitos e minimapa.
+import {
+  TAU, ctx2d, drawSerpent, drawShipBody, makeHarborSprite, makeIslandSprite, offscreen, rnd, seeded, type StaticSprite,
+} from './art.ts';
+import {
+  drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
+} from './fx.ts';
+import { Sprites } from './sprites.ts';
+import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
+
+const SHIP_SCALE = 1.35 * 1.4; // arte procedural (fallback sem sprites)
+export const BODY_LIFT = 34;    // centro visual do navio fica acima da linha d'água
+
+const miniCanvas = document.getElementById('mini') as HTMLCanvasElement;
+const mctx = ctx2d(miniCanvas);
+
+// ---------- texturas ----------
+function makeWaterTile(size: number, seed: number, light: boolean) {
+  const c = offscreen(size, size), g = ctx2d(c), r = seeded(seed);
+  for (let i = 0; i < 80; i++) {
+    const x = r() * size, y = r() * size, rad = 25 + r() * 80;
+    for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+      const grd = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
+      const a = light ? 0.04 + r() * 0.05 : 0.1 + r() * 0.1;
+      grd.addColorStop(0, light ? `rgba(170,225,255,${a})` : `rgba(0,15,40,${a})`);
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grd; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
+    }
+  }
+  if (light) {
+    g.lineCap = 'round';
+    for (let i = 0; i < 40; i++) {
+      const x = r() * size, y = r() * size, w = 8 + r() * 26;
+      g.strokeStyle = `rgba(210,240,255,${0.1 + r() * 0.18})`; g.lineWidth = 1 + r() * 2;
+      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+        g.beginPath(); g.moveTo(x + ox - w, y + oy); g.quadraticCurveTo(x + ox, y + oy - 6, x + ox + w, y + oy); g.stroke();
+      }
+    }
+  }
+  return c;
+}
+const waterDark = makeWaterTile(512, 7, false);
+const waterLight = makeWaterTile(384, 13, true);
+let patDark: CanvasPattern | null = null, patLight: CanvasPattern | null = null;
+const glints = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), p: Math.random() * 10, s: 0.6 + Math.random() }));
+
+let vignette = offscreen(1, 1);
+function makeVignette() {
+  const c = offscreen(canvas.width, canvas.height), g = ctx2d(c);
+  const grd = g.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.3, c.width / 2, c.height / 2, Math.max(c.width, c.height) * 0.75);
+  grd.addColorStop(0, 'rgba(0,8,20,0)'); grd.addColorStop(1, 'rgba(0,8,20,0.6)');
+  g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
+  const fog = g.createLinearGradient(0, 0, 0, c.height * 0.35); // névoa no topo reforça a perspectiva
+  fog.addColorStop(0, 'rgba(140,190,215,0.22)'); fog.addColorStop(1, 'rgba(140,190,215,0)');
+  g.fillStyle = fog; g.fillRect(0, 0, c.width, c.height * 0.35);
+  return c;
+}
+export function resize() { canvas.width = innerWidth; canvas.height = innerHeight; vignette = makeVignette(); }
+
+// ---------- fallbacks procedurais das peças estáticas ----------
+let islandFallbacks: (StaticSprite & { i: number })[] = [];
+let harborFallback: StaticSprite | null = null;
+export function prepareWorldArt() {
+  islandFallbacks = state.islands.map((is, i) => ({ i, ...makeIslandSprite(is) }));
+  harborFallback = state.harbor ? makeHarborSprite(state.harbor) : null;
+}
+
+// ---------- mar ----------
+function drawWater(now: number) {
+  const grd = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grd.addColorStop(0, '#0d4f73'); grd.addColorStop(0.5, '#0a4265'); grd.addColorStop(1, '#073453');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  patDark ??= ctx.createPattern(waterDark, 'repeat');
+  patLight ??= ctx.createPattern(waterLight, 'repeat');
+  const t = now / 1000, K = proj.K;
+  groundBegin(); // texturas no plano do mar: achatadas pela perspectiva
+  const x0 = cam.x - canvas.width / 2 - 600, y0 = cam.y - canvas.height / K / 2 - 600, w = canvas.width + 1200, h = canvas.height / K + 1200;
+  if (patDark) { ctx.save(); ctx.translate(t * 6, t * 4); ctx.fillStyle = patDark; ctx.fillRect(x0 - t * 6, y0 - t * 4, w, h); ctx.restore(); }
+  if (patLight) {
+    ctx.save(); ctx.globalAlpha = 0.7 + Math.sin(t * 0.7) * 0.15; ctx.translate(-t * 14, t * 9);
+    ctx.fillStyle = patLight; ctx.fillRect(x0 + t * 14, y0 - t * 9, w, h); ctx.restore();
+  }
+  ctx.restore();
+  for (const g of glints) { // brilhos do sol
+    const a = Math.max(0, Math.sin(t * 2.2 * g.s + g.p));
+    if (a < 0.6) continue;
+    const sx = ((g.x * 1600 - cam.x * 0.98) % 1600 + 1600) % 1600 - 200, sy = ((g.y * 1100 - cam.y * K * 0.98) % 1100 + 1100) % 1100 - 100;
+    ctx.fillStyle = `rgba(255,250,225,${(a - 0.6) * 1.6})`;
+    ctx.fillRect(sx, sy, 3 * g.s, 1.2);
+  }
+}
+
+function spawnWake(s: ShipView, pos: { x: number; y: number; a: number }, dt: number) {
+  const vx = s.next.x - s.prev.x, vy = s.next.y - s.prev.y;
+  if (Math.hypot(vx, vy) < 1.5 || s.info.d) return;
+  s.wakeT -= dt;
+  if (s.wakeT > 0) return;
+  s.wakeT = 0.035;
+  const a = pos.a, npc = s.info.k === 1, back = npc ? -45 : -58, half = npc ? 8 : 14;
+  const bx = pos.x + Math.cos(a) * back, by = pos.y + Math.sin(a) * back;
+  for (const side of [-1, 1]) {
+    emit({ type: 'wake', x: bx + Math.cos(a + Math.PI / 2) * side * half, y: by + Math.sin(a + Math.PI / 2) * side * half,
+           vx: Math.cos(a + side * 2.4) * 26, vy: Math.sin(a + side * 2.4) * 26, life: 1.8, size: rnd(2.5, 4) });
+  }
+  const fx = pos.x + Math.cos(a) * (npc ? 50 : 66), fy = pos.y + Math.sin(a) * (npc ? 50 : 66);
+  for (const side of [-1, 1]) emit({ type: 'foam', x: fx, y: fy, vx: Math.cos(a + side * 1.9) * 40, vy: Math.sin(a + side * 1.9) * 40, life: 0.6, size: rnd(1.5, 3) });
+}
+
+function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: number) { // dentro de groundBegin
+  ctx.save(); ctx.translate(pos.x, pos.y);
+  ctx.strokeStyle = isTarget ? '#ff3b3b' : 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = isTarget ? 4 : 2.5;
+  ctx.shadowColor = isTarget ? '#ff2020' : '#fff'; ctx.shadowBlur = isTarget ? 12 : 0;
+  for (let i = 0; i < 4; i++) { const a = now / 600 + i * Math.PI / 2; ctx.beginPath(); ctx.arc(0, 0, 72, a, a + 0.95); ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: boolean, now: number) {
+  const info = s.info, sc = toScreen(pos.x, pos.y);
+  const model = info.m || (info.k === 1 ? 'serpent' : 'sloop');
+  if (Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: info.c, phase: s.seed % 1 })) {
+    if (info.br) { // em chamas: brilho alaranjado tremulando
+      const c = toScreen(pos.x, pos.y, 30), grd = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 55);
+      grd.addColorStop(0, `rgba(255,120,30,${0.35 + Math.sin(now / 70) * 0.12})`); grd.addColorStop(1, 'rgba(255,80,0,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 55, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    }
+  } else {
+    groundBegin(); ctx.translate(pos.x, pos.y); ctx.rotate(pos.a); ctx.scale(SHIP_SCALE, SHIP_SCALE);
+    if (info.k === 1) drawSerpent(ctx, info, now, s.seed); else drawShipBody(ctx, info, now, s.seed);
+    ctx.restore();
+  }
+  // placa com nome e vida
+  const { x, y } = toScreen(pos.x, pos.y, info.k === 1 ? 92 : 150);
+  ctx.font = 'bold 12px Georgia, serif'; ctx.textAlign = 'center';
+  const w = Math.max(64, ctx.measureText(info.n).width + 16);
+  ctx.fillStyle = 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(info.n, x, y);
+  ctx.fillStyle = isMe ? '#ffe08a' : info.k === 1 ? '#a8f0dc' : '#ffffff'; ctx.fillText(info.n, x, y);
+  const bw = w - 10, frac = Math.max(0, info.hp / info.mhp);
+  ctx.fillStyle = '#1a0d0d'; ctx.fillRect(x - bw / 2, y + 4, bw, 4);
+  const col = frac > 0.5 ? ['#9bf08a', '#3fae3a'] : frac > 0.25 ? ['#ffe27a', '#d8a10f'] : ['#ff8a8a', '#c4203a'];
+  const grd = ctx.createLinearGradient(0, y + 4, 0, y + 8); grd.addColorStop(0, col[0]!); grd.addColorStop(1, col[1]!);
+  ctx.fillStyle = grd; ctx.fillRect(x - bw / 2, y + 4, bw * frac, 4);
+  let ix = x + w / 2 + 9; ctx.font = '13px system-ui';
+  if (info.sl) { ctx.fillText('⛓', ix, y + 4); ix += 16; }
+  if (info.br) ctx.fillText('🔥', ix, y + 4);
+}
+
+function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | null) {
+  const sc = toScreen(x, y);
+  if (Sprites.draw(ctx, key, sc.x, sc.y) || !fallback) return;
+  groundBegin(); ctx.drawImage(fallback.canvas, x - fallback.ox, y - fallback.oy); ctx.restore();
+}
+
+function drawMinimap() {
+  const world = state.world, harbor = state.harbor;
+  if (!world || !harbor) return;
+  const W = miniCanvas.width, k = W / world.w;
+  const grd = mctx.createRadialGradient(W / 2, W / 2, 10, W / 2, W / 2, W * 0.7);
+  grd.addColorStop(0, '#1d6f94'); grd.addColorStop(1, '#0b3f5c');
+  mctx.fillStyle = grd; mctx.fillRect(0, 0, W, W);
+  mctx.strokeStyle = 'rgba(255,255,255,0.07)'; mctx.lineWidth = 1;
+  for (let i = 1; i < 8; i++) { const p = i * W / 8; mctx.beginPath(); mctx.moveTo(p, 0); mctx.lineTo(p, W); mctx.moveTo(0, p); mctx.lineTo(W, p); mctx.stroke(); }
+  for (const is of state.islands) {
+    mctx.fillStyle = '#e7d29b'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(3, is.r * k + 1.5), 0, TAU); mctx.fill();
+    mctx.fillStyle = '#4f9a3e'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(2, is.r * k - 1), 0, TAU); mctx.fill();
+  }
+  mctx.strokeStyle = '#ffd166'; mctx.setLineDash([3, 2]);
+  mctx.beginPath(); mctx.arc(harbor.x * k, harbor.y * k, harbor.r * k, 0, TAU); mctx.stroke(); mctx.setLineDash([]);
+  mctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  mctx.strokeRect((cam.x - canvas.width / 2) * k, (cam.y - canvas.height / proj.K / 2) * k, canvas.width * k, canvas.height / proj.K * k);
+  for (const p of state.mini) {
+    if (p.id === state.myId) continue;
+    mctx.fillStyle = '#ff6b6b'; mctx.beginPath(); mctx.arc(p.x * k, p.y * k, 2.5, 0, TAU); mctx.fill();
+  }
+  mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000';
+  mctx.beginPath(); mctx.arc(cam.x * k, cam.y * k, 3.5, 0, TAU); mctx.fill(); mctx.stroke();
+}
+
+// ---------- quadro ----------
+let lastFrame = performance.now();
+export function frame() {
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
+  const { ships, me, world, harbor } = state;
+  const mine = state.myId != null ? ships.get(state.myId) : undefined;
+  if (mine) { const p = renderPos(mine, now); cam.x = p.x; cam.y = p.y; }
+  cam.shake *= 0.88; cam.sx = Math.round(rnd(-cam.shake, cam.shake)); cam.sy = Math.round(rnd(-cam.shake, cam.shake));
+  updateParticles(dt);
+  drawWater(now);
+  if (world && harbor) {
+    // --- plano do mar ---
+    groundBegin();
+    ctx.strokeStyle = 'rgba(0,10,25,0.6)'; ctx.lineWidth = 80; ctx.strokeRect(-40, -40, world.w + 80, world.h + 80);
+    const ammo = me ? state.ammo[me.ammo] : undefined;
+    if (mine && !mine.info.d && ammo) {
+      const p = renderPos(mine, now);
+      ctx.strokeStyle = 'rgba(255,230,170,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([6, 12]); ctx.lineDashOffset = -now / 60;
+      ctx.beginPath(); ctx.arc(p.x, p.y, ammo.range, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    for (const s of ships.values()) spawnWake(s, renderPos(s, now), dt);
+    drawGroundParticles();
+    for (const [id, s] of ships) {
+      if (s.info.d) continue;
+      const isTarget = id === me?.target;
+      if (isTarget || id === state.hoverId) drawSelection(renderPos(s, now), isTarget, now);
+    }
+    drawGroundEffects(now);
+    ctx.restore();
+    // --- objetos em pé, de trás para a frente ---
+    const vw = canvas.width / 2 + 500, vh = canvas.height / proj.K / 2 + 500;
+    const near = (x: number, y: number) => Math.abs(x - cam.x) < vw && Math.abs(y - cam.y) < vh;
+    const list: { y: number; draw: () => void }[] = [];
+    if (near(harbor.x, harbor.y)) list.push({ y: harbor.y, draw: () => drawStatic('harbor', harbor.x, harbor.y, harborFallback) });
+    for (const f of islandFallbacks) {
+      const is = state.islands[f.i]!;
+      if (near(is.x, is.y)) list.push({ y: is.y, draw: () => drawStatic(`island_${f.i}`, is.x, is.y, f) });
+    }
+    for (const [id, s] of ships) {
+      if (s.info.d) continue;
+      const pos = renderPos(s, now);
+      list.push({ y: pos.y, draw: () => drawShip(s, pos, id === state.myId, now) });
+    }
+    list.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+    // --- no ar ---
+    drawAirParticles();
+    drawAirEffects(now);
+    ctx.drawImage(vignette, 0, 0);
+    drawMinimap();
+  }
+  requestAnimationFrame(frame);
+}

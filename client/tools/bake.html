@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gerador de sprites provisórios (3D isométrico)</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #1b1f24; color: #e8e2d4; margin: 24px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  p { margin: 4px 0 14px; opacity: .8; max-width: 820px; line-height: 1.5; }
+  button { padding: 10px 18px; font-size: 15px; font-weight: 600; border: 0; border-radius: 6px; background: #e6b65c; color: #2b1a05; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #status { margin: 14px 0; font-family: ui-monospace, monospace; font-size: 13px; white-space: pre-line; }
+  .sheet { display: inline-block; vertical-align: top; margin: 0 16px 16px 0; }
+  .sheet canvas { display: block; max-height: 360px; max-width: 520px; background: #1f5f86; border: 1px solid #444; }
+  .sheet small { display: block; margin-top: 4px; opacity: .7; }
+</style>
+</head>
+<body>
+<h1>Gerador de sprites provisórios — 3D isométrico</h1>
+<p>Monta modelos 3D simples (navio, serpente, ilhas, porto) e renderiza com <b>câmera ortográfica inclinada a 45°</b>,
+luz do sol fixa e sombras — o mesmo processo que o artista fará no Blender. Grava os PNGs e o
+<code>manifest.json</code> em <code>client/public/assets/</code>. Quando a arte final chegar, basta substituir os arquivos.</p>
+<button id="go">Gerar e salvar sprites</button>
+<div id="status"></div>
+<div id="previews"></div>
+
+<script type="module" src="./bake.js"></script>
+</body>
+</html>
