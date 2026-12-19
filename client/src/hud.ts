@@ -1,0 +1,273 @@
+// Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
+// botões de ação (atacar, parar, reparar) e bandejas por categoria.
+import { AMMO_KEYS, REPAIR, xpForLevel, type AmmoKey } from '@seawar/shared';
+import { send } from './net.ts';
+import { state } from './state.ts';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// ---------- ícones (SVG simples, traço claro) ----------
+const svg = (body: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const ICON = {
+  attack: svg('<path d="M4 4l9 9M4 4h4M4 4v4M20 4l-9 9M20 4h-4M20 4v4"/><path d="M9 15l-4 4M15 15l4 4M7.5 12.5l4 4M16.5 12.5l-4 4"/>'),
+  stop: svg('<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M9 12h6"/>'),
+  repair: svg('<path d="M14.5 6.5a4 4 0 0 0 5 5l-8.5 8.5a2.1 2.1 0 0 1-3-3z"/><path d="M4 4l4.5 4.5M3 7l4-4"/>'),
+  ammo: svg('<circle cx="8" cy="15" r="4"/><circle cx="16" cy="15" r="4"/><circle cx="12" cy="8" r="4"/>'),
+  weapon: svg('<path d="M3 13l13-6 2 4-13 6z"/><circle cx="7" cy="18" r="3"/><path d="M18 11l3-1.5"/>'),
+  consumable: svg('<path d="M7 4h10M8 4c-2 3-2 13 0 16h8c2-3 2-13 0-16"/><path d="M7 9h10M7 15h10"/>'),
+  map: svg('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/><path d="M17 10l2 2m0-2l-2 2"/>'),
+} as const;
+
+// ---------- catálogo ----------
+type Category = 'ammo' | 'weapon' | 'consumable' | 'map';
+interface ItemDef {
+  id: string;
+  name: string;
+  desc: string;
+  icon: string;
+  cat: Category | 'action';
+  locked?: boolean;
+  use?: () => void;
+}
+
+const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: string }> = {
+  ferro:    { name: 'Bala de ferro', ball: 'ball-iron', desc: 'Sólida. Maior dano.' },
+  corrente: { name: 'Bala de corrente', ball: 'ball-chain', desc: 'Rasga as velas: deixa o alvo lento.' },
+  brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: 'Incendeia o alvo por alguns segundos.' },
+};
+const emoji = (e: string) => `<span>${e}</span>`;
+
+const ITEMS: ItemDef[] = [
+  { id: 'act:attack', name: 'Atacar', desc: 'Dispara no alvo selecionado (Espaço).', icon: ICON.attack, cat: 'action', use: () => send({ type: 'attack', on: true }) },
+  { id: 'act:stop', name: 'Parar', desc: 'Para de disparar, mantendo o alvo (Espaço).', icon: ICON.stop, cat: 'action', use: () => send({ type: 'attack', on: false }) },
+  { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate (R).`, icon: ICON.repair, cat: 'action', use: () => send({ type: 'repair' }) },
+  ...AMMO_KEYS.map((k): ItemDef => ({
+    id: `ammo:${k}`, name: AMMO_LOOK[k].name, desc: AMMO_LOOK[k].desc, cat: 'ammo',
+    icon: `<span class="ball ${AMMO_LOOK[k].ball}"></span>`, use: () => send({ type: 'ammo', ammo: k }),
+  })),
+  { id: 'wpn:bronze', name: 'Canhões de bronze', desc: 'Equipados. 4 por bordo.', icon: emoji('💥'), cat: 'weapon' },
+  { id: 'wpn:longo', name: 'Canhão longo', desc: 'Mais alcance. Em breve.', icon: emoji('🔭'), cat: 'weapon', locked: true },
+  { id: 'wpn:morteiro', name: 'Morteiro', desc: 'Dano em área. Em breve.', icon: emoji('🌋'), cat: 'weapon', locked: true },
+  { id: 'item:kit', name: 'Kit de reparo', desc: 'Reparo instantâneo. Em breve.', icon: emoji('🧰'), cat: 'consumable', locked: true },
+  { id: 'item:mina', name: 'Mina', desc: 'Explode quando um inimigo passa. Em breve.', icon: emoji('💣'), cat: 'consumable', locked: true },
+  { id: 'item:foguete', name: 'Foguete', desc: 'Dano extra a distância. Em breve.', icon: emoji('🚀'), cat: 'consumable', locked: true },
+  { id: 'item:escudo', name: 'Escudo', desc: 'Reduz o dano recebido por um tempo. Em breve.', icon: emoji('🛡️'), cat: 'consumable', locked: true },
+  { id: 'item:racao', name: 'Ração', desc: 'Tripulação mais rápida no reparo. Em breve.', icon: emoji('🍖'), cat: 'consumable', locked: true },
+  { id: 'map:bonus', name: 'Mapa do tesouro', desc: 'Leva a um mar bônus. Em breve.', icon: ICON.map, cat: 'map', locked: true },
+];
+const byId = new Map(ITEMS.map((i) => [i.id, i]));
+
+const CATEGORIES: { cat: Category; label: string; icon: string }[] = [
+  { cat: 'ammo', label: 'Munições', icon: ICON.ammo },
+  { cat: 'weapon', label: 'Armas', icon: ICON.weapon },
+  { cat: 'consumable', label: 'Consumíveis', icon: ICON.consumable },
+  { cat: 'map', label: 'Mapa bônus', icon: ICON.map },
+];
+
+// ---------- barra de atalhos ----------
+const SLOTS = 10;
+const DEFAULT_QUICK = ['ammo:ferro', 'ammo:corrente', 'ammo:brasa', 'act:repair', 'act:attack', 'act:stop', null, null, null, null];
+let quick: (string | null)[] = [...DEFAULT_QUICK];
+const quickKey = () => `seawar.quickbar.${state.myName.toLowerCase()}`;
+
+function loadQuick() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(quickKey()) ?? 'null') as unknown;
+    if (Array.isArray(saved) && saved.length === SLOTS) {
+      quick = saved.map((id) => (typeof id === 'string' && byId.has(id) && !byId.get(id)!.locked ? id : null));
+      return;
+    }
+  } catch { /* usa o padrão */ }
+  quick = [...DEFAULT_QUICK];
+}
+const saveQuick = () => localStorage.setItem(quickKey(), JSON.stringify(quick));
+
+function useItem(it: ItemDef | undefined) {
+  if (!it) return;
+  if (it.locked) { toast(`${it.name}: em breve.`); return; }
+  it.use?.();
+}
+
+const tooltip = (it: ItemDef) => `${it.name}\n${it.desc}`;
+const slotIcon = (it: ItemDef) => `<span class="slot-ico">${it.icon}</span>`;
+
+function renderQuick() {
+  const bar = $('quickbar');
+  bar.innerHTML = '';
+  quick.forEach((id, i) => {
+    const it = id ? byId.get(id) : undefined;
+    const b = document.createElement('button');
+    b.className = 'qslot' + (it ? '' : ' empty');
+    b.dataset.slot = String(i);
+    if (it) { b.dataset.item = it.id; b.title = tooltip(it); }
+    b.innerHTML = `<span class="key">${(i + 1) % 10}</span>${it ? slotIcon(it) : ''}<span class="cdmask"></span>`;
+    b.draggable = !!it;
+    b.onclick = () => useItem(it);
+    b.oncontextmenu = (e) => { e.preventDefault(); if (it) { quick[i] = null; saveQuick(); renderQuick(); } };
+    b.ondragstart = (e) => { e.dataTransfer!.setData('text/plain', `slot:${i}`); e.dataTransfer!.effectAllowed = 'move'; };
+    // arrastou um atalho para fora da barra: remove
+    b.ondragend = (e) => { if (e.dataTransfer!.dropEffect === 'none' && !bar.matches(':hover')) { quick[i] = null; saveQuick(); renderQuick(); } };
+    b.ondragover = (e) => { e.preventDefault(); b.classList.add('drop'); };
+    b.ondragleave = () => b.classList.remove('drop');
+    b.ondrop = (e) => {
+      e.preventDefault(); b.classList.remove('drop');
+      const data = e.dataTransfer!.getData('text/plain');
+      if (data.startsWith('slot:')) {
+        const from = Number(data.slice(5));
+        [quick[from], quick[i]] = [quick[i]!, quick[from]!];
+      } else if (data.startsWith('item:')) {
+        const dropped = byId.get(data.slice(5));
+        if (!dropped || dropped.locked) { toast('Esse item ainda não está disponível.', 'bad'); return; }
+        const existing = quick.indexOf(dropped.id);
+        if (existing >= 0) quick[existing] = quick[i]!; // já estava na barra: troca de lugar
+        quick[i] = dropped.id;
+      }
+      saveQuick(); renderQuick();
+    };
+    bar.appendChild(b);
+  });
+}
+
+// ---------- barra principal e bandejas ----------
+let openCat: Category | null = null;
+
+function mainButton(label: string, icon: string, cls: string, onClick: () => void, title: string) {
+  const b = document.createElement('button');
+  b.className = `mbtn ${cls}`;
+  b.title = title;
+  b.innerHTML = `<span class="slot-ico">${icon}</span><span class="lbl">${label}</span>`;
+  b.onclick = onClick;
+  return b;
+}
+
+function renderMainbar() {
+  const acts = $('actionBtns'); acts.innerHTML = '';
+  for (const id of ['act:attack', 'act:stop', 'act:repair']) {
+    const it = byId.get(id)!;
+    const b = mainButton(it.name, it.icon, id.slice(4), () => useItem(it), tooltip(it));
+    b.draggable = true;
+    b.ondragstart = (e) => e.dataTransfer!.setData('text/plain', `item:${id}`);
+    acts.appendChild(b);
+  }
+  const cats = $('catBtns'); cats.innerHTML = '';
+  for (const c of CATEGORIES) {
+    const b = mainButton(c.label, c.icon, `cat cat-${c.cat}`, () => toggleTray(c.cat), c.label);
+    b.dataset.cat = c.cat;
+    b.insertAdjacentHTML('beforeend', '<span class="caret">▲</span>');
+    cats.appendChild(b);
+  }
+}
+
+function toggleTray(cat: Category) {
+  openCat = openCat === cat ? null : cat;
+  renderTray();
+}
+export function closeTray() {
+  if (!openCat) return false;
+  openCat = null; renderTray();
+  return true;
+}
+
+function renderTray() {
+  document.querySelectorAll<HTMLElement>('#catBtns .mbtn').forEach((b) => b.classList.toggle('open', b.dataset.cat === openCat));
+  const tray = $('tray');
+  tray.hidden = !openCat;
+  if (!openCat) return;
+  $('trayTitle').textContent = CATEGORIES.find((c) => c.cat === openCat)!.label;
+  const list = $('trayItems'); list.innerHTML = '';
+  for (const it of ITEMS.filter((i) => i.cat === openCat)) {
+    const wrap = document.createElement('div'); wrap.className = 'titem-wrap';
+    const b = document.createElement('button');
+    b.className = 'titem' + (it.locked ? ' locked' : '');
+    b.dataset.item = it.id; b.title = tooltip(it);
+    b.innerHTML = slotIcon(it) + (it.locked ? '<span class="lockbadge">🔒</span>' : '') + '<span class="cdmask"></span>';
+    b.draggable = !it.locked;
+    b.ondragstart = (e) => { e.dataTransfer!.setData('text/plain', `item:${it.id}`); e.dataTransfer!.effectAllowed = 'copy'; };
+    b.onclick = () => useItem(it);
+    const sub = it.locked ? 'em breve' : it.cat === 'weapon' ? 'equipado' : '';
+    wrap.append(b);
+    wrap.insertAdjacentHTML('beforeend', `<div class="nm">${it.name}${sub ? `<small>${sub}</small>` : ''}</div>`);
+    list.appendChild(wrap);
+  }
+  updateDock();
+}
+
+// ---------- aviso rápido ----------
+let toastTimer = 0;
+export function toast(text: string, kind?: 'good' | 'bad') {
+  const t = $('toast');
+  t.textContent = text;
+  t.className = kind ?? '';
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+// ---------- atualização a cada snapshot ----------
+const bar = (id: string, frac: number) => { $(id).style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; };
+let lastLvl = 0;
+
+export function updateDock() {
+  const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
+  if (!me || !mine) return;
+
+  bar('dHp', mine.hp / mine.mhp); $('dHpText').textContent = `${mine.hp} / ${mine.mhp}`;
+
+  const base = xpForLevel(me.lvl), next = xpForLevel(me.lvl + 1);
+  bar('dXp', (me.xp - base) / (next - base));
+  $('dXpText').textContent = `${me.xp - base} / ${next - base}`;
+  $('dLvl').textContent = String(me.lvl);
+  $('capLvl').textContent = String(me.lvl);
+  if (lastLvl && me.lvl > lastLvl) { const b = $('lvlBadge'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); }
+  lastLvl = me.lvl;
+
+  const ammo = state.ammo[me.ammo], cdFrac = ammo ? Math.min(1, me.cd / ammo.cooldown) : 0;
+  bar('dCd', 1 - cdFrac);
+  $('dCd').parentElement!.classList.toggle('ready', me.cd <= 0);
+  $('dCdText').textContent = me.cd > 0 ? `${me.cd.toFixed(1)}s` : me.att ? 'Disparando' : 'Prontos';
+
+  const rep = $('dRep').parentElement!, full = mine.hp >= mine.mhp;
+  rep.classList.toggle('busy', !!me.rep);
+  rep.classList.toggle('locked', !me.rep && me.combat > 0);
+  if (me.rep) { bar('dRep', mine.hp / mine.mhp); $('dRepText').textContent = `Reparando ${Math.floor(mine.hp / mine.mhp * 100)}%`; }
+  else if (me.combat > 0) { bar('dRep', 1 - me.combat / REPAIR.combatLock); $('dRepText').textContent = `Em combate ${Math.ceil(me.combat)}s`; }
+  else { bar('dRep', 1); $('dRepText').textContent = full ? 'Casco inteiro' : 'Disponível (R)'; }
+
+  // estados dos botões e slots
+  const setOn = (sel: string, on: boolean) => document.querySelectorAll(sel).forEach((el) => el.classList.toggle('on', on));
+  setOn('.mbtn.attack, [data-item="act:attack"]', !!me.att);
+  setOn('.mbtn.stop, [data-item="act:stop"]', !me.att && me.target != null);
+  setOn('.mbtn.repair, [data-item="act:repair"]', !!me.rep);
+  const repBtn = document.querySelector<HTMLElement>('.mbtn.repair')!;
+  repBtn.classList.toggle('wait', !me.rep && me.combat > 0);
+  repBtn.dataset.wait = ` ${Math.ceil(me.combat)}s`;
+  for (const k of AMMO_KEYS) setOn(`[data-item="ammo:${k}"]`, me.ammo === k);
+  document.querySelectorAll<HTMLElement>('[data-item^="ammo:"] .cdmask').forEach((m) => { m.style.transform = `scaleY(${cdFrac})`; });
+}
+
+/** Teclas da barra. Devolve true se a tecla foi usada. */
+export function handleDockKey(e: KeyboardEvent) {
+  if (e.key === ' ') { send({ type: 'attack', on: !state.me?.att }); return true; }
+  if (e.key === 'r' || e.key === 'R') { send({ type: 'repair' }); return true; }
+  if (/^[0-9]$/.test(e.key)) {
+    const i = e.key === '0' ? 9 : Number(e.key) - 1;
+    useItem(quick[i] ? byId.get(quick[i]!) : undefined);
+    return true;
+  }
+  return false;
+}
+
+/** Chamado a cada entrada no jogo (o nome do capitão define os atalhos salvos). */
+export function initDock() {
+  loadQuick();
+  renderQuick();
+  renderMainbar();
+  openCat = null; renderTray();
+  lastLvl = 0;
+}
+
+// clicar fora fecha a bandeja
+document.addEventListener('mousedown', (e) => {
+  if (openCat && !(e.target as HTMLElement).closest('#tray, #catBtns')) closeTray();
+});

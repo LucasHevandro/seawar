@@ -47,3 +47,16 @@ test('cadastro, login, sessão e progresso', async () => {
   assert.equal(await auth.accountForToken(reg.token), null);
   await repo.close();
 });
+
+test('XP é salva e lida do banco', async () => {
+  const repo = new SqliteRepo(':memory:');
+  const auth = new AuthService(repo);
+  const reg = await auth.register('Marujo', 'navegar1');
+  assert.ok(reg.ok);
+  if (!reg.ok) return;
+  const p = (await repo.getProgress(reg.account.id))!;
+  assert.equal(p.xp, 0);
+  await repo.saveProgress({ ...p, xp: 345 });
+  assert.equal((await repo.getProgress(reg.account.id))?.xp, 345);
+  await repo.close();
+});

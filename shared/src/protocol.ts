@@ -7,6 +7,8 @@ export type ClientMsg =
   | { type: 'move'; x: number; y: number }
   | { type: 'target'; id: number | null }
   | { type: 'ammo'; ammo: AmmoKey }
+  | { type: 'attack'; on: boolean }               // liga/desliga os disparos no alvo atual
+  | { type: 'repair' }                            // começa a reparar (parado e fora de combate)
   | { type: 'chat'; text: string };
 
 // ---------- servidor -> cliente ----------
@@ -32,6 +34,11 @@ export interface MeSnap {
   target: number | null;
   cd: number;      // recarga restante
   respawn: number; // segundos para voltar (0 = vivo)
+  xp: number;      // XP total
+  lvl: number;
+  att: 0 | 1;      // atacando o alvo
+  rep: 0 | 1;      // reparando
+  combat: number;  // segundos até poder reparar (0 = fora de combate)
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string }
@@ -54,6 +61,7 @@ export type ServerMsg =
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey }
   | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey }
   | { type: 'sunk'; id: number; by?: string }
+  | { type: 'notice'; text: string; kind?: 'bad' | 'good' }   // aviso só para este jogador
   | { type: 'chat'; from: string; color: string; text: string };
 
 // ---------- API HTTP ----------

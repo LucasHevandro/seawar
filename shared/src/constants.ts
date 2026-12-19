@@ -48,3 +48,24 @@ export const PLAYER_COLORS = ['#e4572e', '#29335c', '#f3a712', '#a8c686', '#669b
 export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 export const PASSWORD_MIN = 6;
 export const CHAT_MAX = 140;
+
+// Experiência e nível
+export const XP_REWARD = { npcMin: 20, npcMax: 30, player: 60 } as const;
+export const MAX_LEVEL = 50;
+/** XP total necessário para chegar ao nível `lvl` (nível 1 = 0). */
+export const xpForLevel = (lvl: number) => Math.round(100 * Math.pow(Math.max(0, lvl - 1), 1.5));
+export function levelForXp(xp: number) {
+  let lvl = 1;
+  while (lvl < MAX_LEVEL && xp >= xpForLevel(lvl + 1)) lvl++;
+  return lvl;
+}
+/** Cada nível acima do 1 dá +4% de casco. */
+export const hpForLevel = (baseHp: number, lvl: number) => Math.round(baseHp * (1 + 0.04 * (lvl - 1)));
+
+// Reparo em alto-mar
+export const REPAIR = {
+  /** segundos sem atirar nem levar dano antes de poder reparar */
+  combatLock: 4,
+  /** fração do casco recuperada por segundo */
+  ratePerSec: 0.08,
+} as const;

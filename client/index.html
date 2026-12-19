@@ -26,7 +26,7 @@
   <div id="portrait">🏴‍☠️</div>
   <div class="info">
     <div class="name"><span id="capFlag" class="flag"></span> <span id="capName"></span></div>
-    <div class="bar hp"><div id="hpFill"></div><span id="hpText"></span></div>
+    <div class="lvl-line">Nível <b id="capLvl">1</b></div>
     <div class="row"><span><span class="coin"></span> <b id="gold">0</b> ouro</span><span>☠ <b id="kills">0</b> afundados</span></div>
   </div>
 </div>
@@ -62,7 +62,30 @@
   <input id="chatInput" maxlength="140" placeholder="Enter para conversar…">
 </div>
 
-<div id="actionBar" class="panel ui"><div id="actions"></div></div>
+<div id="dock" class="ui">
+  <div id="toast" hidden></div>
+  <div id="tray" class="panel" hidden>
+    <header><b id="trayTitle"></b><small>Clique para usar · arraste para a barra de atalhos</small></header>
+    <div id="trayItems"></div>
+  </div>
+  <div id="dockStats" class="panel">
+    <div class="stat-col">
+      <div class="bar sbar hp"><div id="dHp"></div><label>Casco</label><span id="dHpText"></span></div>
+      <div class="bar sbar xp"><div id="dXp"></div><label>Experiência</label><span id="dXpText"></span></div>
+    </div>
+    <div id="lvlBadge" title="Nível do capitão"><small>NÍVEL</small><b id="dLvl">1</b></div>
+    <div class="stat-col">
+      <div class="bar sbar reload"><div id="dCd"></div><label>Canhões</label><span id="dCdText"></span></div>
+      <div class="bar sbar repair"><div id="dRep"></div><label>Reparo</label><span id="dRepText"></span></div>
+    </div>
+  </div>
+  <div id="quickbar" class="panel" title="Atalhos: teclas 1 a 0 · arraste itens para cá · botão direito remove"></div>
+  <div id="mainbar" class="panel">
+    <div class="group" id="actionBtns"></div>
+    <div class="sep"></div>
+    <div class="group" id="catBtns"></div>
+  </div>
+</div>
 
 <section id="win-navio" class="window panel" hidden>
   <header><h3>⛵ Navio</h3><button class="close">✕</button></header>
@@ -89,7 +112,9 @@
   <div class="body">
     <div class="stat"><span>Navegar</span><b>Clique no mar</b></div>
     <div class="stat"><span>Atacar</span><b>Clique no inimigo</b></div>
-    <div class="stat"><span>Munição</span><b>Teclas 1 a 3</b></div>
+    <div class="stat"><span>Barra de atalhos</span><b>Teclas 1 a 0</b></div>
+    <div class="stat"><span>Atacar / parar</span><b>Espaço</b></div>
+    <div class="stat"><span>Reparar em alto-mar</span><b>R</b></div>
     <div class="stat"><span>Chat</span><b>Enter</b></div>
     <div class="stat"><span>Soltar alvo / fechar janela</span><b>Esc</b></div>
     <div class="stat"><span>Porto Seguro</span><b>sem dano, repara o casco</b></div>

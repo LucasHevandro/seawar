@@ -21,6 +21,10 @@ export class GameServer {
     this.world = new World({
       near: (pos, msg) => this.near(pos, msg),
       progress: (ship) => this.dirty.add(ship),
+      notify: (ship, text, kind) => {
+        const c = [...this.conns].find((x) => x.ship === ship);
+        if (c) this.send(c.ws, { type: 'notice', text, ...(kind ? { kind } : {}) });
+      },
     });
   }
 
@@ -44,7 +48,7 @@ export class GameServer {
   }
 
   private saveShip(s: PlayerShip) {
-    return this.repo.saveProgress({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, color: s.color, shipModel: s.model });
+    return this.repo.saveProgress({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp, color: s.color, shipModel: s.model });
   }
 
   // ---------- conexões ----------
@@ -98,7 +102,7 @@ export class GameServer {
     if (!progress) { c.ws.close(4500); return; }
     c.ship = this.world.addPlayer({
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel,
-      gold: progress.gold, kills: progress.kills, deaths: progress.deaths,
+      gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
     });
     this.send(c.ws, { type: 'welcome', id: c.ship.id, name: c.ship.name, world: WORLD, islands: ISLANDS, harbor: HARBOR, ammo: AMMO });
   }
@@ -108,6 +112,8 @@ export class GameServer {
       case 'move': this.world.commandMove(me, Number(msg.x), Number(msg.y)); break;
       case 'target': this.world.commandTarget(me, typeof msg.id === 'number' ? msg.id : null); break;
       case 'ammo': if (isAmmoKey(msg.ammo)) this.world.commandAmmo(me, msg.ammo); break;
+      case 'attack': this.world.commandAttack(me, msg.on === true); break;
+      case 'repair': this.world.commandRepair(me); break;
       case 'chat': {
         const text = String(msg.text ?? '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
         if (!text || now - c.lastChat < 700) return;
@@ -147,7 +153,9 @@ export class GameServer {
       this.send(c.ws, {
         type: 'snap', t: Date.now(), ships: visible,
         me: { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, target: me.targetId,
-              cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0 },
+              cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
+              xp: me.xp, lvl: me.level, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
+              combat: +me.combatT.toFixed(1) },
         ...(mini ? { mini, online: mini.length } : {}),
       });
     }

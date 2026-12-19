@@ -1,7 +1,7 @@
 // Simulação autoritativa do mar. Não sabe nada de rede nem de banco:
 // avisa o que aconteceu pelos callbacks de WorldEvents.
 import {
-  AMMO, HARBOR, ISLANDS, SHIP_MODELS, TICK_RATE, WORLD,
+  AMMO, HARBOR, ISLANDS, REPAIR, SHIP_MODELS, TICK_RATE, WORLD, XP_REWARD, hpForLevel, levelForXp,
   type AmmoKey, type ServerMsg, type ShipSnap,
 } from '@seawar/shared';
 
@@ -26,7 +26,13 @@ export interface PlayerShip extends ShipBase {
   color: string;
   ammo: AmmoKey;
   chase: boolean;
-  gold: number; kills: number; deaths: number;
+  /** dispara no alvo quando ele está no alcance */
+  attacking: boolean;
+  repairing: boolean;
+  /** segundos até sair de combate (0 = pode reparar) */
+  combatT: number;
+  baseHp: number;
+  gold: number; kills: number; deaths: number; xp: number; level: number;
 }
 export interface NpcShip extends ShipBase {
   kind: 'npc';
@@ -41,6 +47,8 @@ export interface WorldEvents {
   near(pos: Vec, msg: ServerMsg): void;
   /** Ouro, abates ou mortes de um jogador mudaram (para salvar no banco). */
   progress(ship: PlayerShip): void;
+  /** Aviso só para este jogador. */
+  notify(ship: PlayerShip, text: string, kind?: 'bad' | 'good'): void;
 }
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -81,13 +89,15 @@ export class World {
              cooldown: 0, slowT: 0, burnT: 0, burnBy: null, dead: false, respawnT: 0 };
   }
 
-  addPlayer(p: { accountId: number; name: string; color: string; model: string; gold: number; kills: number; deaths: number }): PlayerShip {
+  addPlayer(p: { accountId: number; name: string; color: string; model: string; gold: number; kills: number; deaths: number; xp: number }): PlayerShip {
     const def = SHIP_MODELS[p.model] ?? SHIP_MODELS.sloop!;
+    const level = levelForXp(p.xp), maxHp = hpForLevel(def.hp, level);
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.nextId++, kind: 'player',
       accountId: p.accountId, name: p.name, color: p.color, model: p.model,
-      hp: def.hp, maxHp: def.hp, speed: def.speed,
-      ammo: 'ferro', chase: false, gold: p.gold, kills: p.kills, deaths: p.deaths,
+      hp: maxHp, maxHp, baseHp: def.hp, speed: def.speed,
+      ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
+      gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level,
     };
     this.ships.set(s.id, s);
     return s;
@@ -113,14 +123,38 @@ export class World {
     if (s.dead || !Number.isFinite(x) || !Number.isFinite(y)) return;
     s.destX = clamp(x, 0, WORLD.w); s.destY = clamp(y, 0, WORLD.h);
     s.chase = false;
+    this.stopRepair(s);
   }
+  /** Escolher um alvo já começa o ataque (e o navio vai atrás dele). */
   commandTarget(s: PlayerShip, id: number | null) {
     if (s.dead) return;
     const t = id == null ? undefined : this.ships.get(id);
     s.targetId = t && t.id !== s.id && !t.dead ? t.id : null;
-    s.chase = s.targetId != null;
+    s.chase = s.attacking = s.targetId != null;
+    if (s.attacking) this.stopRepair(s);
+  }
+  commandAttack(s: PlayerShip, on: boolean) {
+    if (s.dead) return;
+    if (!on) { s.attacking = false; s.chase = false; return; }
+    if (s.targetId == null) { this.ev.notify(s, 'Escolha um alvo antes de atacar.', 'bad'); return; }
+    s.attacking = s.chase = true;
+    this.stopRepair(s);
   }
   commandAmmo(s: PlayerShip, ammo: AmmoKey) { if (!s.dead) s.ammo = ammo; }
+  /** Reparo em alto-mar: o navio para, larga o ataque e recupera o casco aos poucos. */
+  commandRepair(s: PlayerShip) {
+    if (s.dead || s.repairing) return;
+    if (s.hp >= s.maxHp) { this.ev.notify(s, 'O casco já está inteiro.'); return; }
+    if (s.combatT > 0) { this.ev.notify(s, `Em combate: espere ${Math.ceil(s.combatT)}s para reparar.`, 'bad'); return; }
+    s.repairing = true;
+    s.attacking = s.chase = false;
+    s.destX = s.destY = null;
+  }
+  private stopRepair(s: PlayerShip, why?: string) {
+    if (!s.repairing) return;
+    s.repairing = false;
+    if (why) this.ev.notify(s, why, 'bad');
+  }
 
   // ---------- simulação ----------
   tick() {
@@ -152,9 +186,15 @@ export class World {
   }
 
   private playerThink(s: PlayerShip) {
+    if (s.combatT > 0) s.combatT = Math.max(0, s.combatT - DT);
     if (inHarbor(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
+    if (s.repairing) {
+      s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * DT);
+      if (s.hp >= s.maxHp) { s.repairing = false; this.ev.notify(s, 'Reparo concluído.', 'good'); }
+      return;
+    }
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
-    if (!t || t.dead) return;
+    if (!t || t.dead || !s.attacking) return;
     const a = AMMO[s.ammo];
     // persegue até entrar no alcance (clicar no mar cancela)
     if (s.chase) {
@@ -164,6 +204,7 @@ export class World {
     if (!inHarbor(s) && dist(s, t) <= a.range && s.cooldown <= 0) {
       this.fire(s, t, s.ammo);
       s.cooldown = a.cooldown;
+      s.combatT = REPAIR.combatLock;
     }
   }
 
@@ -225,6 +266,10 @@ export class World {
   private damage(target: Ship, amount: number, shooterId: number | null, ammo: AmmoKey | null) {
     if (target.dead || inHarbor(target)) return;
     target.hp -= amount;
+    if (target.kind === 'player') {
+      target.combatT = REPAIR.combatLock;
+      this.stopRepair(target, 'Reparo interrompido: seu navio foi atingido.');
+    }
     if (ammo) {
       const a = AMMO[ammo];
       if (a.slow) target.slowT = a.slow;
@@ -240,12 +285,27 @@ export class World {
     if (killer?.kind === 'player') {
       killer.kills++;
       killer.gold += s.kind === 'npc' ? Math.floor(rand(15, 35)) : 50;
+      this.gainXp(killer, s.kind === 'npc' ? Math.floor(rand(XP_REWARD.npcMin, XP_REWARD.npcMax + 1)) : XP_REWARD.player);
       this.ev.progress(killer);
     }
-    if (s.kind === 'player') { s.deaths++; this.ev.progress(s); }
-    for (const o of this.ships.values()) if (o.targetId === s.id) o.targetId = null;
+    if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; this.ev.progress(s); }
+    for (const o of this.ships.values()) {
+      if (o.targetId !== s.id) continue;
+      o.targetId = null;
+      if (o.kind === 'player') o.attacking = o.chase = false;
+    }
     this.ev.near(s, { type: 'sunk', id: s.id, by: killer?.name });
     s.respawnT = s.kind === 'npc' ? 15 : 5;
+  }
+
+  private gainXp(s: PlayerShip, amount: number) {
+    s.xp += amount;
+    const lvl = levelForXp(s.xp);
+    if (lvl === s.level) return;
+    const extra = hpForLevel(s.baseHp, lvl) - s.maxHp;
+    s.level = lvl;
+    s.maxHp += extra; s.hp += extra; // o casco novo já vem com o acréscimo
+    this.ev.notify(s, `Nível ${lvl}! O casco ficou mais resistente (${s.maxHp}).`, 'good');
   }
 
   private respawn(s: Ship) {

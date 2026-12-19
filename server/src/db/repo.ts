@@ -14,6 +14,7 @@ export interface Progress {
   gold: number;
   kills: number;
   deaths: number;
+  xp: number;
   color: string;
   shipModel: string;
 }

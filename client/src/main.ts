@@ -8,7 +8,8 @@ import { connect, disconnect, send } from './net.ts';
 import { BODY_LIFT, frame, prepareWorldArt, resize } from './render.ts';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, proj, renderPos, state, toScreen, toWorld } from './state.ts';
-import { buildActionBar, chatLine, clearChat, closeTopWindow, initUi, sys, updateHud } from './ui.ts';
+import { closeTray, handleDockKey, initDock, toast } from './hud.ts';
+import { chatLine, clearChat, closeTopWindow, initUi, sys, updateHud } from './ui.ts';
 import './style.css';
 
 const chatInput = document.getElementById('chatInput') as HTMLInputElement;
@@ -21,7 +22,7 @@ function handle(m: ServerMsg) {
       Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, harbor: m.harbor, ammo: m.ammo });
       state.ships.clear();
       prepareWorldArt();
-      buildActionBar();
+      initDock();
       document.body.classList.add('playing');
       sys(`Bem-vindo a bordo, capitão ${m.name}. Boa caçada!`);
       break;
@@ -69,6 +70,7 @@ function handle(m: ServerMsg) {
       break;
     }
     case 'chat': chatLine(m.from, m.text, m.color); break;
+    case 'notice': sys(m.text, m.kind); toast(m.text, m.kind); break;
     case 'auth_error': clearToken(); kickedReason = m.reason; break;
     case 'kicked': kickedReason = m.reason; break;
   }
@@ -134,9 +136,9 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
-  const keys = Object.keys(state.ammo), n = e.key === '0' ? 10 : Number(e.key);
-  if (n >= 1 && n <= keys.length) send({ type: 'ammo', ammo: keys[n - 1] as never });
-  if (e.key === 'Escape' && !closeTopWindow()) send({ type: 'target', id: null });
+  if (e.repeat) return;
+  if (handleDockKey(e)) { e.preventDefault(); return; }
+  if (e.key === 'Escape' && !closeTray() && !closeTopWindow()) send({ type: 'target', id: null });
 });
 addEventListener('resize', resize);
 

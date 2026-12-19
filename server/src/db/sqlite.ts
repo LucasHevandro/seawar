@@ -26,6 +26,8 @@ const MIGRATIONS: string[] = [
      expires_at  INTEGER NOT NULL
    );
    CREATE INDEX sessions_account ON sessions(account_id);`,
+  // 2: experiência (o nível é calculado a partir dela)
+  `ALTER TABLE progress ADD COLUMN xp INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 type Row = Record<string, unknown>;
@@ -65,8 +67,8 @@ export class SqliteRepo implements Repo {
     try {
       const res = this.db.prepare('INSERT INTO accounts (username, pass_hash, created_at) VALUES (?, ?, ?)').run(username, passHash, now);
       const id = Number(res.lastInsertRowid);
-      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, color, ship_model, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, p.gold, p.kills, p.deaths, p.color, p.shipModel, now);
+      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, color, ship_model, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, p.gold, p.kills, p.deaths, p.xp, p.color, p.shipModel, now);
       this.db.exec('COMMIT');
       return { id, username, passHash, createdAt: now };
     } catch (e) {
@@ -84,12 +86,13 @@ export class SqliteRepo implements Repo {
   async getProgress(accountId: number): Promise<Progress | null> {
     const r = this.db.prepare('SELECT * FROM progress WHERE account_id = ?').get(accountId) as Row | undefined;
     if (!r) return null;
-    return { accountId, gold: Number(r.gold), kills: Number(r.kills), deaths: Number(r.deaths), color: String(r.color), shipModel: String(r.ship_model) };
+    return { accountId, gold: Number(r.gold), kills: Number(r.kills), deaths: Number(r.deaths), xp: Number(r.xp),
+             color: String(r.color), shipModel: String(r.ship_model) };
   }
 
   async saveProgress(p: Progress) {
-    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, color = ?, ship_model = ?, updated_at = ?
-                     WHERE account_id = ?`).run(p.gold, p.kills, p.deaths, p.color, p.shipModel, Date.now(), p.accountId);
+    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, color = ?, ship_model = ?, updated_at = ?
+                     WHERE account_id = ?`).run(p.gold, p.kills, p.deaths, p.xp, p.color, p.shipModel, Date.now(), p.accountId);
   }
 
   async createSession(tokenHash: string, accountId: number, expiresAt: number) {

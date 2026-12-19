@@ -42,7 +42,7 @@ export class AuthService {
     if (invalid) return { ok: false, error: invalid };
     try {
       const account = await this.repo.createAccount(username, await hashPassword(password), {
-        gold: 0, kills: 0, deaths: 0, shipModel: START_MODEL,
+        gold: 0, kills: 0, deaths: 0, xp: 0, shipModel: START_MODEL,
         color: PLAYER_COLORS[crypto.randomInt(PLAYER_COLORS.length)]!,
       });
       return { ok: true, token: await this.newSession(account.id), account };
