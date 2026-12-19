@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AMMO, HARBOR, REPAIR, TICK_RATE, hpForLevel, levelForXp, xpForLevel } from '@seawar/shared';
+import {
+  AMMO, HARBOR, NO_UPGRADES, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
+  hpForLevel, levelForXp, xpForLevel,
+} from '@seawar/shared';
 import { World, inHarbor, type PlayerShip } from '../src/game/world.ts';
 
 function setup() {
@@ -10,7 +13,8 @@ function setup() {
   return { world, progressed, notices };
 }
 const player = (w: World, name = 'A', xp = 0) =>
-  w.addPlayer({ accountId: 1, name, color: '#fff', model: 'sloop', gold: 0, kills: 0, deaths: 0, xp });
+  w.addPlayer({ accountId: 1, name, color: '#fff', model: 'sloop', gold: 0, kills: 0, deaths: 0, xp,
+                stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** Dois navios em mar aberto, dentro do alcance do ferro. */
 function duel(w: World) {
@@ -129,4 +133,86 @@ test('não há dano dentro do porto', () => {
   Object.assign(a, { x: b.x - 200, y: b.y });
   for (let i = 0; i < 20 * 10; i++) world.tick();
   assert.equal(b.hp, b.maxHp);
+});
+
+// ---------- loja ----------
+test('loja: compra só no porto e com ouro suficiente', () => {
+  const { world, notices } = setup();
+  const s = player(world); // nasce no porto
+  const corrente = SHOP_ITEMS.find((i) => i.key === 'corrente')!;
+  s.gold = corrente.price * 2 - 1;
+  world.commandBuy(s, 'corrente', 2);
+  assert.match(notices.at(-1)!, /insuficiente/);
+  assert.equal(s.stock.corrente, START_STOCK.corrente);
+
+  world.commandBuy(s, 'corrente', 1);
+  assert.equal(s.stock.corrente, START_STOCK.corrente + corrente.pack);
+  assert.equal(s.gold, corrente.price - 1);
+
+  Object.assign(s, { x: 600, y: 1800 }); // fora do porto
+  s.gold = 1000;
+  world.commandBuy(s, 'corrente', 1);
+  assert.match(notices.at(-1)!, /porto/);
+  assert.equal(s.gold, 1000);
+
+  Object.assign(s, { x: HARBOR.x + 150, y: HARBOR.y + 150 });
+  world.commandBuy(s, 'corrente', 999); // acima do limite por compra: ignorado
+  assert.equal(s.gold, 1000);
+});
+
+test('melhoria do casco aumenta o casco e respeita o máximo', () => {
+  const { world } = setup();
+  const s = player(world);
+  s.gold = 100_000;
+  const before = s.maxHp;
+  world.commandUpgrade(s, 'casco');
+  assert.equal(s.upgrades.casco, 1);
+  assert.equal(s.gold, 100_000 - UPGRADES.casco.costs[0]!);
+  assert.ok(s.maxHp > before);
+  assert.equal(s.hp, s.maxHp); // o casco novo já vem reparado
+  for (let i = 0; i < 10; i++) world.commandUpgrade(s, 'casco');
+  assert.equal(s.upgrades.casco, UPGRADES.casco.costs.length);
+});
+
+test('canhões melhorados causam mais dano', () => {
+  const { world } = setup();
+  const { a, b } = duel(world);
+  a.upgrades.canhoes = 5; a.dmgMul = 1 + UPGRADES.canhoes.perLevel * 5;
+  world.commandTarget(a, b.id); a.chase = false;
+  ticks(world, 1.5); // um tiro
+  assert.ok(b.maxHp - b.hp > AMMO.ferro.dmg, `dano ${b.maxHp - b.hp}`);
+});
+
+test('munição especial gasta estoque e volta ao ferro quando acaba', () => {
+  const { world, notices } = setup();
+  const { a, b } = duel(world);
+  b.maxHp = b.hp = 10_000;
+  b.x = a.x + AMMO.corrente.range - 50; // corrente alcança menos que o ferro
+  a.stock.corrente = 2;
+  world.commandAmmo(a, 'corrente');
+  assert.equal(a.ammo, 'corrente');
+  world.commandTarget(a, b.id); a.chase = false;
+  ticks(world, 8);
+  assert.equal(a.stock.corrente, 0);
+  assert.equal(a.ammo, 'ferro');
+  assert.match(notices.join('|'), /Acabaram/);
+  world.commandAmmo(a, 'corrente'); // sem estoque: recusa
+  assert.equal(a.ammo, 'ferro');
+});
+
+test('kit de reparo cura em combate e tem recarga', () => {
+  const { world, notices } = setup();
+  const { a } = duel(world);
+  a.hp = 20; a.combatT = REPAIR.combatLock;
+  const kits = a.stock.kit;
+  world.commandUseKit(a);
+  assert.equal(a.hp, Math.min(a.maxHp, 20 + a.maxHp * REPAIR_KIT.heal));
+  assert.equal(a.stock.kit, kits - 1);
+  a.hp = 20;
+  world.commandUseKit(a);
+  assert.equal(a.hp, 20);
+  assert.match(notices.at(-1)!, /recarga/);
+  ticks(world, REPAIR_KIT.cooldown + 0.1);
+  world.commandUseKit(a);
+  assert.ok(a.hp > 20);
 });

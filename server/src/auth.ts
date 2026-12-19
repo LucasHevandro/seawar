@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
-import { PASSWORD_MIN, PLAYER_COLORS, START_MODEL, USERNAME_RE } from '@seawar/shared';
+import { NO_UPGRADES, PASSWORD_MIN, PLAYER_COLORS, START_MODEL, START_STOCK, USERNAME_RE } from '@seawar/shared';
 import { config } from './config.ts';
 import { UsernameTakenError, type Account, type Repo } from './db/repo.ts';
 
@@ -42,7 +42,7 @@ export class AuthService {
     if (invalid) return { ok: false, error: invalid };
     try {
       const account = await this.repo.createAccount(username, await hashPassword(password), {
-        gold: 0, kills: 0, deaths: 0, xp: 0, shipModel: START_MODEL,
+        gold: 0, kills: 0, deaths: 0, xp: 0, stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, shipModel: START_MODEL,
         color: PLAYER_COLORS[crypto.randomInt(PLAYER_COLORS.length)]!,
       });
       return { ok: true, token: await this.newSession(account.id), account };

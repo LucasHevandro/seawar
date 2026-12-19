@@ -1,6 +1,7 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import type { AmmoKey } from '@seawar/shared';
+import { SHIP_MODELS, UPGRADES, type AmmoKey } from '@seawar/shared';
 import { updateDock } from './hud.ts';
+import { renderShop, updateShop } from './shop.ts';
 import { cam, state } from './state.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -35,6 +36,8 @@ export function updateHud() {
   $('deadTimer').textContent = me.respawn ? String(me.respawn) : '';
   if (!$('win-navio').hidden) renderShipWindow();
   if (!$('win-ranking').hidden) renderRanking();
+  updateShop();
+  $('shopBtn').classList.toggle('glow', me.port === 1);
 }
 
 // ---------- chat ----------
@@ -66,7 +69,7 @@ export function closeTopWindow() {
   if (open) { open.hidden = true; return true; }
   return false;
 }
-function openWindow(name: string) {
+export function openWindow(name: string) {
   const w = $('win-' + name);
   const wasOpen = !w.hidden;
   document.querySelectorAll<HTMLElement>('.window').forEach((x) => { x.hidden = true; });
@@ -74,6 +77,7 @@ function openWindow(name: string) {
   w.hidden = false;
   if (name === 'navio') renderShipWindow();
   if (name === 'ranking') renderRanking();
+  if (name === 'loja') renderShop();
 }
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
@@ -85,8 +89,10 @@ function renderShipWindow() {
   $('shipBody').innerHTML = `
     <div class="ship-head"><span class="flag" style="background:${escapeHtml(mine.c ?? '#888')}"></span><div><b>Chalupa</b><br><small>Navio inicial</small></div></div>
     <div class="stat"><span>Casco</span><b>${mine.hp} / ${mine.mhp}</b></div>
-    <div class="stat"><span>Velocidade</span><b>170 nós</b></div>
+    <div class="stat"><span>Velocidade</span><b>${Math.round(SHIP_MODELS.sloop!.speed * (1 + UPGRADES.velas.perLevel * me.up.velas))} nós</b></div>
+    <div class="stat"><span>Dano dos canhões</span><b>+${Math.round(UPGRADES.canhoes.perLevel * me.up.canhoes * 100)}%</b></div>
     <div class="stat"><span>Canhões</span><b>8 (4 por bordo)</b></div>
+    <div class="stat"><span>Melhorias</span><b>casco ${me.up.casco} · canhões ${me.up.canhoes} · velas ${me.up.velas}</b></div>
     <div class="stat"><span>Nível</span><b>${me.lvl} (${me.xp} XP)</b></div>
     <div class="stat"><span>Inimigos afundados</span><b>${me.kills}</b></div>
     <h4>Munições</h4>

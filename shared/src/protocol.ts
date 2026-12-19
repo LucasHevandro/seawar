@@ -1,5 +1,5 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
-import type { AmmoDef, AmmoKey, Circle } from './constants.ts';
+import type { AmmoDef, AmmoKey, Circle, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
 // ---------- cliente -> servidor ----------
 export type ClientMsg =
@@ -9,6 +9,9 @@ export type ClientMsg =
   | { type: 'ammo'; ammo: AmmoKey }
   | { type: 'attack'; on: boolean }               // liga/desliga os disparos no alvo atual
   | { type: 'repair' }                            // começa a reparar (parado e fora de combate)
+  | { type: 'buy'; item: StockKey; packs: number }   // loja (só no porto)
+  | { type: 'upgrade'; key: UpgradeKey }             // loja (só no porto)
+  | { type: 'use'; item: 'kit' }                     // consumível
   | { type: 'chat'; text: string };
 
 // ---------- servidor -> cliente ----------
@@ -39,6 +42,10 @@ export interface MeSnap {
   att: 0 | 1;      // atacando o alvo
   rep: 0 | 1;      // reparando
   combat: number;  // segundos até poder reparar (0 = fora de combate)
+  stock: Stock;    // munição especial e consumíveis
+  up: Upgrades;    // melhorias compradas
+  kitCd: number;   // segundos até poder usar outro kit
+  port: 0 | 1;     // dentro do porto (loja aberta)
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string }

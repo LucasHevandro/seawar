@@ -9,7 +9,7 @@ import { BODY_LIFT, frame, prepareWorldArt, resize } from './render.ts';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, proj, renderPos, state, toScreen, toWorld } from './state.ts';
 import { closeTray, handleDockKey, initDock, toast } from './hud.ts';
-import { chatLine, clearChat, closeTopWindow, initUi, sys, updateHud } from './ui.ts';
+import { chatLine, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
 import './style.css';
 
 const chatInput = document.getElementById('chatInput') as HTMLInputElement;
@@ -138,6 +138,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
   if (e.repeat) return;
   if (handleDockKey(e)) { e.preventDefault(); return; }
+  if (e.key === 'l' || e.key === 'L') { openWindow('loja'); return; }
   if (e.key === 'Escape' && !closeTray() && !closeTopWindow()) send({ type: 'target', id: null });
 });
 addEventListener('resize', resize);

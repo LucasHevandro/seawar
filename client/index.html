@@ -35,7 +35,7 @@
   <button data-open="navio"><span>⛵</span>Navio</button>
   <button data-open="missoes"><span>📜</span>Missões</button>
   <button data-open="cla"><span>🏴</span>Clã</button>
-  <button data-open="loja"><span>⚖</span>Loja</button>
+  <button data-open="loja" id="shopBtn"><span>⚖</span>Loja</button>
   <button data-open="ranking"><span>🏆</span>Ranking</button>
   <button data-open="opcoes"><span>⚙</span>Opções</button>
 </nav>
@@ -105,7 +105,7 @@
 </section>
 <section id="win-loja" class="window panel" hidden>
   <header><h3>⚖ Loja do porto</h3><button class="close">✕</button></header>
-  <div class="body soon"><div class="big">⚖</div>Gaste ouro em casco, canhões, velas e munição.<br><small>Em breve.</small></div>
+  <div class="body" id="shopBody"></div>
 </section>
 <section id="win-opcoes" class="window panel" hidden>
   <header><h3>⚙ Opções</h3><button class="close">✕</button></header>
@@ -115,6 +115,8 @@
     <div class="stat"><span>Barra de atalhos</span><b>Teclas 1 a 0</b></div>
     <div class="stat"><span>Atacar / parar</span><b>Espaço</b></div>
     <div class="stat"><span>Reparar em alto-mar</span><b>R</b></div>
+    <div class="stat"><span>Kit de reparo</span><b>K</b></div>
+    <div class="stat"><span>Loja do porto</span><b>L</b></div>
     <div class="stat"><span>Chat</span><b>Enter</b></div>
     <div class="stat"><span>Soltar alvo / fechar janela</span><b>Esc</b></div>
     <div class="stat"><span>Porto Seguro</span><b>sem dano, repara o casco</b></div>

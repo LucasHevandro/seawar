@@ -1,8 +1,9 @@
 // Simulação autoritativa do mar. Não sabe nada de rede nem de banco:
 // avisa o que aconteceu pelos callbacks de WorldEvents.
 import {
-  AMMO, HARBOR, ISLANDS, REPAIR, SHIP_MODELS, TICK_RATE, WORLD, XP_REWARD, hpForLevel, levelForXp,
-  type AmmoKey, type ServerMsg, type ShipSnap,
+  AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
+  UPGRADES, WORLD, XP_REWARD, levelForXp, shipStats, upgradeMax,
+  type AmmoKey, type ServerMsg, type ShipModelDef, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -31,9 +32,23 @@ export interface PlayerShip extends ShipBase {
   repairing: boolean;
   /** segundos até sair de combate (0 = pode reparar) */
   combatT: number;
-  baseHp: number;
+  def: ShipModelDef;
+  /** multiplicador de dano (melhoria dos canhões) */
+  dmgMul: number;
+  stock: Stock;
+  upgrades: Upgrades;
+  /** segundos até poder usar outro kit de reparo */
+  kitCd: number;
   gold: number; kills: number; deaths: number; xp: number; level: number;
 }
+
+export interface PlayerInit {
+  accountId: number; name: string; color: string; model: string;
+  gold: number; kills: number; deaths: number; xp: number;
+  stock: Stock; upgrades: Upgrades;
+}
+
+const SPECIAL_AMMO_NAME: Partial<Record<AmmoKey, string>> = { corrente: 'corrente', brasa: 'brasa' };
 export interface NpcShip extends ShipBase {
   kind: 'npc';
   home: Vec;
@@ -89,18 +104,27 @@ export class World {
              cooldown: 0, slowT: 0, burnT: 0, burnBy: null, dead: false, respawnT: 0 };
   }
 
-  addPlayer(p: { accountId: number; name: string; color: string; model: string; gold: number; kills: number; deaths: number; xp: number }): PlayerShip {
+  addPlayer(p: PlayerInit): PlayerShip {
     const def = SHIP_MODELS[p.model] ?? SHIP_MODELS.sloop!;
-    const level = levelForXp(p.xp), maxHp = hpForLevel(def.hp, level);
+    const level = levelForXp(p.xp), st = shipStats(def, level, p.upgrades);
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.nextId++, kind: 'player',
       accountId: p.accountId, name: p.name, color: p.color, model: p.model,
-      hp: maxHp, maxHp, baseHp: def.hp, speed: def.speed,
+      hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
+      stock: { ...p.stock }, upgrades: { ...p.upgrades }, kitCd: 0,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level,
     };
     this.ships.set(s.id, s);
     return s;
+  }
+
+  /** Recalcula casco, velocidade e dano após subir de nível ou comprar melhoria. O casco ganho já vem reparado. */
+  private refreshStats(s: PlayerShip) {
+    const st = shipStats(s.def, s.level, s.upgrades);
+    const extra = st.maxHp - s.maxHp;
+    s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
+    if (!s.dead) s.hp = Math.min(s.maxHp, s.hp + Math.max(0, extra));
   }
 
   removeShip(id: number) {
@@ -140,7 +164,58 @@ export class World {
     s.attacking = s.chase = true;
     this.stopRepair(s);
   }
-  commandAmmo(s: PlayerShip, ammo: AmmoKey) { if (!s.dead) s.ammo = ammo; }
+  commandAmmo(s: PlayerShip, ammo: AmmoKey) {
+    if (s.dead) return;
+    if (ammo !== 'ferro' && s.stock[ammo] <= 0) {
+      this.ev.notify(s, `Sem balas de ${SPECIAL_AMMO_NAME[ammo]}. Compre na loja do porto.`, 'bad');
+      return;
+    }
+    s.ammo = ammo;
+  }
+
+  // ---------- loja (só dentro do porto) ----------
+  commandBuy(s: PlayerShip, key: StockKey, packs: number) {
+    const item = SHOP_ITEMS.find((i) => i.key === key);
+    if (!item || s.dead) return;
+    if (!inHarbor(s)) { this.ev.notify(s, 'A loja só atende dentro do porto.', 'bad'); return; }
+    const n = Math.floor(packs);
+    if (!(n >= 1 && n <= MAX_PACKS_PER_BUY)) return;
+    const qty = Math.min(item.pack * n, MAX_STOCK - s.stock[key]);
+    if (qty <= 0) { this.ev.notify(s, 'O porão está cheio desse item.', 'bad'); return; }
+    const price = Math.ceil(item.price * qty / item.pack);
+    if (s.gold < price) { this.ev.notify(s, `Ouro insuficiente: custa ${price}.`, 'bad'); return; }
+    s.gold -= price;
+    s.stock[key] += qty;
+    this.ev.notify(s, `Comprou ${qty}× ${item.name} por ${price} de ouro.`, 'good');
+    this.ev.progress(s);
+  }
+
+  commandUpgrade(s: PlayerShip, key: UpgradeKey) {
+    const def = UPGRADES[key];
+    if (!def || s.dead) return;
+    if (!inHarbor(s)) { this.ev.notify(s, 'Melhorias só são feitas no porto.', 'bad'); return; }
+    const lvl = s.upgrades[key];
+    if (lvl >= upgradeMax(key)) { this.ev.notify(s, `${def.name} já está no máximo.`); return; }
+    const price = def.costs[lvl]!;
+    if (s.gold < price) { this.ev.notify(s, `Ouro insuficiente: custa ${price}.`, 'bad'); return; }
+    s.gold -= price;
+    s.upgrades[key] = lvl + 1;
+    this.refreshStats(s);
+    this.ev.notify(s, `${def.name}: nível ${lvl + 1}.`, 'good');
+    this.ev.progress(s);
+  }
+
+  /** Kit de reparo: cura na hora, funciona em combate, tem recarga. */
+  commandUseKit(s: PlayerShip) {
+    if (s.dead) return;
+    if (s.stock.kit <= 0) { this.ev.notify(s, 'Sem kits de reparo. Compre na loja do porto.', 'bad'); return; }
+    if (s.kitCd > 0) { this.ev.notify(s, `Kit de reparo em recarga: ${Math.ceil(s.kitCd)}s.`, 'bad'); return; }
+    if (s.hp >= s.maxHp) { this.ev.notify(s, 'O casco já está inteiro.'); return; }
+    s.stock.kit--;
+    s.kitCd = REPAIR_KIT.cooldown;
+    s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR_KIT.heal);
+    this.ev.progress(s);
+  }
   /** Reparo em alto-mar: o navio para, larga o ataque e recupera o casco aos poucos. */
   commandRepair(s: PlayerShip) {
     if (s.dead || s.repairing) return;
@@ -187,6 +262,7 @@ export class World {
 
   private playerThink(s: PlayerShip) {
     if (s.combatT > 0) s.combatT = Math.max(0, s.combatT - DT);
+    if (s.kitCd > 0) s.kitCd = Math.max(0, s.kitCd - DT);
     if (inHarbor(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
     if (s.repairing) {
       s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * DT);
@@ -202,7 +278,17 @@ export class World {
       else s.destX = s.destY = null;
     }
     if (!inHarbor(s) && dist(s, t) <= a.range && s.cooldown <= 0) {
-      this.fire(s, t, s.ammo);
+      if (s.ammo !== 'ferro') {
+        // munição especial gasta estoque; acabou, volta para o ferro
+        if (s.stock[s.ammo] <= 0) {
+          this.ev.notify(s, `Acabaram as balas de ${SPECIAL_AMMO_NAME[s.ammo]}. Voltando ao ferro.`, 'bad');
+          s.ammo = 'ferro';
+          return;
+        }
+        s.stock[s.ammo]--;
+        this.ev.progress(s);
+      }
+      this.fire(s, t, s.ammo, a.dmg * s.dmgMul);
       s.cooldown = a.cooldown;
       s.combatT = REPAIR.combatLock;
     }
@@ -302,9 +388,8 @@ export class World {
     s.xp += amount;
     const lvl = levelForXp(s.xp);
     if (lvl === s.level) return;
-    const extra = hpForLevel(s.baseHp, lvl) - s.maxHp;
     s.level = lvl;
-    s.maxHp += extra; s.hp += extra; // o casco novo já vem com o acréscimo
+    this.refreshStats(s);
     this.ev.notify(s, `Nível ${lvl}! O casco ficou mais resistente (${s.maxHp}).`, 'good');
   }
 

@@ -168,8 +168,9 @@
 
   /* --- janelas --- */
   /* janelas ficam à direita para não cobrir o próprio navio (centro da tela) */
-  .window { position: fixed; top: 275px; right: 10px; width: 400px; max-height: 70vh; overflow: auto; padding: 0 0 14px; z-index: 20; }
-  .window header { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; border-bottom: 1px solid #a87a2a88; background: #0003; }
+  .window { position: fixed; top: 275px; right: 10px; width: 400px; max-height: calc(100vh - 285px); overflow: auto; padding: 0 0 14px; z-index: 20; }
+  .window header { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; border-bottom: 1px solid #a87a2a88;
+    position: sticky; top: 0; z-index: 2; background: linear-gradient(180deg, var(--wood-1), var(--wood-2)); border-radius: 8px 8px 0 0; }
   .window header h3 { margin: 0; font-size: 17px; color: var(--gold); letter-spacing: 1px; }
   .window .close { font-family: inherit; background: #3a1a0a; color: var(--parch); border: 1px solid #a87a2a; border-radius: 4px; cursor: pointer; width: 26px; height: 26px; }
   .window .body { padding: 12px 16px 0; font-size: 14px; line-height: 1.5; }
@@ -216,3 +217,33 @@
 #loginForm button:disabled { opacity: .6; cursor: wait; }
 /* a interface do jogo só aparece depois de entrar */
 body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
+
+  /* --- loja do porto --- */
+  #win-loja { width: 460px; }
+  #menu button.glow { border-color: var(--gold); color: #ffe08a; box-shadow: 0 0 10px #e6b65c99; animation: glow 1.6s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 2px #e6b65c33; } }
+  .shop-status { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 6px; font-size: 13px; background: #0004; border: 1px solid #ffffff18; }
+  .shop-status.ok { border-color: #6cbf5d88; color: #d6f5c8; }
+  .shop-status.away { border-color: #c4203a88; color: #ffc4b8; }
+  .shop-status .gold { color: #ffd76a; font-weight: bold; white-space: nowrap; }
+  .shop-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed #ffffff18; }
+  .shop-ico { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 8px;
+    background: radial-gradient(circle at 50% 40%, #3a2a1c, #120a04); box-shadow: inset 0 0 0 1px #6b4a2a, inset 0 0 10px #000; }
+  .shop-emoji { font-size: 22px; line-height: 1; }
+  .shop-info { flex: 1; min-width: 0; line-height: 1.3; }
+  .shop-info small { display: block; font-size: 11px; opacity: .75; }
+  .shop-info .have { opacity: .9; }
+  .shop-info .have b { color: #ffe08a; }
+  .shop-buy { display: flex; gap: 5px; flex: none; }
+  .shop-btn { font-family: inherit; font-size: 12px; font-weight: bold; color: #2b1a05; cursor: pointer; padding: 4px 8px; min-width: 64px; border-radius: 5px;
+    border: 1px solid #5a3a0a; background: linear-gradient(180deg, #ffe39a, #e6b65c 50%, #b9852e); box-shadow: inset 0 1px 0 #fff8, 0 2px 0 #5a3a0a;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .shop-btn span { font-size: 11px; font-weight: normal; white-space: nowrap; }
+  .shop-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 1px 0 #fff8, 0 1px 0 #5a3a0a; }
+  .shop-btn:disabled { filter: grayscale(.85) brightness(.7); cursor: not-allowed; }
+  .shop-btn.up { min-width: 92px; }
+  .pips { display: flex; gap: 3px; margin-top: 4px; }
+  .pips i { width: 14px; height: 6px; border-radius: 2px; background: #1a0b05; border: 1px solid #000; }
+  .pips i.on { background: linear-gradient(180deg, #ffe39a, #d89a2c); box-shadow: 0 0 4px #e6b65c99; }
+  .qslot.out .slot-ico, .titem.out .slot-ico { filter: grayscale(1) brightness(.5); }
+  .qslot.out .qty, .titem.out .qty { color: #ff9a8a; }

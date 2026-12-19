@@ -60,3 +60,23 @@ test('XP é salva e lida do banco', async () => {
   assert.equal((await repo.getProgress(reg.account.id))?.xp, 345);
   await repo.close();
 });
+
+test('estoque e melhorias são salvos; dados estranhos no banco são corrigidos', async () => {
+  const repo = new SqliteRepo(':memory:');
+  const auth = new AuthService(repo);
+  const reg = await auth.register('Grumete', 'navegar1');
+  assert.ok(reg.ok);
+  if (!reg.ok) return;
+  const p = (await repo.getProgress(reg.account.id))!;
+  assert.deepEqual(p.upgrades, { casco: 0, canhoes: 0, velas: 0 });
+  assert.ok(p.stock.kit > 0);
+  await repo.saveProgress({ ...p, stock: { ...p.stock, brasa: 7 }, upgrades: { ...p.upgrades, velas: 3 } });
+  const q = (await repo.getProgress(reg.account.id))!;
+  assert.equal(q.stock.brasa, 7);
+  assert.equal(q.upgrades.velas, 3);
+  await repo.saveProgress({ ...q, stock: { corrente: -5, brasa: 1e9, kit: 2.7 } as never, upgrades: { casco: 99 } as never });
+  const r = (await repo.getProgress(reg.account.id))!;
+  assert.deepEqual(r.stock, { corrente: 0, brasa: 9999, kit: 2 });
+  assert.equal(r.upgrades.casco, 5);
+  await repo.close();
+});
