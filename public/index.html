@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo Naval</title>
+<style>
+  :root {
+    --wood-1: #6b4426; --wood-2: #4a2c16; --wood-3: #2b190b;
+    --gold: #e6b65c; --gold-2: #a87a2a; --parch: #f4e6c4; --ink: #2a1a0c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #073453; font-family: Georgia, 'Times New Roman', serif; color: var(--parch); user-select: none; }
+  canvas#c { display: block; cursor: crosshair; }
+  [hidden] { display: none !important; }
+
+  .panel {
+    background:
+      repeating-linear-gradient(90deg, rgba(0,0,0,0.08) 0 2px, transparent 2px 38px),
+      linear-gradient(180deg, var(--wood-1), var(--wood-2) 60%, var(--wood-3));
+    border: 2px solid var(--gold-2);
+    box-shadow: 0 0 0 1px #000a, inset 0 1px 0 #ffffff22, inset 0 0 18px #0008, 0 6px 18px #0009;
+    border-radius: 10px;
+  }
+  .flag { display: inline-block; width: 18px; height: 13px; border: 1px solid #000; border-radius: 1px 5px 5px 1px; box-shadow: inset 0 0 3px #0006; vertical-align: middle; }
+  .flag.sm { width: 12px; height: 9px; }
+  .bar { position: relative; height: 16px; background: #1a0b05; border: 1px solid #000; border-radius: 4px; overflow: hidden; box-shadow: inset 0 2px 3px #000; }
+  .bar > div { height: 100%; transition: width .25s; }
+  .bar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 16px; font-weight: bold; text-shadow: 0 1px 2px #000; }
+  .hp > div { background: linear-gradient(180deg, #a5f28f, #3ea83a 55%, #2a7f27); }
+  .hp.red > div { background: linear-gradient(180deg, #ff9a8a, #d0342c 55%, #8f1c17); }
+
+  /* --- entrada --- */
+  #login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50;
+    background: radial-gradient(ellipse at 50% 40%, #1f86b0 0%, #0c4f74 45%, #041a2a 100%); }
+  #login::before { content: ''; position: absolute; inset: 0; opacity: .35;
+    background: repeating-radial-gradient(circle at 50% 120%, transparent 0 18px, rgba(255,255,255,.08) 19px 21px, transparent 22px 40px); }
+  #login form { position: relative; padding: 34px 40px 30px; text-align: center; width: 360px; }
+  #login .crest { font-size: 54px; line-height: 1; filter: drop-shadow(0 3px 2px #000a); }
+  #login h1 { margin: 8px 0 2px; font-size: 30px; color: var(--gold); letter-spacing: 2px; text-shadow: 0 2px 0 #000, 0 0 12px #e6b65c55; }
+  #login p { margin: 0 0 20px; opacity: .8; font-size: 13px; font-style: italic; }
+  #login input { width: 100%; padding: 11px 12px; font-size: 16px; font-family: inherit; border-radius: 6px; border: 2px solid var(--gold-2); background: var(--parch); color: var(--ink); outline: none; box-shadow: inset 0 2px 4px #0004; }
+  .btn-gold { margin-top: 14px; width: 100%; padding: 12px; font-size: 17px; font-family: inherit; font-weight: bold; letter-spacing: 1px; border: 2px solid #5a3a0a; border-radius: 6px; cursor: pointer; color: #2b1a05;
+    background: linear-gradient(180deg, #ffe39a, #e6b65c 50%, #b9852e); box-shadow: inset 0 1px 0 #fff8, 0 3px 0 #5a3a0a; }
+  .btn-gold:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #fff8, 0 1px 0 #5a3a0a; }
+  .btn-gold:disabled { filter: grayscale(.6); cursor: wait; }
+
+  .ui { display: none; }
+  body.playing .ui { display: block; }
+
+  /* --- capitão (topo esquerdo) --- */
+  #captain { position: fixed; top: 10px; left: 10px; width: 290px; padding: 10px 12px; display: flex; gap: 10px; pointer-events: none; }
+  #portrait { width: 62px; height: 62px; flex: none; border-radius: 50%; border: 3px solid var(--gold); background: radial-gradient(circle at 40% 35%, #2d7aa3, #0b3550); display: flex; align-items: center; justify-content: center; font-size: 30px; box-shadow: inset 0 0 10px #000, 0 2px 6px #000; }
+  #captain .info { flex: 1; min-width: 0; }
+  #captain .name { font-size: 17px; font-weight: bold; color: var(--gold); text-shadow: 0 1px 0 #000; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #captain .row { margin-top: 6px; font-size: 13px; display: flex; gap: 12px; }
+  #captain .row b { color: #ffd76a; }
+  .coin { display: inline-block; width: 13px; height: 13px; border-radius: 50%; vertical-align: -2px; background: radial-gradient(circle at 35% 35%, #fff3b0, #e6b030 55%, #8a5f10); border: 1px solid #5a3a0a; }
+
+  /* --- menu (topo centro) --- */
+  #menu { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); padding: 5px; display: flex; gap: 4px; }
+  #menu button { font-family: inherit; font-size: 13px; color: var(--parch); cursor: pointer; padding: 7px 12px; border-radius: 6px;
+    border: 1px solid #5a3d1d; background: linear-gradient(180deg, #3a2412, #1f1308); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 70px; }
+  #menu button span { font-size: 18px; line-height: 1; }
+  #menu button:hover { border-color: var(--gold); color: #fff; }
+
+  /* --- quadro do alvo --- */
+  #targetFrame { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); width: 280px; padding: 8px 12px; pointer-events: none; }
+  #targetFrame .t-name { font-weight: bold; color: #ffb3a8; text-shadow: 0 1px 0 #000; }
+  #targetFrame .t-kind { font-size: 11px; opacity: .7; float: right; margin-top: 3px; }
+  #targetFrame .bar { margin-top: 5px; }
+  #tFx { font-size: 12px; margin-top: 4px; min-height: 14px; }
+
+  /* --- minimapa --- */
+  #miniwrap { position: fixed; top: 10px; right: 10px; padding: 8px; }
+  #mini { display: block; width: 200px; height: 200px; border: 2px solid #000; border-radius: 4px; }
+  #miniwrap .title { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--gold); margin-top: 5px; letter-spacing: 1px; }
+  #online { text-align: center; font-size: 11px; opacity: .8; margin-top: 2px; }
+
+  /* --- barra de ações --- */
+  #actionBar { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 7px 8px; }
+  #actions { display: flex; gap: 5px; }
+  .slot { position: relative; overflow: hidden; width: 66px; height: 66px; cursor: pointer; font-family: inherit; color: var(--parch); padding: 0;
+    background: linear-gradient(180deg, #2f1d0e, #1a0f06); border: 2px solid #5a3d1d; border-radius: 7px;
+    box-shadow: inset 0 0 10px #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .slot:hover { border-color: #a87a2a; }
+  .slot.on { border-color: var(--gold); box-shadow: inset 0 0 14px #e6b65c55, 0 0 10px #e6b65c88; }
+  .slot.locked { cursor: default; filter: grayscale(.7) brightness(.65); }
+  .slot .key { position: absolute; top: 2px; left: 5px; font-size: 10px; color: var(--gold); }
+  .slot .lbl { font-size: 10px; max-width: 62px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot .emoji { font-size: 22px; line-height: 1; }
+  .slot .lock { position: absolute; top: 2px; right: 4px; font-size: 10px; }
+  .slot .cd { position: absolute; inset: 0; background: #000a; transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
+  .ball { display: inline-block; width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 3px 4px #000a; }
+  .ball.mini { width: 12px; height: 12px; vertical-align: -1px; box-shadow: none; }
+  .ball-iron { background: radial-gradient(circle at 35% 30%, #aaa, #3a3a3a 55%, #0d0d0d); }
+  .ball-chain { background: radial-gradient(circle at 35% 30%, #e6f2ff, #6d8ba3 55%, #1f2f3d); outline: 2px dashed #9ab; outline-offset: 2px; }
+  .ball.mini.ball-chain { outline-width: 1px; outline-offset: 1px; }
+  .ball-fire { background: radial-gradient(circle at 40% 35%, #fff2a8, #ff9a2e 45%, #b8340b 80%); box-shadow: 0 0 12px #ff7a1a, 0 3px 4px #000a; }
+
+  /* --- chat --- */
+  #chat { position: fixed; bottom: 10px; left: 10px; width: 360px; padding: 6px; }
+  #chatTabs { display: flex; gap: 3px; margin-bottom: 4px; }
+  #chatTabs button { font-family: inherit; font-size: 12px; color: var(--parch); background: #1a0f06; border: 1px solid #5a3d1d; border-radius: 5px 5px 0 0; padding: 3px 10px; cursor: pointer; opacity: .7; }
+  #chatTabs button.on { opacity: 1; border-color: var(--gold); color: var(--gold); }
+  #chatLog { height: 150px; overflow-y: auto; background: #0a0603aa; border: 1px solid #000; border-radius: 4px; padding: 5px 7px; font-size: 13px; line-height: 1.45; user-select: text; }
+  #chatLog::-webkit-scrollbar { width: 8px; } #chatLog::-webkit-scrollbar-thumb { background: #5a3d1d; border-radius: 4px; }
+  #chatLog .sys { color: #b9d7e6; font-style: italic; }
+  #chatLog .sys.bad { color: #ffab9a; }
+  #chatInput { margin-top: 5px; width: 100%; padding: 6px 8px; font-family: inherit; font-size: 13px; border-radius: 4px; border: 1px solid #5a3d1d; background: #f4e6c4; color: var(--ink); outline: none; }
+  #chatInput:focus { border-color: var(--gold); box-shadow: 0 0 6px #e6b65c88; }
+
+  /* --- janelas --- */
+  /* janelas ficam à direita para não cobrir o próprio navio (centro da tela) */
+  .window { position: fixed; top: 275px; right: 10px; width: 400px; max-height: 70vh; overflow: auto; padding: 0 0 14px; z-index: 20; }
+  .window header { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; border-bottom: 1px solid #a87a2a88; background: #0003; }
+  .window header h3 { margin: 0; font-size: 17px; color: var(--gold); letter-spacing: 1px; }
+  .window .close { font-family: inherit; background: #3a1a0a; color: var(--parch); border: 1px solid #a87a2a; border-radius: 4px; cursor: pointer; width: 26px; height: 26px; }
+  .window .body { padding: 12px 16px 0; font-size: 14px; line-height: 1.5; }
+  .window table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  .window th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid #a87a2a66; padding: 4px; }
+  .window td { padding: 5px 4px; border-bottom: 1px solid #ffffff12; }
+  .window tr.on td { color: #ffe08a; }
+  .window h4 { margin: 14px 0 2px; color: var(--gold); font-weight: normal; letter-spacing: 1px; }
+  .ship-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .ship-head .flag { width: 30px; height: 22px; }
+  .stat { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #ffffff18; }
+  .soon { text-align: center; padding: 20px 10px 6px; opacity: .85; }
+  .soon .big { font-size: 40px; }
+
+  /* --- telas menores: reorganiza para nada se sobrepor --- */
+  @media (max-width: 1520px) {
+    #chat { bottom: 100px; width: 330px; }
+    #chatLog { height: 120px; }
+  }
+  @media (max-width: 1060px) {
+    #menu { top: 102px; left: 10px; transform: none; flex-direction: column; }
+    #menu button { flex-direction: row; gap: 6px; min-width: 0; padding: 5px 9px; }
+    #menu button span { font-size: 15px; }
+    #targetFrame { top: 10px; }
+    .slot { width: 56px; height: 58px; }
+    .slot .lbl { font-size: 9px; max-width: 52px; }
+    #chat { width: 290px; }
+    #chatLog { height: 96px; }
+    #mini { width: 160px; height: 160px; }
+  }
+
+  #dead { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; z-index: 15;
+    background: radial-gradient(ellipse, #3a000033, #200000aa); }
+  #dead div { font-size: 40px; color: #ffcfb8; text-shadow: 0 3px 10px #000, 0 0 20px #f00; text-align: center; }
+  #dead small { display: block; font-size: 18px; margin-top: 8px; color: var(--parch); }
+</style>
+</head>
+<body>
+<div id="login">
+  <form id="loginForm" class="panel">
+    <div class="crest">⚓</div>
+    <h1>PROTÓTIPO NAVAL</h1>
+    <p>Nome provisório — o mar ainda espera o nome deste jogo</p>
+    <input id="name" maxlength="16" placeholder="Nome do capitão" autofocus>
+    <button class="btn-gold">ZARPAR</button>
+  </form>
+</div>
+
+<canvas id="c"></canvas>
+
+<div id="captain" class="panel ui">
+  <div id="portrait">🏴‍☠️</div>
+  <div class="info">
+    <div class="name"><span id="capFlag" class="flag"></span> <span id="capName"></span></div>
+    <div class="bar hp"><div id="hpFill"></div><span id="hpText"></span></div>
+    <div class="row"><span><span class="coin"></span> <b id="gold">0</b> ouro</span><span>☠ <b id="kills">0</b> afundados</span></div>
+  </div>
+</div>
+
+<nav id="menu" class="panel ui">
+  <button data-open="navio"><span>⛵</span>Navio</button>
+  <button data-open="missoes"><span>📜</span>Missões</button>
+  <button data-open="cla"><span>🏴</span>Clã</button>
+  <button data-open="loja"><span>⚖</span>Loja</button>
+  <button data-open="ranking"><span>🏆</span>Ranking</button>
+  <button data-open="opcoes"><span>⚙</span>Opções</button>
+</nav>
+
+<div id="targetFrame" class="panel ui" hidden>
+  <span class="t-kind" id="tKind"></span><span class="t-name" id="tName"></span>
+  <div class="bar hp red"><div id="tHp"></div><span id="tHpText"></span></div>
+  <div id="tFx"></div>
+</div>
+
+<div id="miniwrap" class="panel ui">
+  <canvas id="mini" width="200" height="200"></canvas>
+  <div class="title"><span>CARTA NÁUTICA</span><span id="coords"></span></div>
+  <div id="online"></div>
+</div>
+
+<div id="chat" class="panel ui">
+  <div id="chatTabs">
+    <button data-tab="todos" class="on">Todos</button>
+    <button data-tab="geral">Geral</button>
+    <button data-tab="sistema">Sistema</button>
+  </div>
+  <div id="chatLog"></div>
+  <input id="chatInput" maxlength="140" placeholder="Enter para conversar…">
+</div>
+
+<div id="actionBar" class="panel ui"><div id="actions"></div></div>
+
+<section id="win-navio" class="window panel" hidden>
+  <header><h3>⛵ Navio</h3><button class="close">✕</button></header>
+  <div class="body" id="shipBody"></div>
+</section>
+<section id="win-ranking" class="window panel" hidden>
+  <header><h3>🏆 Ranking do mar</h3><button class="close">✕</button></header>
+  <div class="body" id="rankBody"></div>
+</section>
+<section id="win-missoes" class="window panel" hidden>
+  <header><h3>📜 Missões</h3><button class="close">✕</button></header>
+  <div class="body soon"><div class="big">📜</div>Quadro de missões do porto: caçadas, entregas e escoltas.<br><small>Em breve.</small></div>
+</section>
+<section id="win-cla" class="window panel" hidden>
+  <header><h3>🏴 Clã</h3><button class="close">✕</button></header>
+  <div class="body soon"><div class="big">🏴</div>Crie ou entre num clã, com bandeira e chat próprios.<br><small>Em breve.</small></div>
+</section>
+<section id="win-loja" class="window panel" hidden>
+  <header><h3>⚖ Loja do porto</h3><button class="close">✕</button></header>
+  <div class="body soon"><div class="big">⚖</div>Gaste ouro em casco, canhões, velas e munição.<br><small>Em breve.</small></div>
+</section>
+<section id="win-opcoes" class="window panel" hidden>
+  <header><h3>⚙ Opções</h3><button class="close">✕</button></header>
+  <div class="body">
+    <div class="stat"><span>Navegar</span><b>Clique no mar</b></div>
+    <div class="stat"><span>Atacar</span><b>Clique no inimigo</b></div>
+    <div class="stat"><span>Munição</span><b>Teclas 1 a 3</b></div>
+    <div class="stat"><span>Chat</span><b>Enter</b></div>
+    <div class="stat"><span>Soltar alvo / fechar janela</span><b>Esc</b></div>
+    <div class="stat"><span>Porto Seguro</span><b>sem dano, repara o casco</b></div>
+  </div>
+</section>
+
+<div id="dead"><div>☠ Naufragou!<small>Voltando ao porto em <span id="deadTimer"></span>s…</small></div></div>
+
+<script src="art.js"></script>
+<script src="sprites.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# banco local de desenvolvimento
+data/
+.env
+.env.*

@@ -1,0 +1,14 @@
+{
+  "name": "naval-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Protótipo de MMO naval multiplayer no navegador",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.18.0"
+  }
+}
