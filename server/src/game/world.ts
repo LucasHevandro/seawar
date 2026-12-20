@@ -5,7 +5,8 @@ import {
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey, AMULET, SMOKE, FROST, PASSIVE, type PassiveKey,
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
-  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
+  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS_RULES, BONUS_MAPS, isBonusKey, piecesNeeded, bonusName, PIECE_MAPS, GLINT, MAX_PIECES, NO_PIECES, type BonusDef, type BonusMapKey, type Pieces, type RunSnap,
+  MAX_COINS, NO_COINS, coinName, REGION_SHOP, isRegionOfferKey, type Coins, type CoinKey, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
   CRYSTAL, MAX_CRYSTALS, WEAPON_UP, weaponUpCost, EXTENSIONS, EXT_SLOTS, MAX_EXT, extFitted, forgeCost, FORGE, cloneGear, NO_GEAR, type GearState,
   HARPOON, BOARD, boardChance, boardCrew, boardPower, boardDefense, ADMIRAL, splitReward,
   FORTS, FORT, type FortKey, type ClanRelation, LEAGUE, PEARL_RACE,
@@ -84,6 +85,10 @@ export interface PlayerShip extends ShipBase {
   pearls: number; skills: SkillState; modules: ModuleState; bonus: Bonus;
   /** cristais e equipamento (níveis das armas, extensões, pontos forjados) */
   crystals: number; gear: GearState;
+  /** moedas regionais e peças de mapa */
+  coins: Coins; pieces: Pieces;
+  /** contagem para partir para um mapa bônus (no porto) ou sair dele */
+  bonusCd: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number } | null;
   /** clã (o GameServer mantém em dia) */
   clanId: number | null; clanTag: string | null;
 }
@@ -94,6 +99,7 @@ export interface PlayerInit {
   stock: Stock; upgrades: Upgrades;
   pearls?: number; skills?: SkillState; modules?: ModuleState;
   crystals?: number; gear?: GearState;
+  coins?: Coins; pieces?: Pieces;
   clanId?: number | null; clanTag?: string | null;
 }
 
@@ -162,6 +168,8 @@ export interface WorldEvents {
   to(ship: PlayerShip, msg: ServerMsg): void;
   /** O capitão precisa voltar ao mar principal (expedição acabou ou afundou na instância). */
   exit?(ship: PlayerShip): void;
+  /** A contagem do líder acabou: leva o grupo (já pago) para uma instância nova deste mapa bônus. */
+  enterBonus?(leader: PlayerShip, crew: PlayerShip[], key: BonusMapKey): void;
   /** O capitão entrou numa passagem: leva para o mar `to`, no ponto `at`. */
   travel?(ship: PlayerShip, to: MapKey, at: Vec): void;
   /** Um forte trocou de dono (null = ficou sem dono). */
@@ -170,6 +178,7 @@ export interface WorldEvents {
   score?(ship: PlayerShip, points: number): void;
 }
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -227,6 +236,9 @@ export class World {
   readonly forts = new Map<FortKey, Fort>();
   /** baús da Corrida das Pérolas boiando neste mar */
   readonly chests: { id: number; x: number; y: number }[] = [];
+  /** brilhos com peças de mapa (mares permanentes) e o tempo até repor os que foram pegos */
+  readonly glints: { id: number; x: number; y: number }[] = [];
+  private glintT: number[] = [];
 
   /** `populate = false` cria um mar vazio (testes). */
   constructor(private ev: WorldEvents, populate = true, readonly map: MapDef = MAPS.principal, readonly shared: SharedState = newShared()) {
@@ -238,6 +250,7 @@ export class World {
         if (MONSTERS[k].pirate) this.spawnFleet(k); else this.spawnMonster(k);
       }
     }
+    this.spawnGlints(GLINT.perSea);
     if (map.key === 'principal') this.bossT = rand(BOSS_RESPAWN.firstMin, BOSS_RESPAWN.firstMax); // o Leviatã é do mar inicial
   }
 
@@ -310,7 +323,8 @@ export class World {
       harpoon: true, harpoonCd: 0, boarding: null, boardCd: 0, boardGoal: null,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
-      pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
+      pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
+      coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
     this.ships.set(s.id, s);
     this.shared.players.set(s.id, s);
@@ -383,19 +397,56 @@ export class World {
   removeEventMonsters() {
     for (const o of [...this.ships.values()]) if (o.kind === 'npc' && o.def.event) this.removeShip(o.id);
   }
+  /** Ponto em mar aberto: longe do porto, das ilhas e das passagens (null = não achou). */
+  private openSpot(): Vec | null {
+    const h = this.map.harbor;
+    for (let k = 0; k < 60; k++) {
+      const p = { x: rand(200, this.map.w - 200), y: rand(200, this.map.h - 200) };
+      if (h && dist(p, h) < h.r + 250) continue;
+      if (this.map.islands.some((is) => dist(p, is) < is.r + 80)) continue;
+      if (this.map.passages.some((g) => dist(p, g) < g.r + 150)) continue;
+      return p;
+    }
+    return null;
+  }
   /** Corrida das Pérolas: espalha baús fora do porto e das ilhas. */
   spawnChests(n: number = PEARL_RACE.chestsPerSea) {
-    const h = this.map.harbor;
     for (let i = 0; i < n; i++) {
-      for (let k = 0; k < 60; k++) {
-        const p = { x: rand(200, this.map.w - 200), y: rand(200, this.map.h - 200) };
-        if (h && dist(p, h) < h.r + 250) continue;
-        if (this.map.islands.some((is) => dist(p, is) < is.r + 80)) continue;
-        if (this.map.passages.some((g) => dist(p, g) < g.r + 150)) continue;
-        this.chests.push({ id: this.shared.nextId++, ...p });
-        break;
-      }
+      const p = this.openSpot();
+      if (p) this.chests.push({ id: this.shared.nextId++, ...p });
     }
+  }
+  /** Brilhos no mar: cada um guarda uma peça de mapa. */
+  spawnGlints(n: number) {
+    for (let i = 0; i < n; i++) {
+      const p = this.openSpot();
+      if (p) this.glints.push({ id: this.shared.nextId++, ...p });
+    }
+  }
+  private tickGlints() {
+    for (let i = this.glintT.length - 1; i >= 0; i--) {
+      if ((this.glintT[i]! -= DT) > 0) continue;
+      this.glintT.splice(i, 1);
+      this.spawnGlints(1);
+    }
+  }
+  private pickGlint(s: PlayerShip) {
+    const i = this.glints.findIndex((g) => dist(g, s) < GLINT.pickup);
+    if (i < 0) return;
+    this.glints.splice(i, 1);
+    if (this.map.persistent) this.glintT.push(rand(GLINT.respawn[0], GLINT.respawn[1]));
+    const open = PIECE_MAPS.filter((k) => s.level >= BONUS_MAPS[k].minLevel && s.pieces[k] < MAX_PIECES);
+    if (!open.length) {
+      const g = Math.floor(rand(GLINT.gold[0], GLINT.gold[1] + 1));
+      s.gold += g;
+      const next = Math.min(...PIECE_MAPS.map((k) => BONUS_MAPS[k].minLevel));
+      this.ev.notify(s, `O brilho era só um punhado de moedas: ${g} de ouro. Peças de mapa aparecem a partir do nível ${next}.`, 'good');
+    } else {
+      const k = open[Math.floor(Math.random() * open.length)]!, need = piecesNeeded(k);
+      s.pieces[k]++;
+      this.ev.notify(s, `Peça de mapa: ${BONUS_MAPS[k].name} (${s.pieces[k]}/${need}).${s.pieces[k] === need ? ' Mapa completo! Abra pela barra (Mapa bônus) quando estiver no porto.' : ''}`, 'good');
+    }
+    this.ev.progress(s);
   }
   clearChests() { this.chests.length = 0; }
   private pickChest(s: PlayerShip) {
@@ -821,9 +872,14 @@ export class World {
   private addCrystals(p: PlayerShip, n: number) {
     const add = Math.min(n, MAX_CRYSTALS - p.crystals);
     p.crystals += add;
-    return `${add} cristal${add === 1 ? '' : 'is'}`;
+    return `${add} ${add === 1 ? 'cristal' : 'cristais'}`;
   }
 
+  private addCoins(p: PlayerShip, k: CoinKey, n: number) {
+    const add = Math.min(n, MAX_COINS - p.coins[k]);
+    p.coins[k] += add;
+    return coinName(k, add);
+  }
   private addPearls(p: PlayerShip, n: number) {
     const add = Math.min(n, MAX_PEARLS - p.pearls);
     p.pearls += add;
@@ -1083,6 +1139,7 @@ export class World {
   tick() {
     if (this.map.key === 'principal') this.shared.time += DT;
     this.tickRun();
+    if (this.glintT.length) this.tickGlints();
     if (this.bossT !== Infinity && !this.bossAlive()) {
       this.bossT -= DT;
       if (this.bossT <= 0) { this.spawnBoss(); this.bossT = rand(BOSS_RESPAWN.min, BOSS_RESPAWN.max); }
@@ -1137,8 +1194,10 @@ export class World {
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
     if (s.smokeT > 0) s.smokeT = Math.max(0, s.smokeT - DT);
     if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
+    if (s.bonusCd && this.tickBonusCd(s)) return; // partiu ou saiu: o navio já está em outro mar
     this.checkPassage(s);
     if (this.chests.length && !s.dead) this.pickChest(s);
+    if (this.glints.length && !s.dead) this.pickGlint(s);
     if (s.combatT <= 0 && s.ward < s.maxWard) s.ward = Math.min(s.maxWard, s.ward + s.maxWard * (this.inPort(s) ? WARD.regenPort : WARD.regen) * DT);
     if (s.repairing) {
       s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * (1 + s.bonus.repair) * DT);
@@ -1449,29 +1508,95 @@ export class World {
    * Quem entra nas Brumas com `s`: ele e os companheiros que estão no porto (nível mínimo).
    * Gasta o bilhete do líder. null = não pode (o motivo já foi avisado).
    */
-  bonusCrew(s: PlayerShip): PlayerShip[] | null {
-    if (!this.map.persistent || s.dead) return null;
-    if (!this.inPort(s)) { this.ev.notify(s, 'O Mar das Brumas se abre a partir do porto.', 'bad'); return null; }
+  /** Mapa bônus desta instância (null nos mares permanentes). */
+  get bonusDef(): BonusDef | null { return isBonusKey(this.map.key) ? BONUS_MAPS[this.map.key] : null; }
+
+  /** Por que o líder não pode abrir este mapa bônus agora (null = pode). Não gasta nada. */
+  bonusBlock(s: PlayerShip, key: BonusMapKey): string | null {
+    const def = BONUS_MAPS[key];
+    if (!this.map.persistent || s.dead) return `Você já está numa expedição.`;
+    if (!this.inPort(s)) return `${cap(bonusName(key))} se abre a partir do porto.`;
     const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
-    if (party && party.leader !== s.id) { this.ev.notify(s, 'Só o líder do grupo abre o Mar das Brumas.', 'bad'); return null; }
-    if (s.level < BONUS.minLevel) { this.ev.notify(s, `O Mar das Brumas é para capitães a partir do nível ${BONUS.minLevel}.`, 'bad'); return null; }
-    if (s.stock.bilhete <= 0) { this.ev.notify(s, 'Você precisa de um Bilhete das Brumas (loja do porto).', 'bad'); return null; }
-    const ready = (m: PlayerShip) => m === s || (this.ships.get(m.id) === m && !m.dead && this.inPort(m) && m.level >= BONUS.minLevel);
+    if (party && party.leader !== s.id) return `Só o líder do grupo abre ${bonusName(key)}.`;
+    if (s.level < def.minLevel) return `${cap(bonusName(key))} é para capitães a partir do nível ${def.minLevel}.`;
+    if ('ticket' in def.cost) {
+      if (s.stock.bilhete <= 0) return 'Você precisa de um Bilhete das Brumas (loja do porto).';
+    } else if (s.pieces[key] < def.cost.pieces) {
+      return `Faltam peças: você tem ${s.pieces[key]}/${def.cost.pieces} do mapa ${bonusName(key, 'do')}. Elas vêm dos brilhos no mar.`;
+    }
+    return null;
+  }
+
+  /** O líder abre o mapa bônus: paga o bilhete ou as peças e devolve quem vai junto (o grupo que está no porto). */
+  bonusCrew(s: PlayerShip, key: BonusMapKey = 'brumas'): PlayerShip[] | null {
+    const def = BONUS_MAPS[key], why = this.bonusBlock(s, key);
+    if (why) { this.ev.notify(s, why, 'bad'); return null; }
+    const ready = (m: PlayerShip) => m === s || (this.ships.get(m.id) === m && !m.dead && this.inPort(m) && m.level >= def.minLevel);
     const crew = this.partyOf(s).filter(ready);
     for (const m of this.partyOf(s)) {
-      if (!ready(m)) this.ev.notify(m, `${s.name} abriu o Mar das Brumas, mas só entra quem está no porto e tem nível ${BONUS.minLevel}+.`, 'bad');
+      if (!ready(m)) this.ev.notify(m, `${s.name} abriu ${bonusName(key)}, mas só entra quem está no porto e tem nível ${def.minLevel}+.`, 'bad');
     }
-    s.stock.bilhete--;
+    if ('ticket' in def.cost) s.stock.bilhete--;
+    else s.pieces[key] -= def.cost.pieces;
     this.ev.progress(s);
     return crew;
   }
 
+  /** Pedido de entrar (no porto), sair (na expedição) ou cancelar a contagem. */
+  commandBonus(s: PlayerShip, action: 'enter' | 'leave' | 'cancel', key: BonusMapKey = 'brumas') {
+    if (action === 'cancel') {
+      if (s.bonusCd) { s.bonusCd = null; this.ev.notify(s, 'Contagem cancelada.'); }
+      return;
+    }
+    if (s.bonusCd) { this.ev.notify(s, `Contagem em andamento: ${Math.ceil(s.bonusCd.t)}s.`, 'bad'); return; }
+    const n = BONUS_RULES.countdown;
+    if (action === 'leave') {
+      const def = this.bonusDef;
+      if (!def || s.dead) return;
+      s.bonusCd = { k: 'sair', m: def.key, t: n };
+      this.ev.notify(s, `Saindo ${bonusName(def.key, 'do')} em ${n}s.`);
+      return;
+    }
+    const why = this.bonusBlock(s, key);
+    if (why) { this.ev.notify(s, why, 'bad'); return; }
+    const def = BONUS_MAPS[key];
+    s.bonusCd = { k: 'entrar', m: key, t: n };
+    this.ev.notify(s, `${def.name}: partida em ${n}s. Fique no porto.`, 'good');
+    for (const m of this.partyOf(s)) {
+      if (m !== s && this.ships.get(m.id) === m) this.ev.notify(m, `${s.name} parte para ${bonusName(key)} em ${n}s: quem estiver no porto vai junto.`, 'good');
+    }
+  }
+
+  /** Conta a partida ou a saída. Devolve true se o navio deixou este mar. */
+  private tickBonusCd(s: PlayerShip): boolean {
+    const c = s.bonusCd!, def = BONUS_MAPS[c.m];
+    if (s.dead) { s.bonusCd = null; return false; }
+    if (c.k === 'entrar' && !this.inPort(s)) {
+      s.bonusCd = null;
+      this.ev.notify(s, `Você saiu do porto: a partida para ${bonusName(c.m)} foi cancelada.`, 'bad');
+      return false;
+    }
+    c.t -= DT;
+    if (c.t > 0) return false;
+    s.bonusCd = null;
+    if (c.k === 'sair') {
+      this.ev.notify(s, `Você deixou ${bonusName(c.m)}.`);
+      this.ev.exit?.(s);
+      return true;
+    }
+    const crew = this.bonusCrew(s, c.m);
+    if (!crew || !this.ev.enterBonus) return false;
+    this.ev.enterBonus(s, crew, c.m);
+    return true;
+  }
+
   /** Começa a expedição com estes capitães (já presos a este mar). */
   startRun(crew: PlayerShip[]) {
-    this.run = { wave: 0, st: 'pausa', next: 5, t: BONUS.timeLimit, crew: new Set(crew.map((s) => s.id)),
-      scale: 1 + BONUS.hpPerExtra * (crew.length - 1), endT: 0 };
+    const def = this.bonusDef!;
+    this.run = { wave: 0, st: 'pausa', next: 5, t: def.timeLimit, crew: new Set(crew.map((s) => s.id)),
+      scale: 1 + BONUS_RULES.hpPerExtra * (crew.length - 1), endT: 0 };
     for (const s of crew) {
-      this.ev.notify(s, `Mar das Brumas: ${BONUS.waves.length} ondas e um baú no fim. Vocês têm ${BONUS.timeLimit / 60} minutos.`, 'good');
+      this.ev.notify(s, `${def.name}: ${def.waves.length} ondas e um baú no fim. Vocês têm ${def.timeLimit / 60} minutos.`, 'good');
     }
   }
 
@@ -1482,29 +1607,29 @@ export class World {
   private tickRun() {
     const r = this.run;
     if (!r) return;
-    const crew = this.crewHere();
+    const def = this.bonusDef!, crew = this.crewHere();
     if (r.st === 'vitoria' || r.st === 'derrota') {
       r.endT -= DT;
       if (r.endT <= 0) { r.endT = Infinity; for (const p of crew) this.ev.exit?.(p); }
       return;
     }
     r.t -= DT;
-    if (r.t <= 0) { this.endRun(false, 'O tempo acabou: a névoa engoliu a expedição.'); return; }
-    if (!crew.some((p) => !p.dead)) { this.endRun(false, 'Toda a frota afundou nas Brumas.'); return; }
+    if (r.t <= 0) { this.endRun(false, `O tempo acabou: ${bonusName(def.key)} engoliu a expedição.`); return; }
+    if (!crew.some((p) => !p.dead)) { this.endRun(false, `Toda a frota afundou ${bonusName(def.key, 'no')}.`); return; }
     if (r.st === 'pausa') {
       r.next -= DT;
       if (r.next <= 0) this.spawnWave();
     } else if (![...this.ships.values()].some((o) => o.kind === 'npc' && !o.dead)) {
-      if (r.wave >= BONUS.waves.length) { this.endRun(true); return; }
-      r.st = 'pausa'; r.next = BONUS.pause;
-      for (const p of crew) this.ev.notify(p, `Onda ${r.wave} vencida! A próxima vem em ${BONUS.pause}s.`, 'good');
+      if (r.wave >= def.waves.length) { this.endRun(true); return; }
+      r.st = 'pausa'; r.next = BONUS_RULES.pause;
+      for (const p of crew) this.ev.notify(p, `Onda ${r.wave} vencida! A próxima vem em ${BONUS_RULES.pause}s.`, 'good');
     }
   }
 
   private spawnWave() {
-    const r = this.run!;
+    const r = this.run!, def = this.bonusDef!;
     r.wave++; r.st = 'onda';
-    const wave = BONUS.waves[r.wave - 1]!, c = this.map.spawn;
+    const wave = def.waves[r.wave - 1]!, c = this.map.spawn;
     for (const [type, n] of wave.monsters) {
       for (let i = 0; i < n; i++) {
         let p = { x: c.x + 800, y: c.y };
@@ -1519,18 +1644,19 @@ export class World {
         m.hp = m.maxHp = Math.round(m.def.hp * r.scale);
       }
     }
-    for (const p of this.crewHere()) this.ev.notify(p, `Onda ${r.wave}/${BONUS.waves.length}: ${wave.name}.`, 'bad');
+    for (const p of this.crewHere()) this.ev.notify(p, `Onda ${r.wave}/${def.waves.length}: ${wave.name}.`, 'bad');
   }
 
   /** Fim da expedição. Vitória: cada capitão presente abre o baú. */
   private endRun(win: boolean, text?: string) {
-    const r = this.run!;
+    const r = this.run!, def = this.bonusDef!;
     r.st = win ? 'vitoria' : 'derrota';
-    r.endT = BONUS.exitDelay;
+    r.endT = BONUS_RULES.exitDelay;
     for (const o of [...this.ships.values()]) if (o.kind === 'npc') this.removeShip(o.id);
     for (const p of this.crewHere()) {
+      p.bonusCd = null;
       if (!win) { this.ev.notify(p, `${text ?? 'A expedição falhou.'} Voltando ao porto.`, 'bad'); continue; }
-      const c = BONUS.chest, gold = Math.floor(rand(c.gold[0], c.gold[1] + 1)), xp = Math.floor(rand(c.xp[0], c.xp[1] + 1));
+      const c = def.chest, gold = Math.floor(rand(c.gold[0], c.gold[1] + 1)), xp = Math.floor(rand(c.xp[0], c.xp[1] + 1));
       p.gold += gold;
       const parts = [`${gold} de ouro`, `${xp} XP`];
       for (const drop of c.items) {
@@ -1541,8 +1667,9 @@ export class World {
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
       parts.push(this.addPearls(p, Math.floor(rand(c.pearls[0], c.pearls[1] + 1))));
-      parts.push(this.addCrystals(p, CRYSTAL.brumas));
-      this.ev.notify(p, `As Brumas se abrem! Baú: ${parts.join(', ')}.`, 'good');
+      parts.push(this.addCrystals(p, c.crystals));
+      if (c.coins) parts.push(this.addCoins(p, c.coins.key, Math.floor(rand(c.coins.n[0], c.coins.n[1] + 1))));
+      this.ev.notify(p, `${def.win} Baú: ${parts.join(', ')}.`, 'good');
       this.ev.score?.(p, LEAGUE.brumas);
       this.gainXp(p, xp);
       this.ev.progress(p);
@@ -1551,12 +1678,34 @@ export class World {
 
   /** Placar da expedição para o cliente. */
   runSnap(): RunSnap | undefined {
-    const r = this.run;
-    if (!r) return undefined;
-    const wave = BONUS.waves[Math.max(0, r.wave - 1)]!;
-    return { wave: r.wave, waves: BONUS.waves.length, name: r.wave ? wave.name : 'Preparem-se',
+    const r = this.run, def = this.bonusDef;
+    if (!r || !def) return undefined;
+    const wave = def.waves[Math.max(0, r.wave - 1)]!;
+    return { k: def.key, wave: r.wave, waves: def.waves.length, name: r.wave ? wave.name : 'Preparem-se',
       left: [...this.ships.values()].filter((o) => o.kind === 'npc' && !o.dead).length,
       t: Math.max(0, Math.ceil(r.t)), next: r.st === 'pausa' ? Math.ceil(r.next) : r.st === 'onda' ? 0 : Math.ceil(r.endT), st: r.st };
+  }
+
+  /** Compra no mercado regional: só no porto do mar dono da moeda. */
+  commandRegion(s: PlayerShip, offer: unknown) {
+    if (!isRegionOfferKey(offer)) return;
+    const o = REGION_SHOP[offer];
+    if (!this.inPort(s) || this.map.coin !== o.coin) { this.ev.notify(s, 'Esse mercado fica no porto do Mar das Cinzas.', 'bad'); return; }
+    if (s.coins[o.coin] < o.price) { this.ev.notify(s, `Faltam ${coinName(o.coin, o.price - s.coins[o.coin])}.`, 'bad'); return; }
+    const g = o.give;
+    for (const [k, n] of Object.entries(g.stock ?? {}) as [StockKey, number][]) {
+      if (s.stock[k] + n > MAX_STOCK) { this.ev.notify(s, 'Porão cheio para esse item.', 'bad'); return; }
+    }
+    for (const [k, n] of Object.entries(g.pieces ?? {}) as [BonusMapKey, number][]) {
+      if (s.pieces[k] + n > MAX_PIECES) { this.ev.notify(s, 'Você já tem peças demais desse mapa.', 'bad'); return; }
+    }
+    s.coins[o.coin] -= o.price;
+    for (const [k, n] of Object.entries(g.stock ?? {}) as [StockKey, number][]) s.stock[k] += n;
+    for (const [k, n] of Object.entries(g.pieces ?? {}) as [BonusMapKey, number][]) s.pieces[k] += n;
+    if (g.crystals) this.addCrystals(s, g.crystals);
+    if (g.pearls) this.addPearls(s, g.pearls);
+    this.ev.notify(s, `Mercado das Cinzas: ${o.name} por ${coinName(o.coin, o.price)}.`, 'good');
+    this.ev.progress(s);
   }
 
   /** Criaturas das Brumas: caçam o capitão mais próximo, sem coleira nem medo. */
@@ -1571,7 +1720,7 @@ export class World {
     if (!target) { s.destX = s.destY = null; return; }
     if (best > s.def.range * 0.8) { s.destX = target.x; s.destY = target.y; } else s.destX = s.destY = null;
     if (best < s.def.range && s.cooldown <= 0) {
-      this.fire(s, target, s.def.burns ? 'brasa' : 'ferro', s.def.dmg * BONUS.dmgMul);
+      this.fire(s, target, s.def.burns ? 'brasa' : 'ferro', s.def.dmg * BONUS_RULES.dmgMul);
       s.cooldown = s.def.cooldown;
     }
   }
@@ -1772,6 +1921,8 @@ export class World {
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
       if (def.pearls) parts.push(this.addPearls(p, Math.floor(rand(def.pearls[0], def.pearls[1] + 1))));
+      const coin = MAPS[def.sea ?? this.map.key].coin;
+      if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * (boarded ? 2 : 1))));
       if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
       else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.level))) parts.push(this.addCrystals(p, 1));
       if (p === looter && def.pirate && !def.admiral) { // pirata comum: às vezes uma pérola ou um módulo

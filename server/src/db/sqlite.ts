@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR } from '@seawar/shared';
+import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES } from '@seawar/shared';
 import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type Progress, type Repo } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** XP dos níveis 11 e 21: quem já tinha isso antes das provas ganha a prova (migração 8) */
 const xp11 = xpForLevel(11), xp21 = xpForLevel(21);
+/** XP do nível 31: quem já tinha isso antes da Prova das Cinzas ganha a prova (migração 13) */
+const xp31 = xpForLevel(31);
 
 const MIGRATIONS: string[] = [
   `CREATE TABLE accounts (
@@ -114,6 +116,12 @@ const MIGRATIONS: string[] = [
   // 12: equipamento (cristais, níveis das armas, extensões, pontos forjados)
   `ALTER TABLE progress ADD COLUMN crystals INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE progress ADD COLUMN gear TEXT NOT NULL DEFAULT '{}';`,
+  // 13: mundo (moedas regionais, peças de mapa); quem já passou do nível 30 ganha a Prova das Cinzas
+  `ALTER TABLE progress ADD COLUMN coins TEXT NOT NULL DEFAULT '{}';
+   ALTER TABLE progress ADD COLUMN pieces TEXT NOT NULL DEFAULT '{}';
+   UPDATE progress SET missions = json_set(CASE WHEN json_valid(missions) THEN missions ELSE '{}' END, '$.done',
+       json_insert(json(coalesce(json_extract(CASE WHEN json_valid(missions) THEN missions ELSE '{}' END, '$.done'), '[]')), '$[#]', 'prova_cinzas'))
+     WHERE xp >= ${xp31};`,
 ];
 
 type Row = Record<string, unknown>;
@@ -167,9 +175,9 @@ export class SqliteRepo implements Repo {
     try {
       const res = this.db.prepare('INSERT INTO accounts (username, pass_hash, created_at) VALUES (?, ?, ?)').run(username, passHash, now);
       const id = Number(res.lastInsertRowid);
-      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, upgrades, fleet, missions, color, ship_model, weapons, weapon, sea, pearls, skills, modules, crystals, gear, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), now);
+      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, upgrades, fleet, missions, color, ship_model, weapons, weapon, sea, pearls, skills, modules, crystals, gear, coins, pieces, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), now);
       this.db.exec('COMMIT');
       return { id, username, passHash, createdAt: now };
     } catch (e) {
@@ -196,13 +204,14 @@ export class SqliteRepo implements Repo {
              pearls: Math.max(0, Math.min(MAX_PEARLS, Math.floor(Number(r.pearls) || 0))),
              skills: normalizeSkills(parseJson(r.skills), playerLevel(Number(r.xp), missions.done), gear.forged),
              modules: normalizeModules(parseJson(r.modules)),
-             crystals: Math.max(0, Math.min(MAX_CRYSTALS, Math.floor(Number(r.crystals) || 0))), gear };
+             crystals: Math.max(0, Math.min(MAX_CRYSTALS, Math.floor(Number(r.crystals) || 0))), gear,
+             coins: normalizeCoins(parseJson(r.coins)), pieces: normalizePieces(parseJson(r.pieces)) };
   }
 
   async saveProgress(p: Progress) {
-    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, weapons = ?, weapon = ?, sea = ?, pearls = ?, skills = ?, modules = ?, crystals = ?, gear = ?, updated_at = ?
+    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, weapons = ?, weapon = ?, sea = ?, pearls = ?, skills = ?, modules = ?, crystals = ?, gear = ?, coins = ?, pieces = ?, updated_at = ?
                      WHERE account_id = ?`)
-      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), Date.now(), p.accountId);
+      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), Date.now(), p.accountId);
   }
 
   async createSession(tokenHash: string, accountId: number, expiresAt: number) {

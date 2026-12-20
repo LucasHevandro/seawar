@@ -44,6 +44,7 @@ function handle(m: ServerMsg) {
       state.me = m.me;
       state.mines = m.mines;
       leagueState.chests = m.chests ?? [];
+      state.glints = m.glints ?? [];
       if (m.mini) { state.mini = m.mini; state.online = m.online ?? m.mini.length; state.boss = m.boss ?? null; }
       const seen = new Set<number>();
       for (const s of m.ships) {

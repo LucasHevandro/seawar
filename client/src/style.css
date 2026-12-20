@@ -134,6 +134,8 @@
   .mbtn.on { border-color: var(--gold); background: linear-gradient(180deg, #7a4f22, #3a240f); box-shadow: 0 0 10px #e6b65c88, inset 0 0 8px #ffd77a55; }
   .mbtn.attack.on { border-color: #ff7a5a; box-shadow: 0 0 12px #ff5a3a99, inset 0 0 8px #ff8a6a55; }
   .wm-adm { color: #ffd27a; }
+  .obsidian { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(135deg, #8a7a9a, #2a1f33 50%, #0d0a10); filter: drop-shadow(0 0 3px #ff7a3a99); }
+  .crystal.big { width: 18px; height: 22px; }
   .crystal { display: inline-block; width: 10px; height: 13px; vertical-align: -2px; clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); background: linear-gradient(135deg, #e8fbff, #7fd6f2 45%, #2a7ea8); filter: drop-shadow(0 0 3px #7fd6f2aa); }
   .pearl { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -2px; background: radial-gradient(circle at 35% 30%, #ffffff, #e9e4f2 45%, #a89fbf); border: 1px solid #6e6684; box-shadow: 0 0 4px #fff6; }
   #skPts { color: #9ff08a; }
@@ -180,6 +182,13 @@
   #toast { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 10px; white-space: nowrap; pointer-events: none;
     padding: 7px 16px; border-radius: 18px; font-size: 14px; background: #0a0603dd; border: 1px solid var(--gold-2); text-shadow: 0 1px 2px #000; }
   #toast.good { color: #c6f7b0; border-color: #6cbf5d; }
+  /* contagem para entrar ou sair de um mapa bônus (acima do aviso) */
+  #bonusCd { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 52px; white-space: nowrap; display: flex; gap: 10px; align-items: center;
+    padding: 6px 8px 6px 16px; border-radius: 18px; font-size: 14px; background: #1c1430e6; border: 1px solid #c9b8ff99; color: #efe8ff; text-shadow: 0 1px 2px #000; }
+  #bonusCd[hidden] { display: none; }
+  #bonusCd b { color: #ffd86a; }
+  #bonusCd button { border: 0; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; background: #ffffff22; color: #fff; font-size: 12px; }
+  #bonusCd button:hover { background: #c4203a; }
   #toast.bad { color: #ffb3a3; border-color: #c4203a; }
   .ball { display: inline-block; width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 3px 4px #000a; }
   .ball.mini { width: 12px; height: 12px; vertical-align: -1px; box-shadow: none; }
@@ -366,6 +375,11 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 #worldBtn:hover { background: #4a2e12; }
 .window.wide { width: min(780px, 92vw); }
 .wm-grid { display: grid; gap: 12px; }
+.wm-coin { font-size: 12px; color: #ffc9a8; }
+.wm-h { margin: 14px 0 6px; }
+.wm-bonus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.wm-bmap { border-radius: 8px; padding: 8px 10px; border: 2px solid #ffffff22; color: #eef6f8; display: flex; flex-direction: column; gap: 3px; font-size: 13px; box-shadow: inset 0 0 24px #0006; }
+.wm-bmap.locked { filter: saturate(.55) brightness(.85); }
 .wm-sea { border-radius: 8px; padding: 10px 12px; border: 2px solid #ffffff22; color: #eef6f8; min-height: 190px; display: flex; flex-direction: column; gap: 6px; box-shadow: inset 0 0 30px #0006; }
 .wm-sea h4 { margin: 0; font-size: 15px; }
 .wm-sea.here { border-color: #ffd76a; box-shadow: 0 0 12px #ffd76a66, inset 0 0 30px #0006; }

@@ -3,7 +3,8 @@ import type { PartyMember } from './party.ts';
 import type { ClanListEntry, ClanSnap, FortKey, FortOwner } from './clan.ts';
 import type { EventsSnap, LeagueSnap } from './league.ts';
 import type { MapKey, Passage } from './maps.ts';
-import type { RunSnap } from './bonus.ts';
+import type { BonusMapKey, Pieces, RunSnap } from './bonus.ts';
+import type { Coins, RegionOfferKey } from './regions.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { ExtKey, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
@@ -33,7 +34,10 @@ export type ClientMsg =
   | { type: 'party'; action: 'accept' | 'decline'; from: number }
   | { type: 'party'; action: 'leave' }
   | { type: 'weapon'; action: 'buy' | 'equip'; key: WeaponKey }
-  | { type: 'bonus'; action: 'enter' | 'leave' }
+  /** abrir um mapa bônus a partir do porto (sem key = Mar das Brumas) ou sair dele; os dois com contagem */
+  | { type: 'bonus'; action: 'enter' | 'leave' | 'cancel'; key?: BonusMapKey }
+  /** compra no mercado regional do porto (paga em moeda do mar) */
+  | { type: 'region'; offer: RegionOfferKey }
   | { type: 'harpoon'; on: boolean }               // liga/desliga o arpão automático
   | { type: 'board' }                              // lança os ganchos no navio pirata alvo
   | { type: 'skill'; action: 'learn'; key: SkillKey }   // gasta um ponto da árvore
@@ -104,7 +108,10 @@ export interface MeSnap {
   pt?: PartyMember[];    // grupo de caça (ausente fora de grupo)
   wp: WeaponKey[];       // armas compradas
   wpn: WeaponKey;        // arma equipada
-  run?: RunSnap;         // expedição no Mar das Brumas
+  run?: RunSnap;         // expedição num mapa bônus
+  bc?: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number }; // contagem para entrar ou sair de um mapa bônus
+  co: Coins;             // moedas regionais
+  pc: Pieces;            // peças de mapa
   hpn: 0 | 1;            // arpão automático ligado
   hcd: number;           // segundos até o próximo arpão
   bcd: number;           // segundos até poder abordar de novo
@@ -141,7 +148,9 @@ export type ServerMsg =
       /** posição do chefão vivo (vem junto do minimapa; ausente = nenhum no mar) */
       boss?: [number, number];
       /** baús da Corrida das Pérolas por perto: [id, x, y] */
-      chests?: [number, number, number][] }
+      chests?: [number, number, number][];
+      /** brilhos com peças de mapa por perto: [id, x, y] */
+      glints?: [number, number, number][] }
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey; splash?: number }
   /** dmg inclui o que a Couraça segurou (wd); miss = a salva toda errou */
   /** efeito de item: amuleto e fumaça no próprio navio, gelo de `from` em `id` */

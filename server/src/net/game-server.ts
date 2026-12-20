@@ -3,7 +3,7 @@ import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   isWeaponKey, isSkillKey, isModuleKey, FORTS,
-  AMMO, CHAT_MAX, MAPS, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
+  AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
@@ -77,6 +77,7 @@ export class GameServer {
       notify: (ship, text, kind) => this.sendTo(ship, { type: 'notice', text, ...(kind ? { kind } : {}) }),
       to: (ship, msg) => this.sendTo(ship, msg),
       exit: (ship) => this.moveTo(ship, this.origin.get(ship) ?? this.world),
+      enterBonus: (leader, crew, key) => this.openBonus(leader, crew, key),
       travel: (ship, to, at) => { const w = this.seas.get(to); if (w) this.moveTo(ship, w, at); },
       fortTaken: (key, clanId) => this.clans.fortTaken(key, clanId),
       score: (ship, points) => this.league.add(ship, points),
@@ -103,13 +104,11 @@ export class GameServer {
     this.sendTo(s, { type: 'map', key: m.key, name: m.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor, passages: m.passages });
   }
 
-  /** O líder abre o Mar das Brumas: cria a instância e leva o grupo que está no porto. */
-  private openBonus(s: PlayerShip) {
+  /** A contagem do líder acabou (já pago): cria a instância do mapa bônus e leva o grupo que está no porto. */
+  private openBonus(s: PlayerShip, crew: PlayerShip[], key: BonusMapKey) {
     const from = this.sea(s);
     if (!from.map.persistent) return;
-    const crew = from.bonusCrew(s);
-    if (!crew) return;
-    const inst = this.makeWorld(MAPS.brumas, false);
+    const inst = this.makeWorld(MAPS[key], false);
     this.instances.add(inst);
     for (const m of crew) { this.moveTo(m, inst); this.origin.set(m, from); }
     inst.startRun(crew);
@@ -165,7 +164,7 @@ export class GameServer {
   private progressOf(s: PlayerShip, sea: MapKey = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
       stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, sea, pearls: s.pearls, skills: { ranks: { ...s.skills.ranks }, respecs: s.skills.respecs },
-      modules: { owned: { ...s.modules.owned }, fit: Object.fromEntries(Object.entries(s.modules.fit).map(([k, v]) => [k, [...(v ?? [])]])) }, crystals: s.crystals, gear: cloneGear(s.gear), missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
+      modules: { owned: { ...s.modules.owned }, fit: Object.fromEntries(Object.entries(s.modules.fit).map(([k, v]) => [k, [...(v ?? [])]])) }, crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
 
   // ---------- conexões ----------
@@ -226,7 +225,7 @@ export class GameServer {
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, weapons: progress.weapons, weapon: progress.weapon, missions: progress.missions, pvpKills: progress.pvpKills,
       gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
       stock: progress.stock, upgrades: progress.upgrades, pearls: progress.pearls, skills: progress.skills, modules: progress.modules,
-      crystals: progress.crystals, gear: progress.gear,
+      crystals: progress.crystals, gear: progress.gear, coins: progress.coins, pieces: progress.pieces,
     });
     this.seaOf.set(c.ship, sea);
     this.clans.onLogin(c.ship);
@@ -251,11 +250,10 @@ export class GameServer {
         else if ((msg.action === 'buy' || msg.action === 'fit') && isModuleKey(msg.key)) world.commandModule(me, msg.action, msg.key, msg.action === 'fit' ? msg.slot : undefined);
         break;
       case 'bonus':
-        if (msg.action === 'enter') this.openBonus(me);
-        else if (msg.action === 'leave' && !world.map.persistent) {
-          this.sendTo(me, { type: 'notice', text: `Você deixou o ${world.map.name}.` });
-          this.moveTo(me, this.origin.get(me) ?? this.world);
-        }
+        if (msg.action === 'enter' || msg.action === 'leave' || msg.action === 'cancel') world.commandBonus(me, msg.action, isBonusKey(msg.key) ? msg.key : 'brumas');
+        break;
+      case 'region':
+        world.commandRegion(me, msg.offer);
         break;
       case 'move': world.commandMove(me, Number(msg.x), Number(msg.y)); break;
       case 'target': world.commandTarget(me, typeof msg.id === 'number' ? msg.id : null); break;
@@ -374,8 +372,9 @@ export class GameServer {
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),
-              pearls: me.pearls, sk: me.skills, mods: me.modules, lp: this.league.points(me.accountId), pv: [...me.passives], cr: me.crystals, gear: me.gear, bp: world.boardPowerOf(me), hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
+              pearls: me.pearls, sk: me.skills, mods: me.modules, lp: this.league.points(me.accountId), pv: [...me.passives], cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), bp: world.boardPowerOf(me), hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
         ...(mini ? { mini, online, ...(boss ? { boss } : {}) } : {}),
+        ...(world.glints.length ? { glints: world.glints.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
         ...(world.chests.length ? { chests: world.chests.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
       });
     }

@@ -31,7 +31,9 @@ export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
   | 'corsario' | 'saqueador' | 'bucaneiro' | 'cacador'
   | 'alm_farol' | 'alm_correntes' | 'alm_tormenta'
   | 'forte_farol' | 'forte_correntes' | 'forte_tormenta'
-  | 'kraken';
+  | 'kraken'
+  | 'cinzenta' | 'vulcanica' | 'tita' | 'incendiario' | 'alm_cinzas' | 'forte_cinzas'
+  | 'afogado' | 'senhor_fenda';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -65,6 +67,8 @@ export interface MonsterDef {
   fort?: FortKey;
   /** pérolas para cada capitão que divide a recompensa (chefão e almirantes) */
   pearls?: [number, number];
+  /** moeda regional do mar dela (veja regions.ts), para cada capitão que divide a recompensa */
+  coin?: [number, number];
   /** visual provisório: sprite da serpente (ou do modelo de navio, nos piratas) com outra cor e tamanho, até chegar arte própria */
   sprite: string; hue: number; scale: number;
 }
@@ -190,6 +194,54 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     ],
     sprite: 'serpent', hue: 280, scale: 1.9,
   },
+  // ---------- Mar das Cinzas (nível 30+; soltam obsidiana) ----------
+  cinzenta: {
+    name: 'Serpe de Cinza', level: 31, zone: 'bravo', sea: 'cinzas', count: 9, coin: [1, 2],
+    hp: 2600, speed: 150, dmg: 50, cooldown: 1.7, range: 280, aggro: 430, burns: false, dodge: 0.12, respawn: 35,
+    gold: [620, 820], xp: [620, 720],
+    loot: [
+      { item: 'foguete', chance: 0.3, min: 4, max: 7 },
+      { item: 'kit', chance: 0.1, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 15, scale: 1.25,
+  },
+  vulcanica: {
+    name: 'Fera Vulcânica', level: 35, zone: 'bravo', sea: 'cinzas', count: 6, coin: [2, 3],
+    hp: 3600, speed: 135, dmg: 58, cooldown: 1.9, range: 290, aggro: 430, burns: true, dodge: 0.07, dr: 0.12, respawn: 45,
+    gold: [850, 1100], xp: [820, 920],
+    loot: [
+      { item: 'mina', chance: 0.3, min: 2, max: 3 },
+      { item: 'escudo', chance: 0.12, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.06, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 5, scale: 1.55,
+  },
+  tita: {
+    name: 'Titã de Obsidiana', level: 38, zone: 'bravo', sea: 'cinzas', count: 3, coin: [4, 6],
+    hp: 5400, speed: 105, dmg: 70, cooldown: 2.3, range: 310, aggro: 460, burns: true, dodge: 0.03, dr: 0.18, respawn: 60,
+    gold: [1300, 1700], xp: [1150, 1300],
+    loot: [
+      { item: 'kit', chance: 0.25, min: 1, max: 2 },
+      { item: 'escudo', chance: 0.25, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.12, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 300, scale: 2,
+  },
+  // ---------- chefes dos mapas bônus (só na última onda) ----------
+  afogado: {
+    name: 'Capitão Afogado', level: 18, zone: 'bravo', count: 0, pirate: { color: '#1d3a3a', fleet: [1, 1] },
+    hp: 2600, speed: 120, dmg: 30, cooldown: 2, range: 380, aggro: 2000, burns: false, dodge: 0.05, dr: 0.14, respawn: 0,
+    gold: [600, 800], xp: [600, 600],
+    loot: [{ item: 'sabre', chance: 0.5, min: 2, max: 4 }],
+    sprite: 'galeao', hue: 0, scale: 1.6,
+  },
+  senhor_fenda: {
+    name: 'Senhor da Fenda', level: 40, zone: 'bravo', count: 0, coin: [6, 10],
+    hp: 9000, speed: 100, dmg: 80, cooldown: 2.2, range: 330, aggro: 2000, burns: true, dodge: 0.03, dr: 0.2, respawn: 0,
+    gold: [1800, 2200], xp: [1500, 1500],
+    loot: [{ item: 'bilhete', chance: 0.4, min: 1, max: 1 }],
+    sprite: 'serpent', hue: 350, scale: 2.4,
+  },
   // ---------- frotas piratas (navios: canhões de longo alcance, andam em grupo) ----------
   // cada navio bate bem menos que uma criatura do mesmo nível: a frota inteira entra na briga
   // (medido para o navio típico do nível: um bergantim nível 9 vence 3 corsários com 1/3 do casco)
@@ -240,6 +292,18 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     ],
     sprite: 'galeao', hue: 0, scale: 1.5,
   },
+  incendiario: {
+    name: 'Incendiário das Cinzas', level: 34, zone: 'bravo', sea: 'cinzas', count: 2, pirate: { color: '#5a1d0c', fleet: [2, 3] }, coin: [2, 3],
+    hp: 2100, speed: 140, dmg: 22, cooldown: 1.9, range: 380, aggro: 460, burns: true, dodge: 0.05, dr: 0.12, respawn: 55,
+    gold: [800, 1050], xp: [780, 900],
+    loot: [
+      { item: 'mina', chance: 0.25, min: 2, max: 4 },
+      { item: 'kit', chance: 0.12, min: 1, max: 1 },
+      { item: 'arpao', chance: 0.3, min: 15, max: 25 },
+      { item: 'bilhete', chance: 0.08, min: 1, max: 1 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 1.55,
+  },
   // ---------- almirantes (surgem pela cota de piratas afundados no mar) ----------
   alm_farol: {
     name: 'Almirante Corvo-Negro', level: 14, zone: 'bravo', count: 0, admiral: { escort: 'saqueador' }, pearls: [2, 4], pirate: { color: '#111111', fleet: [1, 1] },
@@ -277,6 +341,18 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     ],
     sprite: 'galeao', hue: 0, scale: 1.75,
   },
+  alm_cinzas: {
+    name: 'Almirante Brasa-Viva', level: 39, zone: 'bravo', sea: 'cinzas', count: 0, admiral: { escort: 'incendiario' }, pearls: [8, 12], coin: [10, 15], pirate: { color: '#3a0d05', fleet: [1, 1] },
+    hp: 14000, speed: 120, dmg: 72, cooldown: 2, range: 420, aggro: 560, burns: true, dodge: 0.03, dr: 0.2, respawn: 0,
+    gold: [5500, 7000], xp: [4500, 4500],
+    loot: [
+      { item: 'arpao', chance: 1, min: 40, max: 60 },
+      { item: 'escudo', chance: 1, min: 3, max: 4 },
+      { item: 'kit', chance: 1, min: 2, max: 3 },
+      { item: 'bilhete', chance: 1, min: 2, max: 3 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 1.85,
+  },
   // ---------- criatura de evento (aparece na Caçada ao Kraken) ----------
   kraken: {
     name: 'Kraken', level: 18, zone: 'bravo', count: 0, event: true, pearls: [3, 6],
@@ -304,6 +380,11 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     name: 'Forte da Tormenta', level: 30, zone: 'bravo', sea: 'tormenta', count: 0, fort: 'tormenta',
     hp: 12000, speed: 0, dmg: 38, cooldown: 2.4, range: 470, aggro: 470, burns: true, dodge: 0, dr: 0.25, respawn: 0,
     gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.9,
+  },
+  forte_cinzas: {
+    name: 'Forte das Cinzas', level: 40, zone: 'bravo', sea: 'cinzas', count: 0, fort: 'cinzas',
+    hp: 19000, speed: 0, dmg: 54, cooldown: 2.4, range: 490, aggro: 490, burns: true, dodge: 0, dr: 0.27, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 2,
   },
 };
 export const MONSTER_KEYS = Object.keys(MONSTERS) as MonsterKey[];

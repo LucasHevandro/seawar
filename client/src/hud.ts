@@ -1,6 +1,6 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
-import { AMMO_KEYS, BONUS, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey,
+import { AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piecesNeeded, isBonusKey, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey,
   AMMO, AMULET, SMOKE, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
@@ -87,10 +87,16 @@ const ITEMS: ItemDef[] = [
     use: () => send({ type: 'passive', item: k, on: !state.me?.pv.includes(k) }),
   })),
   { id: 'map:bilhete', name: 'Mar das Brumas', cat: 'map', icon: emoji('🌫️'),
-    desc: `Use um Bilhete das Brumas no porto para abrir uma expedição só sua (e do seu grupo que estiver no porto): ${BONUS.waves.length} ondas de criaturas e um baú no fim. Nível ${BONUS.minLevel}+, ${BONUS.timeLimit / 60} minutos. Afundar lá dentro leva você de volta ao porto.`,
+    desc: `Use um Bilhete das Brumas no porto para abrir uma expedição só sua (e do seu grupo que estiver no porto): ${BONUS.waves.length} ondas de criaturas e um baú no fim. Nível ${BONUS.minLevel}+, ${BONUS.timeLimit / 60} minutos. A partida leva ${BONUS_RULES.countdown}s. Afundar lá dentro leva você de volta ao porto.`,
     use: () => send({ type: 'bonus', action: 'enter' }) },
-  { id: 'map:sair', name: 'Sair das Brumas', cat: 'map', icon: emoji('⚓'),
-    desc: 'Volta ao porto. A expedição continua para quem ficar.', use: () => send({ type: 'bonus', action: 'leave' }) },
+  ...PIECE_MAPS.map((k): ItemDef => {
+    const d = BONUS_MAPS[k];
+    return { id: `map:${k}`, name: d.name, cat: 'map', icon: emoji(d.icon),
+      desc: `Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e do mercado regional). Com o mapa completo, abra no porto: ${d.waves.length} ondas e um baú no fim. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
+      use: () => send({ type: 'bonus', action: 'enter', key: k }) };
+  }),
+  { id: 'map:sair', name: 'Sair da expedição', cat: 'map', icon: emoji('⚓'),
+    desc: `Volta ao porto depois de ${BONUS_RULES.countdown}s. A expedição continua para quem ficar.`, use: () => send({ type: 'bonus', action: 'leave' }) },
 ];
 const byId = new Map(ITEMS.map((i) => [i.id, i]));
 
@@ -321,10 +327,26 @@ export function updateDock() {
     if (!q) return;
     const key = el.dataset.item!.split(':')[1]!;
     if (el.dataset.item === 'ammo:ferro') { q.textContent = '∞'; return; }
+    if (el.dataset.item!.startsWith('map:') && isBonusKey(key)) { // peças do mapa: tenho/preciso
+      const need = piecesNeeded(key);
+      q.textContent = `${me.pc[key]}/${need}`;
+      el.classList.toggle('out', me.pc[key] < need);
+      return;
+    }
     if (!isStockKey(key)) { q.textContent = ''; return; }
     q.textContent = String(me.stock[key]);
     el.classList.toggle('out', me.stock[key] <= 0);
   });
+}
+
+/** Contagem para partir para um mapa bônus ou sair dele. */
+export function updateBonusCountdown() {
+  const c = state.me?.bc, el = $('bonusCd');
+  el.hidden = !c;
+  if (!c) return;
+  const what = c.k === 'entrar' ? `Partida para ${bonusName(c.m)}` : `Saindo ${bonusName(c.m, 'do')}`;
+  const text = `${BONUS_MAPS[c.m].icon} ${what} em <b>${c.t}s</b>${c.k === 'entrar' ? ' · fique no porto' : ''}`;
+  if (el.dataset.text !== text) { el.dataset.text = text; el.innerHTML = `<span>${text}</span><button id="bonusCdX" title="Cancelar">✕</button>`; }
 }
 
 /** Teclas da barra. Devolve true se a tecla foi usada. */
@@ -354,4 +376,9 @@ export function initDock() {
 // clicar fora fecha a bandeja
 document.addEventListener('mousedown', (e) => {
   if (openCat && !(e.target as HTMLElement).closest('#tray, #catBtns')) closeTray();
+});
+
+// cancelar a contagem do mapa bônus
+document.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('#bonusCdX')) send({ type: 'bonus', action: 'cancel' });
 });

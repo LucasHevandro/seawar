@@ -291,6 +291,21 @@ function drawChest([id, x, y]: [number, number, number], now: number) {
   ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(s.x + 6, s.y - 9, 3, 0, TAU); ctx.fill();
 }
 
+/** Brilho com peça de mapa: um faiscar dourado na água que gira devagar. */
+function drawGlint([id, x, y]: [number, number, number], now: number) {
+  const s = toScreen(x, y, 4), pulse = 0.6 + Math.sin(now / 260 + id) * 0.4, rot = now / 1400 + id;
+  const glow = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, 30);
+  glow.addColorStop(0, `rgba(255,226,140,${0.55 * pulse})`); glow.addColorStop(1, 'rgba(255,226,140,0)');
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(s.x, s.y, 30, 0, TAU); ctx.fill();
+  ctx.strokeStyle = `rgba(255,244,205,${0.5 + 0.5 * pulse})`; ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) { // estrela de quatro pontas
+    const a = rot + i * Math.PI / 2, r = i % 2 ? 9 : 15;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r * proj.K); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 /** Mina boiando: esfera escura com pinos e luz piscando (verde = sua, vermelha = de outro capitão). */
 function drawMine([id, x, y, mine]: MineSnap, now: number) {
   const bob = Math.sin(now / 420 + id) * 1.5, s = toScreen(x, y, 6 + bob), w = toScreen(x, y);
@@ -347,12 +362,26 @@ function drawStorm(now: number) {
   if (t < 140 || (t > 260 && t < 330)) { ctx.fillStyle = `rgba(225,230,255,${t < 140 ? 0.28 : 0.16})`; ctx.fillRect(0, 0, W, H); }
 }
 
+/** Mar das Cinzas e Fenda Vulcânica: ar pesado, cinza caindo e brasas subindo (mais brasas na Fenda). */
+const ASH = Array.from({ length: 70 }, (_, i) => ({ x: Math.random(), y: Math.random(), v: 0.5 + Math.random(), ember: i % 5 === 0 }));
+function drawAsh(now: number, hot: boolean) {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = hot ? 'rgba(90,30,10,0.16)' : 'rgba(40,30,28,0.18)'; ctx.fillRect(0, 0, W, H);
+  for (const p of ASH) {
+    const up = p.ember && hot, t = now / 1000;
+    const x = ((p.x + Math.sin(t * 0.3 + p.y * 9) * 0.02) % 1) * W;
+    const y = (((up ? p.y - t * 0.03 * p.v : p.y + t * 0.02 * p.v) % 1 + 1) % 1) * H;
+    ctx.fillStyle = up ? `rgba(255,140,60,${0.5 + 0.3 * Math.sin(t * 4 + p.x * 20)})` : p.ember ? 'rgba(255,120,50,0.35)' : 'rgba(200,190,185,0.35)';
+    ctx.fillRect(x, y, up ? 2.5 : 2, up ? 2.5 : 2);
+  }
+}
+
 /** Névoa do Mar das Brumas: véu arroxeado que respira, mais denso nas bordas. */
-function drawMist(now: number) {
+function drawMist(now: number, [r, g, b] = [70, 60, 105], [r2, g2, b2] = [190, 185, 220]) {
   const W = canvas.width, H = canvas.height, pulse = 0.5 + Math.sin(now / 2400) * 0.5;
-  ctx.fillStyle = `rgba(70,60,105,${0.16 + 0.05 * pulse})`; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `rgba(${r},${g},${b},${0.16 + 0.05 * pulse})`; ctx.fillRect(0, 0, W, H);
   const grd = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
-  grd.addColorStop(0, 'rgba(190,185,220,0)'); grd.addColorStop(1, `rgba(190,185,220,${0.35 + 0.08 * pulse})`);
+  grd.addColorStop(0, `rgba(${r2},${g2},${b2},0)`); grd.addColorStop(1, `rgba(${r2},${g2},${b2},${0.35 + 0.08 * pulse})`);
   ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
 }
 
@@ -407,6 +436,9 @@ function drawMinimap() {
     if (m.id === state.myId || m.d) continue;
     mctx.fillStyle = '#7dff8a'; mctx.strokeStyle = '#0b2a10'; mctx.lineWidth = 1.5;
     mctx.beginPath(); mctx.arc(m.x * k, m.y * k, 3.6, 0, TAU); mctx.fill(); mctx.stroke();
+  }
+  for (const [, x, y] of state.glints) { // brilhos por perto
+    mctx.fillStyle = '#ffd86a'; mctx.beginPath(); mctx.arc(x * k, y * k, 2, 0, TAU); mctx.fill();
   }
   for (const [, x, y] of leagueState.chests) { // baús por perto
     mctx.fillStyle = '#fffaf0'; mctx.beginPath(); mctx.arc(x * k, y * k, 2.2, 0, TAU); mctx.fill();
@@ -475,11 +507,14 @@ export function frame() {
     }
     for (const m of state.mines) if (near(m[1], m[2])) list.push({ y: m[2], draw: () => drawMine(m, now) });
     for (const c of leagueState.chests) if (near(c[1], c[2])) list.push({ y: c[2], draw: () => drawChest(c, now) });
+    for (const g of state.glints) if (near(g[1], g[2])) list.push({ y: g[2], draw: () => drawGlint(g, now) });
     list.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
     // --- no ar ---
     drawAirParticles();
     drawAirEffects(now);
     if (state.mapKey === 'brumas') drawMist(now);
+    if (state.mapKey === 'naufragios') drawMist(now, [40, 80, 76], [150, 190, 175]);
+    if (state.mapKey === 'cinzas' || state.mapKey === 'fenda') drawAsh(now, state.mapKey === 'fenda');
     if (state.mapKey === 'tormenta') drawStorm(now);
     ctx.drawImage(vignette, 0, 0);
     drawMinimap();

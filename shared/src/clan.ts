@@ -46,7 +46,7 @@ export const normalizeTag = (t: unknown) => String(t ?? '').trim().toUpperCase()
 export const normalizeClanName = (n: unknown) => String(n ?? '').replace(/\s+/g, ' ').trim();
 
 // ---------- fortes ----------
-export type FortKey = 'farol' | 'correntes' | 'tormenta';
+export type FortKey = 'farol' | 'correntes' | 'tormenta' | 'cinzas';
 export interface FortDef {
   name: string;
   sea: MapKey;
@@ -61,6 +61,7 @@ export const FORTS: Record<FortKey, FortDef> = {
   farol: { name: 'Forte do Farol', sea: 'principal', monster: 'forte_farol', at: { x: 3290, y: 2015 }, income: { gold: 400, pearls: 1 } },
   correntes: { name: 'Forte das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 2420, y: 790 }, income: { gold: 750, pearls: 2 } },
   tormenta: { name: 'Forte da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 2295, y: 2295 }, income: { gold: 1200, pearls: 3 } },
+  cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 2395, y: 2345 }, income: { gold: 1800, pearls: 4 } },
 };
 export const FORT_KEYS = Object.keys(FORTS) as FortKey[];
 export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && v in FORTS;

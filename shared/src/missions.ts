@@ -64,6 +64,12 @@ export const MISSIONS = {
     goal: { kind: 'kill', monster: 'hidra', count: 5 },
     reward: { gold: 2000, xp: 800, stock: { escudo: 2 }, pearls: 6 },
   },
+  prova_cinzas: {
+    name: 'Prova das Cinzas', level: 30, prova: true,
+    desc: 'Além da Tormenta fica o Mar das Cinzas, e o almirantado só deixa passar quem derrubou Colossos. Afunde alguns e volte a um porto. Enquanto isso, seu nível para no 30.',
+    goal: { kind: 'kill', monster: 'colosso', count: 3 },
+    reward: { gold: 4000, xp: 1500, stock: { kit: 3 }, pearls: 8 },
+  },
   // ---------- contratos (repetíveis) ----------
   contrato_coralinas: {
     name: 'Contrato: águas limpas', level: 1, repeat: true,
@@ -94,6 +100,12 @@ export const MISSIONS = {
     desc: 'Serpes do Trovão afundaram um comboio inteiro. O almirantado paga bem.',
     goal: { kind: 'kill', monster: 'trovao', count: 5 },
     reward: { gold: 2600, xp: 2200, stock: { foguete: 6 } },
+  },
+  contrato_cinzas: {
+    name: 'Contrato: vidro e fogo', level: 31, repeat: true,
+    desc: 'Os vidreiros do porto das Cinzas pagam por cada Serpe de Cinza a menos no caminho dos barcos.',
+    goal: { kind: 'kill', monster: 'cinzenta', count: 8 },
+    reward: { gold: 4500, xp: 3200, stock: { escudo: 1 } },
   },
   contrato_piratas: {
     name: 'Contrato: rota dos corsários', level: 6, repeat: true,

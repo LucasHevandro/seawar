@@ -2,8 +2,9 @@
 // instância (como o Mar das Brumas). Cada mar permanente exige um nível para entrar.
 import { HARBOR, ISLANDS, WORLD, type Circle } from './constants.ts';
 import { missionDef, type MissionKey } from './missions.ts';
+import type { CoinKey } from './regions.ts';
 
-export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'brumas';
+export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'cinzas' | 'brumas' | 'naufragios' | 'fenda';
 
 /** Passagem na borda: entrar no círculo leva ao mar `to`, chegando em `arrive`. */
 export interface Passage { x: number; y: number; r: number; to: MapKey; arrive: { x: number; y: number } }
@@ -29,6 +30,8 @@ export interface MapDef {
   /** cores da água (topo, meio, fundo) e da carta náutica (centro, borda) */
   water: [string, string, string];
   chart: [string, string];
+  /** moeda regional aceita no mercado do porto (veja regions.ts) */
+  coin?: CoinKey;
   /** posição no mapa-múndi (coluna, linha); instâncias não aparecem */
   grid?: [number, number];
 }
@@ -59,13 +62,27 @@ export const MAPS: Record<MapKey, MapDef> = {
   tormenta: {
     key: 'tormenta', name: 'Mar da Tormenta', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
     persistent: true, minLevel: 20, prova: 'prova_tormenta', pvp: true, grid: [2, 0],
-    passages: [{ x: 120, y: MID, r: 110, to: 'correntes', arrive: { x: SEA_W - 280, y: MID } }],
+    passages: [
+      { x: 120, y: MID, r: 110, to: 'correntes', arrive: { x: SEA_W - 280, y: MID } },
+      { x: SEA_W - 120, y: MID, r: 110, to: 'cinzas', arrive: { x: 280, y: MID } },
+    ],
     // rochedos negros
     islands: [
       { x: 600, y: 900, r: 100 }, { x: 2550, y: 800, r: 80 }, { x: 2450, y: 2450, r: 120 }, { x: 800, y: 2400, r: 90 },
       { x: 1500, y: 550, r: 70 }, { x: 1950, y: 2700, r: 60 }, { x: 1100, y: 1900, r: 55 }, { x: 2200, y: 1250, r: 60 },
     ],
     water: ['#1c2b3d', '#17243a', '#101b2c'], chart: ['#3b4f6b', '#18243a'],
+  },
+  cinzas: {
+    key: 'cinzas', name: 'Mar das Cinzas', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    persistent: true, minLevel: 30, prova: 'prova_cinzas', pvp: true, grid: [3, 0], coin: 'obsidiana',
+    passages: [{ x: 120, y: MID, r: 110, to: 'tormenta', arrive: { x: SEA_W - 280, y: MID } }],
+    // ilhas de basalto
+    islands: [
+      { x: 700, y: 800, r: 110 }, { x: 2500, y: 700, r: 90 }, { x: 2550, y: 2500, r: 100 }, { x: 750, y: 2450, r: 120 },
+      { x: 1600, y: 520, r: 65 }, { x: 1600, y: 2720, r: 60 }, { x: 1120, y: 1500, r: 55 }, { x: 2120, y: 1720, r: 70 },
+    ],
+    water: ['#2a2321', '#231b19', '#181110'], chart: ['#6a4632', '#2a1710'],
   },
   brumas: {
     key: 'brumas', name: 'Mar das Brumas', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
@@ -76,6 +93,26 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 1250, y: 330, r: 55 }, { x: 320, y: 1160, r: 60 }, { x: 2080, y: 1220, r: 65 }, { x: 1180, y: 2060, r: 50 },
     ],
     water: ['#0d4f73', '#0a4265', '#073453'], chart: ['#4b4a6e', '#24223b'],
+  },
+  naufragios: {
+    key: 'naufragios', name: 'Cemitério de Naufrágios', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
+    persistent: false, minLevel: 12, pvp: false, passages: [],
+    // cascos encalhados
+    islands: [
+      { x: 600, y: 700, r: 75 }, { x: 1800, y: 560, r: 85 }, { x: 1850, y: 1800, r: 70 }, { x: 560, y: 1700, r: 95 },
+      { x: 1200, y: 380, r: 50 }, { x: 330, y: 1250, r: 55 }, { x: 2060, y: 1150, r: 60 }, { x: 1250, y: 2050, r: 65 },
+    ],
+    water: ['#13404a', '#0f343d', '#0a272f'], chart: ['#2f5a58', '#132a2b'],
+  },
+  fenda: {
+    key: 'fenda', name: 'Fenda Vulcânica', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
+    persistent: false, minLevel: 30, pvp: false, passages: [], coin: 'obsidiana', // o Senhor da Fenda solta obsidiana
+    // cones de lava esfriada
+    islands: [
+      { x: 650, y: 620, r: 95 }, { x: 1750, y: 650, r: 75 }, { x: 1780, y: 1780, r: 100 }, { x: 640, y: 1760, r: 85 },
+      { x: 1200, y: 340, r: 55 }, { x: 340, y: 1200, r: 60 }, { x: 2060, y: 1200, r: 55 }, { x: 1200, y: 2060, r: 60 },
+    ],
+    water: ['#2b1c18', '#231512', '#190e0b'], chart: ['#7a3b22', '#2e140b'],
   },
 };
 export const MAP_KEYS = Object.keys(MAPS) as MapKey[];

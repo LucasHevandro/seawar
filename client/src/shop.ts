@@ -1,7 +1,8 @@
 // Janela da loja do porto: suprimentos (munição especial, kits), melhorias e estaleiro.
 // O servidor confere tudo (porto, ouro, limites); aqui só mostramos e enviamos o pedido.
 import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, type ModuleKey,
-  EXTENSIONS, EXT_KEYS, EXT_SLOTS, WEAPON_UP, weaponUpCost, type ExtKey } from '@seawar/shared';
+  EXTENSIONS, EXT_KEYS, EXT_SLOTS, WEAPON_UP, weaponUpCost, type ExtKey,
+  COINS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
 import { pearl } from './progress.ts';
 import {
   WEAPONS, WEAPON_KEYS, ammoFor, type WeaponKey,
@@ -45,12 +46,25 @@ const cost = (it: ShopItem, packs: number) => it.pearls ? pearl(it.price * packs
 /** Preço com o desconto da Pechincha (mesma conta do servidor). */
 const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn)) : n; };
 export const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
+export const regionCoin = (k: CoinKey, n: number) => `<span class="obsidian" title="${COINS[k].name[1]}"></span> ${n}`;
+/** Moeda do mercado regional do porto onde estou (null = este mar não tem). */
+const hereCoin = () => (MAPS[state.mapKey].harbor ? MAPS[state.mapKey].coin ?? null : null);
 
 /** Monta a janela (uma vez por abertura). Os valores mudam em updateShop(). */
 export function renderShop() {
   const body = $('shopBody');
   body.innerHTML = `
     <div id="shopStatus" class="shop-status"></div>
+    <div id="regionShop">
+      <h4>Mercado das Cinzas</h4>
+      <p class="shop-note">${COINS.obsidiana.desc}</p>
+      ${REGION_OFFER_KEYS.map((k) => { const o = REGION_SHOP[k]; return `
+        <div class="shop-row" data-region="${k}">
+          <div class="shop-ico"><span class="shop-emoji">${o.give.crystals ? '<span class="crystal big"></span>' : o.give.pearls ? '⚪' : o.give.pieces ? '🗺️' : o.give.stock?.presa ? '🦷' : o.give.stock?.kit ? '🧰' : '🛡️'}</span></div>
+          <div class="shop-info"><b>${o.name}</b><small>${o.desc}</small></div>
+          <div class="shop-buy"><button class="shop-btn" data-regionbuy="${k}">Trocar<span>${regionCoin(o.coin, o.price)}</span></button></div>
+        </div>`; }).join('')}
+    </div>
     ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas. Escolha pela bandeja Munições.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: nível + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
       <div class="shop-row" data-stock="${it.key}">
         <div class="shop-ico">${ITEM_ICON[it.key]}</div>
@@ -119,6 +133,9 @@ export function renderShop() {
     const key = b.closest<HTMLElement>('[data-stock]')!.dataset.stock as StockKey;
     b.onclick = () => send({ type: 'buy', item: key, packs: Number(b.dataset.buy) });
   });
+  body.querySelectorAll<HTMLButtonElement>('[data-regionbuy]').forEach((b) => {
+    b.onclick = () => send({ type: 'region', offer: b.dataset.regionbuy as RegionOfferKey });
+  });
   body.querySelectorAll<HTMLButtonElement>('[data-wpnup]').forEach((b) => {
     b.onclick = () => send({ type: 'gear', action: 'weaponUp', key: b.dataset.wpnup as WeaponKey });
   });
@@ -155,7 +172,14 @@ export function updateShop() {
   const inPort = me.port === 1;
   $('shopStatus').className = 'shop-status ' + (inPort ? 'ok' : 'away');
   $('shopStatus').innerHTML = (inPort ? '⚓ Você está no porto. A loja está aberta.' : '⛵ Volte ao porto para comprar.')
-    + `<span class="gold">${coin(me.gold)} · ${pearl(me.pearls)} · ${crystal(me.cr)}</span>`;
+    + `<span class="gold">${coin(me.gold)} · ${pearl(me.pearls)} · ${crystal(me.cr)}${me.co.obsidiana || hereCoin() ? ` · ${regionCoin('obsidiana', me.co.obsidiana)}` : ''}</span>`;
+  const rc = hereCoin();
+  $('regionShop').hidden = !rc;
+  if (rc) for (const k of REGION_OFFER_KEYS) {
+    const o = REGION_SHOP[k], b = document.querySelector<HTMLButtonElement>(`[data-regionbuy="${k}"]`)!;
+    b.disabled = !inPort || me.co[o.coin] < o.price;
+    b.title = !inPort ? 'Só dentro do porto' : me.co[o.coin] < o.price ? `Faltam ${o.price - me.co[o.coin]} ${COINS[o.coin].name[1]}` : '';
+  }
 
   for (const it of SHOP_ITEMS) {
     const row = document.querySelector<HTMLElement>(`[data-stock="${it.key}"]`)!;

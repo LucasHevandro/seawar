@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { bonusOf, skillPoints, spentPoints } from '@seawar/shared';
+import { BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, piecesNeeded, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
@@ -8,7 +8,7 @@ import { DIVISIONS, divisionOf } from '@seawar/shared';
 import { canAttack } from './render.ts';
 import { FORTS, FORT_KEYS } from '@seawar/shared';
 import { ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
-import { toast, updateDock } from './hud.ts';
+import { toast, updateBonusCountdown, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state } from './state.ts';
@@ -75,6 +75,7 @@ export function updateHud() {
   updateZone(cam.x, cam.y, me.lvl);
   updateMissionTracker();
   updateRun();
+  updateBonusCountdown();
   renderMissions();
   $('online').textContent = `${state.online} capitão(ães) no mar`;
   const target = me.target != null ? state.ships.get(me.target)?.info : undefined;
@@ -173,9 +174,17 @@ function renderWorldMap() {
     const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: atravesse pelas passagens nas bordas</span>';
     return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
       <h4>${m.name}</h4><div class="wm-lv">Nível ${m.minLevel}+${m.prova ? ` · ${escapeHtml(missionDef(m.prova).name)}` : ''}</div>
-      <div class="wm-fauna">${fauna}</div>${fortLine}${status}</div>`;
+      <div class="wm-fauna">${fauna}</div>${m.coin ? `<div class="wm-coin"><span class="obsidian"></span> ${COINS[m.coin].name[1]}: moeda do Mercado do porto</div>` : ''}${fortLine}${status}</div>`;
   });
   $('worldBody').innerHTML = `<div class="wm-grid" style="grid-template-columns:repeat(${cols}, 1fr)">${cards.join('')}</div>
+    <h4 class="wm-h">Mapas bônus</h4>
+    <div class="wm-bonus">${BONUS_KEYS.map((k) => {
+      const d = BONUS_MAPS[k], need = piecesNeeded(k), m = MAPS[k];
+      const cost = 'ticket' in d.cost ? `Bilhete das Brumas (você tem ${me.stock.bilhete})` : `Mapa de ${need} peças: você tem <b>${me.pc[k]}/${need}</b>`;
+      return `<div class="wm-bmap${me.lvl < d.minLevel ? ' locked' : ''}" style="background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
+        <b>${d.icon} ${d.name}</b><div class="wm-lv">Nível ${d.minLevel}+ · ${d.waves.length} ondas · ${d.timeLimit / 60} min</div><small>${cost}</small></div>`;
+    }).join('')}</div>
+    <p class="wm-note">Peças de mapa vêm dos brilhos dourados no mar (pontos amarelos na carta náutica). Com o mapa completo, abra pela barra (Mapa bônus) no porto: a partida leva ${BONUS_RULES.countdown}s, e sair também.</p>
     <p class="wm-note">As passagens ficam nas bordas de cada mar (redemoinhos verdes na água e pontos na carta náutica). Não dá para atravessar em combate.</p>`;
 }
 function renderShipWindow() {
@@ -207,7 +216,7 @@ function renderShipWindow() {
     <h4>Munições</h4>
     <table><tr><th></th><th>Dano</th><th>Alcance</th><th>Recarga</th></tr>${rows}</table>`;
 }
-/** Placar da expedição no Mar das Brumas (dentro da carta náutica). */
+/** Placar da expedição num mapa bônus (dentro da carta náutica). */
 function updateRun() {
   const r = state.me?.run, el = $('runPanel');
   el.hidden = !r;
@@ -218,8 +227,8 @@ function updateRun() {
     : r.st === 'derrota' ? `<b class="lose">Expedição perdida.</b> Voltando em ${r.next}s.`
     : r.st === 'pausa' ? `Próxima onda em <b>${r.next}s</b>`
     : `Criaturas restantes: <b>${r.left}</b>`;
-  el.innerHTML = `<div class="run-head"><span>🌫️ Onda ${r.wave}/${r.waves}</span><span title="Tempo restante">⏳ ${mmss}</span></div>
-    <div class="run-name">${r.wave ? escapeHtml(r.name) : 'A névoa se agita…'}</div><div class="run-line">${line}</div>
+  el.innerHTML = `<div class="run-head"><span>${BONUS_MAPS[r.k].icon} Onda ${r.wave}/${r.waves}</span><span title="Tempo restante">⏳ ${mmss}</span></div>
+    <div class="run-name">${r.wave ? escapeHtml(r.name) : 'O mar se agita…'}</div><div class="run-line">${line}</div>
     <div class="run-pips">${Array.from({ length: r.waves }, (_, i) => `<i class="${i < r.wave - (r.st === 'onda' ? 1 : 0) ? 'done' : i === r.wave - 1 && r.st === 'onda' ? 'on' : ''}"></i>`).join('')}</div>`;
 }
 

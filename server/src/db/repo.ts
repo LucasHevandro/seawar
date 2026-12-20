@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState } from '@seawar/shared';
+import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -41,6 +41,9 @@ export interface Progress {
   /** cristais e equipamento (ausentes = nada) */
   crystals?: number;
   gear?: GearState;
+  /** moedas regionais e peças de mapa (ausentes = nada) */
+  coins?: Coins;
+  pieces?: Pieces;
 }
 
 export interface ClanRow { id: number; name: string; tag: string; color: string; createdAt: number; gold: number; pearls: number; motd: string }
