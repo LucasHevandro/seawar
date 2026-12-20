@@ -6,10 +6,11 @@ import {
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
+  CRYSTAL, MAX_CRYSTALS, WEAPON_UP, weaponUpCost, EXTENSIONS, EXT_SLOTS, MAX_EXT, extFitted, forgeCost, FORGE, cloneGear, NO_GEAR, type GearState,
   HARPOON, BOARD, boardChance, boardCrew, boardPower, boardDefense, ADMIRAL, splitReward,
   FORTS, FORT, type FortKey, type ClanRelation, LEAGUE, PEARL_RACE,
   bonusOf, priceWith, skillBlock, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
-  type Bonus, type ModuleKey, type ModuleState, type SkillKey, type SkillState,
+  type Bonus, type ModuleKey, type ModuleState, type ExtKey, type SkillKey, type SkillState,
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, rollSalvo, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
@@ -81,6 +82,8 @@ export interface PlayerShip extends ShipBase {
   gold: number; kills: number; deaths: number; xp: number; level: number;
   /** moeda rara, árvore de habilidades e módulos; `bonus` é a soma deles no navio em uso */
   pearls: number; skills: SkillState; modules: ModuleState; bonus: Bonus;
+  /** cristais e equipamento (níveis das armas, extensões, pontos forjados) */
+  crystals: number; gear: GearState;
   /** clã (o GameServer mantém em dia) */
   clanId: number | null; clanTag: string | null;
 }
@@ -90,6 +93,7 @@ export interface PlayerInit {
   gold: number; kills: number; deaths: number; xp: number;
   stock: Stock; upgrades: Upgrades;
   pearls?: number; skills?: SkillState; modules?: ModuleState;
+  crystals?: number; gear?: GearState;
   clanId?: number | null; clanTag?: string | null;
 }
 
@@ -294,7 +298,8 @@ export class World {
     const def = SHIP_MODELS[p.model];
     const skills: SkillState = { ranks: { ...p.skills?.ranks }, respecs: p.skills?.respecs ?? 0 };
     const modules: ModuleState = { owned: { ...p.modules?.owned }, fit: Object.fromEntries(Object.entries(p.modules?.fit ?? {}).map(([k, v]) => [k, [...(v ?? [])]])) };
-    const bonus = bonusOf(skills, modules, p.model);
+    const gear = cloneGear(p.gear ?? NO_GEAR);
+    const bonus = bonusOf(skills, modules, p.model, gear, p.weapon);
     const level = playerLevel(p.xp, p.missions.done), st = shipStats(def, level, p.upgrades, bonus);
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.shared.nextId++, kind: 'player',
@@ -305,7 +310,7 @@ export class World {
       harpoon: true, harpoonCd: 0, boarding: null, boardCd: 0, boardGoal: null,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
-      pearls: p.pearls ?? 0, skills, modules, bonus, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
+      pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
     this.ships.set(s.id, s);
     this.shared.players.set(s.id, s);
@@ -314,7 +319,7 @@ export class World {
 
   /** Recalcula casco, velocidade e dano após subir de nível ou comprar melhoria. O casco ganho já vem reparado. */
   private refreshStats(s: PlayerShip) {
-    s.bonus = bonusOf(s.skills, s.modules, s.model);
+    s.bonus = bonusOf(s.skills, s.modules, s.model, s.gear, s.weapon);
     const st = shipStats(s.def, s.level, s.upgrades, s.bonus);
     const extra = st.maxHp - s.maxHp;
     s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
@@ -698,7 +703,7 @@ export class World {
     if (s.dead) return;
     if (action === 'learn') {
       if (!key || !SKILLS[key]) return;
-      const why = skillBlock(s.skills, s.level, key);
+      const why = skillBlock(s.skills, s.level, key, s.gear.forged);
       if (why) { this.ev.notify(s, why, 'bad'); return; }
       const d = SKILLS[key], r = (s.skills.ranks[key] ?? 0) + 1;
       s.skills.ranks[key] = r;
@@ -749,6 +754,74 @@ export class World {
     m.fit[s.model] = slots;
     this.refreshStats(s);
     this.ev.progress(s);
+  }
+
+  // ---------- equipamento ----------
+  commandGear(s: PlayerShip, msg: { action: string; key?: unknown; slot?: unknown }) {
+    if (s.dead) return;
+    const no = (t: string) => { this.ev.notify(s, t, 'bad'); };
+    const g = s.gear;
+    if (msg.action === 'forge') {
+      const cost = forgeCost(g.forged);
+      if (cost == null) return no(`A forja já deu todos os ${FORGE.max} pontos extras.`);
+      if (s.crystals < cost) return no(`Forjar um ponto custa ${cost} cristais.`);
+      s.crystals -= cost; g.forged++;
+      this.ev.notify(s, `Ponto de habilidade forjado (${g.forged}/${FORGE.max}). Gaste na janela Habilidades (T).`, 'good');
+      this.ev.progress(s);
+      return;
+    }
+    if (!this.inPort(s)) return no('Armeiro e estaleiro só atendem no porto.');
+    if (msg.action === 'weaponUp') {
+      const k = msg.key as WeaponKey, w = WEAPONS[k];
+      if (!w) return;
+      if (!s.weapons.includes(k)) return no(`Você ainda não tem: ${w.name}.`);
+      const cur = g.wl[k] ?? 0, c = weaponUpCost(k, cur);
+      if (!c) return no(`${w.name} já está no nível máximo (${WEAPON_UP.max}).`);
+      if (s.level < c.level) return no(`${w.name} nível ${cur + 1} pede capitão nível ${c.level}.`);
+      if (s.gold < c.gold) return no(`Ouro insuficiente: custa ${c.gold}.`);
+      if (s.crystals < c.crystals) return no(`Cristais insuficientes: custa ${c.crystals}.`);
+      s.gold -= c.gold; s.crystals -= c.crystals;
+      g.wl[k] = cur + 1;
+      this.refreshStats(s);
+      this.ev.notify(s, `${w.name} subiu para o nível ${cur + 1}.`, 'good');
+      this.ev.progress(s);
+      return;
+    }
+    if (msg.action === 'extBuy') {
+      const k = msg.key as ExtKey, d = EXTENSIONS[k];
+      if (!d) return;
+      if ((g.ext.owned[k] ?? 0) >= MAX_EXT) return no('Você já tem peças demais desse tipo.');
+      if (s.level < d.level) return no(`${d.name} pede capitão nível ${d.level}.`);
+      const price = priceWith(d.gold, s.bonus);
+      if (s.gold < price) return no(`Ouro insuficiente: custa ${price}.`);
+      if (s.crystals < d.crystals) return no(`Cristais insuficientes: custa ${d.crystals}.`);
+      s.gold -= price; s.crystals -= d.crystals;
+      g.ext.owned[k] = (g.ext.owned[k] ?? 0) + 1;
+      this.ev.notify(s, `Você comprou: ${d.name}. Encaixe na janela Habilidades (T).`, 'good');
+      this.ev.progress(s);
+      return;
+    }
+    const n = EXT_SLOTS[s.model], i = Math.floor(Number(msg.slot));
+    if (!(i >= 0 && i < n)) return;
+    const slots = g.ext.fit[s.model] ?? Array.from({ length: n }, () => null);
+    if (msg.action === 'extUnfit') {
+      if (!slots[i]) return;
+      slots[i] = null;
+    } else if (msg.action === 'extFit') {
+      const k = msg.key as ExtKey;
+      if (!EXTENSIONS[k]) return;
+      const free = (g.ext.owned[k] ?? 0) - extFitted(g, k) + (slots[i] === k ? 1 : 0);
+      if (free <= 0) return no(`Nenhuma ${EXTENSIONS[k].name} livre: tire de outro navio ou compre outra.`);
+      slots[i] = k;
+    } else return;
+    g.ext.fit[s.model] = slots;
+    this.refreshStats(s);
+    this.ev.progress(s);
+  }
+  private addCrystals(p: PlayerShip, n: number) {
+    const add = Math.min(n, MAX_CRYSTALS - p.crystals);
+    p.crystals += add;
+    return `${add} cristal${add === 1 ? '' : 'is'}`;
   }
 
   private addPearls(p: PlayerShip, n: number) {
@@ -854,6 +927,7 @@ export class World {
     if (!def || s.dead || s.weapon === key) return;
     if (!s.weapons.includes(key)) { this.ev.notify(s, `Você ainda não tem: ${def.name}. Compre no porto.`, 'bad'); return; }
     s.weapon = key;
+    this.refreshStats(s); // o nível da arma entra nos bônus
     s.cooldown = Math.max(s.cooldown, WEAPON_SWAP_DELAY);
     this.ev.notify(s, `Arma equipada: ${def.name}.`);
     this.ev.progress(s);
@@ -868,7 +942,7 @@ export class World {
     if (s.model === model) return;
     const frac = s.hp / s.maxHp;
     s.model = model; s.def = def;
-    s.bonus = bonusOf(s.skills, s.modules, model); // cada navio tem os próprios módulos
+    s.bonus = bonusOf(s.skills, s.modules, model, s.gear, s.weapon); // cada navio tem os próprios módulos e extensões
     const st = shipStats(def, s.level, s.upgrades, s.bonus);
     s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
     s.hp = Math.max(1, Math.round(st.maxHp * frac));
@@ -1467,6 +1541,7 @@ export class World {
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
       parts.push(this.addPearls(p, Math.floor(rand(c.pearls[0], c.pearls[1] + 1))));
+      parts.push(this.addCrystals(p, CRYSTAL.brumas));
       this.ev.notify(p, `As Brumas se abrem! Baú: ${parts.join(', ')}.`, 'good');
       this.ev.score?.(p, LEAGUE.brumas);
       this.gainXp(p, xp);
@@ -1697,6 +1772,8 @@ export class World {
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
       if (def.pearls) parts.push(this.addPearls(p, Math.floor(rand(def.pearls[0], def.pearls[1] + 1))));
+      if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
+      else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.level))) parts.push(this.addCrystals(p, 1));
       if (p === looter && def.pirate && !def.admiral) { // pirata comum: às vezes uma pérola ou um módulo
         if (Math.random() < PIRATE_PEARL * (boarded ? 2 : 1)) parts.push(this.addPearls(p, 1));
         if (Math.random() < PIRATE_MODULE * (boarded ? 2 : 1)) {

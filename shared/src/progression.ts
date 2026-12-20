@@ -1,6 +1,7 @@
 // Progressão profunda: pérolas (moeda rara), árvore de habilidades e módulos encaixados no navio.
 // Tudo vira um só `Bonus`, que o servidor soma aos atributos do navio e às recompensas.
-import type { ShipModelKey } from './constants.ts';
+import type { ShipModelKey, WeaponKey } from './constants.ts';
+import { gearBonus, type GearState } from './gear.ts';
 
 // ---------- pérolas ----------
 /** Teto de pérolas guardadas. */
@@ -21,7 +22,7 @@ export interface Bonus {
 export type BonusKey = keyof Bonus;
 export const NO_BONUS: Bonus = { dmg: 0, acc: 0, crit: 0, cooldown: 0, harpoon: 0, hp: 0, ward: 0, dodge: 0, repair: 0, dr: 0, speed: 0, gold: 0, xp: 0, loot: 0, price: 0, board: 0 };
 /** Tetos para os bônus não quebrarem o jogo (somando habilidades e módulos). */
-const BONUS_CAP: Partial<Bonus> = { cooldown: 0.25, price: 0.2, dodge: 0.1, dr: 0.1, acc: 0.15, crit: 0.15 };
+const BONUS_CAP: Partial<Bonus> = { cooldown: 0.3, price: 0.2, dodge: 0.12, dr: 0.15, acc: 0.2, crit: 0.2 };
 
 /** Como cada bônus aparece na interface: +N% e o nome. */
 export const BONUS_LABEL: Record<BonusKey, string> = {
@@ -78,26 +79,26 @@ export type SkillRanks = Partial<Record<SkillKey, number>>;
 export interface SkillState { ranks: SkillRanks; /** redistribuições já feitas (a primeira é grátis) */ respecs: number }
 export const NO_SKILLS: SkillState = { ranks: {}, respecs: 0 };
 
-/** Um ponto por nível acima do 1. */
-export const skillPoints = (level: number) => Math.max(0, level - 1);
+/** Um ponto por nível acima do 1, mais os forjados com cristais. */
+export const skillPoints = (level: number, forged = 0) => Math.max(0, level - 1) + forged;
 export const spentPoints = (r: SkillRanks) => SKILL_KEYS.reduce((n, k) => n + (r[k] ?? 0), 0);
 export const branchPoints = (r: SkillRanks, b: BranchKey) => SKILL_KEYS.reduce((n, k) => n + (SKILLS[k].branch === b ? r[k] ?? 0 : 0), 0);
 
 /** Por que este ponto não pode ser comprado agora (null = pode). */
-export function skillBlock(st: SkillState, level: number, k: SkillKey): string | null {
+export function skillBlock(st: SkillState, level: number, k: SkillKey, forged = 0): string | null {
   const d = SKILLS[k], cur = st.ranks[k] ?? 0;
   if (cur >= d.max) return `${d.name} já está no máximo.`;
-  if (spentPoints(st.ranks) >= skillPoints(level)) return 'Sem pontos livres: cada nível dá um ponto.';
+  if (spentPoints(st.ranks) >= skillPoints(level, forged)) return 'Sem pontos livres: cada nível dá um ponto (e a forja de cristais, mais alguns).';
   if (branchPoints(st.ranks, d.branch) < d.req) return `${d.name} libera com ${d.req} pontos em ${BRANCHES[d.branch].name}.`;
   return null;
 }
 
 /** Habilidades vindas do banco: só chaves conhecidas, dentro do máximo e dos pontos do nível. */
-export function normalizeSkills(raw: unknown, level: number): SkillState {
+export function normalizeSkills(raw: unknown, level: number, forged = 0): SkillState {
   const o = (raw && typeof raw === 'object' ? raw : {}) as { ranks?: unknown; respecs?: unknown };
   const src = (o.ranks && typeof o.ranks === 'object' ? o.ranks : {}) as Record<string, unknown>;
   const ranks: SkillRanks = {};
-  let left = skillPoints(level);
+  let left = skillPoints(level, forged);
   for (const k of SKILL_KEYS) {
     const n = Math.min(SKILLS[k].max, left, Math.max(0, Math.floor(Number(src[k]) || 0)));
     if (n > 0) { ranks[k] = n; left -= n; }
@@ -170,14 +171,15 @@ export function normalizeModules(raw: unknown): ModuleState {
 }
 
 // ---------- soma ----------
-/** Bônus de habilidades + módulos encaixados no navio em uso. */
-export function bonusOf(skills: SkillState, modules: ModuleState, ship: ShipModelKey): Bonus {
+/** Bônus de habilidades + módulos encaixados no navio em uso + equipamento (nível da arma e extensões). */
+export function bonusOf(skills: SkillState, modules: ModuleState, ship: ShipModelKey, gear?: GearState, weapon?: WeaponKey): Bonus {
   const b = { ...NO_BONUS };
   for (const k of SKILL_KEYS) { const r = skills.ranks[k] ?? 0; if (r) b[SKILLS[k].stat] += SKILLS[k].per * r; }
   for (const k of modules.fit[ship] ?? []) {
     if (!k) continue;
     for (const [stat, v] of Object.entries(MODULES[k].bonus) as [BonusKey, number][]) b[stat] += v;
   }
+  if (gear && weapon) for (const [stat, v] of Object.entries(gearBonus(gear, ship, weapon)) as [BonusKey, number][]) b[stat] += v;
   for (const [k, cap] of Object.entries(BONUS_CAP) as [BonusKey, number][]) b[k] = Math.min(b[k], cap);
   return b;
 }

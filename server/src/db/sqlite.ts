@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel } from '@seawar/shared';
+import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR } from '@seawar/shared';
 import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type Progress, type Repo } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
@@ -111,6 +111,9 @@ const MIGRATIONS: string[] = [
      pearls      INTEGER NOT NULL,
      text        TEXT NOT NULL
    );`,
+  // 12: equipamento (cristais, níveis das armas, extensões, pontos forjados)
+  `ALTER TABLE progress ADD COLUMN crystals INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE progress ADD COLUMN gear TEXT NOT NULL DEFAULT '{}';`,
 ];
 
 type Row = Record<string, unknown>;
@@ -164,9 +167,9 @@ export class SqliteRepo implements Repo {
     try {
       const res = this.db.prepare('INSERT INTO accounts (username, pass_hash, created_at) VALUES (?, ?, ?)').run(username, passHash, now);
       const id = Number(res.lastInsertRowid);
-      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, upgrades, fleet, missions, color, ship_model, weapons, weapon, sea, pearls, skills, modules, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), now);
+      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, upgrades, fleet, missions, color, ship_model, weapons, weapon, sea, pearls, skills, modules, crystals, gear, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), now);
       this.db.exec('COMMIT');
       return { id, username, passHash, createdAt: now };
     } catch (e) {
@@ -185,19 +188,21 @@ export class SqliteRepo implements Repo {
     const r = this.db.prepare('SELECT * FROM progress WHERE account_id = ?').get(accountId) as Row | undefined;
     if (!r) return null;
     const missions = normalizeMissions(parseJson(r.missions));
+    const gear = normalizeGear(parseJson(r.gear));
     return { accountId, gold: Number(r.gold), kills: Number(r.kills), deaths: Number(r.deaths), xp: Number(r.xp), pvpKills: Number(r.pvp_kills) || 0,
              stock: normalizeStock(parseJson(r.stock)), upgrades: normalizeUpgrades(parseJson(r.upgrades)),
              ...fleetOf(r.fleet, r.ship_model), ...weaponsOf(r.weapons, r.weapon), missions, color: String(r.color),
              sea: isMapKey(r.sea) && MAPS[r.sea].persistent ? r.sea : 'principal',
              pearls: Math.max(0, Math.min(MAX_PEARLS, Math.floor(Number(r.pearls) || 0))),
-             skills: normalizeSkills(parseJson(r.skills), playerLevel(Number(r.xp), missions.done)),
-             modules: normalizeModules(parseJson(r.modules)) };
+             skills: normalizeSkills(parseJson(r.skills), playerLevel(Number(r.xp), missions.done), gear.forged),
+             modules: normalizeModules(parseJson(r.modules)),
+             crystals: Math.max(0, Math.min(MAX_CRYSTALS, Math.floor(Number(r.crystals) || 0))), gear };
   }
 
   async saveProgress(p: Progress) {
-    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, weapons = ?, weapon = ?, sea = ?, pearls = ?, skills = ?, modules = ?, updated_at = ?
+    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, weapons = ?, weapon = ?, sea = ?, pearls = ?, skills = ?, modules = ?, crystals = ?, gear = ?, updated_at = ?
                      WHERE account_id = ?`)
-      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), Date.now(), p.accountId);
+      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), Date.now(), p.accountId);
   }
 
   async createSession(tokenHash: string, accountId: number, expiresAt: number) {

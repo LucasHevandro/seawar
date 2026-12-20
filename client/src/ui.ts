@@ -62,7 +62,8 @@ export function updateHud() {
   $('capFlag').style.background = mine.c ?? '#888';
   $('gold').textContent = String(me.gold); $('kills').textContent = String(me.kills);
   $('pearls').textContent = String(me.pearls);
-  const freePts = skillPoints(me.lvl) - spentPoints(me.sk.ranks);
+  $('crystals').textContent = String(me.cr);
+  const freePts = skillPoints(me.lvl, me.gear.forged) - spentPoints(me.sk.ranks);
   $('skPts').textContent = freePts > 0 ? `📖 ${freePts}` : '';
   $('skillBtn').classList.toggle('glow', freePts > 0);
   renderProgress();
@@ -180,7 +181,7 @@ function renderWorldMap() {
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
-  const model = SHIP_MODELS[me.model], b = bonusOf(me.sk, me.mods, me.model), st = shipStats(model, me.lvl, me.up, b), cb = playerCombat(model, me.up, me.wpn, b);
+  const model = SHIP_MODELS[me.model], b = bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn), st = shipStats(model, me.lvl, me.up, b), cb = playerCombat(model, me.up, me.wpn, b);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const rows = (Object.keys(state.ammo) as AmmoKey[]).map((k) => {
     const a = ammoFor(k, me.wpn);

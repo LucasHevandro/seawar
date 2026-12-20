@@ -5,6 +5,7 @@ import type { EventsSnap, LeagueSnap } from './league.ts';
 import type { MapKey, Passage } from './maps.ts';
 import type { RunSnap } from './bonus.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
+import type { ExtKey, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, WeaponKey, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
@@ -20,6 +21,10 @@ export type ClientMsg =
   | { type: 'upgrade'; key: UpgradeKey }             // loja (só no porto)
   | { type: 'use'; item: UseKey }                    // consumível da barra (kit, mina, foguete, escudo, amuleto, fumaça, gelo)
   | { type: 'passive'; item: PassiveKey; on: boolean } // pólvora e placas: liga/desliga
+  | { type: 'gear'; action: 'weaponUp'; key: WeaponKey }          // armeiro: sobe o nível da arma (porto)
+  | { type: 'gear'; action: 'extBuy' | 'extFit'; key: ExtKey; slot?: number } // extensões (porto)
+  | { type: 'gear'; action: 'extUnfit'; slot: number }
+  | { type: 'gear'; action: 'forge' }                           // forja um ponto de habilidade com cristais
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
@@ -109,6 +114,8 @@ export interface MeSnap {
   mods: ModuleState;     // módulos possuídos e encaixados
   lp: number;            // pontos de liga na temporada
   pv: PassiveKey[];      // itens passivos ligados
+  cr: number;            // cristais
+  gear: GearState;       // níveis das armas, extensões e pontos forjados
   bp: number;            // valor de abordagem (nível + marujos + sabres)
 }
 

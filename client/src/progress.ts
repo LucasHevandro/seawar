@@ -3,7 +3,8 @@
 import {
   BRANCHES, BRANCH_KEYS, MODULES, MODULE_KEYS, MODULE_SLOTS, SHIP_MODELS, SKILLS, SKILL_KEYS,
   bonusOf, bonusText, branchPoints, fittedCount, respecCost, skillBlock, skillPoints, spentPoints,
-  type BonusKey, type ModuleKey, type SkillKey,
+  EXTENSIONS, EXT_KEYS, EXT_SLOTS, FORGE, extFitted, forgeCost,
+  type BonusKey, type ModuleKey, type SkillKey, type ExtKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
@@ -14,22 +15,25 @@ export const pearl = (n: number) => `<span class="pearl"></span> ${n}`;
 let lastKey = '';
 /** Módulo escolhido para encaixar (clique no módulo e depois no encaixe). */
 let picked: ModuleKey | null = null;
+/** Extensão escolhida para encaixar. */
+let pickedExt: ExtKey | null = null;
+const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
 
 export function renderProgress(force = false) {
   const me = state.me;
   if (!me || $('win-progresso').hidden) return;
-  const key = JSON.stringify([me.sk, me.mods, me.lvl, me.pearls, me.port, me.model, picked]);
+  const key = JSON.stringify([me.sk, me.mods, me.lvl, me.pearls, me.port, me.model, picked, pickedExt, me.gear, me.cr, me.wpn]);
   if (!force && key === lastKey) return;
   lastKey = key;
-  const sk = me.sk, pts = skillPoints(me.lvl), used = spentPoints(sk.ranks), free = pts - used;
+  const sk = me.sk, pts = skillPoints(me.lvl, me.gear.forged), used = spentPoints(sk.ranks), free = pts - used, fcost = forgeCost(me.gear.forged);
   const cost = respecCost(sk.respecs);
-  const b = bonusOf(sk, me.mods, me.model);
+  const b = bonusOf(sk, me.mods, me.model, me.gear, me.wpn);
   const total = (Object.keys(b) as BonusKey[]).filter((k) => b[k] > 0).map((k) => `<span>${bonusText(k, b[k])}</span>`).join('');
 
   const branches = BRANCH_KEYS.map((br) => {
     const inBranch = branchPoints(sk.ranks, br);
     const cells = SKILL_KEYS.filter((k) => SKILLS[k].branch === br).map((k) => {
-      const d = SKILLS[k], r = sk.ranks[k] ?? 0, why = skillBlock(sk, me.lvl, k);
+      const d = SKILLS[k], r = sk.ranks[k] ?? 0, why = skillBlock(sk, me.lvl, k, me.gear.forged);
       const locked = inBranch < d.req;
       return `<button class="sk${r ? ' has' : ''}${locked ? ' locked' : ''}${r >= d.max ? ' max' : ''}" data-skill="${k}" ${why ? 'data-why="1"' : ''}
         title="${d.name}\n${bonusText(d.stat, d.per)} por ponto (máx. ${d.max})${d.req ? `\nLibera com ${d.req} pontos em ${BRANCHES[br].name}` : ''}${why ? `\n${why}` : ''}">
@@ -52,8 +56,24 @@ export function renderProgress(force = false) {
       <span class="mod-ico">${d.icon}</span><small>${d.name}</small><i>${freeN}/${have} livre${freeN === 1 ? '' : 's'}</i></button>`;
   }).join('') : '<p class="shop-note">Nenhum módulo ainda. Piratas às vezes deixam um; almirantes sempre deixam um raro. O joalheiro da loja vende por pérolas.</p>';
 
+  const en = EXT_SLOTS[me.model], efit = me.gear.ext.fit[me.model] ?? [];
+  const extSlots = Array.from({ length: en }, (_, i) => {
+    const e = efit[i];
+    return `<button class="mod-slot${e ? ' full' : ''}${pickedExt ? ' target' : ''}" data-extslot="${i}" title="${e ? `${EXTENSIONS[e].name}: ${EXTENSIONS[e].desc}\nClique para tirar` : pickedExt ? 'Clique para encaixar' : 'Encaixe vazio: escolha uma extensão abaixo'}">
+      ${e ? `<span class="mod-ico">${EXTENSIONS[e].icon}</span><small>${EXTENSIONS[e].name}</small>` : '<span class="mod-ico empty">+</span><small>vazio</small>'}</button>`;
+  }).join('');
+  const extOwned = EXT_KEYS.filter((k) => (me.gear.ext.owned[k] ?? 0) > 0);
+  const extInv = extOwned.length ? extOwned.map((k) => {
+    const d = EXTENSIONS[k], have = me.gear.ext.owned[k] ?? 0, freeN = have - extFitted(me.gear, k);
+    return `<button class="mod-item${pickedExt === k ? ' on' : ''}" data-ext="${k}" ${freeN <= 0 ? 'disabled' : ''}
+      title="${d.name}\n${d.desc}\n${Object.entries(d.bonus).map(([s, v]) => bonusText(s as BonusKey, v)).join(', ')}">
+      <span class="mod-ico">${d.icon}</span><small>${d.name}</small><i>${freeN}/${have} livre${freeN === 1 ? '' : 's'}</i></button>`;
+  }).join('') : '<p class="shop-note">Nenhuma extensão ainda. Compre na loja do porto.</p>';
+
   $('progressBody').innerHTML = `
-    <div class="pg-head"><span>Pontos livres: <b>${free}</b> de ${pts}</span><span>${pearl(me.pearls)} pérolas</span></div>
+    <div class="pg-head"><span>Pontos livres: <b>${free}</b> de ${pts}${me.gear.forged ? ` (${me.gear.forged} forjados)` : ''}</span>
+      <button class="shop-btn" id="forge" ${fcost == null || me.cr < fcost ? 'disabled' : ''} title="Forja um ponto de habilidade extra com cristais (até ${FORGE.max}).">${fcost == null ? 'Forja completa' : `Forjar ponto ${me.gear.forged + 1}/${FORGE.max}<span>${crystal(fcost)}</span>`}</button>
+      <span>${pearl(me.pearls)} · ${crystal(me.cr)}</span></div>
     <div class="sk-grid">${branches}</div>
     <div class="pg-reset"><button class="shop-btn" id="skReset" ${used === 0 || me.port !== 1 || me.pearls < cost ? 'disabled' : ''}
       title="${me.port !== 1 ? 'Só no porto' : used === 0 ? 'Nenhum ponto gasto' : ''}">Redistribuir<span>${cost ? pearl(cost) : 'grátis'}</span></button>
@@ -62,10 +82,26 @@ export function renderProgress(force = false) {
     <p class="shop-note">${me.port === 1 ? (picked ? `Escolha o encaixe para ${MODULES[picked].name}.` : 'Clique num módulo e depois num encaixe. Cada navio guarda os próprios módulos.') : 'Encaixar e tirar módulos só no porto.'}</p>
     <div class="mod-slots">${slots}</div>
     <div class="mod-inv">${inv}</div>
+    <h4>Extensões · ${SHIP_MODELS[me.model].name} (${en} encaixe${en === 1 ? '' : 's'})</h4>
+    <p class="shop-note">${me.port === 1 ? (pickedExt ? `Escolha o encaixe para ${EXTENSIONS[pickedExt].name}.` : 'Clique numa extensão e depois num encaixe. Compre no porto, na loja.') : 'Encaixar e tirar extensões só no porto.'}</p>
+    <div class="mod-slots">${extSlots}</div>
+    <div class="mod-inv">${extInv}</div>
     ${total ? `<h4>Bônus somados</h4><div class="pg-total">${total}</div>` : ''}`;
 
   $('progressBody').querySelectorAll<HTMLButtonElement>('[data-skill]').forEach((el) => {
     el.onclick = () => send({ type: 'skill', action: 'learn', key: el.dataset.skill as SkillKey });
+  });
+  $('forge').onclick = () => { if (fcost != null && confirm(`Forjar um ponto de habilidade por ${fcost} cristais?`)) send({ type: 'gear', action: 'forge' }); };
+  $('progressBody').querySelectorAll<HTMLButtonElement>('[data-ext]').forEach((el) => {
+    el.onclick = () => { const k = el.dataset.ext as ExtKey; pickedExt = pickedExt === k ? null : k; picked = null; renderProgress(true); };
+  });
+  $('progressBody').querySelectorAll<HTMLButtonElement>('[data-extslot]').forEach((el) => {
+    el.onclick = () => {
+      const slot = Number(el.dataset.extslot);
+      if (pickedExt) { send({ type: 'gear', action: 'extFit', key: pickedExt, slot }); pickedExt = null; }
+      else if (efit[slot]) send({ type: 'gear', action: 'extUnfit', slot });
+      renderProgress(true);
+    };
   });
   $('skReset').onclick = () => { if (confirm(`Devolver todos os pontos${cost ? ` por ${cost} pérolas` : ' (grátis)'}?`)) send({ type: 'skill', action: 'reset' }); };
   $('progressBody').querySelectorAll<HTMLButtonElement>('[data-mod]').forEach((el) => {
@@ -82,4 +118,4 @@ export function renderProgress(force = false) {
 }
 
 /** Ao abrir a janela. */
-export function openProgress() { picked = null; renderProgress(true); }
+export function openProgress() { picked = pickedExt = null; renderProgress(true); }

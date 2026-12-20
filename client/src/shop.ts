@@ -1,6 +1,7 @@
 // Janela da loja do porto: suprimentos (munição especial, kits), melhorias e estaleiro.
 // O servidor confere tudo (porto, ouro, limites); aqui só mostramos e enviamos o pedido.
-import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, type ModuleKey } from '@seawar/shared';
+import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, type ModuleKey,
+  EXTENSIONS, EXT_KEYS, EXT_SLOTS, WEAPON_UP, weaponUpCost, type ExtKey } from '@seawar/shared';
 import { pearl } from './progress.ts';
 import {
   WEAPONS, WEAPON_KEYS, ammoFor, type WeaponKey,
@@ -42,7 +43,8 @@ const coin = (n: number) => `<span class="coin"></span> ${n}`;
 const GROUP_TITLE: Record<ShopItem['group'], string> = { municao: 'Munição', elite: 'Munição de elite', combate: 'Itens de combate', tripulacao: 'Tripulação de abordagem', outros: 'Expedições' };
 const cost = (it: ShopItem, packs: number) => it.pearls ? pearl(it.price * packs) : coin(it.price * packs);
 /** Preço com o desconto da Pechincha (mesma conta do servidor). */
-const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model)) : n; };
+const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn)) : n; };
+export const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
 
 /** Monta a janela (uma vez por abertura). Os valores mudam em updateShop(). */
 export function renderShop() {
@@ -77,8 +79,17 @@ export function renderShop() {
             <span title="Alcance (bala de ferro)">🎯 ${ammoFor('ferro', k).range}</span>
             <span title="Recarga">⏱ ${Math.round(w.cooldown * 100)}%</span>
             ${w.splash ? `<span title="Raio da explosão">💣 ${w.splash}</span>` : ''}
-          </div></div>
-        <div class="shop-buy"><button class="shop-btn ship" data-wpnbtn="${k}"></button></div>
+          </div>
+          <div class="pips" title="Nível da arma: cada nível dá +${WEAPON_UP.per.dmg * 100}% de dano, +${WEAPON_UP.per.acc * 100}% de acerto e de crítico e -${WEAPON_UP.per.cooldown * 100}% de recarga (vale com ela equipada)">${'<i></i>'.repeat(WEAPON_UP.max)}</div></div>
+        <div class="shop-buy"><button class="shop-btn ship" data-wpnbtn="${k}"></button><button class="shop-btn up" data-wpnup="${k}"></button></div>
+      </div>`; }).join('')}
+    <h4>Extensões</h4>
+    <p class="shop-note">Peças que encaixam no navio (janela Habilidades, tecla T): de 2 a 5 encaixes conforme o navio. Algumas pedem cristais, que vêm de chefões, almirantes, piratas, criaturas e das Brumas.</p>
+    ${EXT_KEYS.map((k) => { const d = EXTENSIONS[k]; return `
+      <div class="shop-row" data-ext="${k}">
+        <div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
+        <div class="shop-info"><b>${d.name}</b><small>${d.desc} ${Object.entries(d.bonus).map(([s, v]) => bonusText(s as BonusKey, v)).join(', ')}. Nível ${d.level}.</small><small class="have">Você tem: <b data-have></b></small></div>
+        <div class="shop-buy"><button class="shop-btn" data-extbuy="${k}"></button></div>
       </div>`; }).join('')}
     <h4>Joalheiro</h4>
     <p class="shop-note">Módulos encaixam no navio (janela Habilidades, tecla T). Pagos em pérolas, que vêm de almirantes, do Leviatã, das Brumas, das provas e, às vezes, de piratas.</p>
@@ -107,6 +118,12 @@ export function renderShop() {
   body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
     const key = b.closest<HTMLElement>('[data-stock]')!.dataset.stock as StockKey;
     b.onclick = () => send({ type: 'buy', item: key, packs: Number(b.dataset.buy) });
+  });
+  body.querySelectorAll<HTMLButtonElement>('[data-wpnup]').forEach((b) => {
+    b.onclick = () => send({ type: 'gear', action: 'weaponUp', key: b.dataset.wpnup as WeaponKey });
+  });
+  body.querySelectorAll<HTMLButtonElement>('[data-extbuy]').forEach((b) => {
+    b.onclick = () => send({ type: 'gear', action: 'extBuy', key: b.dataset.extbuy as ExtKey });
   });
   body.querySelectorAll<HTMLButtonElement>('[data-modbuy]').forEach((b) => {
     b.onclick = () => send({ type: 'module', action: 'buy', key: b.dataset.modbuy as ModuleKey });
@@ -138,7 +155,7 @@ export function updateShop() {
   const inPort = me.port === 1;
   $('shopStatus').className = 'shop-status ' + (inPort ? 'ok' : 'away');
   $('shopStatus').innerHTML = (inPort ? '⚓ Você está no porto. A loja está aberta.' : '⛵ Volte ao porto para comprar.')
-    + `<span class="gold">${coin(me.gold)} · ${pearl(me.pearls)}</span>`;
+    + `<span class="gold">${coin(me.gold)} · ${pearl(me.pearls)} · ${crystal(me.cr)}</span>`;
 
   for (const it of SHOP_ITEMS) {
     const row = document.querySelector<HTMLElement>(`[data-stock="${it.key}"]`)!;
@@ -176,9 +193,28 @@ export function updateShop() {
     b.disabled = !inPort || me.pearls < cost;
     b.title = !inPort ? 'Só dentro do porto' : me.pearls < cost ? `Faltam ${cost - me.pearls} pérolas` : '';
   }
+  for (const k of EXT_KEYS) {
+    const row = document.querySelector<HTMLElement>(`[data-ext="${k}"]`);
+    if (!row) continue;
+    const d = EXTENSIONS[k], price = disc(d.gold), b = row.querySelector<HTMLButtonElement>('[data-extbuy]')!;
+    row.querySelector('[data-have]')!.textContent = String(me.gear.ext.owned[k] ?? 0);
+    row.classList.toggle('locked', me.lvl < d.level);
+    b.innerHTML = me.lvl < d.level ? `🔒 Nível ${d.level}` : `Comprar<span>${coin(price)}${d.crystals ? ` · ${crystal(d.crystals)}` : ''}</span>`;
+    b.disabled = !inPort || me.lvl < d.level || me.gold < price || me.cr < d.crystals;
+    b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : me.cr < d.crystals ? `Faltam ${d.crystals - me.cr} cristais` : '';
+  }
   for (const k of WEAPON_KEYS) {
     const w = WEAPONS[k], row = document.querySelector<HTMLElement>(`[data-weapon="${k}"]`);
     if (!row) continue;
+    const wl = me.gear.wl[k] ?? 0, up = weaponUpCost(k, wl), ub = row.querySelector<HTMLButtonElement>('[data-wpnup]')!;
+    row.querySelectorAll('.pips i').forEach((p, i) => p.classList.toggle('on', i < wl));
+    ub.hidden = !me.wp.includes(k);
+    if (!up) { ub.innerHTML = `Nível ${wl} · máximo`; ub.disabled = true; ub.title = ''; }
+    else {
+      ub.innerHTML = me.lvl < up.level ? `🔒 Nível ${wl + 1} pede capitão ${up.level}` : `Nível ${wl + 1}/${WEAPON_UP.max}<span>${coin(up.gold)} · ${crystal(up.crystals)}</span>`;
+      ub.disabled = !inPort || me.lvl < up.level || me.gold < up.gold || me.cr < up.crystals;
+      ub.title = !inPort ? 'Só dentro do porto' : me.gold < up.gold ? `Faltam ${up.gold - me.gold} de ouro` : me.cr < up.crystals ? `Faltam ${up.crystals - me.cr} cristais` : '';
+    }
     const b = row.querySelector<HTMLButtonElement>('[data-wpnbtn]')!;
     const owned = me.wp.includes(k), using = me.wpn === k, locked = me.lvl < w.level;
     row.classList.toggle('using', using);
