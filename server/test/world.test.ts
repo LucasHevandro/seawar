@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  HARPOON, BOARD, ADMIRAL, boardChance,
+  HARPOON, BOARD, ADMIRAL, boardChance, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
   ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, levelCap, homeSea, type MapKey, type MissionKey, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -1192,4 +1192,117 @@ test('contrato de piratas conta navios; "criaturas" não conta piratas', () => {
   ticks(world, 1);
   assert.equal(p.missions.active.contrato_piratas, 1);
   assert.equal(p.missions.active.contrato_cacador, 0);
+});
+
+// ---------- progressão profunda ----------
+const inPort = (p: PlayerShip) => Object.assign(p, { x: HARBOR.x + 40, y: HARBOR.y + 40 });
+
+test('árvore de habilidades: um ponto por nível, ramos liberados por pontos gastos', () => {
+  const { world, notices } = setup();
+  const p = veteran(world, 'Sabio', 5, []); // 4 pontos
+  const hp0 = p.maxHp;
+  world.commandSkill(p, 'learn', 'recarga_rapida');
+  assert.match(notices.at(-1)!, /libera com 5 pontos/);
+  for (let i = 0; i < 2; i++) world.commandSkill(p, 'learn', 'madeira_dura');
+  assert.equal(p.skills.ranks.madeira_dura, 2);
+  assert.ok(p.maxHp > hp0);
+  assert.equal(p.bonus.hp, SKILLS.madeira_dura.per * 2);
+  world.commandSkill(p, 'learn', 'canhoneiro'); world.commandSkill(p, 'learn', 'canhoneiro');
+  world.commandSkill(p, 'learn', 'mercador');
+  assert.match(notices.at(-1)!, /Sem pontos livres/);
+  assert.equal(spentPoints(p.skills.ranks), skillPoints(p.level));
+  assert.ok(Math.abs(p.dmgMul - (1 + 2 * SKILLS.canhoneiro.per)) < 1e-9);
+});
+
+test('redistribuir: só no porto, a primeira grátis e depois em pérolas', () => {
+  const { world, notices } = setup();
+  const p = veteran(world, 'Indeciso', 4, []);
+  world.commandSkill(p, 'learn', 'mercador');
+  Object.assign(p, { x: 600, y: 1800 });
+  world.commandSkill(p, 'reset');
+  assert.match(notices.at(-1)!, /só no porto/);
+  inPort(p);
+  world.commandSkill(p, 'reset');
+  assert.equal(spentPoints(p.skills.ranks), 0);
+  assert.equal(p.skills.respecs, 1);
+  world.commandSkill(p, 'learn', 'mercador');
+  world.commandSkill(p, 'reset');
+  assert.match(notices.at(-1)!, new RegExp(`custa ${respecCost(1)} pérolas`));
+  p.pearls = 10;
+  world.commandSkill(p, 'reset');
+  assert.equal(p.pearls, 10 - respecCost(1));
+  assert.equal(p.skills.respecs, 2);
+});
+
+test('módulos: comprar com pérolas, encaixar no navio em uso e os bônus valem só nele', () => {
+  const { world, notices } = setup();
+  const p = veteran(world, 'Joalheiro', 10, []);
+  inPort(p);
+  world.commandModule(p, 'buy', 'chapa_cobre');
+  assert.match(notices.at(-1)!, /custa 5 pérolas/);
+  p.pearls = 20;
+  world.commandModule(p, 'buy', 'chapa_cobre');
+  assert.equal(p.pearls, 20 - MODULES.chapa_cobre.pearls);
+  assert.equal(p.modules.owned.chapa_cobre, 1);
+  const hp0 = p.maxHp;
+  world.commandModule(p, 'fit', 'chapa_cobre', 0);
+  assert.equal(p.modules.fit.sloop![0], 'chapa_cobre');
+  assert.ok(p.maxHp > hp0);
+  world.commandModule(p, 'fit', 'chapa_cobre', 1); // a chalupa só tem 1 encaixe
+  assert.equal(p.modules.fit.sloop!.length, MODULE_SLOTS.sloop);
+  // outro navio: o módulo já está na chalupa
+  p.fleet.push('escuna'); world.commandSwitchShip(p, 'escuna');
+  assert.equal(p.bonus.hp, 0);
+  world.commandModule(p, 'fit', 'chapa_cobre', 0);
+  assert.match(notices.at(-1)!, /Nenhum Chapa de cobre livre/);
+  world.commandSwitchShip(p, 'sloop');
+  assert.equal(p.bonus.hp, MODULES.chapa_cobre.bonus.hp);
+  world.commandModule(p, 'unfit', undefined, 0);
+  assert.equal(p.bonus.hp, 0);
+  Object.assign(p, { x: 600, y: 1800 });
+  world.commandModule(p, 'fit', 'chapa_cobre', 0);
+  assert.match(notices.at(-1)!, /só se encaixam no porto/);
+});
+
+test('pechincha baixa o preço da loja; mercador aumenta o ouro das caçadas', () => {
+  const { world } = setup();
+  const p = veteran(world, 'Mercador', 12, ['prova_travessia']);
+  for (let i = 0; i < 5; i++) world.commandSkill(p, 'learn', 'mercador');
+  for (let i = 0; i < 3; i++) world.commandSkill(p, 'learn', 'pechincha');
+  assert.equal(p.skills.ranks.pechincha, 3);
+  inPort(p); p.gold = 1000;
+  const item = SHOP_ITEMS.find((i) => i.key === 'kit')!;
+  world.commandBuy(p, 'kit', 1);
+  assert.equal(p.gold, 1000 - priceWith(item.price, p.bonus));
+  assert.ok(priceWith(item.price, p.bonus) < item.price);
+  Object.assign(p, { x: 600, y: 1800 });
+  const m = world.spawnMonster('serpe', { x: 600 + 200, y: 1800 }); m.hp = 1;
+  const rnd = Math.random; Math.random = () => 0.999; // ouro máximo, sem saque
+  try {
+    const g0 = p.gold;
+    world.commandTarget(p, m.id); p.chase = false;
+    ticks(world, 1);
+    assert.equal(p.gold - g0, Math.round(MONSTERS.serpe.gold[1] * (1 + p.bonus.gold)));
+  } finally { Math.random = rnd; }
+});
+
+test('pérolas: almirante dá pérolas a todos e módulo raro a quem mais bateu; prova também paga', () => {
+  const { world } = setup();
+  const a = strong(world, 'A'), b = strong(world, 'B'); b.y = 1850;
+  const adm = world.spawnMonster('alm_farol', { x: 850, y: 1820 });
+  adm.wanderT = 1e9; adm.hp = 1;
+  adm.dmgBy.set(a.id, 2000); adm.dmgBy.set(b.id, 600);
+  world.commandTarget(b, adm.id); b.chase = false;
+  ticks(world, 1);
+  assert.ok(adm.dead);
+  for (const p of [a, b]) assert.ok(p.pearls >= MONSTERS.alm_farol.pearls![0]);
+  const rares = (p: PlayerShip) => MODULE_KEYS.filter((k) => MODULES[k].rare).reduce((n, k) => n + (p.modules.owned[k] ?? 0), 0);
+  assert.equal(rares(a), 1);
+  assert.equal(rares(b), 0);
+  const c = player(world, 'Provado', xpForLevel(10));
+  inPort(c);
+  world.commandMission(c, 'accept', 'prova_travessia');
+  c.missions.active.prova_travessia = MISSIONS.prova_travessia.goal.count;
+  world.commandMission(c, 'claim', 'prova_travessia');
+  assert.equal(c.pearls, MISSIONS.prova_travessia.reward.pearls);
 });

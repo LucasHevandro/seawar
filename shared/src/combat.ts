@@ -2,6 +2,7 @@
 // redução de dano e a Couraça (barra azul) amortecem o que passa.
 import { UPGRADES, WEAPONS, type ShipModelDef, type Upgrades, type WeaponKey } from './constants.ts';
 import type { MonsterDef } from './monsters.ts';
+import type { Bonus } from './progression.ts';
 
 export const COMBAT = {
   /** chance base de acerto de cada bala */
@@ -40,15 +41,15 @@ export interface CombatStats {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Atributos de combate de um capitão: navio + melhorias + arma. */
-export function playerCombat(model: ShipModelDef, up: Upgrades, weapon: WeaponKey): CombatStats {
+/** Atributos de combate de um capitão: navio + melhorias + arma + habilidades e módulos (`b`). */
+export function playerCombat(model: ShipModelDef, up: Upgrades, weapon: WeaponKey, b?: Pick<Bonus, 'acc' | 'dodge' | 'crit' | 'dr'>): CombatStats {
   const w = WEAPONS[weapon];
   return {
-    acc: COMBAT.acc + UPGRADES.mira.perLevel * up.mira + w.acc,
-    dodge: model.dodge,
-    crit: COMBAT.crit + 0.01 * up.mira + w.crit,
+    acc: COMBAT.acc + UPGRADES.mira.perLevel * up.mira + w.acc + (b?.acc ?? 0),
+    dodge: model.dodge + (b?.dodge ?? 0),
+    crit: COMBAT.crit + 0.01 * up.mira + w.crit + (b?.crit ?? 0),
     critMul: COMBAT.critMul,
-    dr: clamp(model.dr + 0.01 * up.couraca, 0, COMBAT.maxDr),
+    dr: clamp(model.dr + 0.01 * up.couraca + (b?.dr ?? 0), 0, COMBAT.maxDr),
     guns: model.cannons,
   };
 }

@@ -18,7 +18,7 @@ export interface MissionDef {
   /** nível do capitão para aceitar */
   level: number;
   goal: MissionGoal;
-  reward: { gold: number; xp: number; stock?: Partial<Stock> };
+  reward: { gold: number; xp: number; stock?: Partial<Stock>; pearls?: number };
   /** contrato: pode ser feito de novo depois de receber */
   repeat?: boolean;
   /** Prova de capitão: o nível para em `level` até ela ser recebida */
@@ -49,20 +49,20 @@ export const MISSIONS = {
     name: 'A lenda do Leviatã', level: 10,
     desc: 'Quando o Leviatã Ancestral emergir, junte-se à frota que o afundar.',
     goal: { kind: 'boss', count: 1 },
-    reward: { gold: 1500, xp: 1000, stock: { kit: 3 } },
+    reward: { gold: 1500, xp: 1000, stock: { kit: 3 }, pearls: 3 },
   },
   // ---------- provas de capitão (o nível para até passar) ----------
   prova_travessia: {
     name: 'Prova da Travessia', level: 10, prova: true,
     desc: 'O almirantado só abre a passagem para o Mar das Correntes a quem domina o Mar Bravo. Afunde Serpes de Brasa e volte ao porto. Enquanto isso, seu nível para no 10 (a experiência continua guardada).',
     goal: { kind: 'kill', monster: 'brasa', count: 6 },
-    reward: { gold: 700, xp: 300, stock: { kit: 2 } },
+    reward: { gold: 700, xp: 300, stock: { kit: 2 }, pearls: 3 },
   },
   prova_tormenta: {
     name: 'Prova da Tormenta', level: 20, prova: true,
     desc: 'Só quem venceu as Hidras dos Recifes aguenta o Mar da Tormenta. Afunde algumas e volte a um porto. Enquanto isso, seu nível para no 20.',
     goal: { kind: 'kill', monster: 'hidra', count: 5 },
-    reward: { gold: 2000, xp: 800, stock: { escudo: 2 } },
+    reward: { gold: 2000, xp: 800, stock: { escudo: 2 }, pearls: 6 },
   },
   // ---------- contratos (repetíveis) ----------
   contrato_coralinas: {
@@ -105,7 +105,7 @@ export const MISSIONS = {
     name: 'A cabeça do almirante', level: 12,
     desc: 'Quando os piratas perdem navios demais, um almirante vem cobrar. Ajude a afundá-lo.',
     goal: { kind: 'admiral', count: 1 },
-    reward: { gold: 1800, xp: 1200, stock: { escudo: 2 } },
+    reward: { gold: 1800, xp: 1200, stock: { escudo: 2 }, pearls: 3 },
   },
   contrato_brasas: {
     name: 'Contrato: brasas apagadas', level: 9, repeat: true,

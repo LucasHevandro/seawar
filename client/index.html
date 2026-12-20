@@ -28,12 +28,14 @@
     <div class="name"><span id="capFlag" class="flag"></span> <span id="capName"></span></div>
     <div class="lvl-line">Nível <b id="capLvl">1</b></div>
     <div class="row"><span><span class="coin"></span> <b id="gold">0</b> ouro</span><span>☠ <b id="kills">0</b> afundados</span></div>
+    <div class="row"><span title="Pérolas: moeda rara"><span class="pearl"></span> <b id="pearls">0</b> pérolas</span><span id="skPts" title="Pontos de habilidade livres (T)"></span></div>
   </div>
 </div>
 
 <nav id="menu" class="panel ui">
   <button data-open="navio"><span>⛵</span>Navio</button>
   <button data-open="missoes"><span>📜</span>Missões</button>
+  <button data-open="progresso" id="skillBtn"><span>📖</span>Habilidades</button>
   <button data-open="cla"><span>🏴</span>Clã</button>
   <button data-open="loja" id="shopBtn"><span>⚖</span>Loja</button>
   <button data-open="ranking"><span>🏆</span>Ranking</button>
@@ -102,6 +104,10 @@
 <section id="win-navio" class="window panel" hidden>
   <header><h3>⛵ Navio</h3><button class="close">✕</button></header>
   <div class="body" id="shipBody"></div>
+</section>
+<section id="win-progresso" class="window panel wide" hidden>
+  <header><h3>📖 Habilidades e módulos</h3><button class="close">✕</button></header>
+  <div class="body" id="progressBody"></div>
 </section>
 <section id="win-mundo" class="window panel wide" hidden>
   <header><h3>🌐 Mapa-múndi</h3><button class="close">✕</button></header>

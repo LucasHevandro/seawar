@@ -1,4 +1,5 @@
 // Regras e dados do mundo compartilhados por cliente, servidor e ferramentas.
+import type { Bonus } from './progression.ts';
 
 export const TICK_RATE = 20;
 export const VIEW_RADIUS = 1100; // interest management: o servidor só envia o que está perto
@@ -184,13 +185,13 @@ export const UPGRADES: Record<UpgradeKey, UpgradeDef> = {
 };
 export const upgradeMax = (k: UpgradeKey) => UPGRADES[k].costs.length;
 
-/** Atributos finais do navio: modelo + nível do capitão + melhorias. */
-export function shipStats(model: ShipModelDef, level: number, up: Upgrades) {
+/** Atributos finais do navio: modelo + nível do capitão + melhorias + habilidades e módulos (`b`). */
+export function shipStats(model: ShipModelDef, level: number, up: Upgrades, b?: Pick<Bonus, 'hp' | 'speed' | 'dmg' | 'ward'>) {
   return {
-    maxHp: Math.round(hpForLevel(model.hp, level) * (1 + UPGRADES.casco.perLevel * up.casco)),
-    speed: Math.round(model.speed * (1 + UPGRADES.velas.perLevel * up.velas)),
-    dmgMul: model.dmg * (1 + UPGRADES.canhoes.perLevel * up.canhoes),
-    maxWard: Math.round(hpForLevel(model.hp, level) * model.ward * (1 + UPGRADES.couraca.perLevel * up.couraca)),
+    maxHp: Math.round(hpForLevel(model.hp, level) * (1 + UPGRADES.casco.perLevel * up.casco + (b?.hp ?? 0))),
+    speed: Math.round(model.speed * (1 + UPGRADES.velas.perLevel * up.velas + (b?.speed ?? 0))),
+    dmgMul: model.dmg * (1 + UPGRADES.canhoes.perLevel * up.canhoes + (b?.dmg ?? 0)),
+    maxWard: Math.round(hpForLevel(model.hp, level) * model.ward * (1 + UPGRADES.couraca.perLevel * up.couraca + (b?.ward ?? 0))),
   };
 }
 

@@ -2,6 +2,7 @@
 import type { PartyMember } from './party.ts';
 import type { MapKey, Passage } from './maps.ts';
 import type { RunSnap } from './bonus.ts';
+import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, WeaponKey, ItemCooldowns, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
@@ -26,7 +27,12 @@ export type ClientMsg =
   | { type: 'weapon'; action: 'buy' | 'equip'; key: WeaponKey }
   | { type: 'bonus'; action: 'enter' | 'leave' }
   | { type: 'harpoon'; on: boolean }               // liga/desliga o arpão automático
-  | { type: 'board' };                             // lança os ganchos no navio pirata alvo
+  | { type: 'board' }                              // lança os ganchos no navio pirata alvo
+  | { type: 'skill'; action: 'learn'; key: SkillKey }   // gasta um ponto da árvore
+  | { type: 'skill'; action: 'reset' }                  // redistribui (no porto; a primeira é grátis)
+  | { type: 'module'; action: 'buy'; key: ModuleKey }   // joalheiro do porto, em pérolas
+  | { type: 'module'; action: 'fit'; key: ModuleKey; slot: number } // encaixa no navio em uso (no porto)
+  | { type: 'module'; action: 'unfit'; slot: number };
 
 // ---------- servidor -> cliente ----------
 /** Navio/criatura visível (nomes curtos para economizar banda). */
@@ -78,6 +84,9 @@ export interface MeSnap {
   hcd: number;           // segundos até o próximo arpão
   bcd: number;           // segundos até poder abordar de novo
   brd?: number;          // abordagem em andamento: segundos restantes
+  pearls: number;        // moeda rara
+  sk: SkillState;        // árvore de habilidades
+  mods: ModuleState;     // módulos possuídos e encaixados
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }

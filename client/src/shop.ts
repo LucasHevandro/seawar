@@ -1,5 +1,7 @@
 // Janela da loja do porto: suprimentos (munição especial, kits), melhorias e estaleiro.
 // O servidor confere tudo (porto, ouro, limites); aqui só mostramos e enviamos o pedido.
+import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, type ModuleKey } from '@seawar/shared';
+import { pearl } from './progress.ts';
 import {
   WEAPONS, WEAPON_KEYS, ammoFor, type WeaponKey,
   SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, hpForLevel, upgradeMax,
@@ -27,6 +29,8 @@ const BULK = 5;
 const ICON_SCALE = 0.4;
 
 const coin = (n: number) => `<span class="coin"></span> ${n}`;
+/** Preço com o desconto da Pechincha (mesma conta do servidor). */
+const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model)) : n; };
 
 /** Monta a janela (uma vez por abertura). Os valores mudam em updateShop(). */
 export function renderShop() {
@@ -65,6 +69,14 @@ export function renderShop() {
           </div></div>
         <div class="shop-buy"><button class="shop-btn ship" data-wpnbtn="${k}"></button></div>
       </div>`; }).join('')}
+    <h4>Joalheiro</h4>
+    <p class="shop-note">Módulos encaixam no navio (janela Habilidades, tecla T). Pagos em pérolas, que vêm de almirantes, do Leviatã, das Brumas, das provas e, às vezes, de piratas.</p>
+    ${MODULE_KEYS.map((k) => { const d = MODULES[k]; return `
+      <div class="shop-row" data-module="${k}">
+        <div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
+        <div class="shop-info"><b>${d.name}${d.rare ? ' <small class="rare">raro</small>' : ''}</b><small>${d.desc} ${Object.entries(d.bonus).map(([s, v]) => bonusText(s as BonusKey, v)).join(', ')}.</small><small class="have">Você tem: <b data-have></b></small></div>
+        <div class="shop-buy"><button class="shop-btn" data-modbuy="${k}">Comprar<span>${pearl(d.pearls)}</span></button></div>
+      </div>`; }).join('')}
     <h4>Estaleiro</h4>
     <p class="shop-note">As melhorias valem para todos os seus navios. Trocar de navio só no porto.</p>
     ${SHIP_KEYS.map((k) => { const d = SHIP_MODELS[k]; return `
@@ -84,6 +96,9 @@ export function renderShop() {
   body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
     const key = b.closest<HTMLElement>('[data-stock]')!.dataset.stock as StockKey;
     b.onclick = () => send({ type: 'buy', item: key, packs: Number(b.dataset.buy) });
+  });
+  body.querySelectorAll<HTMLButtonElement>('[data-modbuy]').forEach((b) => {
+    b.onclick = () => send({ type: 'module', action: 'buy', key: b.dataset.modbuy as ModuleKey });
   });
   body.querySelectorAll<HTMLButtonElement>('[data-upgrade]').forEach((b) => {
     b.onclick = () => send({ type: 'upgrade', key: b.dataset.upgrade as UpgradeKey });
@@ -112,26 +127,35 @@ export function updateShop() {
   const inPort = me.port === 1;
   $('shopStatus').className = 'shop-status ' + (inPort ? 'ok' : 'away');
   $('shopStatus').innerHTML = (inPort ? '⚓ Você está no porto. A loja está aberta.' : '⛵ Volte ao porto para comprar.')
-    + `<span class="gold">${coin(me.gold)}</span>`;
+    + `<span class="gold">${coin(me.gold)} · ${pearl(me.pearls)}</span>`;
 
   for (const it of SHOP_ITEMS) {
     const row = document.querySelector<HTMLElement>(`[data-stock="${it.key}"]`)!;
     row.querySelector('[data-have]')!.textContent = String(me.stock[it.key]);
     row.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
-      const price = it.price * Number(b.dataset.buy);
+      const price = disc(it.price * Number(b.dataset.buy));
+      b.querySelector('span')!.innerHTML = coin(price);
       b.disabled = !inPort || me.gold < price;
       b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
     });
   }
   for (const k of UPGRADE_KEYS) {
     const row = document.querySelector<HTMLElement>(`[data-up="${k}"]`)!;
-    const lvl = me.up[k], max = upgradeMax(k), price = UPGRADES[k].costs[lvl];
+    const lvl = me.up[k], max = upgradeMax(k), base = UPGRADES[k].costs[lvl], price = base == null ? undefined : disc(base);
     row.querySelectorAll('.pips i').forEach((p, i) => p.classList.toggle('on', i < lvl));
     const b = row.querySelector<HTMLButtonElement>('[data-upgrade]')!;
     if (price == null) { b.innerHTML = 'Máximo'; b.disabled = true; b.title = ''; continue; }
     b.innerHTML = `Nível ${lvl + 1}/${max}<span>${coin(price)}</span>`;
     b.disabled = !inPort || me.gold < price;
     b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
+  }
+  for (const k of MODULE_KEYS) {
+    const row = document.querySelector<HTMLElement>(`[data-module="${k}"]`);
+    if (!row) continue;
+    row.querySelector('[data-have]')!.textContent = String(me.mods.owned[k] ?? 0);
+    const b = row.querySelector<HTMLButtonElement>('[data-modbuy]')!, cost = MODULES[k].pearls;
+    b.disabled = !inPort || me.pearls < cost;
+    b.title = !inPort ? 'Só dentro do porto' : me.pearls < cost ? `Faltam ${cost - me.pearls} pérolas` : '';
   }
   for (const k of WEAPON_KEYS) {
     const w = WEAPONS[k], row = document.querySelector<HTMLElement>(`[data-weapon="${k}"]`);

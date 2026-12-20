@@ -56,6 +56,8 @@ export interface MonsterDef {
   pirate?: { color: string; fleet: [number, number] };
   /** almirante: surge depois da cota de piratas afundados, com escolta deste tipo; recompensa dividida pelo dano */
   admiral?: { escort: MonsterKey };
+  /** pérolas para cada capitão que divide a recompensa (chefão e almirantes) */
+  pearls?: [number, number];
   /** visual provisório: sprite da serpente (ou do modelo de navio, nos piratas) com outra cor e tamanho, até chegar arte própria */
   sprite: string; hue: number; scale: number;
 }
@@ -95,7 +97,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'serpent', hue: -150, scale: 1.35,
   },
   leviata: {
-    name: 'Leviatã Ancestral', level: 15, zone: 'bravo', count: 0, boss: true,
+    name: 'Leviatã Ancestral', level: 15, zone: 'bravo', count: 0, boss: true, pearls: [3, 5],
     hp: 2200, speed: 95, dmg: 26, cooldown: 2.4, range: 300, aggro: 450, burns: true, dodge: 0.02, dr: 0.15, respawn: 0,
     gold: [700, 1000], xp: [800, 800],
     loot: [
@@ -233,7 +235,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   // ---------- almirantes (surgem pela cota de piratas afundados no mar) ----------
   alm_farol: {
-    name: 'Almirante Corvo-Negro', level: 14, zone: 'bravo', count: 0, admiral: { escort: 'saqueador' }, pirate: { color: '#111111', fleet: [1, 1] },
+    name: 'Almirante Corvo-Negro', level: 14, zone: 'bravo', count: 0, admiral: { escort: 'saqueador' }, pearls: [2, 4], pirate: { color: '#111111', fleet: [1, 1] },
     hp: 2400, speed: 135, dmg: 24, cooldown: 1.9, range: 380, aggro: 520, burns: false, dodge: 0.04, dr: 0.14, respawn: 0,
     gold: [900, 1200], xp: [900, 900],
     loot: [
@@ -245,7 +247,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'fragata', hue: 0, scale: 1.55,
   },
   alm_correntes: {
-    name: 'Almirante das Marés', level: 19, zone: 'bravo', sea: 'correntes', count: 0, admiral: { escort: 'bucaneiro' }, pirate: { color: '#0b3b39', fleet: [1, 1] },
+    name: 'Almirante das Marés', level: 19, zone: 'bravo', sea: 'correntes', count: 0, admiral: { escort: 'bucaneiro' }, pearls: [4, 6], pirate: { color: '#0b3b39', fleet: [1, 1] },
     hp: 4200, speed: 130, dmg: 32, cooldown: 1.9, range: 390, aggro: 520, burns: false, dodge: 0.04, dr: 0.15, respawn: 0,
     gold: [1800, 2300], xp: [1700, 1700],
     loot: [
@@ -257,7 +259,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'galeao', hue: 0, scale: 1.6,
   },
   alm_tormenta: {
-    name: 'Almirante Tempestade', level: 29, zone: 'bravo', sea: 'tormenta', count: 0, admiral: { escort: 'cacador' }, pirate: { color: '#2a1238', fleet: [1, 1] },
+    name: 'Almirante Tempestade', level: 29, zone: 'bravo', sea: 'tormenta', count: 0, admiral: { escort: 'cacador' }, pearls: [6, 9], pirate: { color: '#2a1238', fleet: [1, 1] },
     hp: 7000, speed: 125, dmg: 46, cooldown: 2, range: 400, aggro: 540, burns: true, dodge: 0.03, dr: 0.17, respawn: 0,
     gold: [3200, 4000], xp: [3000, 3000],
     loot: [

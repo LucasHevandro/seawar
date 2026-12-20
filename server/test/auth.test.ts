@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthService, hashPassword, verifyPassword } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
+import { spentPoints, xpForLevel } from '@seawar/shared';
 
 test('hash de senha confere só com a senha certa', async () => {
   const h = await hashPassword('segredo123');
@@ -113,5 +114,34 @@ test('frota e missões salvas; navio desconhecido ou não comprado volta para a 
   await repo.saveProgress({ ...r, weapons: ['bronze', 'morteiro'], weapon: 'morteiro' });
   const w = (await repo.getProgress(reg.account.id))!;
   assert.deepEqual([w.weapons, w.weapon], [['bronze', 'morteiro'], 'morteiro']);
+  await repo.close();
+});
+
+test('pérolas, habilidades e módulos são salvos; o banco não aceita mais que o permitido', async () => {
+  const repo = new SqliteRepo(':memory:');
+  const auth = new AuthService(repo);
+  const reg = await auth.register('Perolado', 'navegar1');
+  assert.ok(reg.ok);
+  if (!reg.ok) return;
+  const p = (await repo.getProgress(reg.account.id))!;
+  assert.equal(p.pearls, 0);
+  assert.deepEqual(p.skills, { ranks: {}, respecs: 0 });
+  assert.deepEqual(p.modules, { owned: {}, fit: {} });
+  await repo.saveProgress({ ...p, xp: xpForLevel(4), pearls: 7, skills: { ranks: { mercador: 2 }, respecs: 1 },
+    modules: { owned: { leme_bronze: 1 }, fit: { sloop: ['leme_bronze'] } } });
+  const q = (await repo.getProgress(reg.account.id))!;
+  assert.equal(q.pearls, 7);
+  assert.deepEqual(q.skills, { ranks: { mercador: 2 }, respecs: 1 });
+  assert.deepEqual(q.modules, { owned: { leme_bronze: 1 }, fit: { sloop: ['leme_bronze'] } });
+  // nível 4 = 3 pontos; módulo encaixado duas vezes com um só; chave estranha; pérolas negativas
+  await repo.saveProgress({ ...q, pearls: -5, skills: { ranks: { mercador: 9, canhoneiro: 4, xyz: 3 } as never, respecs: 0 },
+    modules: { owned: { leme_bronze: 1, falso: 2 } as never, fit: { escuna: ['leme_bronze', 'leme_bronze'], sloop: ['leme_bronze'] } } });
+  const r = (await repo.getProgress(reg.account.id))!;
+  assert.equal(r.pearls, 0);
+  assert.equal(spentPoints(r.skills.ranks), 3);
+  assert.equal(r.skills.ranks.canhoneiro, 3); // só 3 pontos no nível 4: ficam na ordem da árvore
+  assert.equal(r.skills.ranks.mercador, undefined);
+  assert.deepEqual(r.modules.owned, { leme_bronze: 1 });
+  assert.equal(Object.values(r.modules.fit).flat().filter((k) => k === 'leme_bronze').length, 1);
   await repo.close();
 });

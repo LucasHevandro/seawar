@@ -2,7 +2,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
-  isWeaponKey,
+  isWeaponKey, isSkillKey, isModuleKey,
   AMMO, CHAT_MAX, MAPS, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
 } from '@seawar/shared';
@@ -123,7 +123,8 @@ export class GameServer {
   /** `sea`: passe o mar antes de tirar o navio do mundo (depois disso o mar dele se perde). */
   private saveShip(s: PlayerShip, sea: MapKey = this.homeOf(s)) {
     return this.repo.saveProgress({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
-      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, sea, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
+      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, sea, pearls: s.pearls, skills: { ranks: { ...s.skills.ranks }, respecs: s.skills.respecs },
+      modules: { owned: { ...s.modules.owned }, fit: Object.fromEntries(Object.entries(s.modules.fit).map(([k, v]) => [k, [...(v ?? [])]])) }, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
 
   // ---------- conexões ----------
@@ -181,7 +182,7 @@ export class GameServer {
     c.ship = sea.addPlayer({
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, weapons: progress.weapons, weapon: progress.weapon, missions: progress.missions, pvpKills: progress.pvpKills,
       gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
-      stock: progress.stock, upgrades: progress.upgrades,
+      stock: progress.stock, upgrades: progress.upgrades, pearls: progress.pearls, skills: progress.skills, modules: progress.modules,
     });
     this.seaOf.set(c.ship, sea);
     const m = MAPS.principal;
@@ -194,6 +195,14 @@ export class GameServer {
     switch (msg.type) {
       case 'harpoon': world.commandHarpoon(me, !!msg.on); break;
       case 'board': world.commandBoard(me); break;
+      case 'skill':
+        if (msg.action === 'reset') world.commandSkill(me, 'reset');
+        else if (msg.action === 'learn' && isSkillKey(msg.key)) world.commandSkill(me, 'learn', msg.key);
+        break;
+      case 'module':
+        if (msg.action === 'unfit') world.commandModule(me, 'unfit', undefined, msg.slot);
+        else if ((msg.action === 'buy' || msg.action === 'fit') && isModuleKey(msg.key)) world.commandModule(me, msg.action, msg.key, msg.action === 'fit' ? msg.slot : undefined);
+        break;
       case 'bonus':
         if (msg.action === 'enter') this.openBonus(me);
         else if (msg.action === 'leave' && !world.map.persistent) {
@@ -292,7 +301,7 @@ export class GameServer {
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),
-              hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
+              pearls: me.pearls, sk: me.skills, mods: me.modules, hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
         ...(mini ? { mini, online, ...(boss ? { boss } : {}) } : {}),
       });
     }

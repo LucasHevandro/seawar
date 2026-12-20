@@ -1,4 +1,6 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
+import { bonusOf, skillPoints, spentPoints } from '@seawar/shared';
+import { openProgress, renderProgress } from './progress.ts';
 import { ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
@@ -49,6 +51,11 @@ export function updateHud() {
   $('capName').textContent = mine.n;
   $('capFlag').style.background = mine.c ?? '#888';
   $('gold').textContent = String(me.gold); $('kills').textContent = String(me.kills);
+  $('pearls').textContent = String(me.pearls);
+  const freePts = skillPoints(me.lvl) - spentPoints(me.sk.ranks);
+  $('skPts').textContent = freePts > 0 ? `📖 ${freePts} ponto${freePts === 1 ? '' : 's'}` : '';
+  $('skillBtn').classList.toggle('glow', freePts > 0);
+  renderProgress();
   $('coords').textContent = `${Math.round(cam.x / 10)} : ${Math.round(cam.y / 10)}`;
   updateZone(cam.x, cam.y, me.lvl);
   updateMissionTracker();
@@ -122,6 +129,7 @@ export function openWindow(name: string) {
   if (name === 'loja') renderShop();
   if (name === 'missoes') renderMissions(true);
   if (name === 'mundo') renderWorldMap();
+  if (name === 'progresso') openProgress();
 }
 
 /** Mapa-múndi: os mares em sequência, onde você está e o que falta para cada um. */
@@ -147,7 +155,7 @@ function renderWorldMap() {
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
-  const model = SHIP_MODELS[me.model], st = shipStats(model, me.lvl, me.up), cb = playerCombat(model, me.up, me.wpn);
+  const model = SHIP_MODELS[me.model], b = bonusOf(me.sk, me.mods, me.model), st = shipStats(model, me.lvl, me.up, b), cb = playerCombat(model, me.up, me.wpn, b);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const rows = (Object.keys(state.ammo) as AmmoKey[]).map((k) => {
     const a = ammoFor(k, me.wpn);

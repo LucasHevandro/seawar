@@ -28,6 +28,8 @@ export const BONUS = {
   chest: {
     gold: [300, 450] as [number, number],
     xp: [350, 500] as [number, number],
+    /** pérolas do baú */
+    pearls: [1, 2] as [number, number],
     items: [
       { item: 'foguete', chance: 1, min: 4, max: 6 },
       { item: 'mina', chance: 1, min: 2, max: 3 },

@@ -181,6 +181,7 @@ addEventListener('keydown', (e) => {
   if (handleDockKey(e)) { e.preventDefault(); return; }
   if (e.key === 'l' || e.key === 'L') { openWindow('loja'); return; }
   if (e.key === 'm' || e.key === 'M') { openWindow('mundo'); return; }
+  if (e.key === 't' || e.key === 'T') { openWindow('progresso'); return; }
   if (e.key === 'Escape' && !closeTray() && !closeTopWindow()) send({ type: 'target', id: null });
   if (e.key === 'Tab') { e.preventDefault(); targetNearest(); }
 });
