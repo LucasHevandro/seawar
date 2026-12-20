@@ -3,7 +3,7 @@ import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   isWeaponKey,
-  AMMO, CHAT_MAX, MAPS, VIEW_RADIUS, type MapDef, isAmmoKey, isMissionKey, isUseKey, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
+  AMMO, CHAT_MAX, MAPS, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
@@ -27,8 +27,14 @@ export class GameServer {
   private dirty = new Set<PlayerShip>();
   private tickCount = 0;
 
+  /** mares permanentes, ligados pelas passagens */
+  private seas = new Map<MapKey, World>();
+  /** de que mar cada capitão saiu para entrar numa instância (volta para lá) */
+  private origin = new Map<PlayerShip, World>();
+
   constructor(private repo: Repo, private auth: AuthService) {
-    this.world = this.makeWorld(MAPS.principal, true);
+    for (const k of SEA_KEYS) this.seas.set(k, this.makeWorld(MAPS[k], true));
+    this.world = this.seas.get('principal')!;
   }
 
   private makeWorld(map: MapDef, populate: boolean) {
@@ -39,7 +45,8 @@ export class GameServer {
       broadcast: (msg) => this.broadcast(msg),
       notify: (ship, text, kind) => this.sendTo(ship, { type: 'notice', text, ...(kind ? { kind } : {}) }),
       to: (ship, msg) => this.sendTo(ship, msg),
-      exit: (ship) => this.moveTo(ship, this.world),
+      exit: (ship) => this.moveTo(ship, this.origin.get(ship) ?? this.world),
+      travel: (ship, to, at) => { const w = this.seas.get(to); if (w) this.moveTo(ship, w, at); },
     };
     return (ref.w = new World(ev, populate, map, this.shared));
   }
@@ -47,28 +54,31 @@ export class GameServer {
   private sea(s: PlayerShip) { return this.seaOf.get(s) ?? this.world; }
 
   /** Leva o capitão para outro mar e avisa o cliente para trocar o mapa. */
-  private moveTo(s: PlayerShip, to: World) {
+  private moveTo(s: PlayerShip, to: World, at?: { x: number; y: number }) {
     const from = this.sea(s);
     if (from === to) return;
     from.detach(s.id);
-    to.attach(s);
+    to.attach(s, at);
     this.seaOf.set(s, to);
+    if (to.map.persistent) this.origin.delete(s);
     this.sendMap(s, to.map);
-    if (from !== this.world && from.ships.size === 0) this.instances.delete(from);
+    this.dirty.add(s); // o mar fica salvo
+    if (!from.map.persistent && from.ships.size === 0) this.instances.delete(from);
   }
 
   private sendMap(s: PlayerShip, m: MapDef) {
-    this.sendTo(s, { type: 'map', key: m.key, name: m.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor });
+    this.sendTo(s, { type: 'map', key: m.key, name: m.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor, passages: m.passages });
   }
 
   /** O líder abre o Mar das Brumas: cria a instância e leva o grupo que está no porto. */
   private openBonus(s: PlayerShip) {
-    if (this.sea(s) !== this.world) return;
-    const crew = this.world.bonusCrew(s);
+    const from = this.sea(s);
+    if (!from.map.persistent) return;
+    const crew = from.bonusCrew(s);
     if (!crew) return;
     const inst = this.makeWorld(MAPS.brumas, false);
     this.instances.add(inst);
-    for (const m of crew) this.moveTo(m, inst);
+    for (const m of crew) { this.moveTo(m, inst); this.origin.set(m, from); }
     inst.startRun(crew);
   }
 
@@ -77,7 +87,8 @@ export class GameServer {
     const sea = this.sea(s);
     sea.removeShip(s.id);
     this.seaOf.delete(s);
-    if (sea !== this.world && sea.ships.size === 0) this.instances.delete(sea);
+    this.origin.delete(s);
+    if (!sea.map.persistent && sea.ships.size === 0) this.instances.delete(sea);
   }
 
   attach(http: HttpServer) {
@@ -87,7 +98,7 @@ export class GameServer {
 
   // ---------- ciclo ----------
   tick() {
-    this.world.tick();
+    for (const w of this.seas.values()) w.tick();
     for (const w of [...this.instances]) {
       w.tick();
       if (![...w.ships.values()].some((o) => o.kind === 'player')) this.instances.delete(w);
@@ -103,9 +114,16 @@ export class GameServer {
     for (const s of batch) await this.saveShip(s);
   }
 
-  private saveShip(s: PlayerShip) {
+  /** Mar permanente do capitão (de uma instância, o mar de onde ele saiu). */
+  private homeOf(s: PlayerShip): MapKey {
+    const w = this.sea(s);
+    return (w.map.persistent ? w : this.origin.get(s) ?? this.world).map.key;
+  }
+
+  /** `sea`: passe o mar antes de tirar o navio do mundo (depois disso o mar dele se perde). */
+  private saveShip(s: PlayerShip, sea: MapKey = this.homeOf(s)) {
     return this.repo.saveProgress({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
-      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
+      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, sea, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
 
   // ---------- conexões ----------
@@ -130,10 +148,10 @@ export class GameServer {
       clearTimeout(authTimer);
       this.conns.delete(c);
       if (c.ship) {
-        const s = c.ship;
+        const s = c.ship, sea = this.homeOf(s);
         this.dropShip(s);
         this.dirty.delete(s);
-        this.saveShip(s).catch((e) => console.error('[save]', e));
+        this.saveShip(s, sea).catch((e) => console.error('[save]', e));
       }
     });
   }
@@ -148,23 +166,27 @@ export class GameServer {
       if (other === c || other.ship?.accountId !== account.id) continue;
       const old = other.ship;
       other.ship = null;
+      const sea = this.homeOf(old);
       this.dropShip(old);
       this.dirty.delete(old);
-      await this.saveShip(old);
+      await this.saveShip(old, sea);
       this.send(other.ws, { type: 'kicked', reason: 'Sua conta entrou em outra janela.' });
       other.ws.close(4004);
     }
     if (c.ws.readyState !== WebSocket.OPEN) return;
     const progress = await this.repo.getProgress(account.id);
     if (!progress) { c.ws.close(4500); return; }
-    c.ship = this.world.addPlayer({
+    // volta ao mar onde estava, se ainda tiver nível para ele
+    const sea = this.seas.get(homeSea(progress.sea, playerLevel(progress.xp, progress.missions.done), progress.missions.done)) ?? this.world;
+    c.ship = sea.addPlayer({
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, weapons: progress.weapons, weapon: progress.weapon, missions: progress.missions, pvpKills: progress.pvpKills,
       gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
       stock: progress.stock, upgrades: progress.upgrades,
     });
-    this.seaOf.set(c.ship, this.world);
+    this.seaOf.set(c.ship, sea);
     const m = MAPS.principal;
-    this.send(c.ws, { type: 'welcome', id: c.ship.id, name: c.ship.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor!, ammo: AMMO });
+    this.send(c.ws, { type: 'welcome', id: c.ship.id, name: c.ship.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor!, passages: m.passages, ammo: AMMO });
+    if (sea !== this.world) this.sendMap(c.ship, sea.map);
   }
 
   private handle(c: Conn, me: PlayerShip, msg: ClientMsg, now: number) {
@@ -172,9 +194,9 @@ export class GameServer {
     switch (msg.type) {
       case 'bonus':
         if (msg.action === 'enter') this.openBonus(me);
-        else if (msg.action === 'leave' && world !== this.world) {
-          this.sendTo(me, { type: 'notice', text: 'Você deixou o Mar das Brumas.' });
-          this.moveTo(me, this.world);
+        else if (msg.action === 'leave' && !world.map.persistent) {
+          this.sendTo(me, { type: 'notice', text: `Você deixou o ${world.map.name}.` });
+          this.moveTo(me, this.origin.get(me) ?? this.world);
         }
         break;
       case 'move': world.commandMove(me, Number(msg.x), Number(msg.y)); break;

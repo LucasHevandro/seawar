@@ -5,8 +5,8 @@ import {
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey,
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
-  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, type MapDef, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
-  levelForXp, shipStats, upgradeMax, playerCombat, monsterCombat, rollSalvo, absorb, WARD, type CombatStats,
+  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
+  levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, rollSalvo, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
 } from '@seawar/shared';
@@ -89,6 +89,8 @@ export type Ship = PlayerShip | NpcShip;
 
 /** Uma criatura não persegue além desta distância de onde nasceu: volta para casa. */
 const LEASH = 900;
+/** além do raio da passagem, faixa onde as criaturas não emboscam quem chega */
+const PASSAGE_REFUGE = 250;
 const STOCK_NAME: Record<StockKey, [string, string]> = {
   corrente: ['bala de corrente', 'balas de corrente'],
   brasa: ['bala de brasa', 'balas de brasa'],
@@ -112,6 +114,8 @@ export interface WorldEvents {
   to(ship: PlayerShip, msg: ServerMsg): void;
   /** O capitão precisa voltar ao mar principal (expedição acabou ou afundou na instância). */
   exit?(ship: PlayerShip): void;
+  /** O capitão entrou numa passagem: leva para o mar `to`, no ponto `at`. */
+  travel?(ship: PlayerShip, to: MapKey, at: Vec): void;
 }
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -159,9 +163,12 @@ export class World {
 
   /** `populate = false` cria um mar vazio (testes). */
   constructor(private ev: WorldEvents, populate = true, readonly map: MapDef = MAPS.principal, readonly shared: SharedState = newShared()) {
-    if (!populate || map.key !== 'principal') return;
-    for (const k of MONSTER_KEYS) for (let i = 0; i < MONSTERS[k].count; i++) this.spawnMonster(k);
-    this.bossT = rand(BOSS_RESPAWN.firstMin, BOSS_RESPAWN.firstMax);
+    if (!populate || !map.persistent) return;
+    for (const k of MONSTER_KEYS) {
+      if ((MONSTERS[k].sea ?? 'principal') !== map.key) continue;
+      for (let i = 0; i < MONSTERS[k].count; i++) this.spawnMonster(k);
+    }
+    if (map.key === 'principal') this.bossT = rand(BOSS_RESPAWN.firstMin, BOSS_RESPAWN.firstMax); // o Leviatã é do mar inicial
   }
 
   // ---------- criação ----------
@@ -178,30 +185,38 @@ export class World {
   /** Dentro do porto deste mar? */
   inPort(s: Vec) { const h = this.map.harbor; return !!h && dist(s, h) < h.r; }
 
-/** Ponto válido para uma criatura da zona: dentro da faixa, no mapa e fora das ilhas. */
-  private validSpot(p: Vec, zone: ZoneKey) {
-    const { lo, hi } = monsterBand(zone), d = dist(p, HARBOR);
+  /** Faixa onde a criatura vive: no mar inicial, o anel da zona; nos outros, o mar todo longe do porto. */
+  private band(def: MonsterDef) {
+    if ((def.sea ?? 'principal') === 'principal') return { c: HARBOR as Vec, ...monsterBand(def.zone) };
+    const h = this.map.harbor;
+    return { c: (h ?? this.map.spawn) as Vec, lo: (h?.r ?? 0) + 350, hi: Math.hypot(this.map.w, this.map.h) };
+  }
+
+  /** Ponto válido para a criatura: dentro da faixa, no mapa, fora das ilhas e longe das passagens. */
+  private validSpot(p: Vec, def: MonsterDef) {
+    const { c, lo, hi } = this.band(def), d = dist(p, c);
     return d >= lo && d <= hi && p.x >= 150 && p.y >= 150 && p.x <= this.map.w - 150 && p.y <= this.map.h - 150
-      && !this.map.islands.some((is) => dist(p, is) < is.r + 80);
+      && !this.map.islands.some((is) => dist(p, is) < is.r + 80)
+      && !this.map.passages.some((g) => dist(p, g) < g.r + 250);
   }
 
   /**
    * Ponto livre na faixa da zona, espalhado: sorteia por área (não por raio, que amontoa perto do porto)
    * e, entre alguns candidatos, fica com o mais longe das outras criaturas.
    */
-  freeSpot(zone: ZoneKey): Vec {
-    const { lo, hi } = monsterBand(zone);
+  freeSpot(def: MonsterDef): Vec {
+    const { c, lo, hi } = this.band(def);
     const others = [...this.ships.values()].filter((o) => o.kind === 'npc' && !o.dead);
     let best: Vec | null = null, bestGap = -1;
     for (let i = 0, found = 0; i < 400 && found < 10; i++) {
       const a = rand(0, Math.PI * 2), d = Math.sqrt(rand(lo * lo, hi * hi));
-      const p = { x: HARBOR.x + Math.cos(a) * d, y: HARBOR.y + Math.sin(a) * d };
-      if (!this.validSpot(p, zone)) continue;
+      const p = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
+      if (!this.validSpot(p, def)) continue;
       found++;
       const gap = others.reduce((g, o) => Math.min(g, dist(p, o)), Infinity);
       if (gap > bestGap) { best = p; bestGap = gap; }
     }
-    return best ?? { x: HARBOR.x + (lo + hi) / 2, y: HARBOR.y };
+    return best ?? { x: c.x + Math.min(lo + 100, this.map.w / 2 - 200), y: c.y };
   }
 
   private base(): Omit<ShipBase, 'id' | 'name' | 'model' | 'hp' | 'maxHp' | 'speed'> {
@@ -211,7 +226,7 @@ export class World {
 
   addPlayer(p: PlayerInit): PlayerShip {
     const def = SHIP_MODELS[p.model];
-    const level = levelForXp(p.xp), st = shipStats(def, level, p.upgrades);
+    const level = playerLevel(p.xp, p.missions.done), st = shipStats(def, level, p.upgrades);
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.shared.nextId++, kind: 'player',
       accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet], weapons: [...p.weapons], weapon: p.weapon,
@@ -258,8 +273,8 @@ export class World {
   }
 
   /** Recebe um capitão vindo de outro mar, no ponto de chegada deste. */
-  attach(s: PlayerShip) {
-    Object.assign(s, this.harborSpawn());
+  attach(s: PlayerShip, at?: Vec) {
+    Object.assign(s, at ? { x: at.x, y: at.y } : this.harborSpawn());
     s.vx = s.vy = 0; s.destX = s.destY = null; s.targetId = null;
     s.attacking = s.chase = s.repairing = false;
     s.dead = false; s.respawnT = 0; s.slowT = s.burnT = 0; s.burnBy = null;
@@ -269,7 +284,7 @@ export class World {
 
   /** Cria uma criatura na zona dela (ou em `at`, nos testes). */
   spawnMonster(type: MonsterKey, at?: Vec): NpcShip {
-    const def = MONSTERS[type], p = at ?? this.freeSpot(def.zone);
+    const def = MONSTERS[type], p = at ?? this.freeSpot(def);
     const s: NpcShip = {
       ...this.base(), id: this.shared.nextId++, kind: 'npc', type, def, model: type, name: def.name,
       x: p.x, y: p.y, angle: rand(0, Math.PI * 2), hp: def.hp, maxHp: def.hp, speed: def.speed,
@@ -567,8 +582,8 @@ export class World {
       if (s.dead) {
         s.respawnT -= DT;
         if (s.respawnT > 0) continue;
-        if (s.kind === 'npc' && (s.def.boss || this.map.key !== 'principal')) this.removeShip(s.id); // o chefão volta por evento; nas instâncias ninguém renasce
-        else if (s.kind === 'player' && this.map.key !== 'principal') {
+        if (s.kind === 'npc' && (s.def.boss || !this.map.persistent)) this.removeShip(s.id); // o chefão volta por evento; nas instâncias ninguém renasce
+        else if (s.kind === 'player' && !this.map.persistent) {
           // afundou na instância: volta ao porto (o mar principal o recebe já inteiro)
           s.respawnT = Infinity; // um aviso só, mesmo se a troca de mar demorar
           this.ev.notify(s, 'Seu navio afundou nas Brumas. A corrente levou você de volta ao porto.', 'bad');
@@ -604,6 +619,7 @@ export class World {
     for (const k of USE_KEYS) if (s.itemCd[k] > 0) s.itemCd[k] = Math.max(0, s.itemCd[k] - DT);
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
     if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
+    this.checkPassage(s);
     if (s.combatT <= 0 && s.ward < s.maxWard) s.ward = Math.min(s.maxWard, s.ward + s.maxWard * (this.inPort(s) ? WARD.regenPort : WARD.regen) * DT);
     if (s.repairing) {
       s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * DT);
@@ -644,12 +660,14 @@ export class World {
     if (o.kind !== 'player' || o.dead || this.inPort(o)) return false;
     // não entra em mar mais calmo que o dela
     if (this.map.key === 'principal' && dist(o, HARBOR) < ZONES[s.def.zone].from - ZONE_GRACE) return false;
+    // as passagens são abrigo: quem acabou de chegar (ou vai atravessar) não é emboscado
+    if (!s.dmgBy.has(o.id) && this.map.passages.some((g) => dist(o, g) < g.r + PASSAGE_REFUGE)) return false;
     // capitão muito mais forte só vira alvo se atacou primeiro
     return !monsterIgnores(s.def, o.level) || s.dmgBy.has(o.id);
   }
 
   private npcThink(s: NpcShip) {
-    if (this.map.key !== 'principal') { this.arenaThink(s); return; }
+    if (!this.map.persistent) { this.arenaThink(s); return; }
     const def = s.def;
     const farFromHome = dist(s, s.home) > LEASH;
     let target = s.targetId != null ? this.ships.get(s.targetId) : undefined;
@@ -684,7 +702,7 @@ export class World {
         // passeia perto de casa sem sair da faixa da zona
         for (let i = 0; i < 8; i++) {
           const p = { x: s.home.x + rand(-300, 300), y: s.home.y + rand(-300, 300) };
-          if (this.validSpot(p, def.zone)) { s.destX = p.x; s.destY = p.y; break; }
+          if (this.validSpot(p, def)) { s.destX = p.x; s.destY = p.y; break; }
         }
       }
     }
@@ -800,8 +818,30 @@ export class World {
       if (o.kind === 'player') o.attacking = o.chase = false;
     }
     this.ev.near(s, { type: 'sunk', id: s.id, by: killer?.name });
-    s.respawnT = s.kind === 'npc' ? (s.def.boss || this.map.key !== 'principal' ? 3 : s.def.respawn) : 5;
+    s.respawnT = s.kind === 'npc' ? (s.def.boss || !this.map.persistent ? 3 : s.def.respawn) : 5;
   }
+
+  // ---------- passagens entre mares ----------
+  /** Capitão dentro de uma passagem da borda: atravessa se tiver nível e não estiver em combate. */
+  private checkPassage(s: PlayerShip) {
+    const g = this.map.passages.find((p) => dist(s, p) < p.r);
+    if (!g) return;
+    const why = seaBlock(g.to, s.level, s.missions.done)
+      ?? (s.combatT > 0 ? 'Em combate não dá para atravessar: espere o canhoneio acabar.' : null);
+    if (why) {
+      if (this.time >= (this.passNote.get(s.id) ?? 0)) { this.ev.notify(s, why, 'bad'); this.passNote.set(s.id, this.time + 4); }
+      // volta um pouco para dentro do mar
+      let dx = s.x - g.x, dy = s.y - g.y, d = Math.hypot(dx, dy);
+      if (d < 1) { dx = this.map.w / 2 - g.x; dy = this.map.h / 2 - g.y; d = Math.hypot(dx, dy); } // bem no centro: empurra para o meio do mar
+      s.x = g.x + dx / d * (g.r + 30); s.y = g.y + dy / d * (g.r + 30);
+      s.destX = s.destY = null;
+      return;
+    }
+    s.attacking = s.chase = false; s.targetId = null;
+    this.ev.travel?.(s, g.to, g.arrive);
+  }
+  /** último aviso de passagem fechada (não repete a cada tick) */
+  private passNote = new Map<number, number>();
 
   // ---------- Mar das Brumas ----------
   /** expedição em andamento (só nas instâncias do mapa bônus) */
@@ -812,7 +852,7 @@ export class World {
    * Gasta o bilhete do líder. null = não pode (o motivo já foi avisado).
    */
   bonusCrew(s: PlayerShip): PlayerShip[] | null {
-    if (this.map.key !== 'principal' || s.dead) return null;
+    if (!this.map.persistent || s.dead) return null;
     if (!this.inPort(s)) { this.ev.notify(s, 'O Mar das Brumas se abre a partir do porto.', 'bad'); return null; }
     const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
     if (party && party.leader !== s.id) { this.ev.notify(s, 'Só o líder do grupo abre o Mar das Brumas.', 'bad'); return null; }
@@ -951,7 +991,10 @@ export class World {
   /** Regras de PvP mais a do grupo: companheiro não se ataca. */
   private pvpWhy(att: PlayerShip, vic: PlayerShip, from: Vec = att) {
     if (att.partyId != null && att.partyId === vic.partyId) return `${vic.name} é do seu grupo.`;
-    return pvpBlock(att, vic, from);
+    if (this.map.key === 'principal') return pvpBlock(att, vic, from);
+    if (!this.map.pvp) return 'Aqui capitães não se enfrentam.';
+    // nos outros mares só o nível protege (o porto já protege à parte)
+    return pvpBlock({ ...att, x: -1e5, y: -1e5 }, { ...vic, x: -1e5, y: -1e5 });
   }
   private tellParty(partyId: number, text: string, kind?: 'bad' | 'good', except?: PlayerShip) {
     const party = this.shared.parties.get(partyId);
@@ -1128,8 +1171,12 @@ export class World {
   }
 
   private gainXp(s: PlayerShip, amount: number) {
+    const before = levelForXp(s.xp);
     s.xp += amount;
-    const lvl = levelForXp(s.xp);
+    const lvl = playerLevel(s.xp, s.missions.done), cap = levelCap(s.missions.done);
+    if (before <= cap && levelForXp(s.xp) > cap) { // chegou no teto: avisa uma vez
+      this.ev.notify(s, `Você já tem experiência para passar do nível ${cap}, mas precisa da Prova de capitão. Pegue no quadro de missões do porto. A experiência fica guardada.`, 'bad');
+    }
     if (lvl === s.level) return;
     s.level = lvl;
     this.refreshStats(s);
@@ -1139,7 +1186,7 @@ export class World {
   private respawn(s: Ship) {
     s.dead = false; s.hp = s.maxHp; s.slowT = s.burnT = 0; s.vx = s.vy = 0;
     if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; }
-    else { const p = this.freeSpot(s.def.zone); s.x = p.x; s.y = p.y; s.home = p; s.dmgBy.clear(); }
+    else { const p = this.freeSpot(s.def); s.x = p.x; s.y = p.y; s.home = p; s.dmgBy.clear(); }
   }
 
   // ---------- serialização ----------

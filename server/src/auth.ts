@@ -42,7 +42,7 @@ export class AuthService {
     if (invalid) return { ok: false, error: invalid };
     try {
       const account = await this.repo.createAccount(username, await hashPassword(password), {
-        gold: 0, kills: 0, deaths: 0, xp: 0, pvpKills: 0, stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, shipModel: START_MODEL, fleet: [START_MODEL], weapons: [START_WEAPON], weapon: START_WEAPON, missions: { active: {}, done: [] },
+        gold: 0, kills: 0, deaths: 0, xp: 0, pvpKills: 0, stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, shipModel: START_MODEL, fleet: [START_MODEL], weapons: [START_WEAPON], weapon: START_WEAPON, missions: { active: {}, done: [] }, sea: 'principal',
         color: PLAYER_COLORS[crypto.randomInt(PLAYER_COLORS.length)]!,
       });
       return { ok: true, token: await this.newSession(account.id), account };

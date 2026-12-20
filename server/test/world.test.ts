@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
+  ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, levelCap, homeSea, type MapKey, type MissionKey, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
@@ -298,7 +298,8 @@ test('cada criatura nasce na própria zona, na quantidade definida', () => {
   const npcs = [...world.ships.values()].filter((s) => s.kind === 'npc');
   for (const k of MONSTER_KEYS) {
     const mine = npcs.filter((s) => s.kind === 'npc' && s.type === k);
-    assert.equal(mine.length, MONSTERS[k].count, k);
+    // as criaturas dos outros mares vivem lá, não no mar inicial
+    assert.equal(mine.length, (MONSTERS[k].sea ?? 'principal') === 'principal' ? MONSTERS[k].count : 0, k);
     for (const s of mine) assert.equal(zoneAt(s.x, s.y), MONSTERS[k].zone, `${k} em ${s.x},${s.y}`);
   }
   assert.ok(world.bossT > 0 && world.bossT < Infinity); // o chefão está agendado
@@ -893,4 +894,113 @@ test('redução de dano, luneta e couraça de cobre', () => {
   const hp = b.hp;
   (world as unknown as { damage: (t: PlayerShip, n: number, by: null, x: null) => void }).damage(b, 100, null, null);
   assert.ok(Math.abs(hp - b.hp - 100 * (1 - SHIP_MODELS.galeao.dr)) < 1e-9);
+});
+
+// ---------- mapas por nível ----------
+/** Capitão com XP e provas já recebidas. */
+function veteran(w: World, name: string, level: number, done: MissionKey[]) {
+  const s = player(w, name, xpForLevel(level));
+  s.missions.done.push(...done);
+  s.level = playerLevel(s.xp, s.missions.done);
+  return s;
+}
+
+test('prova de capitão trava o nível; ao receber, a experiência guardada entra', () => {
+  const { world, notices } = setup();
+  const p = player(world, 'Grumete', xpForLevel(10) - 10);
+  assert.equal(p.level, 9);
+  (world as unknown as { gainXp: (s: PlayerShip, n: number) => void }).gainXp(p, xpForLevel(12) - p.xp);
+  assert.equal(p.level, 10); // parou no teto
+  assert.match(notices.join('|'), /Prova de capitão/);
+  // aceita a prova no porto, cumpre e recebe
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  world.commandMission(p, 'accept', 'prova_travessia');
+  p.missions.active.prova_travessia = MISSIONS.prova_travessia.goal.count;
+  world.commandMission(p, 'claim', 'prova_travessia');
+  assert.ok(p.missions.done.includes('prova_travessia'));
+  assert.equal(p.level, levelForXp(p.xp)); // pulou direto para o nível da experiência
+  assert.ok(p.level >= 12);
+  assert.equal(levelCap(p.missions.done), MISSIONS.prova_tormenta.level);
+});
+
+test('passagem leva ao próximo mar só com nível, prova e fora de combate', () => {
+  const { world, notices } = setup();
+  const trips: [PlayerShip, MapKey, { x: number; y: number }][] = [];
+  (world as unknown as { ev: { travel: unknown } }).ev.travel = (s: PlayerShip, to: MapKey, at: { x: number; y: number }) => trips.push([s, to, at]);
+  const gate = MAPS.principal.passages[0]!;
+  const novato = player(world, 'Novato', xpForLevel(6));
+  Object.assign(novato, { x: gate.x, y: gate.y });
+  world.tick();
+  assert.equal(trips.length, 0);
+  assert.match(notices.at(-1)!, /a partir do nível 10/);
+  assert.ok(Math.hypot(novato.x - gate.x, novato.y - gate.y) >= gate.r); // empurrado para fora
+
+  const semProva = player(world, 'Quase', xpForLevel(10));
+  Object.assign(semProva, { x: gate.x, y: gate.y });
+  world.tick();
+  assert.equal(trips.length, 0);
+  assert.match(notices.at(-1)!, /Prova da Travessia/);
+
+  const vet = veteran(world, 'Veterano', 12, ['prova_travessia']);
+  Object.assign(vet, { x: gate.x, y: gate.y, combatT: 3 });
+  world.tick();
+  assert.equal(trips.length, 0);
+  assert.match(notices.at(-1)!, /Em combate/);
+  Object.assign(vet, { x: gate.x, y: gate.y, combatT: 0 }); // foi empurrado; volta à passagem
+  world.tick();
+  assert.deepEqual(trips.map(([s, to]) => [s.name, to]), [['Veterano', 'correntes']]);
+  assert.deepEqual(trips[0]![2], gate.arrive);
+});
+
+test('cada mar tem suas criaturas, longe do porto e das passagens', () => {
+  const { world } = setup();
+  const ev = (world as unknown as { ev: WorldEvents }).ev;
+  for (const key of ['correntes', 'tormenta'] as const) {
+    const sea = new World(ev, true, MAPS[key], world.shared);
+    const m = MAPS[key], npcs = [...sea.ships.values()].filter((o): o is NpcShip => o.kind === 'npc');
+    const kinds = MONSTER_KEYS.filter((k) => MONSTERS[k].sea === key);
+    assert.ok(kinds.length >= 3);
+    assert.equal(npcs.length, kinds.reduce((n, k) => n + MONSTERS[k].count, 0));
+    for (const n of npcs) {
+      assert.equal(n.def.sea, key);
+      assert.ok(Math.hypot(n.x - m.harbor!.x, n.y - m.harbor!.y) > m.harbor!.r + 300, `${n.name} perto do porto`);
+      for (const g of m.passages) assert.ok(Math.hypot(n.x - g.x, n.y - g.y) > g.r + 200, `${n.name} na passagem`);
+      assert.ok(n.x > 0 && n.y > 0 && n.x < m.w && n.y < m.h);
+    }
+    assert.equal(sea.bossT, Infinity); // o Leviatã só no mar inicial
+  }
+});
+
+test('fora do mar inicial o combate entre capitães vale em todo lugar, menos no porto', () => {
+  const { world } = setup();
+  const ev = (world as unknown as { ev: WorldEvents }).ev;
+  const sea = new World(ev, false, MAPS.correntes, world.shared);
+  sea.rng = () => 0.5;
+  const a = veteran(sea, 'A', 12, ['prova_travessia']), b = veteran(sea, 'B', 12, ['prova_travessia']);
+  const h = MAPS.correntes.harbor!;
+  Object.assign(a, { x: h.x + 500, y: h.y }); Object.assign(b, { x: h.x + 500 + AMMO.ferro.range - 60, y: h.y });
+  sea.commandTarget(a, b.id); sea.commandAttack(a, true); a.chase = false;
+  ticks(sea, 1);
+  assert.ok(b.hp < b.maxHp || b.ward < b.maxWard);
+  assert.equal(homeSea('correntes', 12, ['prova_travessia']), 'correntes');
+  assert.equal(homeSea('correntes', 12, []), 'principal');
+  assert.equal(homeSea('brumas', 30, ['prova_travessia', 'prova_tormenta']), 'principal');
+});
+
+test('criaturas não emboscam quem chega pela passagem', () => {
+  const { world } = setup();
+  const ev = (world as unknown as { ev: WorldEvents }).ev;
+  const sea = new World(ev, false, MAPS.correntes, world.shared);
+  const at = MAPS.principal.passages[0]!.arrive; // onde chega quem vem do Mar do Farol
+  const p = veteran(sea, 'Chegou', 11, ['prova_travessia']);
+  Object.assign(p, { x: at.x, y: at.y });
+  const eel = sea.spawnMonster('enguia', { x: at.x + 150, y: at.y });
+  ticks(sea, 10);
+  assert.equal(eel.targetId, null);
+  assert.equal(p.hp, p.maxHp);
+  // longe da passagem, a caça volta ao normal
+  Object.assign(p, { x: at.x + 600, y: at.y });
+  Object.assign(eel, { x: at.x + 750, y: at.y, home: { x: at.x + 750, y: at.y } });
+  ticks(sea, 10);
+  assert.equal(eel.targetId, p.id);
 });

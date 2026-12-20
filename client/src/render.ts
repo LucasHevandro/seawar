@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -72,7 +72,8 @@ const islandKey = (i: number) => state.mapKey === 'principal' ? `island_${i}` : 
 // ---------- mar ----------
 function drawWater(now: number) {
   const grd = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  grd.addColorStop(0, '#0d4f73'); grd.addColorStop(0.5, '#0a4265'); grd.addColorStop(1, '#073453');
+  const [w0, w1, w2] = MAPS[state.mapKey].water;
+  grd.addColorStop(0, w0); grd.addColorStop(0.5, w1); grd.addColorStop(1, w2);
   ctx.fillStyle = grd; ctx.fillRect(0, 0, canvas.width, canvas.height);
   patDark ??= ctx.createPattern(waterDark, 'repeat');
   patLight ??= ctx.createPattern(waterLight, 'repeat');
@@ -128,6 +129,10 @@ function canAttack(s: ShipView, pos: { x: number; y: number }) {
   if (isMate(s.info.id)) return false;
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId) : undefined;
   if (!me || !mine) return false;
+  if (state.mapKey !== 'principal') { // fora do mar inicial só o nível protege (e o porto)
+    if (!MAPS[state.mapKey].pvp || (state.harbor && Math.hypot(pos.x - state.harbor.x, pos.y - state.harbor.y) < state.harbor.r)) return false;
+    return !pvpBlock({ x: -1e5, y: -1e5, level: me.lvl }, { x: -1e5, y: -1e5, level: s.info.lv ?? 1 });
+  }
   return !pvpBlock({ ...mine.next, level: me.lvl }, { ...pos, level: s.info.lv ?? 1 });
 }
 
@@ -218,6 +223,33 @@ function drawShield(pos: { x: number; y: number }, size: number, now: number) {
   ctx.restore();
 }
 
+/** Passagem para outro mar: redemoinho na água, boias e placa com o destino. */
+function drawPassage(g: Passage, now: number) {
+  const open = !!state.me && !seaBlock(g.to, state.me.lvl, state.me.ms.done), to = MAPS[g.to];
+  groundBegin();
+  ctx.translate(g.x, g.y);
+  for (let i = 0; i < 3; i++) { // anéis girando
+    ctx.strokeStyle = open ? `rgba(140,255,215,${0.5 - i * 0.12})` : `rgba(190,190,205,${0.4 - i * 0.1})`;
+    ctx.lineWidth = 5 - i; ctx.setLineDash([22, 14]); ctx.lineDashOffset = -now / (28 + i * 10);
+    ctx.beginPath(); ctx.arc(0, 0, g.r - i * 24, 0, TAU); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
+  const p = toScreen(g.x, g.y, 70), label = `${open ? '➜' : '🔒'} ${to.name} · Nv ${to.minLevel}+`;
+  ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center';
+  const w = ctx.measureText(label).width + 18;
+  ctx.fillStyle = 'rgba(8,16,24,0.7)'; ctx.beginPath(); ctx.roundRect(p.x - w / 2, p.y - 15, w, 22, 5); ctx.fill();
+  ctx.fillStyle = open ? '#9ff5d6' : '#c4c4cf'; ctx.fillText(label, p.x, p.y);
+}
+
+/** Mar da Tormenta: céu escuro e, de tempos em tempos, um relâmpago. */
+function drawStorm(now: number) {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = 'rgba(10,14,30,0.18)'; ctx.fillRect(0, 0, W, H);
+  const t = now % 9000;
+  if (t < 140 || (t > 260 && t < 330)) { ctx.fillStyle = `rgba(225,230,255,${t < 140 ? 0.28 : 0.16})`; ctx.fillRect(0, 0, W, H); }
+}
+
 /** Névoa do Mar das Brumas: véu arroxeado que respira, mais denso nas bordas. */
 function drawMist(now: number) {
   const W = canvas.width, H = canvas.height, pulse = 0.5 + Math.sin(now / 2400) * 0.5;
@@ -234,11 +266,11 @@ function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | 
 }
 
 function drawMinimap() {
-  const world = state.world, harbor = state.harbor, mist = state.mapKey === 'brumas';
+  const world = state.world, harbor = state.harbor, [c0, c1] = MAPS[state.mapKey].chart;
   if (!world) return;
   const W = miniCanvas.width, k = W / world.w;
   const grd = mctx.createRadialGradient(W / 2, W / 2, 10, W / 2, W / 2, W * 0.7);
-  grd.addColorStop(0, mist ? '#4b4a6e' : '#1d6f94'); grd.addColorStop(1, mist ? '#24223b' : '#0b3f5c');
+  grd.addColorStop(0, c0); grd.addColorStop(1, c1);
   mctx.fillStyle = grd; mctx.fillRect(0, 0, W, W);
   mctx.strokeStyle = 'rgba(255,255,255,0.07)'; mctx.lineWidth = 1;
   for (let i = 1; i < 8; i++) { const p = i * W / 8; mctx.beginPath(); mctx.moveTo(p, 0); mctx.lineTo(p, W); mctx.moveTo(0, p); mctx.lineTo(W, p); mctx.stroke(); }
@@ -248,7 +280,7 @@ function drawMinimap() {
   }
   // anéis das zonas (a cor marca onde o mar começa a ficar perigoso)
   mctx.lineWidth = 2; mctx.setLineDash([5, 3]);
-  if (harbor) for (const z of ZONE_KEYS) {
+  if (harbor && state.mapKey === 'principal') for (const z of ZONE_KEYS) {
     const r = ZONES[z].from;
     if (!r) continue;
     mctx.strokeStyle = ZONES[z].color + 'dd';
@@ -260,6 +292,13 @@ function drawMinimap() {
     mctx.beginPath(); mctx.arc(harbor.x * k, harbor.y * k, harbor.r * k, 0, TAU); mctx.stroke();
   }
   mctx.setLineDash([]);
+  // passagens para os outros mares: seta na borda
+  for (const g of state.passages) {
+    const open = !!state.me && !seaBlock(g.to, state.me.lvl, state.me.ms.done);
+    mctx.fillStyle = open ? '#7ff0c8' : '#9a9aa8';
+    mctx.beginPath(); mctx.arc(g.x * k, g.y * k, 4.5, 0, TAU); mctx.fill();
+    mctx.strokeStyle = '#0008'; mctx.lineWidth = 1; mctx.stroke();
+  }
   mctx.strokeStyle = 'rgba(255,255,255,0.5)';
   mctx.strokeRect((cam.x - canvas.width / 2) * k, (cam.y - canvas.height / proj.K / 2) * k, canvas.width * k, canvas.height / proj.K * k);
   for (const p of state.mini) {
@@ -316,6 +355,7 @@ export function frame() {
     const vw = canvas.width / 2 + 500, vh = canvas.height / proj.K / 2 + 500;
     const near = (x: number, y: number) => Math.abs(x - cam.x) < vw && Math.abs(y - cam.y) < vh;
     const list: { y: number; draw: () => void }[] = [];
+    for (const g of state.passages) if (near(g.x, g.y)) list.push({ y: g.y, draw: () => drawPassage(g, now) });
     if (harbor && near(harbor.x, harbor.y)) list.push({ y: harbor.y, draw: () => drawStatic('harbor', harbor.x, harbor.y, harborFallback) });
     for (const f of islandFallbacks) {
       const is = state.islands[f.i]!;
@@ -332,6 +372,7 @@ export function frame() {
     drawAirParticles();
     drawAirEffects(now);
     if (state.mapKey === 'brumas') drawMist(now);
+    if (state.mapKey === 'tormenta') drawStorm(now);
     ctx.drawImage(vignette, 0, 0);
     drawMinimap();
   }

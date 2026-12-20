@@ -23,7 +23,7 @@ function handle(m: ServerMsg) {
   const now = performance.now();
   switch (m.type) {
     case 'welcome':
-      Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, harbor: m.harbor, ammo: m.ammo, mapKey: 'principal', mapName: '' });
+      Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, harbor: m.harbor, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
       state.ships.clear();
       prepareWorldArt();
       initDock();
@@ -31,12 +31,12 @@ function handle(m: ServerMsg) {
       sys(`Bem-vindo a bordo, capitão ${m.name}. Boa caçada!`);
       break;
     case 'map': // o navio passou para outro mar
-      Object.assign(state, { world: m.world, islands: m.islands, harbor: m.harbor, mapKey: m.key, mapName: m.name });
+      Object.assign(state, { world: m.world, islands: m.islands, harbor: m.harbor, mapKey: m.key, mapName: m.name, passages: m.passages });
       state.ships.clear(); state.mines = []; state.mini = []; state.boss = null;
       effects.length = 0;
       prepareWorldArt();
-      sys(m.key === 'principal' ? 'De volta ao mar principal.' : `Você entrou no ${m.name}.`, m.key === 'principal' ? 'good' : 'bad');
-      toast(m.key === 'principal' ? 'De volta ao porto' : m.name, m.key === 'principal' ? 'good' : 'bad');
+      sys(`Você está no ${m.name}.`, m.key === 'principal' ? 'good' : 'bad');
+      toast(m.name, m.key === 'principal' ? 'good' : 'bad');
       break;
     case 'snap': {
       state.me = m.me;
@@ -176,6 +176,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (handleDockKey(e)) { e.preventDefault(); return; }
   if (e.key === 'l' || e.key === 'L') { openWindow('loja'); return; }
+  if (e.key === 'm' || e.key === 'M') { openWindow('mundo'); return; }
   if (e.key === 'Escape' && !closeTray() && !closeTopWindow()) send({ type: 'target', id: null });
   if (e.key === 'Tab') { e.preventDefault(); targetNearest(); }
 });

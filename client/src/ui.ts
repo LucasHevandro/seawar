@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
@@ -21,8 +21,11 @@ let lastZone: ZoneKey | null = null;
 
 /** Zona onde o capitão está; avisa ao cruzar para outra. */
 function updateZone(x: number, y: number, level: number) {
-  if (state.mapKey !== 'principal') { // mar de instância: sem zonas nem PvP
-    const el = $('zone'); el.textContent = state.mapName; el.style.color = '#c9b8ff'; el.title = 'Mar de instância: só você e seu grupo.';
+  if (state.mapKey !== 'principal') {
+    const m = MAPS[state.mapKey], el = $('zone'), pvp = m.pvp && level >= PVP.minLevel;
+    el.textContent = m.name + (pvp ? ' ⚔' : '');
+    el.style.color = m.persistent ? '#9ff5d6' : '#c9b8ff';
+    el.title = !m.persistent ? 'Mar de instância: só você e seu grupo.' : pvp ? 'Combate entre capitães liberado fora do porto.' : `Protegido de outros capitães até o nível ${PVP.minLevel}.`;
     lastZone = null;
     return;
   }
@@ -118,6 +121,25 @@ export function openWindow(name: string) {
   if (name === 'ranking') renderRanking();
   if (name === 'loja') renderShop();
   if (name === 'missoes') renderMissions(true);
+  if (name === 'mundo') renderWorldMap();
+}
+
+/** Mapa-múndi: os mares em sequência, onde você está e o que falta para cada um. */
+function renderWorldMap() {
+  const me = state.me;
+  if (!me) return;
+  const cols = Math.max(...SEA_KEYS.map((k) => MAPS[k].grid![0])) + 1;
+  const cards = SEA_KEYS.map((k) => {
+    const m = MAPS[k], here = k === state.mapKey, why = seaBlock(k, me.lvl, me.ms.done);
+    const fauna = MONSTER_KEYS.filter((t) => (MONSTERS[t].sea ?? 'principal') === k && !MONSTERS[t].boss)
+      .map((t) => `${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level}</small>`).join('<br>');
+    const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: atravesse pelas passagens nas bordas</span>';
+    return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
+      <h4>${m.name}</h4><div class="wm-lv">Nível ${m.minLevel}+${m.prova ? ` · ${escapeHtml(missionDef(m.prova).name)}` : ''}</div>
+      <div class="wm-fauna">${fauna}</div>${status}</div>`;
+  });
+  $('worldBody').innerHTML = `<div class="wm-grid" style="grid-template-columns:repeat(${cols}, 1fr)">${cards.join('')}</div>
+    <p class="wm-note">As passagens ficam nas bordas de cada mar (redemoinhos verdes na água e pontos na carta náutica). Não dá para atravessar em combate.</p>`;
 }
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;

@@ -1,5 +1,5 @@
 // Quadro de missões do porto. Aceita e recebe no porto; o progresso conta em qualquer lugar.
-import type { Stock } from './constants.ts';
+import { levelForXp, MAX_LEVEL, type Stock } from './constants.ts';
 import type { MonsterKey } from './monsters.ts';
 
 export type MissionGoal =
@@ -17,6 +17,8 @@ export interface MissionDef {
   reward: { gold: number; xp: number; stock?: Partial<Stock> };
   /** contrato: pode ser feito de novo depois de receber */
   repeat?: boolean;
+  /** Prova de capitão: o nível para em `level` até ela ser recebida */
+  prova?: true;
 }
 
 export const MISSIONS = {
@@ -45,6 +47,19 @@ export const MISSIONS = {
     goal: { kind: 'boss', count: 1 },
     reward: { gold: 1500, xp: 1000, stock: { kit: 3 } },
   },
+  // ---------- provas de capitão (o nível para até passar) ----------
+  prova_travessia: {
+    name: 'Prova da Travessia', level: 10, prova: true,
+    desc: 'O almirantado só abre a passagem para o Mar das Correntes a quem domina o Mar Bravo. Afunde Serpes de Brasa e volte ao porto. Enquanto isso, seu nível para no 10 (a experiência continua guardada).',
+    goal: { kind: 'kill', monster: 'brasa', count: 6 },
+    reward: { gold: 700, xp: 300, stock: { kit: 2 } },
+  },
+  prova_tormenta: {
+    name: 'Prova da Tormenta', level: 20, prova: true,
+    desc: 'Só quem venceu as Hidras dos Recifes aguenta o Mar da Tormenta. Afunde algumas e volte a um porto. Enquanto isso, seu nível para no 20.',
+    goal: { kind: 'kill', monster: 'hidra', count: 5 },
+    reward: { gold: 2000, xp: 800, stock: { escudo: 2 } },
+  },
   // ---------- contratos (repetíveis) ----------
   contrato_coralinas: {
     name: 'Contrato: águas limpas', level: 1, repeat: true,
@@ -63,6 +78,18 @@ export const MISSIONS = {
     desc: 'Mantenha as rotas do Mar Aberto livres de Serpes Abissais.',
     goal: { kind: 'kill', monster: 'abissal', count: 6 },
     reward: { gold: 400, xp: 300, stock: { corrente: 20 } },
+  },
+  contrato_correntes: {
+    name: 'Contrato: rotas das Correntes', level: 11, repeat: true,
+    desc: 'As Enguias de Corrente atacam os barcos de pesca. Diminua o cardume.',
+    goal: { kind: 'kill', monster: 'enguia', count: 6 },
+    reward: { gold: 1300, xp: 1000, stock: { corrente: 30 } },
+  },
+  contrato_tormenta: {
+    name: 'Contrato: olho da tormenta', level: 21, repeat: true,
+    desc: 'Serpes do Trovão afundaram um comboio inteiro. O almirantado paga bem.',
+    goal: { kind: 'kill', monster: 'trovao', count: 5 },
+    reward: { gold: 2600, xp: 2200, stock: { foguete: 6 } },
   },
   contrato_brasas: {
     name: 'Contrato: brasas apagadas', level: 9, repeat: true,
@@ -99,6 +126,16 @@ export function normalizeMissions(raw: unknown): MissionState {
   }
   return { active, done };
 }
+
+/** Provas de capitão, do nível mais baixo ao mais alto. */
+export const PROVAS = MISSION_KEYS.filter((k) => missionDef(k).prova).sort((a, b) => missionDef(a).level - missionDef(b).level);
+/** Nível máximo enquanto a próxima prova não for recebida. */
+export function levelCap(done: readonly MissionKey[]): number {
+  for (const k of PROVAS) if (!done.includes(k)) return missionDef(k).level;
+  return MAX_LEVEL;
+}
+/** Nível do capitão: o da experiência, travado na próxima prova pendente. */
+export const playerLevel = (xp: number, done: readonly MissionKey[]) => Math.min(levelForXp(xp), levelCap(done));
 
 /** Texto curto do objetivo, para a interface. */
 export function goalText(g: MissionGoal, names: Record<MonsterKey, string>): string {

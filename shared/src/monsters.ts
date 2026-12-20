@@ -1,5 +1,6 @@
 // Zonas de perigo e criaturas marinhas. Quanto mais longe do porto, mais forte o mar.
 import { HARBOR, type StockKey } from './constants.ts';
+import type { MapKey } from './maps.ts';
 
 // ---------- zonas ----------
 export type ZoneKey = 'calmas' | 'aberto' | 'bravo';
@@ -24,7 +25,8 @@ export function zoneAt(x: number, y: number): ZoneKey {
 }
 
 // ---------- criaturas ----------
-export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao';
+export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
+  | 'enguia' | 'recifal' | 'hidra' | 'trovao' | 'devoradora' | 'colosso';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -35,6 +37,8 @@ export interface MonsterDef {
   count: number;
   hp: number; speed: number;
   dmg: number; cooldown: number; range: number;
+  /** mar onde vive (padrão: o mar inicial, nas zonas). Nos outros mares a zona só nomeia a faixa */
+  sea?: MapKey;
   /** distância em que percebe um capitão */
   aggro: number;
   /** mordida incendeia o alvo (usa o efeito da munição de brasa) */
@@ -104,6 +108,72 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     gold: [250, 350], xp: [300, 300],
     loot: [{ item: 'bilhete', chance: 0.25, min: 1, max: 1 }],
     sprite: 'serpent', hue: 200, scale: 1.75,
+  },
+  // ---------- Mar das Correntes (nível 10+) ----------
+  enguia: {
+    name: 'Enguia de Corrente', level: 11, zone: 'bravo', sea: 'correntes', count: 10,
+    hp: 420, speed: 145, dmg: 17, cooldown: 1.7, range: 250, aggro: 380, burns: false, dodge: 0.12, respawn: 30,
+    gold: [140, 210], xp: [170, 220],
+    loot: [
+      { item: 'corrente', chance: 0.25, min: 10, max: 20 },
+      { item: 'kit', chance: 0.05, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.04, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 185, scale: 1.05,
+  },
+  recifal: {
+    name: 'Serpe Recifal', level: 14, zone: 'bravo', sea: 'correntes', count: 8,
+    hp: 600, speed: 130, dmg: 20, cooldown: 1.8, range: 260, aggro: 380, burns: false, dodge: 0.08, dr: 0.05, respawn: 35,
+    gold: [190, 280], xp: [240, 300],
+    loot: [
+      { item: 'foguete', chance: 0.2, min: 2, max: 4 },
+      { item: 'bilhete', chance: 0.05, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 140, scale: 1.15,
+  },
+  hidra: {
+    name: 'Hidra dos Recifes', level: 17, zone: 'bravo', sea: 'correntes', count: 5,
+    hp: 900, speed: 120, dmg: 25, cooldown: 2, range: 280, aggro: 400, burns: true, dodge: 0.05, dr: 0.08, respawn: 45,
+    gold: [280, 400], xp: [340, 420],
+    loot: [
+      { item: 'brasa', chance: 0.4, min: 10, max: 25 },
+      { item: 'escudo', chance: 0.08, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.07, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 30, scale: 1.35,
+  },
+  // ---------- Mar da Tormenta (nível 20+) ----------
+  trovao: {
+    name: 'Serpe do Trovão', level: 21, zone: 'bravo', sea: 'tormenta', count: 9,
+    hp: 1200, speed: 150, dmg: 30, cooldown: 1.7, range: 270, aggro: 420, burns: false, dodge: 0.14, respawn: 35,
+    gold: [380, 520], xp: [480, 580],
+    loot: [
+      { item: 'foguete', chance: 0.3, min: 3, max: 6 },
+      { item: 'bilhete', chance: 0.06, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 250, scale: 1.2,
+  },
+  devoradora: {
+    name: 'Devoradora Negra', level: 25, zone: 'bravo', sea: 'tormenta', count: 6,
+    hp: 1700, speed: 135, dmg: 36, cooldown: 1.9, range: 280, aggro: 420, burns: false, dodge: 0.08, dr: 0.1, respawn: 45,
+    gold: [520, 700], xp: [650, 780],
+    loot: [
+      { item: 'kit', chance: 0.15, min: 1, max: 1 },
+      { item: 'escudo', chance: 0.1, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.08, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 330, scale: 1.45,
+  },
+  colosso: {
+    name: 'Colosso da Tormenta', level: 28, zone: 'bravo', sea: 'tormenta', count: 3,
+    hp: 2600, speed: 110, dmg: 44, cooldown: 2.3, range: 300, aggro: 450, burns: true, dodge: 0.03, dr: 0.15, respawn: 60,
+    gold: [800, 1100], xp: [950, 1100],
+    loot: [
+      { item: 'mina', chance: 0.4, min: 2, max: 4 },
+      { item: 'escudo', chance: 0.2, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.12, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 280, scale: 1.9,
   },
 };
 export const MONSTER_KEYS = Object.keys(MONSTERS) as MonsterKey[];

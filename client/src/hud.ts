@@ -1,6 +1,6 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
-import { AMMO_KEYS, BONUS, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, type AmmoKey } from '@seawar/shared';
+import { AMMO_KEYS, BONUS, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
@@ -247,9 +247,10 @@ export function updateDock() {
   $('dWard').style.width = `${mine.mwd ? Math.max(0, Math.min(1, (mine.wd ?? 0) / mine.mwd)) * 100 : 0}%`;
   $('dHpText').textContent = `${mine.hp} / ${mine.mhp}` + (mine.mwd ? ` · 🔷 ${mine.wd ?? 0}` : '');
 
-  const base = xpForLevel(me.lvl), next = xpForLevel(me.lvl + 1);
-  bar('dXp', (me.xp - base) / (next - base));
-  $('dXpText').textContent = `${me.xp - base} / ${next - base}`;
+  const base = xpForLevel(me.lvl), next = xpForLevel(me.lvl + 1), capped = me.lvl < levelForXp(me.xp);
+  bar('dXp', capped ? 1 : (me.xp - base) / (next - base));
+  $('dXpText').textContent = capped ? `Prova de capitão! (+${me.xp - base} guardada)` : `${me.xp - base} / ${next - base}`;
+  $('dXp').parentElement!.classList.toggle('capped', capped);
   $('dLvl').textContent = String(me.lvl);
   $('capLvl').textContent = String(me.lvl);
   if (lastLvl && me.lvl > lastLvl) { const b = $('lvlBadge'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); }

@@ -56,6 +56,7 @@
 
 <div id="miniwrap" class="panel ui">
   <canvas id="mini" width="200" height="200"></canvas>
+  <button id="worldBtn" data-open="mundo" title="Mapa-múndi (M)">🌐</button>
   <div class="title"><span>CARTA NÁUTICA</span><span id="zone"></span><span id="coords"></span></div>
   <div id="online"></div>
   <div id="missionTracker" hidden title="Missões ativas (abre a janela Missões)"></div>
@@ -101,6 +102,10 @@
 <section id="win-navio" class="window panel" hidden>
   <header><h3>⛵ Navio</h3><button class="close">✕</button></header>
   <div class="body" id="shipBody"></div>
+</section>
+<section id="win-mundo" class="window panel wide" hidden>
+  <header><h3>🌐 Mapa-múndi</h3><button class="close">✕</button></header>
+  <div class="body" id="worldBody"></div>
 </section>
 <section id="win-ranking" class="window panel" hidden>
   <header><h3>🏆 Ranking do mar</h3><button class="close">✕</button></header>

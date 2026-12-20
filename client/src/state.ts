@@ -3,7 +3,7 @@
 // O servidor simula um mar plano (x, y). A tela mostra esse plano por uma câmera
 // inclinada (padrão 45°): o eixo y do mar é achatado por K = sin(inclinação) e
 // alturas (mastros, fumaça, balas no ar) sobem na tela por H = cos(inclinação).
-import type { AmmoDef, AmmoKey, Circle, MeSnap, MineSnap, MiniEntry, ShipSnap, MapKey } from '@seawar/shared';
+import type { AmmoDef, AmmoKey, Circle, MeSnap, MineSnap, MiniEntry, ShipSnap, MapKey, Passage } from '@seawar/shared';
 
 export interface Snap { x: number; y: number; a: number; t: number }
 export interface ShipView { prev: Snap; next: Snap; info: ShipSnap; wakeT: number; seed: number }
@@ -16,6 +16,8 @@ export const state = {
   harbor: null as Circle | null,
   /** mapa atual (o principal ou uma instância, como o Mar das Brumas) */
   mapKey: 'principal' as MapKey,
+  /** passagens nas bordas do mar atual */
+  passages: [] as Passage[],
   mapName: '',
   ammo: {} as Record<AmmoKey, AmmoDef>,
   me: null as MeSnap | null,

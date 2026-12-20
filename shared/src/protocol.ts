@@ -1,6 +1,6 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
 import type { PartyMember } from './party.ts';
-import type { MapKey } from './maps.ts';
+import type { MapKey, Passage } from './maps.ts';
 import type { RunSnap } from './bonus.ts';
 import type { MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, WeaponKey, ItemCooldowns, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
@@ -83,6 +83,8 @@ export interface Welcome {
   world: { w: number; h: number };
   islands: readonly Circle[];
   harbor: Circle;
+  /** passagens do mar inicial (os outros mares chegam na mensagem `map`) */
+  passages: Passage[];
   ammo: Record<AmmoKey, AmmoDef>;
 }
 
@@ -104,7 +106,7 @@ export type ServerMsg =
   | { type: 'chat'; from: string; color: string; text: string; ch?: 'grupo' }
   | { type: 'partyInvite'; from: number; name: string }
   /** o navio passou para outro mar: o cliente troca o mapa */
-  | { type: 'map'; key: MapKey; name: string; world: { w: number; h: number }; islands: readonly Circle[]; harbor: Circle | null };
+  | { type: 'map'; key: MapKey; name: string; world: { w: number; h: number }; islands: readonly Circle[]; harbor: Circle | null; passages: Passage[] };
 
 // ---------- API HTTP ----------
 export interface AuthRequest { username: string; password: string }

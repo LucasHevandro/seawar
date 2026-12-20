@@ -327,3 +327,22 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 
 /* Couraça: faixa azul no pé da barra do casco */
 #dWard { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: linear-gradient(#9fd8ff, #3a8fd9); box-shadow: 0 0 4px #5fb8ff; transition: width .2s linear; pointer-events: none; }
+
+/* ---------- mapa-múndi ---------- */
+#worldBtn { position: absolute; top: 10px; right: 12px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #e6b65c99; background: #2a1a0ccc; color: #fff; font-size: 15px; cursor: pointer; line-height: 1; padding: 0; }
+#worldBtn:hover { background: #4a2e12; }
+.window.wide { width: min(780px, 92vw); }
+.wm-grid { display: grid; gap: 12px; }
+.wm-sea { border-radius: 8px; padding: 10px 12px; border: 2px solid #ffffff22; color: #eef6f8; min-height: 190px; display: flex; flex-direction: column; gap: 6px; box-shadow: inset 0 0 30px #0006; }
+.wm-sea h4 { margin: 0; font-size: 15px; }
+.wm-sea.here { border-color: #ffd76a; box-shadow: 0 0 12px #ffd76a66, inset 0 0 30px #0006; }
+.wm-sea.locked { filter: saturate(.55) brightness(.85); }
+.wm-lv { font-size: 12px; color: #ffe9b0; }
+.wm-fauna { font-size: 12px; line-height: 1.45; flex: 1; }
+.wm-fauna small { opacity: .75; }
+.wm-here { color: #ffd76a; font-size: 12px; }
+.wm-lock { color: #ffc2b5; font-size: 12px; }
+.wm-open { color: #9ff5d6; font-size: 12px; }
+.wm-note { font-size: 12px; opacity: .8; margin: 10px 2px 0; }
+.sbar.xp.capped > div { background: linear-gradient(#ffe27a, #d8a10f) !important; animation: glow 1.4s ease-in-out infinite; }
+.m-info em.prova { background: #8a3d0c; color: #ffe3b0; }

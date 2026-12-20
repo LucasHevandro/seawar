@@ -110,6 +110,8 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `serpent` | todas as criaturas por enquanto: o jogo muda cor e tamanho por tipo (`MONSTERS` em `shared/src/monsters.ts`) | ~90 unidades |
 | `island_0` … `island_7` | as 8 ilhas, na ordem de `ISLANDS` em `server.js` | raio do campo `r` de cada ilha |
 | `brumas_island_0` … `brumas_island_7` | rochedos do Mar das Brumas, na ordem de `MAPS.brumas.islands` em `shared/src/maps.ts` (sem arte, usa o desenho procedural) | raio do campo `r` de cada rochedo |
+| `correntes_island_0` … `correntes_island_7` | ilhas do Mar das Correntes (nível 10+), na ordem de `MAPS.correntes.islands` | raio do campo `r` de cada ilha |
+| `tormenta_island_0` … `tormenta_island_7` | ilhas do Mar da Tormenta (nível 20+), na ordem de `MAPS.tormenta.islands` | raio do campo `r` de cada ilha |
 | `harbor` | Porto Seguro | píeres até 180 unidades do centro; boias no raio 260 |
 
 O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servidor. Uma ilha desenhada muito maior ou menor que `r` fica estranha, porque o navio para "no meio da areia" ou "longe da praia".
