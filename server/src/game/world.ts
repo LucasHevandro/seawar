@@ -4,7 +4,7 @@ import {
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey,
   type ItemCooldowns, type UseKey,
-  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, XP_PVP, ZONES,
+  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward,
   levelForXp, shipStats, upgradeMax,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
@@ -40,6 +40,8 @@ export interface PlayerShip extends ShipBase {
   /** navios comprados no estaleiro */
   fleet: ShipModelKey[];
   missions: MissionState;
+  /** capitães afundados com recompensa */
+  pvpKills: number;
   def: ShipModelDef;
   /** multiplicador de dano (modelo do navio × melhoria dos canhões) */
   dmgMul: number;
@@ -54,7 +56,7 @@ export interface PlayerShip extends ShipBase {
 }
 
 export interface PlayerInit {
-  accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[]; missions: MissionState;
+  accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[]; missions: MissionState; pvpKills: number;
   gold: number; kills: number; deaths: number; xp: number;
   stock: Stock; upgrades: Upgrades;
 }
@@ -113,6 +115,10 @@ export class World {
   private pending: PendingHit[] = [];
   private nextId = 1;
   readonly mines: Mine[] = [];
+  /** relógio da simulação, em segundos */
+  time = 0;
+  /** último abate recompensado de cada par atacante:vítima (contas), no relógio da simulação */
+  private pvpRecent = new Map<string, number>();
   /** segundos até o chefão aparecer (Infinity = desligado, como nos testes) */
   bossT = Infinity;
 
@@ -159,7 +165,7 @@ export class World {
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0,
-      gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level,
+      gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
     };
     this.ships.set(s.id, s);
     return s;
@@ -214,12 +220,20 @@ export class World {
     const t = id == null ? undefined : this.ships.get(id);
     s.targetId = t && t.id !== s.id && !t.dead ? t.id : null;
     s.chase = s.attacking = s.targetId != null;
+    // capitão protegido: fica selecionado (para ver nome e nível), mas sem ataque
+    if (t?.kind === 'player' && s.targetId != null) {
+      const why = pvpBlock(s, t);
+      if (why) { s.chase = s.attacking = false; this.ev.notify(s, why, 'bad'); }
+    }
     if (s.attacking) this.stopRepair(s);
   }
   commandAttack(s: PlayerShip, on: boolean) {
     if (s.dead) return;
     if (!on) { s.attacking = false; s.chase = false; return; }
     if (s.targetId == null) { this.ev.notify(s, 'Escolha um alvo antes de atacar.', 'bad'); return; }
+    const t = this.ships.get(s.targetId);
+    const why = t?.kind === 'player' ? pvpBlock(s, t) : null;
+    if (why) { this.ev.notify(s, why, 'bad'); return; }
     s.attacking = s.chase = true;
     this.stopRepair(s);
   }
@@ -380,6 +394,8 @@ export class World {
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para o foguete.', 'bad'); return false; }
     if (inHarbor(t)) { this.ev.notify(s, 'O alvo está protegido no porto.', 'bad'); return false; }
+    const why = t.kind === 'player' ? pvpBlock(s, t) : null;
+    if (why) { this.ev.notify(s, why, 'bad'); return false; }
     const d = dist(s, t);
     if (d > ROCKET.range) { this.ev.notify(s, `Alvo longe demais para o foguete (${Math.round(d)} de ${ROCKET.range}).`, 'bad'); return false; }
     const flight = d / ROCKET.speed;
@@ -413,7 +429,7 @@ export class World {
       for (const o of [...this.ships.values()]) {
         const d = dist(o, m);
         if (o.id === m.owner || o.dead || d > MINE.blast) continue;
-        this.damage(o, MINE.dmg * mul * (1 - 0.5 * d / MINE.blast), owner ? m.owner : null, 'mina');
+        this.damage(o, MINE.dmg * mul * (1 - 0.5 * d / MINE.blast), owner ? m.owner : null, 'mina', m);
       }
     }
   }
@@ -434,6 +450,7 @@ export class World {
 
   // ---------- simulação ----------
   tick() {
+    this.time += DT;
     if (this.bossT !== Infinity && !this.bossAlive()) {
       this.bossT -= DT;
       if (this.bossT <= 0) { this.spawnBoss(); this.bossT = rand(BOSS_RESPAWN.min, BOSS_RESPAWN.max); }
@@ -480,6 +497,10 @@ export class World {
     }
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead || !s.attacking) return;
+    if (t.kind === 'player') { // o alvo fugiu para a zona segura (ou o atacante entrou nela): cessar fogo
+      const why = pvpBlock(s, t);
+      if (why) { s.attacking = s.chase = false; s.destX = s.destY = null; this.ev.notify(s, `Cessar fogo: ${why}`, 'bad'); return; }
+    }
     const a = AMMO[s.ammo];
     // persegue até entrar no alcance (clicar no mar cancela)
     if (s.chase) {
@@ -569,8 +590,12 @@ export class World {
     this.ev.near(shooter, { type: 'shot', from: shooter.id, to: target.id, x1: shooter.x, y1: shooter.y, x2: target.x, y2: target.y, flight, ammo });
   }
 
-  private damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null) {
+  private damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec) {
     if (target.dead || inHarbor(target)) return;
+    if (target.kind === 'player' && shooterId != null) {
+      const att = this.ships.get(shooterId);
+      if (att?.kind === 'player' && pvpBlock(att, target, from ?? att)) return; // regra de PvP vale até para tiros já no ar
+    }
     if (target.kind === 'player' && target.shieldT > 0) amount *= SHIELD.pass;
     target.hp -= amount;
     if (target.kind === 'npc' && shooterId != null && this.ships.get(shooterId)?.kind === 'player') {
@@ -594,11 +619,7 @@ export class World {
     const killer = killerId != null ? this.ships.get(killerId) : undefined;
     if (killer?.kind === 'player') killer.kills++;
     if (s.kind === 'npc') this.rewardMonster(s, killer?.kind === 'player' ? killer : undefined);
-    else if (killer?.kind === 'player') {
-      killer.gold += 50;
-      this.gainXp(killer, XP_PVP);
-      this.ev.progress(killer);
-    }
+    else if (killer?.kind === 'player') this.rewardPvp(killer, s);
     if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; s.shieldT = 0; this.ev.progress(s); }
     for (const o of this.ships.values()) {
       if (o.targetId !== s.id) continue;
@@ -607,6 +628,23 @@ export class World {
     }
     this.ev.near(s, { type: 'sunk', id: s.id, by: killer?.name });
     s.respawnT = s.kind === 'npc' ? (s.def.boss ? 3 : s.def.respawn) : 5;
+  }
+
+  /** Abate de capitão: recompensa pelo nível da vítima, uma vez a cada PVP.repeatCooldown pelo mesmo adversário. */
+  private rewardPvp(killer: PlayerShip, victim: PlayerShip) {
+    const key = `${killer.accountId}:${victim.accountId}`, last = this.pvpRecent.get(key);
+    this.ev.notify(victim, `Você foi afundado pelo capitão ${killer.name}.`, 'bad');
+    if (last != null && this.time - last < PVP.repeatCooldown) {
+      this.ev.notify(killer, `Você afundou ${victim.name} de novo. Sem recompensa por enquanto (${Math.ceil((PVP.repeatCooldown - (this.time - last)) / 60)} min).`);
+      return;
+    }
+    this.pvpRecent.set(key, this.time);
+    const r = pvpReward(victim.level);
+    killer.gold += r.gold;
+    killer.pvpKills++;
+    this.ev.notify(killer, `Você afundou o capitão ${victim.name}: ${r.gold} de ouro, ${r.xp} XP.`, 'good');
+    this.gainXp(killer, r.xp);
+    this.ev.progress(killer);
   }
 
   /**
@@ -681,7 +719,7 @@ export class World {
       x: Math.round(s.x), y: Math.round(s.y), a: +s.angle.toFixed(2),
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
-      ...(s.kind === 'player' ? { c: s.color, ...(s.shieldT > 0 ? { sh: 1 as const } : {}) } : { lv: s.def.level, ...(s.def.boss ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, lv: s.level, ...(s.shieldT > 0 ? { sh: 1 as const } : {}) } : { lv: s.def.level, ...(s.def.boss ? { b: 1 as const } : {}) }),
     };
   }
 

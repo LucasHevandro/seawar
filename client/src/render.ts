@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { MONSTERS, SHIP_MODELS, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { MONSTERS, SHIP_MODELS, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 
@@ -120,6 +120,13 @@ function levelColor(lv: number) {
   return d <= -4 ? '#a9b4b8' : d <= 1 ? '#f4f0e0' : d <= 4 ? '#ffb45a' : '#ff6a5a';
 }
 
+/** Posso atacar este capitão agora? (mesma regra do servidor) */
+function canAttack(s: ShipView, pos: { x: number; y: number }) {
+  const me = state.me, mine = state.myId != null ? state.ships.get(state.myId) : undefined;
+  if (!me || !mine) return false;
+  return !pvpBlock({ ...mine.next, level: me.lvl }, { ...pos, level: s.info.lv ?? 1 });
+}
+
 function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: number, size: number) { // dentro de groundBegin
   ctx.save(); ctx.translate(pos.x, pos.y); ctx.scale(size, size);
   ctx.strokeStyle = isTarget ? '#ff3b3b' : 'rgba(255,255,255,0.65)';
@@ -153,13 +160,14 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   if (info.sh) drawShield(pos, size, now);
   // placa com nome, nível e vida
   const { x, y } = toScreen(pos.x, pos.y, (info.k === 1 ? 92 : 150) * size);
-  const label = info.lv ? `${info.n} · Nv ${info.lv}` : info.n;
+  const hostile = !isMe && info.k === 0 && canAttack(s, pos);
+  const label = info.lv ? `${hostile ? '⚔ ' : ''}${info.n} · Nv ${info.lv}` : info.n;
   ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'center';
   const w = Math.max(info.b ? 160 : 64, ctx.measureText(label).width + 16);
   ctx.fillStyle = info.b ? 'rgba(40,8,4,0.75)' : 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();
   if (info.b) { ctx.strokeStyle = '#e6b65c'; ctx.lineWidth = 1.5; ctx.stroke(); }
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(label, x, y);
-  ctx.fillStyle = isMe ? '#ffe08a' : info.b ? '#ffd76a' : info.lv ? levelColor(info.lv) : '#ffffff'; ctx.fillText(label, x, y);
+  ctx.fillStyle = isMe ? '#ffe08a' : info.b ? '#ffd76a' : hostile ? '#ff8a7a' : info.k === 0 ? '#ffffff' : info.lv ? levelColor(info.lv) : '#ffffff'; ctx.fillText(label, x, y);
   const bw = w - 10, frac = Math.max(0, info.hp / info.mhp);
   ctx.fillStyle = '#1a0d0d'; ctx.fillRect(x - bw / 2, y + 4, bw, 4);
   const col = frac > 0.5 ? ['#9bf08a', '#3fae3a'] : frac > 0.25 ? ['#ffe27a', '#d8a10f'] : ['#ff8a8a', '#c4203a'];

@@ -24,6 +24,8 @@ export interface Progress {
   /** navios comprados (sempre inclui a chalupa) */
   fleet: ShipModelKey[];
   missions: MissionState;
+  /** capitães afundados com recompensa (ranking de PvP) */
+  pvpKills: number;
 }
 
 export interface Repo {

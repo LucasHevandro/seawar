@@ -31,7 +31,7 @@ export interface ShipSnap {
   sl: 0 | 1;       // lento
   br: 0 | 1;       // em chamas
   c?: string;      // cor do jogador
-  lv?: number;     // nível da criatura (só NPC)
+  lv?: number;     // nível (criatura ou capitão)
   b?: 1;           // chefão
   sh?: 1;          // escudo ativo
 }
@@ -61,7 +61,7 @@ export interface MeSnap {
   ms: MissionState;      // missões em andamento e as de jornada já feitas
 }
 
-export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string }
+export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }
 
 export interface Welcome {
   type: 'welcome';

@@ -101,5 +101,8 @@ test('frota e missões salvas; navio desconhecido ou não comprado volta para a 
   assert.deepEqual(r.missions, { active: {}, done: [] });
   await repo.saveProgress({ ...r, missions: { active: { mar_aberto: 1 }, done: ['primeira_cacada'] } });
   assert.deepEqual((await repo.getProgress(reg.account.id))!.missions, { active: { mar_aberto: 1 }, done: ['primeira_cacada'] });
+  assert.equal(r.pvpKills, 0);
+  await repo.saveProgress({ ...r, pvpKills: 4 });
+  assert.equal((await repo.getProgress(reg.account.id))!.pvpKills, 4);
   await repo.close();
 });

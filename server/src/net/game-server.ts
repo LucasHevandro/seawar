@@ -53,7 +53,7 @@ export class GameServer {
 
   private saveShip(s: PlayerShip) {
     return this.repo.saveProgress({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
-      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
+      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], pvpKills: s.pvpKills, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
 
   // ---------- conexões ----------
@@ -106,7 +106,7 @@ export class GameServer {
     const progress = await this.repo.getProgress(account.id);
     if (!progress) { c.ws.close(4500); return; }
     c.ship = this.world.addPlayer({
-      accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, missions: progress.missions,
+      accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, missions: progress.missions, pvpKills: progress.pvpKills,
       gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
       stock: progress.stock, upgrades: progress.upgrades,
     });
@@ -156,7 +156,7 @@ export class GameServer {
     let mini: MiniEntry[] | undefined, boss: [number, number] | undefined;
     if (this.tickCount % 10 === 0) { // minimapa e ranking: 2x por segundo
       mini = ships.filter((s): s is PlayerShip => s.kind === 'player')
-        .map((p) => ({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), n: p.name, k: p.kills, c: p.color }));
+        .map((p) => ({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), n: p.name, k: p.kills, c: p.color, pk: p.pvpKills, lv: p.level }));
       const b = ships.find((s) => s.kind === 'npc' && s.def.boss && !s.dead);
       if (b) boss = [Math.round(b.x), Math.round(b.y)];
     }

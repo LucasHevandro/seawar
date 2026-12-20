@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, HARBOR, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
+  AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   ZONES, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip } from '../src/game/world.ts';
@@ -16,13 +16,14 @@ function setup(populate = false) {
   }, populate);
   return { world, progressed, notices, announces };
 }
+let nextAccount = 1;
 const player = (w: World, name = 'A', xp = 0) =>
-  w.addPlayer({ accountId: 1, name, color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp,
+  w.addPlayer({ accountId: nextAccount++, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp,
                 stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
-/** Dois navios em mar aberto, dentro do alcance do ferro. */
-function duel(w: World) {
-  const a = player(w, 'A'), b = player(w, 'B');
+/** Dois capitães (já com nível de PvP) em mar aberto, dentro do alcance do ferro. */
+function duel(w: World, level: number = PVP.minLevel) {
+  const a = player(w, 'A', xpForLevel(level)), b = player(w, 'B', xpForLevel(level));
   Object.assign(a, { x: 600, y: 1800 }); Object.assign(b, { x: 600 + AMMO.ferro.range - 50, y: 1800 });
   return { a, b };
 }
@@ -84,14 +85,14 @@ test('reparo termina com o casco cheio', () => {
 test('afundar dá XP e subir de nível aumenta o casco', () => {
   const { world, notices } = setup();
   const { a, b } = duel(world);
-  a.xp = xpForLevel(2) - 10;
+  a.xp = xpForLevel(PVP.minLevel + 1) - 10;
   const hpBefore = a.maxHp;
   world.commandTarget(a, b.id); a.chase = false;
   for (let i = 0; i < 30 * TICK_RATE && !b.dead; i++) world.tick();
   assert.equal(b.dead, true);
-  assert.equal(a.level, 2);
+  assert.equal(a.level, PVP.minLevel + 1);
   assert.ok(a.maxHp > hpBefore);
-  assert.match(notices.join('|'), /Nível 2/);
+  assert.match(notices.join('|'), new RegExp(`Nível ${PVP.minLevel + 1}`));
   assert.equal(a.attacking, false); // alvo afundou: ataque desliga
 });
 
@@ -114,19 +115,72 @@ test('navio anda até o destino', () => {
   assert.ok(Math.hypot(s.x - goal.x, s.y - goal.y) < 20, `parou em ${s.x},${s.y}`);
 });
 
-test('combate: afundar outro jogador dá ouro e abate', () => {
-  const { world, progressed } = setup();
-  const a = player(world, 'A'), b = player(world, 'B');
-  // leva os dois para mar aberto, lado a lado e dentro do alcance
-  Object.assign(a, { x: 600, y: 1800 }); Object.assign(b, { x: 600 + AMMO.ferro.range - 50, y: 1800 });
-  world.commandTarget(a, b.id);
-  a.chase = false;
-  for (let i = 0; i < 20 * 30 && !b.dead; i++) world.tick();
-  assert.equal(b.dead, true);
+test('PvP: afundar outro capitão dá recompensa pelo nível dele, uma vez a cada intervalo', () => {
+  const { world, progressed, notices } = setup();
+  const { a, b } = duel(world);
+  const sinkB = () => {
+    Object.assign(b, { x: a.x + AMMO.ferro.range - 50, y: a.y });
+    world.commandTarget(a, b.id); a.chase = false;
+    for (let i = 0; i < 40 * TICK_RATE && !b.dead; i++) world.tick();
+    assert.equal(b.dead, true);
+    ticks(world, 6); // b renasce no porto
+  };
+  sinkB();
+  const r = pvpReward(b.level);
   assert.equal(a.kills, 1);
-  assert.equal(a.gold, 50);
+  assert.equal(a.pvpKills, 1);
+  assert.equal(a.gold, r.gold);
   assert.equal(b.deaths, 1);
   assert.ok(progressed.includes(a) && progressed.includes(b));
+  assert.ok(notices.some((t) => /foi afundado pelo capitão A/.test(t)));
+
+  sinkB(); // logo de novo: abate conta, recompensa não
+  assert.equal(a.kills, 2);
+  assert.equal(a.pvpKills, 1);
+  assert.equal(a.gold, r.gold);
+  assert.match(notices.join('|'), /Sem recompensa/);
+});
+
+test('PvP: zona segura e proteção de iniciante bloqueiam o ataque e o dano', () => {
+  const { world, notices } = setup();
+  // iniciantes em mar aberto
+  const { a, b } = duel(world, 1);
+  world.commandTarget(a, b.id);
+  assert.equal(a.attacking, false);
+  assert.match(notices.at(-1)!, /protegido até o nível/);
+
+  // nível suficiente, mas a vítima está nas Águas Calmas
+  const { a: c, b: d } = duel(world);
+  Object.assign(d, { x: HARBOR.x + 600, y: HARBOR.y });
+  Object.assign(c, { x: HARBOR.x + 600 + AMMO.ferro.range - 50, y: HARBOR.y });
+  world.commandTarget(c, d.id);
+  assert.equal(c.attacking, false);
+  assert.match(notices.at(-1)!, /Águas Calmas/);
+
+  // ataque liberado em mar aberto; a vítima foge para a zona segura com o tiro no ar
+  Object.assign(d, { x: 600, y: 1800 }); Object.assign(c, { x: 600 + AMMO.ferro.range - 50, y: 1800 });
+  world.commandTarget(c, d.id); c.chase = false;
+  assert.equal(c.attacking, true);
+  for (let i = 0; i < TICK_RATE && c.cooldown <= 0; i++) world.tick(); // dispara
+  Object.assign(d, { x: HARBOR.x + 600, y: HARBOR.y, destX: null, destY: null });
+  ticks(world, 1.5);
+  assert.equal(d.hp, d.maxHp);
+  assert.equal(c.attacking, false);
+  assert.match(notices.join('|'), /Cessar fogo/);
+});
+
+test('PvP: mina não fere capitão protegido', () => {
+  const { world } = setup();
+  const owner = player(world, 'Dono', xpForLevel(PVP.minLevel)), novato = player(world, 'Novato');
+  Object.assign(owner, { x: 600, y: 1800, angle: 0 });
+  world.commandUse(owner, 'mina');
+  const m = world.mines[0]!;
+  Object.assign(owner, { x: 300, y: 1800 });
+  ticks(world, MINE.arm + 0.1);
+  Object.assign(novato, { x: m.x, y: m.y });
+  world.tick();
+  assert.equal(world.mines.length, 0); // explodiu
+  assert.equal(novato.hp, novato.maxHp);
 });
 
 test('não há dano dentro do porto', () => {
@@ -435,7 +489,7 @@ test('foguete: precisa de alvo no alcance e não usa a recarga dos canhões', ()
   ticks(world, 1);
   assert.equal(b.hp, b.maxHp - ROCKET.dmg);
 
-  Object.assign(b, { x: a.x + ROCKET.range + 50 });
+  Object.assign(b, { x: a.x, y: a.y - ROCKET.range - 50 });
   ticks(world, USE_COOLDOWN.foguete);
   world.commandUse(a, 'foguete');
   assert.match(notices.at(-1)!, /longe demais/);

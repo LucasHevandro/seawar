@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { MONSTERS, SHIP_MODELS, ZONES, shipStats, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { MONSTERS, PVP, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
@@ -19,13 +19,16 @@ const bar = (el: HTMLElement, frac: number) => { el.style.width = Math.max(0, Ma
 let lastZone: ZoneKey | null = null;
 
 /** Zona onde o capitão está; avisa ao cruzar para outra. */
-function updateZone(x: number, y: number) {
-  const z = zoneAt(x, y), def = ZONES[z], el = $('zone');
-  el.textContent = def.name; el.style.color = def.color;
-  el.title = `Nível sugerido: ${def.level}`;
+function updateZone(x: number, y: number, level: number) {
+  const z = zoneAt(x, y), def = ZONES[z], el = $('zone'), pvp = inPvp({ x, y, level });
+  el.textContent = def.name + (pvp ? ' ⚔' : ''); el.style.color = def.color;
+  el.title = `Nível sugerido: ${def.level}` + (pvp ? '\nCombate entre capitães liberado.' : z === PVP.safeZone ? '\nSem combate entre capitães.' : `\nProtegido de outros capitães até o nível ${PVP.minLevel}.`);
   if (lastZone && lastZone !== z) {
     const deeper = def.from > ZONES[lastZone].from;
-    const text = deeper ? `Você entrou no ${def.name} (nível sugerido ${def.level}).` : `De volta: ${def.name}.`;
+    const rule = z === PVP.safeZone ? ' Sem combate entre capitães.'
+      : lastZone !== PVP.safeZone ? ''
+      : level >= PVP.minLevel ? ' Cuidado: outros capitães podem atacar você.' : ` Você está protegido de outros capitães até o nível ${PVP.minLevel}.`;
+    const text = (deeper ? `Você entrou no ${def.name} (nível sugerido ${def.level}).` : `De volta: ${def.name}.`) + rule;
     sys(text, deeper ? 'bad' : 'good'); toast(text, deeper ? 'bad' : 'good');
   }
   lastZone = z;
@@ -38,7 +41,7 @@ export function updateHud() {
   $('capFlag').style.background = mine.c ?? '#888';
   $('gold').textContent = String(me.gold); $('kills').textContent = String(me.kills);
   $('coords').textContent = `${Math.round(cam.x / 10)} : ${Math.round(cam.y / 10)}`;
-  updateZone(cam.x, cam.y);
+  updateZone(cam.x, cam.y, me.lvl);
   updateMissionTracker();
   renderMissions();
   $('online').textContent = `${state.online} capitão(ães) no mar`;
@@ -48,7 +51,7 @@ export function updateHud() {
     $('tName').textContent = target.n;
     $('tKind').textContent = target.k === 1
       ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}` : ''}`
-      : 'Capitão';
+      : `Capitão · Nível ${target.lv ?? 1}${pvpLabel(target)}`;
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $('tFx').textContent = (target.sl ? '⛓ lento ' : '') + (target.br ? '🔥 em chamas' : '');
   }
@@ -122,10 +125,24 @@ function renderShipWindow() {
     <h4>Munições</h4>
     <table><tr><th></th><th>Dano</th><th>Alcance</th><th>Recarga</th></tr>${rows}</table>`;
 }
+/** " · protegido" quando eu não posso atacar este capitão agora. */
+function pvpLabel(target: { id: number; lv?: number }) {
+  const me = state.me, mine = state.myId != null ? state.ships.get(state.myId) : undefined, them = state.ships.get(target.id);
+  if (!me || !mine || !them) return '';
+  return pvpBlock({ ...mine.next, level: me.lvl }, { ...them.next, level: target.lv ?? 1 }) ? ' · protegido' : ' · ⚔ pode atacar';
+}
+
+let rankMode: 'caca' | 'pvp' = 'caca';
 function renderRanking() {
-  const list = [...state.mini].sort((a, b) => b.k - a.k);
-  $('rankBody').innerHTML = `<table><tr><th>#</th><th>Capitão</th><th>Afundados</th></tr>${
-    list.map((p, i) => `<tr${p.id === state.myId ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${escapeHtml(p.c)}"></span> ${escapeHtml(p.n)}</td><td>${p.k}</td></tr>`).join('')}</table>`;
+  const pvp = rankMode === 'pvp';
+  const list = [...state.mini].sort((a, b) => (pvp ? b.pk - a.pk || b.k - a.k : b.k - a.k));
+  $('rankBody').innerHTML = `<div class="rank-tabs"><button data-rank="caca"${pvp ? '' : ' class="on"'}>Afundados</button><button data-rank="pvp"${pvp ? ' class="on"' : ''}>⚔ PvP</button></div>
+    <table><tr><th>#</th><th>Capitão</th><th>Nível</th><th>${pvp ? 'Capitães' : 'Afundados'}</th></tr>${
+    list.map((p, i) => `<tr${p.id === state.myId ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${escapeHtml(p.c)}"></span> ${escapeHtml(p.n)}</td><td>${p.lv}</td><td>${pvp ? p.pk : p.k}</td></tr>`).join('')}</table>
+    <p class="shop-note">${pvp ? `Conta só abates com recompensa: fora das Águas Calmas, a partir do nível ${PVP.minLevel}, o mesmo adversário uma vez a cada ${PVP.repeatCooldown / 60} min.` : 'Criaturas e capitães afundados. Mostra quem está no mar agora.'}</p>`;
+  $('rankBody').querySelectorAll<HTMLButtonElement>('[data-rank]').forEach((b) => {
+    b.onclick = () => { rankMode = b.dataset.rank as 'caca' | 'pvp'; renderRanking(); };
+  });
 }
 
 export function initUi(onLogout: () => void) {

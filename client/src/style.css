@@ -277,3 +277,9 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 .m-abandon { background: none; border: 1px solid #ffffff30; color: #ffc4b8; border-radius: 4px; cursor: pointer; padding: 3px 6px; }
 .m-done { color: #9bf08a; font-size: 12px; }
 .m-lock { font-size: 12px; opacity: .8; }
+
+/* ---------- ranking ---------- */
+.rank-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.rank-tabs button { flex: 1; font-family: inherit; font-size: 12px; padding: 5px; border-radius: 5px; cursor: pointer;
+  background: #00000040; color: #f4e6c4; border: 1px solid #ffffff25; }
+.rank-tabs button.on { background: #e6b65c; color: #2b1a05; border-color: #e6b65c; font-weight: bold; }
