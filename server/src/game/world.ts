@@ -2,7 +2,9 @@
 // avisa o que aconteceu pelos callbacks de WorldEvents.
 import {
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
-  UPGRADES, WORLD, XP_REWARD, levelForXp, shipStats, upgradeMax,
+  BOSS_RESPAWN, BOSS_SHARE_MIN, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, XP_PVP, ZONES,
+  levelForXp, shipStats, upgradeMax,
+  type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
 } from '@seawar/shared';
 
@@ -51,15 +53,28 @@ export interface PlayerInit {
 const SPECIAL_AMMO_NAME: Partial<Record<AmmoKey, string>> = { corrente: 'corrente', brasa: 'brasa' };
 export interface NpcShip extends ShipBase {
   kind: 'npc';
+  type: MonsterKey;
+  def: MonsterDef;
   home: Vec;
   wanderT: number;
-  aggroRange: number; npcRange: number; npcDmg: number; npcCd: number;
+  /** dano recebido de cada jogador (divide a recompensa do chefão) */
+  dmgBy: Map<number, number>;
 }
 export type Ship = PlayerShip | NpcShip;
+
+/** Uma criatura não persegue além desta distância de onde nasceu: volta para casa. */
+const LEASH = 900;
+const STOCK_NAME: Record<StockKey, [string, string]> = {
+  corrente: ['bala de corrente', 'balas de corrente'],
+  brasa: ['bala de brasa', 'balas de brasa'],
+  kit: ['kit de reparo', 'kits de reparo'],
+};
 
 export interface WorldEvents {
   /** Mensagem para todos os jogadores perto de `pos`. */
   near(pos: Vec, msg: ServerMsg): void;
+  /** Mensagem para todos os jogadores conectados. */
+  broadcast(msg: ServerMsg): void;
   /** Ouro, abates ou mortes de um jogador mudaram (para salvar no banco). */
   progress(ship: PlayerShip): void;
   /** Aviso só para este jogador. */
@@ -77,9 +92,14 @@ export class World {
   readonly ships = new Map<number, Ship>();
   private pending: PendingHit[] = [];
   private nextId = 1;
+  /** segundos até o chefão aparecer (Infinity = desligado, como nos testes) */
+  bossT = Infinity;
 
-  constructor(private ev: WorldEvents, npcCount = 18) {
-    for (let i = 0; i < npcCount; i++) this.spawnNpc();
+  /** `populate = false` cria um mar vazio (testes). */
+  constructor(private ev: WorldEvents, populate = true) {
+    if (!populate) return;
+    for (const k of MONSTER_KEYS) for (let i = 0; i < MONSTERS[k].count; i++) this.spawnMonster(k);
+    this.bossT = rand(BOSS_RESPAWN.firstMin, BOSS_RESPAWN.firstMax);
   }
 
   // ---------- criação ----------
@@ -89,10 +109,14 @@ export class World {
     return { x: HARBOR.x + Math.cos(a) * d, y: HARBOR.y + Math.sin(a) * d, angle: a };
   }
 
-  private freeSpot(): Vec {
-    for (let i = 0; i < 100; i++) {
-      const p = { x: rand(200, WORLD.w - 200), y: rand(200, WORLD.h - 200) };
-      if (dist(p, HARBOR) < HARBOR.r + 400) continue;
+  /** Ponto livre (fora de ilhas e longe do porto) dentro da faixa da zona. */
+  freeSpot(zone: ZoneKey): Vec {
+    const z = ZONES[zone];
+    const lo = Math.max(z.from, HARBOR.r + 400) + 60, hi = Math.min(z.to, WORLD.w) - 60;
+    for (let i = 0; i < 300; i++) {
+      const a = rand(0, Math.PI * 2), d = rand(lo, hi);
+      const p = { x: HARBOR.x + Math.cos(a) * d, y: HARBOR.y + Math.sin(a) * d };
+      if (p.x < 150 || p.y < 150 || p.x > WORLD.w - 150 || p.y > WORLD.h - 150) continue;
       if (ISLANDS.some((is) => dist(p, is) < is.r + 80)) continue;
       return p;
     }
@@ -132,14 +156,26 @@ export class World {
     for (const o of this.ships.values()) if (o.targetId === id) o.targetId = null;
   }
 
-  private spawnNpc() {
-    const p = this.freeSpot();
+  /** Cria uma criatura na zona dela (ou em `at`, nos testes). */
+  spawnMonster(type: MonsterKey, at?: Vec): NpcShip {
+    const def = MONSTERS[type], p = at ?? this.freeSpot(def.zone);
     const s: NpcShip = {
-      ...this.base(), id: this.nextId++, kind: 'npc', model: 'serpent', name: 'Serpe Coralina',
-      x: p.x, y: p.y, hp: 60, maxHp: 60, speed: 110, home: { ...p },
-      wanderT: 0, aggroRange: 320, npcRange: 220, npcDmg: 7, npcCd: 2,
+      ...this.base(), id: this.nextId++, kind: 'npc', type, def, model: type, name: def.name,
+      x: p.x, y: p.y, angle: rand(0, Math.PI * 2), hp: def.hp, maxHp: def.hp, speed: def.speed,
+      home: { ...p }, wanderT: 0, dmgBy: new Map(),
     };
     this.ships.set(s.id, s);
+    return s;
+  }
+
+  private bossAlive() {
+    for (const s of this.ships.values()) if (s.kind === 'npc' && s.def.boss) return true;
+    return false;
+  }
+
+  private spawnBoss() {
+    const boss = this.spawnMonster('leviata');
+    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${boss.name} emergiu no ${ZONES[boss.def.zone].name}! Siga a ☠ na carta náutica e junte a frota.` });
   }
 
   // ---------- comandos dos jogadores ----------
@@ -233,10 +269,16 @@ export class World {
 
   // ---------- simulação ----------
   tick() {
+    if (this.bossT !== Infinity && !this.bossAlive()) {
+      this.bossT -= DT;
+      if (this.bossT <= 0) { this.spawnBoss(); this.bossT = rand(BOSS_RESPAWN.min, BOSS_RESPAWN.max); }
+    }
     for (const s of this.ships.values()) {
       if (s.dead) {
         s.respawnT -= DT;
-        if (s.respawnT <= 0) this.respawn(s);
+        if (s.respawnT > 0) continue;
+        if (s.kind === 'npc' && s.def.boss) this.removeShip(s.id); // o chefão não renasce no lugar: volta por evento
+        else this.respawn(s);
         continue;
       }
       s.cooldown -= DT;
@@ -295,18 +337,29 @@ export class World {
   }
 
   private npcThink(s: NpcShip) {
+    const def = s.def;
+    const farFromHome = dist(s, s.home) > LEASH;
     let target = s.targetId != null ? this.ships.get(s.targetId) : undefined;
-    if (!target || target.dead || inHarbor(target) || dist(s, target) > s.aggroRange * 1.8) {
+    if (!target || target.dead || inHarbor(target) || dist(s, target) > def.aggro * 1.8 || farFromHome) {
       target = undefined; s.targetId = null;
-      for (const o of this.ships.values()) {
-        if (o.kind !== 'player' || o.dead || inHarbor(o)) continue;
-        if (dist(s, o) < s.aggroRange) { target = o; s.targetId = o.id; break; }
+      if (!farFromHome) {
+        for (const o of this.ships.values()) {
+          if (o.kind !== 'player' || o.dead || inHarbor(o)) continue;
+          if (dist(s, o) < def.aggro) { target = o; s.targetId = o.id; break; }
+        }
       }
     }
     if (target) {
       const d = dist(s, target);
-      if (d > s.npcRange * 0.8) { s.destX = target.x; s.destY = target.y; } else s.destX = s.destY = null;
-      if (d < s.npcRange && s.cooldown <= 0) { this.fire(s, target, 'ferro', s.npcDmg); s.cooldown = s.npcCd; }
+      if (d > def.range * 0.8) { s.destX = target.x; s.destY = target.y; } else s.destX = s.destY = null;
+      if (d < def.range && s.cooldown <= 0) {
+        this.fire(s, target, def.burns ? 'brasa' : 'ferro', def.dmg);
+        s.cooldown = def.cooldown;
+      }
+    } else if (farFromHome) {
+      s.destX = s.home.x; s.destY = s.home.y; // desiste e volta
+      s.dmgBy.clear();
+      s.hp = Math.min(s.maxHp, s.hp + s.maxHp * 0.05 * DT);
     } else {
       s.wanderT -= DT;
       if (s.wanderT <= 0) {
@@ -352,6 +405,9 @@ export class World {
   private damage(target: Ship, amount: number, shooterId: number | null, ammo: AmmoKey | null) {
     if (target.dead || inHarbor(target)) return;
     target.hp -= amount;
+    if (target.kind === 'npc' && shooterId != null && this.ships.get(shooterId)?.kind === 'player') {
+      target.dmgBy.set(shooterId, (target.dmgBy.get(shooterId) ?? 0) + Math.min(amount, target.hp + amount));
+    }
     if (target.kind === 'player') {
       target.combatT = REPAIR.combatLock;
       this.stopRepair(target, 'Reparo interrompido: seu navio foi atingido.');
@@ -368,10 +424,11 @@ export class World {
   private sink(s: Ship, killerId: number | null) {
     s.dead = true; s.hp = 0; s.targetId = null; s.destX = s.destY = null;
     const killer = killerId != null ? this.ships.get(killerId) : undefined;
-    if (killer?.kind === 'player') {
-      killer.kills++;
-      killer.gold += s.kind === 'npc' ? Math.floor(rand(15, 35)) : 50;
-      this.gainXp(killer, s.kind === 'npc' ? Math.floor(rand(XP_REWARD.npcMin, XP_REWARD.npcMax + 1)) : XP_REWARD.player);
+    if (killer?.kind === 'player') killer.kills++;
+    if (s.kind === 'npc') this.rewardMonster(s, killer?.kind === 'player' ? killer : undefined);
+    else if (killer?.kind === 'player') {
+      killer.gold += 50;
+      this.gainXp(killer, XP_PVP);
       this.ev.progress(killer);
     }
     if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; this.ev.progress(s); }
@@ -381,7 +438,56 @@ export class World {
       if (o.kind === 'player') o.attacking = o.chase = false;
     }
     this.ev.near(s, { type: 'sunk', id: s.id, by: killer?.name });
-    s.respawnT = s.kind === 'npc' ? 15 : 5;
+    s.respawnT = s.kind === 'npc' ? (s.def.boss ? 3 : s.def.respawn) : 5;
+  }
+
+  /**
+   * Recompensa de uma criatura. Normal: tudo para quem afundou (ou, se ninguém, para quem mais bateu).
+   * Chefão: ouro e XP divididos pelo dano de cada um (mínimo BOSS_SHARE_MIN), e cada um rola o saque.
+   */
+  private rewardMonster(s: NpcShip, killer: PlayerShip | undefined) {
+    const def = s.def;
+    const shares = new Map<PlayerShip, number>();
+    const present = (id: number) => { const p = this.ships.get(id); return p?.kind === 'player' ? p : undefined; };
+    if (def.boss) {
+      const total = [...s.dmgBy.values()].reduce((a, b) => a + b, 0);
+      for (const [id, dmg] of s.dmgBy) {
+        const p = present(id);
+        if (p && total > 0 && dmg / total >= BOSS_SHARE_MIN) shares.set(p, dmg);
+      }
+      const sum = [...shares.values()].reduce((a, b) => a + b, 0);
+      for (const [p, dmg] of shares) shares.set(p, dmg / sum);
+    } else {
+      let who = killer;
+      if (!who) {
+        const top = [...s.dmgBy].sort((a, b) => b[1] - a[1])[0];
+        who = top ? present(top[0]) : undefined;
+      }
+      if (who) shares.set(who, 1);
+    }
+    const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1));
+    const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1));
+    for (const [p, share] of shares) {
+      const g = Math.max(1, Math.round(gold * share)), x = Math.max(1, Math.round(xp * share));
+      p.gold += g;
+      const parts = [`${g} de ouro`, `${x} XP`];
+      for (const drop of def.loot) {
+        if (Math.random() >= drop.chance) continue;
+        const qty = Math.min(Math.floor(rand(drop.min, drop.max + 1)), MAX_STOCK - p.stock[drop.item]);
+        if (qty <= 0) continue;
+        p.stock[drop.item] += qty;
+        parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
+      }
+      this.ev.notify(p, `Saque: ${parts.join(', ')}.`, 'good');
+      this.gainXp(p, x); // depois do saque, para o aviso de nível novo aparecer por último
+      this.ev.progress(p);
+    }
+    if (def.boss) {
+      const who = [...shares.keys()].map((p) => p.name);
+      this.ev.broadcast({ type: 'announce', kind: 'good',
+        text: who.length ? `O ${def.name} afundou! Glória a ${who.join(', ')}.` : `O ${def.name} afundou.` });
+    }
+    s.dmgBy.clear();
   }
 
   private gainXp(s: PlayerShip, amount: number) {
@@ -396,7 +502,7 @@ export class World {
   private respawn(s: Ship) {
     s.dead = false; s.hp = s.maxHp; s.slowT = s.burnT = 0; s.vx = s.vy = 0;
     if (s.kind === 'player') Object.assign(s, this.harborSpawn());
-    else { const p = this.freeSpot(); s.x = p.x; s.y = p.y; s.home = p; }
+    else { const p = this.freeSpot(s.def.zone); s.x = p.x; s.y = p.y; s.home = p; s.dmgBy.clear(); }
   }
 
   // ---------- serialização ----------
@@ -406,7 +512,7 @@ export class World {
       x: Math.round(s.x), y: Math.round(s.y), a: +s.angle.toFixed(2),
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
-      ...(s.kind === 'player' ? { c: s.color } : {}),
+      ...(s.kind === 'player' ? { c: s.color } : { lv: s.def.level, ...(s.def.boss ? { b: 1 as const } : {}) }),
     };
   }
 

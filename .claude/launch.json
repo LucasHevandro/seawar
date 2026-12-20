@@ -4,8 +4,25 @@
     {
       "name": "seawar",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "seawar-teste",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 5180,
+      "env": {
+        "GAME_PORT": "3010",
+        "CLIENT_PORT": "5180",
+        "DB_FILE": "data/teste.db"
+      }
     }
   ]
 }

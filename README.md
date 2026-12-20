@@ -67,7 +67,8 @@ O servidor decide tudo. O cliente só manda intenções (mover, mirar, trocar mu
 | Variável | Padrão | Uso |
 |---|---|---|
 | `PORT` | 3000 | porta do servidor em produção |
-| `GAME_PORT` | 3000 | porta do servidor em desenvolvimento (se mudar, ajuste `client/vite.config.ts`) |
+| `GAME_PORT` | 3000 | porta do servidor em desenvolvimento (o proxy do Vite segue esta variável) |
+| `CLIENT_PORT` | 5173 | porta do Vite em desenvolvimento |
 | `DB_FILE` | `data/seawar.db` | arquivo do banco |
 | `NODE_ENV` | — | `production` tem o mesmo efeito de `npm start` |
 

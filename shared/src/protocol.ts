@@ -27,6 +27,8 @@ export interface ShipSnap {
   sl: 0 | 1;       // lento
   br: 0 | 1;       // em chamas
   c?: string;      // cor do jogador
+  lv?: number;     // nível da criatura (só NPC)
+  b?: 1;           // chefão
 }
 
 export interface MeSnap {
@@ -64,11 +66,14 @@ export type ServerMsg =
   | Welcome
   | { type: 'auth_error'; reason: string }
   | { type: 'kicked'; reason: string }
-  | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeSnap; mini?: MiniEntry[]; online?: number }
+  | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeSnap; mini?: MiniEntry[]; online?: number;
+      /** posição do chefão vivo (vem junto do minimapa; ausente = nenhum no mar) */
+      boss?: [number, number] }
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey }
   | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey }
   | { type: 'sunk'; id: number; by?: string }
   | { type: 'notice'; text: string; kind?: 'bad' | 'good' }   // aviso só para este jogador
+  | { type: 'announce'; text: string; kind?: 'boss' | 'good' } // evento do mundo, para todos
   | { type: 'chat'; from: string; color: string; text: string };
 
 // ---------- API HTTP ----------

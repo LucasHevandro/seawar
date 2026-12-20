@@ -28,7 +28,7 @@ function handle(m: ServerMsg) {
       break;
     case 'snap': {
       state.me = m.me;
-      if (m.mini) { state.mini = m.mini; state.online = m.online ?? m.mini.length; }
+      if (m.mini) { state.mini = m.mini; state.online = m.online ?? m.mini.length; state.boss = m.boss ?? null; }
       const seen = new Set<number>();
       for (const s of m.ships) {
         seen.add(s.id);
@@ -71,6 +71,7 @@ function handle(m: ServerMsg) {
     }
     case 'chat': chatLine(m.from, m.text, m.color); break;
     case 'notice': sys(m.text, m.kind); toast(m.text, m.kind); break;
+    case 'announce': sys(m.text, m.kind === 'boss' ? 'bad' : 'good'); toast(m.text, m.kind === 'boss' ? 'bad' : 'good'); break;
     case 'auth_error': clearToken(); kickedReason = m.reason; break;
     case 'kicked': kickedReason = m.reason; break;
   }

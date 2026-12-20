@@ -1,6 +1,6 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { SHIP_MODELS, UPGRADES, type AmmoKey } from '@seawar/shared';
-import { updateDock } from './hud.ts';
+import { MONSTERS, SHIP_MODELS, UPGRADES, ZONES, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { toast, updateDock } from './hud.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state } from './state.ts';
 
@@ -15,6 +15,21 @@ const AMMO_INFO: Record<AmmoKey, { label: string; icon: string; desc: string }> 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const bar = (el: HTMLElement, frac: number) => { el.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; };
 
+let lastZone: ZoneKey | null = null;
+
+/** Zona onde o capitão está; avisa ao cruzar para outra. */
+function updateZone(x: number, y: number) {
+  const z = zoneAt(x, y), def = ZONES[z], el = $('zone');
+  el.textContent = def.name; el.style.color = def.color;
+  el.title = `Nível sugerido: ${def.level}`;
+  if (lastZone && lastZone !== z) {
+    const deeper = def.from > ZONES[lastZone].from;
+    const text = deeper ? `Você entrou no ${def.name} (nível sugerido ${def.level}).` : `De volta: ${def.name}.`;
+    sys(text, deeper ? 'bad' : 'good'); toast(text, deeper ? 'bad' : 'good');
+  }
+  lastZone = z;
+}
+
 export function updateHud() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
@@ -22,12 +37,15 @@ export function updateHud() {
   $('capFlag').style.background = mine.c ?? '#888';
   $('gold').textContent = String(me.gold); $('kills').textContent = String(me.kills);
   $('coords').textContent = `${Math.round(cam.x / 10)} : ${Math.round(cam.y / 10)}`;
+  updateZone(cam.x, cam.y);
   $('online').textContent = `${state.online} capitão(ães) no mar`;
   const target = me.target != null ? state.ships.get(me.target)?.info : undefined;
   $('targetFrame').hidden = !target;
   if (target) {
     $('tName').textContent = target.n;
-    $('tKind').textContent = target.k === 1 ? 'Criatura marinha' : 'Capitão';
+    $('tKind').textContent = target.k === 1
+      ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}` : ''}`
+      : 'Capitão';
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $('tFx').textContent = (target.sl ? '⛓ lento ' : '') + (target.br ? '🔥 em chamas' : '');
   }

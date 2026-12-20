@@ -5,6 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
+import { MONSTERS, ZONES, ZONE_KEYS, isMonsterKey, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 
@@ -106,8 +107,20 @@ function spawnWake(s: ShipView, pos: { x: number; y: number; a: number }, dt: nu
   for (const side of [-1, 1]) emit({ type: 'foam', x: fx, y: fy, vx: Math.cos(a + side * 1.9) * 40, vy: Math.sin(a + side * 1.9) * 40, life: 0.6, size: rnd(1.5, 3) });
 }
 
-function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: number) { // dentro de groundBegin
-  ctx.save(); ctx.translate(pos.x, pos.y);
+/** Definição da criatura (ou undefined para navios de jogadores). */
+export const monsterOf = (info: { k: number; m: string }): MonsterDef | undefined =>
+  info.k === 1 && isMonsterKey(info.m) ? MONSTERS[info.m] : undefined;
+/** Tamanho visual relativo (criaturas maiores usam o mesmo sprite ampliado). */
+export const sizeOf = (info: { k: number; m: string }) => monsterOf(info)?.scale ?? 1;
+
+/** Cor do nível da criatura em relação ao capitão: cinza (fácil) → branco → laranja → vermelho (perigosa). */
+function levelColor(lv: number) {
+  const mine = state.me?.lvl ?? 1, d = lv - mine;
+  return d <= -4 ? '#a9b4b8' : d <= 1 ? '#f4f0e0' : d <= 4 ? '#ffb45a' : '#ff6a5a';
+}
+
+function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: number, size: number) { // dentro de groundBegin
+  ctx.save(); ctx.translate(pos.x, pos.y); ctx.scale(size, size);
   ctx.strokeStyle = isTarget ? '#ff3b3b' : 'rgba(255,255,255,0.65)';
   ctx.lineWidth = isTarget ? 4 : 2.5;
   ctx.shadowColor = isTarget ? '#ff2020' : '#fff'; ctx.shadowBlur = isTarget ? 12 : 0;
@@ -117,8 +130,13 @@ function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: nu
 
 function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: boolean, now: number) {
   const info = s.info, sc = toScreen(pos.x, pos.y);
-  const model = info.m || (info.k === 1 ? 'serpent' : 'sloop');
-  if (Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: info.c, phase: s.seed % 1 })) {
+  const mon = monsterOf(info), size = mon?.scale ?? 1;
+  // criatura sem arte própria: usa o sprite base com outra cor e tamanho
+  const own = Sprites.has(info.m);
+  const model = own ? info.m : mon ? mon.sprite : 'sloop';
+  const filter = !own && mon?.hue ? `hue-rotate(${mon.hue}deg) saturate(1.3)` : undefined;
+  const scale = own ? 1 : size;
+  if (Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: info.c, phase: s.seed % 1, scale, filter })) {
     if (info.br) { // em chamas: brilho alaranjado tremulando
       const c = toScreen(pos.x, pos.y, 30), grd = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 55);
       grd.addColorStop(0, `rgba(255,120,30,${0.35 + Math.sin(now / 70) * 0.12})`); grd.addColorStop(1, 'rgba(255,80,0,0)');
@@ -126,17 +144,20 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
       ctx.beginPath(); ctx.arc(c.x, c.y, 55, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
     }
   } else {
-    groundBegin(); ctx.translate(pos.x, pos.y); ctx.rotate(pos.a); ctx.scale(SHIP_SCALE, SHIP_SCALE);
+    groundBegin(); ctx.translate(pos.x, pos.y); ctx.rotate(pos.a); ctx.scale(SHIP_SCALE * scale, SHIP_SCALE * scale);
+    if (filter) ctx.filter = filter;
     if (info.k === 1) drawSerpent(ctx, info, now, s.seed); else drawShipBody(ctx, info, now, s.seed);
     ctx.restore();
   }
-  // placa com nome e vida
-  const { x, y } = toScreen(pos.x, pos.y, info.k === 1 ? 92 : 150);
-  ctx.font = 'bold 12px Georgia, serif'; ctx.textAlign = 'center';
-  const w = Math.max(64, ctx.measureText(info.n).width + 16);
-  ctx.fillStyle = 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(info.n, x, y);
-  ctx.fillStyle = isMe ? '#ffe08a' : info.k === 1 ? '#a8f0dc' : '#ffffff'; ctx.fillText(info.n, x, y);
+  // placa com nome, nível e vida
+  const { x, y } = toScreen(pos.x, pos.y, info.k === 1 ? 92 * size : 150);
+  const label = info.lv ? `${info.n} · Nv ${info.lv}` : info.n;
+  ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'center';
+  const w = Math.max(info.b ? 160 : 64, ctx.measureText(label).width + 16);
+  ctx.fillStyle = info.b ? 'rgba(40,8,4,0.75)' : 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();
+  if (info.b) { ctx.strokeStyle = '#e6b65c'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(label, x, y);
+  ctx.fillStyle = isMe ? '#ffe08a' : info.b ? '#ffd76a' : info.lv ? levelColor(info.lv) : '#ffffff'; ctx.fillText(label, x, y);
   const bw = w - 10, frac = Math.max(0, info.hp / info.mhp);
   ctx.fillStyle = '#1a0d0d'; ctx.fillRect(x - bw / 2, y + 4, bw, 4);
   const col = frac > 0.5 ? ['#9bf08a', '#3fae3a'] : frac > 0.25 ? ['#ffe27a', '#d8a10f'] : ['#ff8a8a', '#c4203a'];
@@ -166,6 +187,15 @@ function drawMinimap() {
     mctx.fillStyle = '#e7d29b'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(3, is.r * k + 1.5), 0, TAU); mctx.fill();
     mctx.fillStyle = '#4f9a3e'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(2, is.r * k - 1), 0, TAU); mctx.fill();
   }
+  // anéis das zonas (a cor marca onde o mar começa a ficar perigoso)
+  mctx.lineWidth = 2; mctx.setLineDash([5, 3]);
+  for (const z of ZONE_KEYS) {
+    const r = ZONES[z].from;
+    if (!r) continue;
+    mctx.strokeStyle = ZONES[z].color + 'dd';
+    mctx.beginPath(); mctx.arc(harbor.x * k, harbor.y * k, r * k, 0, TAU); mctx.stroke();
+  }
+  mctx.lineWidth = 1;
   mctx.strokeStyle = '#ffd166'; mctx.setLineDash([3, 2]);
   mctx.beginPath(); mctx.arc(harbor.x * k, harbor.y * k, harbor.r * k, 0, TAU); mctx.stroke(); mctx.setLineDash([]);
   mctx.strokeStyle = 'rgba(255,255,255,0.5)';
@@ -173,6 +203,12 @@ function drawMinimap() {
   for (const p of state.mini) {
     if (p.id === state.myId) continue;
     mctx.fillStyle = '#ff6b6b'; mctx.beginPath(); mctx.arc(p.x * k, p.y * k, 2.5, 0, TAU); mctx.fill();
+  }
+  if (state.boss) { // chefão: caveira pulsando
+    const [bx, by] = state.boss, pulse = 5 + Math.sin(performance.now() / 180) * 1.5;
+    mctx.fillStyle = 'rgba(255,90,60,0.35)'; mctx.beginPath(); mctx.arc(bx * k, by * k, pulse + 3, 0, TAU); mctx.fill();
+    mctx.font = '11px system-ui'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+    mctx.fillStyle = '#fff'; mctx.fillText('☠', bx * k, by * k + 1);
   }
   mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000';
   mctx.beginPath(); mctx.arc(cam.x * k, cam.y * k, 3.5, 0, TAU); mctx.fill(); mctx.stroke();
@@ -204,7 +240,7 @@ export function frame() {
     for (const [id, s] of ships) {
       if (s.info.d) continue;
       const isTarget = id === me?.target;
-      if (isTarget || id === state.hoverId) drawSelection(renderPos(s, now), isTarget, now);
+      if (isTarget || id === state.hoverId) drawSelection(renderPos(s, now), isTarget, now, sizeOf(s.info));
     }
     drawGroundEffects(now);
     ctx.restore();

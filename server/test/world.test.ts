@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, HARBOR, NO_UPGRADES, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  hpForLevel, levelForXp, xpForLevel,
+  AMMO, HARBOR, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
+  ZONES, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
-import { World, inHarbor, type PlayerShip } from '../src/game/world.ts';
+import { World, inHarbor, type NpcShip, type PlayerShip } from '../src/game/world.ts';
 
-function setup() {
+function setup(populate = false) {
   const progressed: PlayerShip[] = [];
   const notices: string[] = [];
-  const world = new World({ near: () => {}, progress: (s) => progressed.push(s), notify: (_s, t) => notices.push(t) }, 0);
-  return { world, progressed, notices };
+  const announces: string[] = [];
+  const world = new World({
+    near: () => {}, progress: (s) => progressed.push(s), notify: (_s, t) => notices.push(t),
+    broadcast: (m) => { if (m.type === 'announce') announces.push(m.text); },
+  }, populate);
+  return { world, progressed, notices, announces };
 }
 const player = (w: World, name = 'A', xp = 0) =>
   w.addPlayer({ accountId: 1, name, color: '#fff', model: 'sloop', gold: 0, kills: 0, deaths: 0, xp,
@@ -215,4 +219,78 @@ test('kit de reparo cura em combate e tem recarga', () => {
   ticks(world, REPAIR_KIT.cooldown + 0.1);
   world.commandUseKit(a);
   assert.ok(a.hp > 20);
+});
+
+// ---------- zonas e criaturas ----------
+test('zonas pela distância do porto', () => {
+  assert.equal(zoneAt(HARBOR.x, HARBOR.y), 'calmas');
+  assert.equal(zoneAt(HARBOR.x + ZONES.aberto.from + 10, HARBOR.y), 'aberto');
+  assert.equal(zoneAt(150, 150), 'bravo');
+});
+
+test('cada criatura nasce na própria zona, na quantidade definida', () => {
+  const { world } = setup(true);
+  const npcs = [...world.ships.values()].filter((s) => s.kind === 'npc');
+  for (const k of MONSTER_KEYS) {
+    const mine = npcs.filter((s) => s.kind === 'npc' && s.type === k);
+    assert.equal(mine.length, MONSTERS[k].count, k);
+    for (const s of mine) assert.equal(zoneAt(s.x, s.y), MONSTERS[k].zone, `${k} em ${s.x},${s.y}`);
+  }
+  assert.ok(world.bossT > 0 && world.bossT < Infinity); // o chefão está agendado
+});
+
+test('saque da criatura vai para quem afundou', () => {
+  const { world, notices } = setup();
+  const p = player(world);
+  Object.assign(p, { x: 600, y: 1800 });
+  const m = world.spawnMonster('abissal', { x: 600 + AMMO.ferro.range - 50, y: 1800 });
+  m.hp = 1;
+  const rnd = Math.random;
+  Math.random = () => 0; // todo saque cai, valores mínimos
+  try {
+    const stock = { ...p.stock };
+    world.commandTarget(p, m.id); p.chase = false;
+    ticks(world, 1.5);
+    assert.equal(m.dead, true);
+    assert.equal(p.gold, MONSTERS.abissal.gold[0]);
+    assert.equal(p.xp, MONSTERS.abissal.xp[0]);
+    for (const d of MONSTERS.abissal.loot) assert.equal(p.stock[d.item], stock[d.item] + d.min);
+    assert.match(notices.join('|'), /Saque: .*ouro/);
+  } finally { Math.random = rnd; }
+});
+
+test('chefão: aparece por evento, divide a recompensa pelo dano e não renasce no lugar', () => {
+  const { world, announces } = setup();
+  world.bossT = 0.01;
+  world.tick();
+  const boss = [...world.ships.values()].find((s): s is NpcShip => s.kind === 'npc' && !!s.def.boss)!;
+  assert.ok(boss);
+  assert.match(announces[0]!, /emergiu/);
+  assert.ok(world.bossT > 0); // próximo já agendado
+
+  const a = player(world, 'A'), b = player(world, 'B'), c = player(world, 'C');
+  boss.dmgBy.set(a.id, 1500).set(b.id, 650).set(c.id, 50); // C não chega a 5%
+  boss.hp = 1;
+  Object.assign(a, { x: 600, y: 1800 }); Object.assign(boss, { x: 800, y: 1800, home: { x: 800, y: 1800 } });
+  world.commandTarget(a, boss.id); a.chase = false;
+  ticks(world, 1.5);
+  assert.equal(boss.dead, true);
+  assert.ok(a.gold > b.gold && b.gold > 0);
+  assert.equal(c.gold, 0);
+  assert.match(announces.at(-1)!, /afundou/);
+  ticks(world, 4);
+  assert.equal(world.ships.has(boss.id), false);
+});
+
+test('criatura de brasa incendeia e criatura longe de casa desiste', () => {
+  const { world } = setup();
+  const p = player(world);
+  Object.assign(p, { x: 600, y: 1800 });
+  const m = world.spawnMonster('brasa', { x: 700, y: 1800 });
+  ticks(world, 2);
+  assert.ok(p.burnT > 0 || p.hp < p.maxHp);
+
+  m.home = { x: 600 + 2000, y: 1800 }; // longe demais de casa
+  ticks(world, 0.2);
+  assert.equal(m.targetId, null);
 });

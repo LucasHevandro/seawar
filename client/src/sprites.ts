@@ -20,7 +20,13 @@ interface Manifest {
   sprites?: Record<string, Partial<SpriteDef> & { type: SpriteType; image: string; anchorX: number; anchorY: number }>;
 }
 
-export interface DrawOpts { angle?: number; time?: number; tint?: string | null; phase?: number }
+export interface DrawOpts {
+  angle?: number; time?: number; tint?: string | null; phase?: number;
+  /** escala extra (ex.: criatura maior usando o mesmo sprite) */
+  scale?: number;
+  /** filtro de canvas (ex.: 'hue-rotate(150deg)') para variar a cor de um sprite provisório */
+  filter?: string;
+}
 
 const TINT_CACHE_MAX = 800;
 
@@ -90,7 +96,7 @@ class SpriteStore {
   }
 
   /** Desenha e devolve true; false se não houver sprite (use o fallback procedural). */
-  draw(g: CanvasRenderingContext2D, key: string, x: number, y: number, { angle = 0, time = 0, tint = null, phase = 0 }: DrawOpts = {}) {
+  draw(g: CanvasRenderingContext2D, key: string, x: number, y: number, { angle = 0, time = 0, tint = null, phase = 0, scale = 1, filter }: DrawOpts = {}) {
     const def = this.defs.get(key), img = this.images.get(key);
     if (!def || !img) return false;
     if (def.type === 'static') {
@@ -99,8 +105,9 @@ class SpriteStore {
       return true;
     }
     const { dir, frame } = this.pick(def, angle, time, phase);
-    const { frameW: fw, frameH: fh, scale: s } = def;
+    const { frameW: fw, frameH: fh } = def, s = def.scale * scale;
     g.save();
+    if (filter) g.filter = filter;
     g.translate(x, y);
     if (def.type === 'rotated') g.rotate(angle);
     g.scale(s, s);

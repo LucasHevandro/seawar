@@ -50,7 +50,8 @@ export const PASSWORD_MIN = 6;
 export const CHAT_MAX = 140;
 
 // Experiência e nível
-export const XP_REWARD = { npcMin: 20, npcMax: 30, player: 60 } as const;
+/** XP por afundar outro capitão (criaturas: veja MONSTERS). */
+export const XP_PVP = 60;
 export const MAX_LEVEL = 50;
 /** XP total necessário para chegar ao nível `lvl` (nível 1 = 0). */
 export const xpForLevel = (lvl: number) => Math.round(100 * Math.pow(Math.max(0, lvl - 1), 1.5));

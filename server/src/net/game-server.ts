@@ -21,6 +21,7 @@ export class GameServer {
     this.world = new World({
       near: (pos, msg) => this.near(pos, msg),
       progress: (ship) => this.dirty.add(ship),
+      broadcast: (msg) => this.broadcast(msg),
       notify: (ship, text, kind) => {
         const c = [...this.conns].find((x) => x.ship === ship);
         if (c) this.send(c.ws, { type: 'notice', text, ...(kind ? { kind } : {}) });
@@ -146,10 +147,12 @@ export class GameServer {
 
   private sendSnapshots() {
     const ships = [...this.world.ships.values()];
-    let mini: MiniEntry[] | undefined;
+    let mini: MiniEntry[] | undefined, boss: [number, number] | undefined;
     if (this.tickCount % 10 === 0) { // minimapa e ranking: 2x por segundo
       mini = ships.filter((s): s is PlayerShip => s.kind === 'player')
         .map((p) => ({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), n: p.name, k: p.kills, c: p.color }));
+      const b = ships.find((s) => s.kind === 'npc' && s.def.boss && !s.dead);
+      if (b) boss = [Math.round(b.x), Math.round(b.y)];
     }
     for (const c of this.conns) {
       const me = c.ship;
@@ -162,7 +165,7 @@ export class GameServer {
               xp: me.xp, lvl: me.level, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               kitCd: +me.kitCd.toFixed(1), port: inHarbor(me) ? 1 : 0 },
-        ...(mini ? { mini, online: mini.length } : {}),
+        ...(mini ? { mini, online: mini.length, ...(boss ? { boss } : {}) } : {}),
       });
     }
   }

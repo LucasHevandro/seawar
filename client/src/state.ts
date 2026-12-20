@@ -18,6 +18,8 @@ export const state = {
   me: null as MeSnap | null,
   ships: new Map<number, ShipView>(),
   mini: [] as MiniEntry[],
+  /** chefão vivo no mar (para a carta náutica) */
+  boss: null as [number, number] | null,
   online: 0,
   hoverId: null as number | null,
 };
