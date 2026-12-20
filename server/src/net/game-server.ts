@@ -2,12 +2,13 @@
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
-  isWeaponKey, isSkillKey, isModuleKey,
+  isWeaponKey, isSkillKey, isModuleKey, FORTS,
   AMMO, CHAT_MAX, MAPS, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
-import type { Repo } from '../db/repo.ts';
+import type { Progress, Repo } from '../db/repo.ts';
+import { ClanService } from '../game/clans.ts';
 import { World, newShared, type PlayerShip, type Ship, type WorldEvents } from '../game/world.ts';
 
 interface Conn { ws: WebSocket; ship: PlayerShip | null; lastMsg: number; burst: number; lastChat: number }
@@ -32,10 +33,28 @@ export class GameServer {
   /** de que mar cada capitão saiu para entrar numa instância (volta para lá) */
   private origin = new Map<PlayerShip, World>();
 
+  /** clãs, cofres, diplomacia e fortes */
+  readonly clans: ClanService;
+
   constructor(private repo: Repo, private auth: AuthService) {
     for (const k of SEA_KEYS) this.seas.set(k, this.makeWorld(MAPS[k], true));
     this.world = this.seas.get('principal')!;
+    this.clans = new ClanService(repo, {
+      online: (id) => this.shipOf(id),
+      byName: (name) => { const n = name.toLowerCase(); return [...this.conns].find((c) => c.ship?.name.toLowerCase() === n)?.ship ?? undefined; },
+      send: (p, msg) => this.sendTo(p, msg),
+      broadcast: (msg) => this.broadcast(msg),
+      progress: (p) => this.progressOf(p),
+      changed: (p) => this.dirty.add(p),
+      fortOwner: (key, clan, shieldT) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT),
+    });
+    this.shared.clanRel = this.clans.relation;
   }
+
+  /** Lê clãs e donos dos fortes do banco (antes de abrir as conexões). */
+  load() { return this.clans.load(); }
+
+  private shipOf(accountId: number) { return [...this.conns].find((c) => c.ship?.accountId === accountId)?.ship ?? undefined; }
 
   private makeWorld(map: MapDef, populate: boolean) {
     const ref: { w?: World } = {};
@@ -47,6 +66,7 @@ export class GameServer {
       to: (ship, msg) => this.sendTo(ship, msg),
       exit: (ship) => this.moveTo(ship, this.origin.get(ship) ?? this.world),
       travel: (ship, to, at) => { const w = this.seas.get(to); if (w) this.moveTo(ship, w, at); },
+      fortTaken: (key, clanId) => this.clans.fortTaken(key, clanId),
     };
     return (ref.w = new World(ev, populate, map, this.shared));
   }
@@ -104,6 +124,7 @@ export class GameServer {
       if (![...w.ships.values()].some((o) => o.kind === 'player')) this.instances.delete(w);
     }
     this.tickCount++;
+    if (this.tickCount % 20 === 0) this.clans.tick();
     this.sendSnapshots();
   }
 
@@ -122,7 +143,10 @@ export class GameServer {
 
   /** `sea`: passe o mar antes de tirar o navio do mundo (depois disso o mar dele se perde). */
   private saveShip(s: PlayerShip, sea: MapKey = this.homeOf(s)) {
-    return this.repo.saveProgress({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
+    return this.repo.saveProgress(this.progressOf(s, sea));
+  }
+  private progressOf(s: PlayerShip, sea: MapKey = this.homeOf(s)): Progress {
+    return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
       stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, sea, pearls: s.pearls, skills: { ranks: { ...s.skills.ranks }, respecs: s.skills.respecs },
       modules: { owned: { ...s.modules.owned }, fit: Object.fromEntries(Object.entries(s.modules.fit).map(([k, v]) => [k, [...(v ?? [])]])) }, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
@@ -153,6 +177,7 @@ export class GameServer {
         this.dropShip(s);
         this.dirty.delete(s);
         this.saveShip(s, sea).catch((e) => console.error('[save]', e));
+        this.clans.onLogout(s.accountId);
       }
     });
   }
@@ -185,6 +210,7 @@ export class GameServer {
       stock: progress.stock, upgrades: progress.upgrades, pearls: progress.pearls, skills: progress.skills, modules: progress.modules,
     });
     this.seaOf.set(c.ship, sea);
+    this.clans.onLogin(c.ship);
     const m = MAPS.principal;
     this.send(c.ws, { type: 'welcome', id: c.ship.id, name: c.ship.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor!, passages: m.passages, ammo: AMMO });
     if (sea !== this.world) this.sendMap(c.ship, sea.map);
@@ -230,12 +256,17 @@ export class GameServer {
         const text = String(msg.text ?? '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
         if (!text || now - c.lastChat < 700) return;
         c.lastChat = now;
-        if (msg.ch === 'grupo') {
+        if (msg.ch === 'cla') {
+          const crew = this.clans.onlineMembers(me);
+          if (!crew.length) { this.sendTo(me, { type: 'notice', text: 'Você não está em um clã.', kind: 'bad' }); return; }
+          for (const m of crew) this.sendTo(m, { type: 'chat', from: me.name, color: me.color, text, ch: 'cla' });
+        } else if (msg.ch === 'grupo') {
           if (me.partyId == null) { this.sendTo(me, { type: 'notice', text: 'Você não está em um grupo.', kind: 'bad' }); return; }
           for (const m of world.partyOf(me)) this.sendTo(m, { type: 'chat', from: me.name, color: me.color, text, ch: 'grupo' });
         } else this.broadcast({ type: 'chat', from: me.name, color: me.color, text });
         break;
       }
+      case 'clan': this.clanMsg(me, msg); break;
       case 'party': {
         const id = 'id' in msg ? Number(msg.id) : 'from' in msg ? Number(msg.from) : NaN;
         if (msg.action === 'leave') world.commandPartyLeave(me);
@@ -245,6 +276,24 @@ export class GameServer {
         else if (msg.action === 'accept' || msg.action === 'decline') world.commandPartyAnswer(me, id, msg.action === 'accept');
         break;
       }
+    }
+  }
+
+  private clanMsg(me: PlayerShip, msg: Extract<ClientMsg, { type: 'clan' }>) {
+    const cl = this.clans;
+    switch (msg.action) {
+      case 'create': cl.create(me, String(msg.name ?? ''), String(msg.tag ?? ''), Number(msg.color)).catch((e) => console.error('[clã]', e)); break;
+      case 'invite': cl.invite(me, String(msg.name ?? '')); break;
+      case 'accept': case 'decline': cl.answer(me, msg.action === 'accept'); break;
+      case 'leave': cl.leave(me); break;
+      case 'disband': cl.disband(me); break;
+      case 'kick': case 'promote': case 'demote': case 'lead': if (Number.isInteger(msg.member)) cl.manage(me, msg.action, msg.member); break;
+      case 'deposit': cl.deposit(me, Number(msg.gold), Number(msg.pearls)); break;
+      case 'withdraw': cl.withdraw(me, Number(msg.gold), Number(msg.pearls)); break;
+      case 'motd': cl.setMotd(me, String(msg.text ?? '')); break;
+      case 'ally': case 'war': case 'peace': case 'unally': cl.diplomacy(me, msg.action, String(msg.tag ?? '')); break;
+      case 'answer': if (Number.isInteger(msg.clan)) cl.answerProposal(me, msg.clan, msg.accept === true); break;
+      case 'list': this.sendTo(me, cl.listMsg()); break;
     }
   }
 
@@ -289,7 +338,7 @@ export class GameServer {
       const me = c.ship;
       if (!me) continue;
       const world = this.sea(me), { ships, mini, boss } = view(world);
-      const visible = ships.filter((s) => World.distance(me, s) < VIEW_RADIUS).map(World.pack);
+      const visible = ships.filter((s) => World.distance(me, s) < VIEW_RADIUS).map(world.pack);
       const run = world.runSnap();
       this.send(c.ws, {
         type: 'snap', t: Date.now(), ships: visible,

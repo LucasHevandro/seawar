@@ -1,6 +1,10 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
 import { bonusOf, skillPoints, spentPoints } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
+import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
+import { send } from './net.ts';
+import { canAttack } from './render.ts';
+import { FORTS, FORT_KEYS } from '@seawar/shared';
 import { ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
@@ -48,7 +52,7 @@ function updateZone(x: number, y: number, level: number) {
 export function updateHud() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
-  $('capName').textContent = mine.n;
+  $('capName').textContent = clanState.clan ? `[${clanState.clan.tag}] ${mine.n}` : mine.n;
   $('capFlag').style.background = mine.c ?? '#888';
   $('gold').textContent = String(me.gold); $('kills').textContent = String(me.kills);
   $('pearls').textContent = String(me.pearls);
@@ -65,12 +69,17 @@ export function updateHud() {
   const target = me.target != null ? state.ships.get(me.target)?.info : undefined;
   $('targetFrame').hidden = !target;
   updateInviteButton(me.target, target?.k === 0);
+  updateClanInviteButton(target);
+  updateClanWindow();
   renderParty();
   if (target) {
-    $('tName').textContent = target.n;
-    $('tKind').textContent = target.k === 1
+    $('tName').textContent = (target.cl && !target.fo ? `[${target.cl}] ` : '') + target.n;
+    const rel = clanRel(target.ci);
+    $('tKind').textContent = target.fo
+      ? `Forte de clã · Nível ${target.lv ?? 1} · ${target.cl ? `dono [${target.cl}]${rel === 'mesmo' ? ' (seu clã)' : rel === 'alianca' ? ' (aliado)' : rel === 'guerra' ? ' (em guerra)' : ''}` : 'sem dono'}${target.sh ? ' · em trégua' : ''}`
+      : target.k === 1
       ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${state.mapKey !== 'principal' ? ` · ${state.mapName}` : isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}${me && monsterIgnores(MONSTERS[target.m], me.lvl) ? ' · só reage se atacada' : ''}` : ''}`
-      : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : pvpLabel(target)}`;
+      : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : rel === 'mesmo' ? ' · do seu clã' : rel === 'alianca' ? ' · clã aliado' : `${rel === 'guerra' ? ' · clã em guerra' : ''}${pvpLabel(target)}`}`;
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $('tFx').textContent = (target.sl ? '⛓ lento ' : '') + (target.br ? '🔥 em chamas' : '');
   }
@@ -94,14 +103,16 @@ function chatAppend(node: HTMLElement) {
   if (stick) log.scrollTop = log.scrollHeight;
 }
 /** Canal para onde vai o que o jogador digita: a aba Grupo fala com o grupo; "/g texto" também. */
-export function chatTarget(raw: string): { text: string; ch?: 'grupo' } {
+export function chatTarget(raw: string): { text: string; ch?: 'grupo' | 'cla' } {
   const m = /^\/g(?:rupo)?\s+(.*)$/i.exec(raw);
   if (m) return { text: m[1]!, ch: 'grupo' };
-  return chatTab === 'grupo' ? { text: raw, ch: 'grupo' } : { text: raw };
+  const c = /^\/c(?:la|lã)?\s+(.*)$/i.exec(raw);
+  if (c) return { text: c[1]!, ch: 'cla' };
+  return chatTab === 'grupo' ? { text: raw, ch: 'grupo' } : chatTab === 'cla' ? { text: raw, ch: 'cla' } : { text: raw };
 }
-export function chatLine(from: string, text: string, color?: string, ch?: 'grupo') {
-  const d = document.createElement('div'); d.className = 'msg' + (ch ? ' party' : ''); d.dataset.tab = ch ?? 'geral';
-  const n = document.createElement('b'); n.textContent = (ch ? '[Grupo] ' : '') + from + ': '; n.style.color = color || '#ffd98a';
+export function chatLine(from: string, text: string, color?: string, ch?: 'grupo' | 'cla') {
+  const d = document.createElement('div'); d.className = 'msg' + (ch === 'grupo' ? ' party' : ch === 'cla' ? ' clan' : ''); d.dataset.tab = ch ?? 'geral';
+  const n = document.createElement('b'); n.textContent = (ch === 'grupo' ? '[Grupo] ' : ch === 'cla' ? '[Clã] ' : '') + from + ': '; n.style.color = color || '#ffd98a';
   d.append(n, document.createTextNode(text));
   chatAppend(d);
 }
@@ -130,6 +141,7 @@ export function openWindow(name: string) {
   if (name === 'missoes') renderMissions(true);
   if (name === 'mundo') renderWorldMap();
   if (name === 'progresso') openProgress();
+  if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
 }
 
 /** Mapa-múndi: os mares em sequência, onde você está e o que falta para cada um. */
@@ -144,10 +156,12 @@ function renderWorldMap() {
       .map((t) => `${MONSTERS[t].pirate ? '☠ ' : ''}${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level}</small>`)
       .concat(live.filter((t) => MONSTERS[t].admiral).map((t) => `<span class="wm-adm">⚑ ${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level} · após ${ADMIRAL.quota} piratas afundados</small></span>`))
       .join('<br>');
+    const fk = FORT_KEYS.find((f) => FORTS[f].sea === k), owner = fk ? clanState.forts[fk] : null;
+    const fortLine = fk ? `<div class="wm-fort">🏰 ${FORTS[fk].name}: ${owner ? `<span class="flag sm" style="background:${escapeHtml(owner.color)}"></span> [${escapeHtml(owner.tag)}]` : 'sem dono'}</div>` : '';
     const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: atravesse pelas passagens nas bordas</span>';
     return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
       <h4>${m.name}</h4><div class="wm-lv">Nível ${m.minLevel}+${m.prova ? ` · ${escapeHtml(missionDef(m.prova).name)}` : ''}</div>
-      <div class="wm-fauna">${fauna}</div>${status}</div>`;
+      <div class="wm-fauna">${fauna}</div>${fortLine}${status}</div>`;
   });
   $('worldBody').innerHTML = `<div class="wm-grid" style="grid-template-columns:repeat(${cols}, 1fr)">${cards.join('')}</div>
     <p class="wm-note">As passagens ficam nas bordas de cada mar (redemoinhos verdes na água e pontos na carta náutica). Não dá para atravessar em combate.</p>`;
@@ -198,10 +212,10 @@ function updateRun() {
 }
 
 /** " · protegido" quando eu não posso atacar este capitão agora. */
-function pvpLabel(target: { id: number; lv?: number }) {
-  const me = state.me, mine = state.myId != null ? state.ships.get(state.myId) : undefined, them = state.ships.get(target.id);
-  if (!me || !mine || !them) return '';
-  return pvpBlock({ ...mine.next, level: me.lvl }, { ...them.next, level: target.lv ?? 1 }) ? ' · protegido' : ' · ⚔ pode atacar';
+function pvpLabel(target: { id: number }) {
+  const them = state.ships.get(target.id);
+  if (!state.me || !them) return '';
+  return canAttack(them, them.next) ? ' · ⚔ pode atacar' : ' · protegido';
 }
 
 let rankMode: 'caca' | 'pvp' = 'caca';

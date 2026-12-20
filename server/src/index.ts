@@ -9,6 +9,7 @@ import { createHttpServer } from './net/http.ts';
 const repo = new SqliteRepo(config.dbFile);
 const auth = new AuthService(repo);
 const game = new GameServer(repo, auth);
+await game.load();
 const http = createHttpServer(auth);
 game.attach(http);
 

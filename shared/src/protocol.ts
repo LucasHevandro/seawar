@@ -1,5 +1,6 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
 import type { PartyMember } from './party.ts';
+import type { ClanListEntry, ClanSnap, FortKey, FortOwner } from './clan.ts';
 import type { MapKey, Passage } from './maps.ts';
 import type { RunSnap } from './bonus.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
@@ -20,7 +21,7 @@ export type ClientMsg =
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
-  | { type: 'chat'; text: string; ch?: 'grupo' }
+  | { type: 'chat'; text: string; ch?: 'grupo' | 'cla' }
   | { type: 'party'; action: 'invite' | 'kick'; id: number }
   | { type: 'party'; action: 'accept' | 'decline'; from: number }
   | { type: 'party'; action: 'leave' }
@@ -32,7 +33,18 @@ export type ClientMsg =
   | { type: 'skill'; action: 'reset' }                  // redistribui (no porto; a primeira é grátis)
   | { type: 'module'; action: 'buy'; key: ModuleKey }   // joalheiro do porto, em pérolas
   | { type: 'module'; action: 'fit'; key: ModuleKey; slot: number } // encaixa no navio em uso (no porto)
-  | { type: 'module'; action: 'unfit'; slot: number };
+  | { type: 'module'; action: 'unfit'; slot: number }
+  // ---------- clã ----------
+  | { type: 'clan'; action: 'create'; name: string; tag: string; color: number }
+  | { type: 'clan'; action: 'invite'; name: string }                // capitão online, pelo nome
+  | { type: 'clan'; action: 'accept' | 'decline' }                  // responde ao convite recebido
+  | { type: 'clan'; action: 'leave' | 'disband' }
+  | { type: 'clan'; action: 'kick' | 'promote' | 'demote' | 'lead'; member: number } // conta do membro
+  | { type: 'clan'; action: 'deposit' | 'withdraw'; gold: number; pearls: number }
+  | { type: 'clan'; action: 'motd'; text: string }
+  | { type: 'clan'; action: 'ally' | 'war' | 'peace' | 'unally'; tag: string } // diplomacia com outro clã
+  | { type: 'clan'; action: 'answer'; clan: number; accept: boolean }          // proposta de aliança ou paz
+  | { type: 'clan'; action: 'list' };                                          // pede a lista de clãs
 
 // ---------- servidor -> cliente ----------
 /** Navio/criatura visível (nomes curtos para economizar banda). */
@@ -51,6 +63,8 @@ export interface ShipSnap {
   b?: 1;           // chefão ou almirante
   sh?: 1;          // escudo ativo
   wd?: number; mwd?: number; // Couraça (só capitães)
+  ci?: number; cl?: string;   // clã do capitão (ou dono do forte): id e sigla
+  fo?: 1;                     // forte de clã
 }
 
 /** Mina na água: [id, x, y, 1 se é sua] */
@@ -119,7 +133,12 @@ export type ServerMsg =
   | { type: 'sunk'; id: number; by?: string }
   | { type: 'notice'; text: string; kind?: 'bad' | 'good' }   // aviso só para este jogador
   | { type: 'announce'; text: string; kind?: 'boss' | 'good' } // evento do mundo, para todos
-  | { type: 'chat'; from: string; color: string; text: string; ch?: 'grupo' }
+  | { type: 'chat'; from: string; color: string; text: string; ch?: 'grupo' | 'cla' }
+  /** seu clã mudou (null = você não tem clã) */
+  | { type: 'clan'; clan: ClanSnap | null }
+  | { type: 'clanInvite'; clan: string; tag: string; from: string }
+  /** lista pública de clãs e donos dos fortes (ao entrar e quando muda) */
+  | { type: 'clans'; list: ClanListEntry[]; forts: Record<FortKey, FortOwner | null> }
   | { type: 'partyInvite'; from: number; name: string }
   /** o navio passou para outro mar: o cliente troca o mapa */
   | { type: 'map'; key: MapKey; name: string; world: { w: number; h: number }; islands: readonly Circle[]; harbor: Circle | null; passages: Passage[] };

@@ -11,6 +11,7 @@ import { cam, canvas, proj, renderPos, state, toScreen, toWorld } from './state.
 import { closeTray, handleDockKey, initDock, toast } from './hud.ts';
 import { chatLine, chatTarget, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
 import { initParty, showInvite } from './party.ts';
+import { initClan, setClan, setClanList, showClanInvite } from './clan.ts';
 import './style.css';
 
 const emitSmokeAt = (x: number, y: number) =>
@@ -109,6 +110,9 @@ function handle(m: ServerMsg) {
       break;
     }
     case 'chat': chatLine(m.from, m.text, m.color, m.ch); break;
+    case 'clan': setClan(m.clan); updateHud(); break;
+    case 'clans': setClanList(m.list, m.forts); break;
+    case 'clanInvite': showClanInvite(m.clan, m.tag, m.from); sys(`${m.from} convidou você para o clã [${m.tag}] ${m.clan}.`, 'good'); break;
     case 'partyInvite': showInvite(m.from, m.name); sys(`${m.name} convidou você para um grupo de caça.`, 'good'); break;
     case 'notice': sys(m.text, m.kind); toast(m.text, m.kind); break;
     case 'announce': sys(m.text, m.kind === 'boss' ? 'bad' : 'good'); toast(m.text, m.kind === 'boss' ? 'bad' : 'good'); break;
@@ -204,6 +208,7 @@ addEventListener('resize', resize);
 // ---------- início ----------
 initUi(async () => { await logout(); disconnect(); });
 initParty();
+initClan();
 resize();
 requestAnimationFrame(frame);
 Sprites.load().then(() => {

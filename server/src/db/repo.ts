@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState } from '@seawar/shared';
+import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -40,6 +40,12 @@ export interface Progress {
   modules: ModuleState;
 }
 
+export interface ClanRow { id: number; name: string; tag: string; color: string; createdAt: number; gold: number; pearls: number; motd: string }
+export interface ClanMemberRow { accountId: number; clanId: number; rank: ClanRank; joinedAt: number; name: string }
+export interface ClanRelationRow { a: number; b: number; kind: 'alianca' | 'guerra'; since: number }
+/** dono de um forte; since = quando trocou de dono, paidAt = último pagamento ao cofre (ms) */
+export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number }
+
 export interface Repo {
   createAccount(username: string, passHash: string, progress: Omit<Progress, 'accountId'>): Promise<Account>;
   findAccountByUsername(username: string): Promise<Account | null>;
@@ -52,9 +58,32 @@ export interface Repo {
   deleteSession(tokenHash: string): Promise<void>;
   deleteExpiredSessions(now: number): Promise<void>;
 
+  // ---------- clãs (lidos inteiros ao ligar o servidor; depois só gravados) ----------
+  listClans(): Promise<ClanRow[]>;
+  listClanMembers(): Promise<ClanMemberRow[]>;
+  listClanRelations(): Promise<ClanRelationRow[]>;
+  listForts(): Promise<FortRow[]>;
+  /** diário mais recente primeiro */
+  clanLog(clanId: number, limit: number): Promise<{ at: number; text: string }[]>;
+  /** Cria o clã com o fundador como líder e grava o progresso dele (o custo) na mesma transação. */
+  createClan(c: Omit<ClanRow, 'id'>, founder: Progress): Promise<number>;
+  /** Grava cofre e recado; com `progress`, grava também o capitão na mesma transação (depósito/saque). */
+  saveClan(c: ClanRow, progress?: Progress): Promise<void>;
+  deleteClan(id: number): Promise<void>;
+  setClanMember(accountId: number, clanId: number, rank: ClanRank, joinedAt: number): Promise<void>;
+  removeClanMember(accountId: number): Promise<void>;
+  /** kind null apaga a relação */
+  setClanRelation(a: number, b: number, kind: 'alianca' | 'guerra' | null, since: number): Promise<void>;
+  addClanLog(clanId: number, at: number, text: string, keep: number): Promise<void>;
+  setFort(f: FortRow): Promise<void>;
+
   close(): Promise<void>;
 }
 
 export class UsernameTakenError extends Error {
   constructor() { super('username_taken'); }
+}
+/** nome ou sigla de clã já usados */
+export class ClanTakenError extends Error {
+  constructor() { super('clan_taken'); }
 }

@@ -9,3 +9,4 @@ export * from './bonus.ts';
 export * from './combat.ts';
 export * from './hunt.ts';
 export * from './progression.ts';
+export * from './clan.ts';

@@ -5,10 +5,11 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { BOARD, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { BOARD, FORTS, FORT_KEYS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
+import { clanRel, clanState } from './clan.ts';
 
 const SHIP_SCALE = 1.35 * 1.4; // arte procedural (fallback sem sprites)
 export const BODY_LIFT = 34;    // centro visual do navio fica acima da linha d'água
@@ -125,10 +126,17 @@ function levelColor(lv: number) {
 }
 
 /** Posso atacar este capitão agora? (mesma regra do servidor) */
-function canAttack(s: ShipView, pos: { x: number; y: number }) {
+export function canAttack(s: ShipView, pos: { x: number; y: number }) {
   if (isMate(s.info.id)) return false;
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId) : undefined;
   if (!me || !mine) return false;
+  const rel = clanRel(s.info.ci);
+  if (rel === 'mesmo' || rel === 'alianca') return false;
+  if (rel === 'guerra') { // clãs em guerra: só o porto e o nível protegem
+    if (state.mapKey !== 'principal' && !MAPS[state.mapKey].pvp) return false;
+    if (state.harbor && Math.hypot(pos.x - state.harbor.x, pos.y - state.harbor.y) < state.harbor.r) return false;
+    return !pvpBlock({ x: -1e5, y: -1e5, level: me.lvl }, { x: -1e5, y: -1e5, level: s.info.lv ?? 1 });
+  }
   if (state.mapKey !== 'principal') { // fora do mar inicial só o nível protege (e o porto)
     if (!MAPS[state.mapKey].pvp || (state.harbor && Math.hypot(pos.x - state.harbor.x, pos.y - state.harbor.y) < state.harbor.r)) return false;
     return !pvpBlock({ x: -1e5, y: -1e5, level: me.lvl }, { x: -1e5, y: -1e5, level: s.info.lv ?? 1 });
@@ -145,8 +153,45 @@ function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: nu
   ctx.restore();
 }
 
+/** Forte de clã: torre de pedra com a bandeira do dono (arte procedural até chegar o sprite 'forte'). */
+function drawFort(s: ShipView, pos: { x: number; y: number }, now: number) {
+  const info = s.info, size = sizeOf(info);
+  const b = toScreen(pos.x, pos.y);
+  if (!Sprites.draw(ctx, 'forte', b.x, b.y, { angle: 0, time: now, tint: info.c, phase: 0, scale: 1 })) {
+    const r = 36 * size, h = 42 * size;
+    ctx.save();
+    // base de pedra (elipse no chão) e muralha
+    ctx.fillStyle = '#5e5a52'; ctx.beginPath(); ctx.ellipse(b.x, b.y, r * 1.15, r * 1.15 * proj.K, 0, 0, TAU); ctx.fill();
+    const top = toScreen(pos.x, pos.y, h).y;
+    const wall = ctx.createLinearGradient(b.x - r, 0, b.x + r, 0);
+    wall.addColorStop(0, '#6f685c'); wall.addColorStop(0.45, '#a39a87'); wall.addColorStop(1, '#5a544a');
+    ctx.fillStyle = wall; ctx.fillRect(b.x - r, top, r * 2, b.y - top);
+    ctx.fillStyle = '#8d8574'; ctx.beginPath(); ctx.ellipse(b.x, b.y, r, r * proj.K, 0, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = '#b9b09b'; ctx.beginPath(); ctx.ellipse(b.x, top, r, r * proj.K, 0, 0, TAU); ctx.fill();
+    // ameias
+    ctx.fillStyle = '#7c7464';
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, x = b.x + Math.cos(a) * r * 0.92, y = top + Math.sin(a) * r * 0.92 * proj.K; ctx.fillRect(x - 4 * size, y - 8 * size, 8 * size, 8 * size); }
+    // pedras e canhoneiras
+    ctx.strokeStyle = 'rgba(40,34,26,0.35)'; ctx.lineWidth = 1;
+    for (let yy = top + 10 * size; yy < b.y - 4; yy += 10 * size) { ctx.beginPath(); ctx.moveTo(b.x - r, yy); ctx.lineTo(b.x + r, yy); ctx.stroke(); }
+    ctx.fillStyle = '#1c1812';
+    for (const dx of [-0.55, 0, 0.55]) ctx.fillRect(b.x + dx * r - 3.5 * size, top + (b.y - top) * 0.45, 7 * size, 5 * size);
+    // mastro e bandeira (cor do clã dono; branca sem dono)
+    const fx = b.x, fy = top - 4, fh = 34 * size;
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - fh); ctx.stroke();
+    const wave = Math.sin(now / 260) * 4;
+    ctx.fillStyle = info.c ?? '#e8e2d2'; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(fx, fy - fh); ctx.quadraticCurveTo(fx + 14 * size, fy - fh + wave, fx + 28 * size, fy - fh + 4 + wave);
+    ctx.lineTo(fx + 28 * size, fy - fh + 19 * size + wave); ctx.quadraticCurveTo(fx + 14 * size, fy - fh + 15 * size - wave, fx, fy - fh + 16 * size); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (info.cl) { ctx.font = `bold ${Math.round(8 * size)}px Georgia, serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#000a'; ctx.fillText(info.cl, fx + 14 * size, fy - fh + 12 * size + wave / 2); }
+    ctx.restore();
+  }
+  if (info.br) emit({ type: 'smoke', x: pos.x + rnd(-40, 40), y: pos.y + rnd(-30, 30), z: 50, vz: rnd(10, 25), vx: rnd(-10, 10), vy: rnd(-10, 10), life: 1.2, size: rnd(6, 10), grow: 14 });
+}
+
 function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: boolean, now: number) {
   const info = s.info, sc = toScreen(pos.x, pos.y);
+  if (info.fo) { drawFort(s, pos, now); drawPlate(s, pos, isMe, now); return; }
   const mon = monsterOf(info), size = sizeOf(info);
   // criatura sem arte própria: usa o sprite base com outra cor e tamanho
   const own = Sprites.has(info.m);
@@ -169,21 +214,31 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
     ctx.restore();
   }
   if (info.sh) drawShield(pos, size, now);
-  // placa com nome, nível e vida
-  const { x, y } = toScreen(pos.x, pos.y, (info.k === 1 && !mon?.pirate ? 92 : 150) * size);
-  const mate = !isMe && info.k === 0 && isMate(info.id);
+  drawPlate(s, pos, isMe, now);
+}
+
+/** Placa com nome, nível e vida (acima do navio, da criatura ou do forte). */
+function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, now: number) {
+  const info = s.info, mon = monsterOf(info), size = sizeOf(info);
+  if (info.fo && info.sh) drawShield(pos, size * 1.4, now);
+  const { x, y } = toScreen(pos.x, pos.y, (info.fo ? 92 : info.k === 1 && !mon?.pirate ? 92 : 150) * size);
+  const rel = clanRel(info.ci);
+  const mate = !isMe && ((info.k === 0 && isMate(info.id)) || rel === 'mesmo' || rel === 'alianca');
+  const enemy = !isMe && rel === 'guerra';
   const hostile = !isMe && !mate && info.k === 0 && canAttack(s, pos);
   // criatura que deixa você em paz (nível bem abaixo do seu): placa com 💤
   const calm = info.k === 1 && isMonsterKey(info.m) && !!state.me && state.mapKey === 'principal' && monsterIgnores(MONSTERS[info.m], state.me.lvl);
   // pirata comum com pouco casco: dá para abordar
   const boardable = !!mon?.pirate && !mon.admiral && info.hp > 0 && info.hp < info.mhp * BOARD.hpFrac;
-  const label = info.lv ? `${hostile ? '⚔ ' : ''}${mate ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.n} · Nv ${info.lv}${boardable ? ' · abordar (B)' : ''}` : info.n;
+  const tag = info.cl && !info.fo ? `[${info.cl}] ` : '';
+  const owner = info.fo ? (info.cl ? ` · [${info.cl}]` : ' · sem dono') : '';
+  const label = info.lv ? `${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${tag}${info.n} · Nv ${info.lv}${owner}${boardable ? ' · abordar (B)' : ''}` : info.n;
   ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'center';
   const w = Math.max(info.b ? 160 : 64, ctx.measureText(label).width + 16);
   ctx.fillStyle = info.b ? 'rgba(40,8,4,0.75)' : 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();
   if (info.b) { ctx.strokeStyle = '#e6b65c'; ctx.lineWidth = 1.5; ctx.stroke(); }
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(label, x, y);
-  ctx.fillStyle = isMe ? '#ffe08a' : mate ? '#9ff08a' : info.b ? '#ffd76a' : hostile ? '#ff8a7a' : info.k === 0 ? '#ffffff' : info.lv ? levelColor(info.lv) : '#ffffff'; ctx.fillText(label, x, y);
+  ctx.fillStyle = isMe ? '#ffe08a' : mate ? '#9ff08a' : enemy ? '#ff5a4a' : info.b ? '#ffd76a' : hostile ? '#ff8a7a' : info.k === 0 ? '#ffffff' : info.lv ? levelColor(info.lv) : '#ffffff'; ctx.fillText(label, x, y);
   const bw = w - 10, frac = Math.max(0, info.hp / info.mhp);
   ctx.fillStyle = '#1a0d0d'; ctx.fillRect(x - bw / 2, y + 4, bw, 4);
   const col = frac > 0.5 ? ['#9bf08a', '#3fae3a'] : frac > 0.25 ? ['#ffe27a', '#d8a10f'] : ['#ff8a8a', '#c4203a'];
@@ -314,6 +369,13 @@ function drawMinimap() {
     if (m.id === state.myId || m.d) continue;
     mctx.fillStyle = '#7dff8a'; mctx.strokeStyle = '#0b2a10'; mctx.lineWidth = 1.5;
     mctx.beginPath(); mctx.arc(m.x * k, m.y * k, 3.6, 0, TAU); mctx.fill(); mctx.stroke();
+  }
+  for (const fk of FORT_KEYS) { // fortes deste mar: quadrado na cor do dono
+    const f = FORTS[fk];
+    if (f.sea !== state.mapKey) continue;
+    const o = clanState.forts[fk];
+    mctx.fillStyle = o?.color ?? '#d8d2c2'; mctx.strokeStyle = '#000c'; mctx.lineWidth = 1.5;
+    mctx.fillRect(f.at.x * k - 4, f.at.y * k - 4, 8, 8); mctx.strokeRect(f.at.x * k - 4, f.at.y * k - 4, 8, 8);
   }
   if (state.boss) { // chefão: caveira pulsando
     const [bx, by] = state.boss, pulse = 5 + Math.sin(performance.now() / 180) * 1.5;

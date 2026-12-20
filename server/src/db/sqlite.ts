@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel } from '@seawar/shared';
-import { UsernameTakenError, type Account, type Progress, type Repo } from './repo.ts';
+import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel } from '@seawar/shared';
+import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type Progress, type Repo } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** XP dos níveis 11 e 21: quem já tinha isso antes das provas ganha a prova (migração 8) */
@@ -55,6 +55,44 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE progress ADD COLUMN pearls INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE progress ADD COLUMN skills TEXT NOT NULL DEFAULT '{}';
    ALTER TABLE progress ADD COLUMN modules TEXT NOT NULL DEFAULT '{}';`,
+  // 10: clãs, diário, diplomacia e fortes
+  `CREATE TABLE clans (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     tag         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     color       TEXT NOT NULL,
+     created_at  INTEGER NOT NULL,
+     gold        INTEGER NOT NULL DEFAULT 0,
+     pearls      INTEGER NOT NULL DEFAULT 0,
+     motd        TEXT NOT NULL DEFAULT ''
+   );
+   CREATE TABLE clan_members (
+     account_id  INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+     clan_id     INTEGER NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+     rank        TEXT NOT NULL,
+     joined_at   INTEGER NOT NULL
+   );
+   CREATE INDEX clan_members_clan ON clan_members(clan_id);
+   CREATE TABLE clan_log (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     clan_id     INTEGER NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+     at          INTEGER NOT NULL,
+     text        TEXT NOT NULL
+   );
+   CREATE INDEX clan_log_clan ON clan_log(clan_id, id);
+   CREATE TABLE clan_relations (
+     a           INTEGER NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+     b           INTEGER NOT NULL REFERENCES clans(id) ON DELETE CASCADE,
+     kind        TEXT NOT NULL,
+     since       INTEGER NOT NULL,
+     PRIMARY KEY (a, b)
+   );
+   CREATE TABLE forts (
+     key         TEXT PRIMARY KEY,
+     clan_id     INTEGER REFERENCES clans(id) ON DELETE SET NULL,
+     since       INTEGER NOT NULL,
+     paid_at     INTEGER NOT NULL
+   );`,
 ];
 
 type Row = Record<string, unknown>;
@@ -160,6 +198,79 @@ export class SqliteRepo implements Repo {
 
   async deleteExpiredSessions(now: number) {
     this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
+  }
+
+  // ---------- clãs ----------
+  async listClans(): Promise<ClanRow[]> {
+    return (this.db.prepare('SELECT * FROM clans ORDER BY id').all() as Row[]).map((r) => ({
+      id: Number(r.id), name: String(r.name), tag: String(r.tag), color: String(r.color), createdAt: Number(r.created_at),
+      gold: Math.max(0, Number(r.gold) || 0), pearls: Math.max(0, Number(r.pearls) || 0), motd: String(r.motd ?? '') }));
+  }
+  async listClanMembers(): Promise<ClanMemberRow[]> {
+    return (this.db.prepare(`SELECT m.*, a.username FROM clan_members m JOIN accounts a ON a.id = m.account_id ORDER BY m.joined_at`).all() as Row[])
+      .map((r) => ({ accountId: Number(r.account_id), clanId: Number(r.clan_id), rank: isClanRank(r.rank) ? r.rank : 'membro', joinedAt: Number(r.joined_at), name: String(r.username) }));
+  }
+  async listClanRelations(): Promise<ClanRelationRow[]> {
+    return (this.db.prepare('SELECT * FROM clan_relations').all() as Row[])
+      .filter((r) => r.kind === 'alianca' || r.kind === 'guerra')
+      .map((r) => ({ a: Number(r.a), b: Number(r.b), kind: r.kind as 'alianca' | 'guerra', since: Number(r.since) }));
+  }
+  async listForts(): Promise<FortRow[]> {
+    return (this.db.prepare('SELECT * FROM forts').all() as Row[]).filter((r) => isFortKey(r.key))
+      .map((r) => ({ key: r.key as FortRow['key'], clanId: r.clan_id == null ? null : Number(r.clan_id), since: Number(r.since), paidAt: Number(r.paid_at) }));
+  }
+  async clanLog(clanId: number, limit: number) {
+    return (this.db.prepare('SELECT at, text FROM clan_log WHERE clan_id = ? ORDER BY id DESC LIMIT ?').all(clanId, limit) as Row[])
+      .map((r) => ({ at: Number(r.at), text: String(r.text) }));
+  }
+  private tx<T>(fn: () => T): T {
+    this.db.exec('BEGIN');
+    try { const v = fn(); this.db.exec('COMMIT'); return v; } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+  }
+  async createClan(c: Omit<ClanRow, 'id'>, founder: Progress) {
+    try {
+      return this.tx(() => {
+        const res = this.db.prepare('INSERT INTO clans (name, tag, color, created_at, gold, pearls, motd) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .run(c.name, c.tag, c.color, c.createdAt, c.gold, c.pearls, c.motd);
+        const id = Number(res.lastInsertRowid);
+        this.db.prepare('INSERT OR REPLACE INTO clan_members (account_id, clan_id, rank, joined_at) VALUES (?, ?, ?, ?)').run(founder.accountId, id, 'lider', c.createdAt);
+        void this.saveProgress(founder);
+        return id;
+      });
+    } catch (e) {
+      if (String((e as Error).message).includes('UNIQUE')) throw new ClanTakenError();
+      throw e;
+    }
+  }
+  async saveClan(c: ClanRow, progress?: Progress) {
+    this.tx(() => {
+      this.db.prepare('UPDATE clans SET gold = ?, pearls = ?, motd = ? WHERE id = ?').run(c.gold, c.pearls, c.motd, c.id);
+      if (progress) void this.saveProgress(progress);
+    });
+  }
+  async deleteClan(id: number) {
+    this.tx(() => {
+      this.db.prepare('UPDATE forts SET clan_id = NULL WHERE clan_id = ?').run(id);
+      this.db.prepare('DELETE FROM clans WHERE id = ?').run(id);
+    });
+  }
+  async setClanMember(accountId: number, clanId: number, rank: ClanMemberRow['rank'], joinedAt: number) {
+    this.db.prepare('INSERT OR REPLACE INTO clan_members (account_id, clan_id, rank, joined_at) VALUES (?, ?, ?, ?)').run(accountId, clanId, rank, joinedAt);
+  }
+  async removeClanMember(accountId: number) {
+    this.db.prepare('DELETE FROM clan_members WHERE account_id = ?').run(accountId);
+  }
+  async setClanRelation(a: number, b: number, kind: 'alianca' | 'guerra' | null, since: number) {
+    const [x, y] = a < b ? [a, b] : [b, a];
+    if (kind) this.db.prepare('INSERT OR REPLACE INTO clan_relations (a, b, kind, since) VALUES (?, ?, ?, ?)').run(x, y, kind, since);
+    else this.db.prepare('DELETE FROM clan_relations WHERE a = ? AND b = ?').run(x, y);
+  }
+  async addClanLog(clanId: number, at: number, text: string, keep: number) {
+    this.db.prepare('INSERT INTO clan_log (clan_id, at, text) VALUES (?, ?, ?)').run(clanId, at, text);
+    this.db.prepare('DELETE FROM clan_log WHERE clan_id = ? AND id NOT IN (SELECT id FROM clan_log WHERE clan_id = ? ORDER BY id DESC LIMIT ?)').run(clanId, clanId, keep);
+  }
+  async setFort(f: FortRow) {
+    this.db.prepare('INSERT OR REPLACE INTO forts (key, clan_id, since, paid_at) VALUES (?, ?, ?, ?)').run(f.key, f.clanId, f.since, f.paidAt);
   }
 
   async close() { this.db.close(); }

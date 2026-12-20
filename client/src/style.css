@@ -374,3 +374,45 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 .wm-note { font-size: 12px; opacity: .8; margin: 10px 2px 0; }
 .sbar.xp.capped > div { background: linear-gradient(#ffe27a, #d8a10f) !important; animation: glow 1.4s ease-in-out infinite; }
 .m-info em.prova { background: #8a3d0c; color: #ffe3b0; }
+
+/* ---------- clã ---------- */
+.msg.clan { color: #cfe3ff; }
+.msg.clan b { text-shadow: 0 0 4px #4a8cff66; }
+#tClan { pointer-events: auto; margin-top: 4px; width: 100%; padding: 4px; font-family: inherit; font-size: 11px; cursor: pointer; border-radius: 4px;
+  background: #2a1a0a; color: #cfe3ff; border: 1px solid #6c8cbf88; }
+#tClan:hover { border-color: var(--gold); color: #fff; }
+#clanInvite { position: fixed; top: 230px; left: 50%; transform: translateX(-50%); padding: 10px 14px; text-align: center; font-size: 13px; z-index: 12; }
+#clanInvite .pi-actions { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+#clanInvite .pi-actions button { font-family: inherit; font-size: 13px; padding: 4px 14px; cursor: pointer; border-radius: 4px; background: #3a1a0a; color: var(--parch); border: 1px solid #a87a2a; }
+#clanBody input { padding: 5px 7px; font-family: inherit; font-size: 13px; border-radius: 4px; border: 1px solid #5a3d1d; background: #f4e6c4; color: var(--ink); outline: none; min-width: 0; }
+.cl-form { display: flex; gap: 6px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.cl-form input { flex: 1; }
+.cl-form small { opacity: .85; }
+#clanBody .cl-tag-in { flex: 0 0 70px; text-transform: uppercase; }
+.cl-colors { display: flex; gap: 5px; margin: 6px 0; }
+.cl-color { width: 24px; height: 18px; border: 2px solid #0008; border-radius: 2px 7px 7px 2px; cursor: pointer; }
+.cl-color.on { border-color: #ffe08a; box-shadow: 0 0 6px #ffe08a; }
+.cl-found { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 12px; }
+.cl-head { display: flex; gap: 10px; align-items: center; }
+.cl-head .flag { width: 30px; height: 22px; }
+.cl-motd { display: flex; gap: 6px; margin: 8px 0; padding: 6px 8px; background: #0005; border-radius: 5px; font-style: italic; }
+.cl-motd input { flex: 1; font-style: normal; }
+.cl-tabs { display: flex; gap: 4px; margin: 8px 0 4px; }
+.cl-tabs button { flex: 1; font-family: inherit; font-size: 12px; padding: 5px 2px; border-radius: 5px; cursor: pointer; background: #2a1a0a; color: var(--parch); border: 1px solid #a87a2a88; }
+.cl-tabs button.on { background: #e6b65c; color: #2b1a05; border-color: #e6b65c; font-weight: bold; }
+.cl-dot { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 8px; background: #c4203a; color: #fff; font-size: 10px; }
+.cl-acts { text-align: right; white-space: nowrap; }
+.cl-acts button { font-family: inherit; font-size: 11px; cursor: pointer; border-radius: 4px; padding: 1px 6px; margin-left: 2px; background: #2a1a0a; color: var(--parch); border: 1px solid #a87a2a88; }
+.cl-acts button:hover { border-color: var(--gold); color: #fff; }
+#clanBody tr.off td { opacity: .6; }
+.cl-bottom { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.shop-btn.danger { background: linear-gradient(180deg, #e8866e, #b4432c); border-color: #6a1d0d; color: #fff; }
+.cl-bank { display: flex; gap: 24px; font-size: 20px; margin: 6px 0; }
+.cl-prop { padding: 6px 8px; margin: 4px 0; border-radius: 5px; background: #0005; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cl-war { color: #ff8a7a; } .cl-ally { color: #9ff08a; }
+.cl-fort { padding: 8px 10px; margin: 6px 0; border-radius: 6px; background: #0005; border: 1px solid #a87a2a55; font-size: 13px; }
+.cl-fort.mine { border-color: #9ff08a; }
+.cl-log { max-height: 220px; overflow: auto; font-size: 12px; }
+.cl-log > div { padding: 3px 0; border-bottom: 1px solid #ffffff12; }
+.cl-log small { opacity: .6; margin-right: 4px; }
+.wm-fort { font-size: 12px; margin: 4px 0; }

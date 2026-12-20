@@ -305,7 +305,8 @@ test('cada criatura nasce na própria zona, na quantidade definida', () => {
       const fleets = new Set(mine.map((s) => s.kind === 'npc' && s.fleet));
       assert.equal(fleets.size, here ? def.count : 0, k);
       if (here) assert.ok(mine.length >= def.count * def.pirate.fleet[0] && mine.length <= def.count * def.pirate.fleet[1], k);
-    } else assert.equal(mine.length, here ? def.count : 0, k);
+    } else if (def.fort) assert.equal(mine.length, here ? 1 : 0, k); // um forte por mar
+    else assert.equal(mine.length, here ? def.count : 0, k);
     for (const s of mine) assert.equal(zoneAt(s.x, s.y), MONSTERS[k].zone, `${k} em ${s.x},${s.y}`);
   }
   assert.ok(world.bossT > 0 && world.bossT < Infinity); // o chefão está agendado
@@ -963,8 +964,9 @@ test('cada mar tem suas criaturas, longe do porto e das passagens', () => {
   const ev = (world as unknown as { ev: WorldEvents }).ev;
   for (const key of ['correntes', 'tormenta'] as const) {
     const sea = new World(ev, true, MAPS[key], world.shared);
-    const m = MAPS[key], npcs = [...sea.ships.values()].filter((o): o is NpcShip => o.kind === 'npc');
-    const kinds = MONSTER_KEYS.filter((k) => MONSTERS[k].sea === key);
+    const m = MAPS[key], npcs = [...sea.ships.values()].filter((o): o is NpcShip => o.kind === 'npc' && !o.def.fort);
+    assert.equal(sea.forts.size, 1); // e um forte de clã
+    const kinds = MONSTER_KEYS.filter((k) => MONSTERS[k].sea === key && !MONSTERS[k].fort);
     assert.ok(kinds.length >= 3);
     const solo = kinds.filter((k) => !MONSTERS[k].pirate), pirates = npcs.filter((n) => n.def.pirate);
     assert.equal(npcs.length - pirates.length, solo.reduce((n, k) => n + MONSTERS[k].count, 0));

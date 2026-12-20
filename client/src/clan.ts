@@ -1,0 +1,231 @@
+// Clã no cliente: janela (fundar, membros, cofre, diplomacia, fortes, diário), convite recebido
+// e as relações usadas pelo desenho (aliado, inimigo de guerra).
+import {
+  CLAN, CLAN_COLORS, FORTS, FORT_KEYS, FORT, MAPS, RANK_NAME, clanNameError, clanTagError, isOfficer,
+  type ClanListEntry, type ClanRelation, type ClanSnap, type FortKey, type FortOwner,
+} from '@seawar/shared';
+import { send } from './net.ts';
+import { state } from './state.ts';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fmt = (n: number) => n.toLocaleString('pt-BR');
+const coin = (n: number) => `<span class="coin"></span> ${fmt(n)}`;
+const pearl = (n: number) => `<span class="pearl"></span> ${fmt(n)}`;
+
+export const clanState = {
+  clan: null as ClanSnap | null,
+  list: [] as ClanListEntry[],
+  forts: Object.fromEntries(FORT_KEYS.map((k) => [k, null])) as Record<FortKey, FortOwner | null>,
+};
+
+/** Relação do meu clã com o clã `id` (de um capitão ou do dono de um forte). */
+export function clanRel(id: number | undefined): ClanRelation | null {
+  const c = clanState.clan;
+  if (!c || id == null) return null;
+  if (id === c.id) return 'mesmo';
+  return c.relations.find((r) => r.id === id)?.kind ?? null;
+}
+
+type Tab = 'membros' | 'cofre' | 'diplomacia' | 'fortes' | 'diario';
+let tab: Tab = 'membros';
+let colorPick = 0;
+
+export function setClan(c: ClanSnap | null) {
+  const had = clanState.clan;
+  clanState.clan = c;
+  if (!c && had) tab = 'membros';
+  renderClan();
+}
+export function setClanList(list: ClanListEntry[], forts: Record<FortKey, FortOwner | null>) {
+  clanState.list = list; clanState.forts = forts;
+  renderClan();
+}
+
+/** Redesenha a janela (se aberta), guardando o que estava digitado. */
+export function renderClan() {
+  const body = $('clanBody');
+  if (!body || $('win-cla').hidden) return;
+  const keep = new Map([...body.querySelectorAll<HTMLInputElement>('input[id]')].map((i) => [i.id, i.value]));
+  const focus = document.activeElement instanceof HTMLInputElement && body.contains(document.activeElement) ? document.activeElement : null;
+  const sel = focus ? [focus.id, focus.selectionStart, focus.selectionEnd] as const : null;
+  const c = clanState.clan;
+  body.innerHTML = c ? clanHtml(c) : foundHtml();
+  for (const [id, v] of keep) { const i = document.getElementById(id) as HTMLInputElement | null; if (i) i.value = v; }
+  if (sel) { // continua digitando de onde parou
+    const i = document.getElementById(sel[0]) as HTMLInputElement | null;
+    if (i) { i.focus(); try { i.setSelectionRange(sel[1], sel[2]); } catch { /* campo numérico */ } }
+  }
+}
+let lastMoney = '';
+/** A cada snapshot: só redesenha se mudou o que a janela mostra do capitão. */
+export function updateClanWindow() {
+  const me = state.me;
+  const k = me ? `${me.gold}:${me.pearls}:${me.lvl}` : '';
+  if (k === lastMoney) return;
+  lastMoney = k;
+  renderClan();
+}
+
+// ---------- sem clã ----------
+function foundHtml() {
+  const me = state.me, lvlOk = (me?.lvl ?? 0) >= CLAN.foundLevel, goldOk = (me?.gold ?? 0) >= CLAN.foundGold;
+  return `
+    <p class="shop-note">Clãs dividem um cofre, um chat (aba Clã, ou <b>/c texto</b>), fazem alianças e guerras e disputam os fortes dos mares.</p>
+    <h4>Fundar um clã</h4>
+    <div class="cl-form">
+      <input id="clName" maxlength="20" placeholder="Nome do clã (3 a 20)">
+      <input id="clTag" maxlength="4" placeholder="Sigla" class="cl-tag-in">
+    </div>
+    <div class="cl-colors">${CLAN_COLORS.map((col, i) => `<button class="cl-color${i === colorPick ? ' on' : ''}" data-color="${i}" style="background:${col}" title="Cor da bandeira"></button>`).join('')}</div>
+    <div class="cl-found"><button class="shop-btn" id="clFound" ${lvlOk && goldOk ? '' : 'disabled'}>Fundar<span>${coin(CLAN.foundGold)}</span></button>
+      <small>${lvlOk ? '' : `Exige nível ${CLAN.foundLevel}. `}${goldOk ? '' : `Custa ${fmt(CLAN.foundGold)} de ouro.`}${lvlOk && goldOk ? 'Você será o líder.' : ''}</small></div>
+    <p class="shop-note">Para entrar num clã existente, peça um convite a um líder ou oficial.</p>
+    ${listHtml()}`;
+}
+
+function listHtml() {
+  const rows = clanState.list.map((e) => `<tr><td><span class="flag sm" style="background:${esc(e.color)}"></span> <b>[${esc(e.tag)}]</b> ${esc(e.name)}</td>
+    <td>${e.members}</td><td>${e.forts ? `🏰 ${e.forts}` : ''}</td></tr>`).join('');
+  return `<h4>Clãs dos mares</h4>${rows ? `<table><tr><th>Clã</th><th>Capitães</th><th>Fortes</th></tr>${rows}</table>` : '<p class="shop-note">Nenhum clã fundado ainda.</p>'}`;
+}
+
+// ---------- com clã ----------
+function clanHtml(c: ClanSnap) {
+  const off = isOfficer(c.rank);
+  const tabs: [Tab, string][] = [['membros', 'Membros'], ['cofre', 'Cofre'], ['diplomacia', 'Diplomacia'], ['fortes', 'Fortes'], ['diario', 'Diário']];
+  const pending = c.proposals.length;
+  return `
+    <div class="cl-head"><span class="flag" style="background:${esc(c.color)}"></span><div><b>[${esc(c.tag)}] ${esc(c.name)}</b><br>
+      <small>Você é ${RANK_NAME[c.rank]} · ${c.members.length}/${CLAN.maxMembers} capitães · ${c.members.filter((m) => m.online).length} no mar</small></div></div>
+    ${c.motd || off ? `<div class="cl-motd">${off ? `<input id="clMotd" maxlength="${CLAN.motdMax}" placeholder="Recado do dia para o clã" value="${esc(c.motd)}"><button class="shop-btn" data-cl="motd">Salvar</button>` : `📜 ${esc(c.motd)}`}</div>` : ''}
+    <div class="cl-tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${n}${k === 'diplomacia' && pending ? ` <b class="cl-dot">${pending}</b>` : ''}</button>`).join('')}</div>
+    <div class="cl-body">${tab === 'membros' ? membersHtml(c) : tab === 'cofre' ? bankHtml(c) : tab === 'diplomacia' ? diploHtml(c) : tab === 'fortes' ? fortsHtml() : logHtml(c)}</div>`;
+}
+
+function membersHtml(c: ClanSnap) {
+  const off = isOfficer(c.rank), lead = c.rank === 'lider';
+  const rows = c.members.map((m) => {
+    const me = m.name === state.myName;
+    const btn: string[] = [];
+    if (!me && lead && m.rank === 'membro') btn.push(`<button data-cl="promote" data-id="${m.id}" title="Fazer oficial">▲</button>`);
+    if (!me && lead && m.rank === 'oficial') btn.push(`<button data-cl="demote" data-id="${m.id}" title="Voltar a marujo">▼</button>`);
+    if (!me && lead) btn.push(`<button data-cl="lead" data-id="${m.id}" title="Passar a liderança">★</button>`);
+    if (!me && off && (lead || m.rank === 'membro')) btn.push(`<button data-cl="kick" data-id="${m.id}" title="Expulsar">✕</button>`);
+    return `<tr class="${m.online ? '' : 'off'}"><td>${m.online ? '🟢' : '⚫'} ${esc(m.name)}${m.lvl ? ` <small>Nv ${m.lvl}</small>` : ''}</td><td>${RANK_NAME[m.rank]}</td><td class="cl-acts">${btn.join('')}</td></tr>`;
+  }).join('');
+  return `
+    ${off ? `<div class="cl-form"><input id="clInvite" maxlength="16" placeholder="Nome do capitão (online)"><button class="shop-btn" data-cl="invite">Convidar</button></div>` : ''}
+    <table><tr><th>Capitão</th><th>Cargo</th><th></th></tr>${rows}</table>
+    <div class="cl-bottom">${c.rank === 'lider' ? `<button class="shop-btn danger" data-cl="disband">Dissolver o clã</button>` : ''}
+      ${c.rank !== 'lider' || c.members.length === 1 ? `<button class="shop-btn danger" data-cl="leave">Sair do clã</button>` : ''}</div>`;
+}
+
+function bankHtml(c: ClanSnap) {
+  const me = state.me, off = isOfficer(c.rank);
+  return `
+    <div class="cl-bank"><span>${coin(c.gold)}</span><span>${pearl(c.pearls)}</span></div>
+    <p class="shop-note">Todos podem depositar. Só líder e oficiais sacam. Os fortes do clã pagam o cofre a cada ${FORT.incomeEvery / 3600} h.</p>
+    <div class="cl-form"><input id="clGold" type="number" min="0" placeholder="Ouro"><input id="clPearls" type="number" min="0" placeholder="Pérolas"></div>
+    <div class="cl-form"><button class="shop-btn" data-cl="deposit">Depositar</button>${off ? '<button class="shop-btn" data-cl="withdraw">Sacar</button>' : ''}
+      <small>Você tem ${coin(me?.gold ?? 0)} · ${pearl(me?.pearls ?? 0)}</small></div>
+    <h4>Movimento</h4>${logHtml(c, /depositou|sacou|rendeu/)}`;
+}
+
+function diploHtml(c: ClanSnap) {
+  const off = isOfficer(c.rank);
+  const props = c.proposals.map((p) => `<div class="cl-prop">[${esc(p.tag)}] ${esc(p.name)} propõe ${p.kind === 'alianca' ? 'uma <b>aliança</b>' : '<b>paz</b>'}.
+    ${off ? `<button class="shop-btn" data-cl="answer" data-id="${p.from}" data-ok="1">Aceitar</button><button class="shop-btn" data-cl="answer" data-id="${p.from}" data-ok="0">Recusar</button>` : ''}</div>`).join('');
+  const rels = c.relations.map((r) => `<tr><td><b>[${esc(r.tag)}]</b> ${esc(r.name)}</td><td class="${r.kind === 'guerra' ? 'cl-war' : 'cl-ally'}">${r.kind === 'guerra' ? '⚔ Guerra' : '🤝 Aliança'}</td>
+    <td>${off ? r.kind === 'guerra' ? `<button class="shop-btn" data-cl="peace" data-tag="${esc(r.tag)}">Propor paz</button>` : `<button class="shop-btn" data-cl="unally" data-tag="${esc(r.tag)}">Romper</button>` : ''}</td></tr>`).join('');
+  return `
+    ${props ? `<h4>Propostas recebidas</h4>${props}` : ''}
+    <h4>Relações</h4>${rels ? `<table>${rels}</table>` : '<p class="shop-note">Nenhuma aliança nem guerra.</p>'}
+    <p class="shop-note">Aliados não se atacam e são protegidos pelos fortes uns dos outros. Clãs em guerra se enfrentam em qualquer mar, até nas Águas Calmas (só o porto protege), e o forte inimigo atira em vocês. Até ${CLAN.maxAllies} aliados.</p>
+    ${off ? `<div class="cl-form"><input id="clDiplo" maxlength="4" placeholder="Sigla" class="cl-tag-in">
+      <button class="shop-btn" data-cl="ally">Propor aliança</button><button class="shop-btn danger" data-cl="war">Declarar guerra</button></div>` : ''}
+    ${listHtml()}`;
+}
+
+function fortsHtml() {
+  const rows = FORT_KEYS.map((k) => {
+    const f = FORTS[k], o = clanState.forts[k], rel = o ? clanRel(o.clan) : null;
+    const left = o && o.shield > Date.now() ? Math.ceil((o.shield - Date.now()) / 60000) : 0;
+    return `<div class="cl-fort${rel === 'mesmo' ? ' mine' : ''}"><b>🏰 ${f.name}</b> <small>${MAPS[f.sea].name}</small><br>
+      ${o ? `Dono: <span class="flag sm" style="background:${esc(o.color)}"></span> <b>[${esc(o.tag)}]</b> ${esc(o.name)}${left ? ` · trégua ${left} min` : ''}` : '<i>Sem dono</i>'}<br>
+      <small>Rende ${coin(f.income.gold)} e ${pearl(f.income.pearls)} por hora ao cofre do dono.</small></div>`;
+  }).join('');
+  return `<p class="shop-note">Ataque o forte com capitães do seu clã: o clã que mais causar dano quando o casco cair vira dono. Depois de trocar de dono, o forte fica ${FORT.shield / 60} min em trégua.</p>${rows}`;
+}
+
+function logHtml(c: ClanSnap, only?: RegExp) {
+  const lines = c.log.filter((l) => !only || only.test(l.text));
+  if (!lines.length) return '<p class="shop-note">Nada por aqui ainda.</p>';
+  return `<div class="cl-log">${lines.map((l) => `<div><small>${new Date(l.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small> ${esc(l.text)}</div>`).join('')}</div>`;
+}
+
+// ---------- convite ----------
+let inviteTimer = 0;
+export function showClanInvite(clan: string, tag: string, from: string) {
+  $('clText').innerHTML = `<b>${esc(from)}</b> convida você para o clã <b>[${esc(tag)}] ${esc(clan)}</b>.`;
+  $('clanInvite').hidden = false;
+  clearTimeout(inviteTimer);
+  inviteTimer = window.setTimeout(() => { $('clanInvite').hidden = true; }, CLAN.inviteTtl * 1000);
+}
+
+/** Botão "Convidar ao clã" no quadro do alvo. */
+export function updateClanInviteButton(target: { k: number; n: string; ci?: number } | undefined) {
+  const c = clanState.clan;
+  $('tClan').hidden = !(c && isOfficer(c.rank) && target && target.k === 0 && target.ci == null && target.n !== state.myName);
+}
+
+const val = (id: string) => ($(id) as HTMLInputElement | null)?.value ?? '';
+
+export function initClan() {
+  $('clanBody').addEventListener('click', (e) => {
+    const el = e.target as HTMLElement;
+    const t = el.closest<HTMLButtonElement>('.cl-tabs button');
+    if (t) { tab = t.dataset.tab as Tab; renderClan(); return; }
+    const col = el.closest<HTMLButtonElement>('[data-color]');
+    if (col) { colorPick = Number(col.dataset.color); renderClan(); return; }
+    if (el.closest('#clFound')) {
+      const name = val('clName').replace(/\s+/g, ' ').trim(), tag = val('clTag').trim().toUpperCase();
+      const why = clanNameError(name) ?? clanTagError(tag);
+      if (why) { alert(why); return; }
+      send({ type: 'clan', action: 'create', name, tag, color: colorPick });
+      return;
+    }
+    const b = el.closest<HTMLButtonElement>('[data-cl]');
+    if (!b) return;
+    const a = b.dataset.cl!, id = Number(b.dataset.id);
+    switch (a) {
+      case 'invite': { const n = val('clInvite').trim(); if (n) { send({ type: 'clan', action: 'invite', name: n }); ($('clInvite') as HTMLInputElement).value = ''; } break; }
+      case 'promote': case 'demote': send({ type: 'clan', action: a, member: id }); break;
+      case 'lead': if (confirm('Passar a liderança do clã? Você vira oficial.')) send({ type: 'clan', action: 'lead', member: id }); break;
+      case 'kick': if (confirm('Expulsar este capitão do clã?')) send({ type: 'clan', action: 'kick', member: id }); break;
+      case 'leave': if (confirm('Sair do clã?')) send({ type: 'clan', action: 'leave' }); break;
+      case 'disband': if (confirm('Dissolver o clã? O cofre se perde e os fortes ficam sem dono.')) send({ type: 'clan', action: 'disband' }); break;
+      case 'motd': send({ type: 'clan', action: 'motd', text: val('clMotd') }); break;
+      case 'deposit': case 'withdraw':
+        send({ type: 'clan', action: a, gold: Number(val('clGold')) || 0, pearls: Number(val('clPearls')) || 0 });
+        ($('clGold') as HTMLInputElement).value = ''; ($('clPearls') as HTMLInputElement).value = '';
+        break;
+      case 'ally': case 'war': {
+        const tag = val('clDiplo').trim().toUpperCase();
+        if (!tag) return;
+        if (a === 'war' && !confirm(`Declarar guerra a [${tag}]? Os capitães dos dois clãs passam a se enfrentar em qualquer mar.`)) return;
+        send({ type: 'clan', action: a, tag });
+        break;
+      }
+      case 'peace': case 'unally': send({ type: 'clan', action: a, tag: b.dataset.tag! }); break;
+      case 'answer': send({ type: 'clan', action: 'answer', clan: id, accept: b.dataset.ok === '1' }); break;
+    }
+  });
+  $('tClan').addEventListener('click', () => {
+    const t = state.me?.target != null ? state.ships.get(state.me.target)?.info : undefined;
+    if (t) send({ type: 'clan', action: 'invite', name: t.n });
+  });
+  const answer = (accept: boolean) => { $('clanInvite').hidden = true; send({ type: 'clan', action: accept ? 'accept' : 'decline' }); };
+  $('ciYes').addEventListener('click', () => answer(true));
+  $('ciNo').addEventListener('click', () => answer(false));
+}

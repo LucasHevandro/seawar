@@ -1,6 +1,7 @@
 // Zonas de perigo e criaturas marinhas. Quanto mais longe do porto, mais forte o mar.
 import { HARBOR, type StockKey } from './constants.ts';
 import type { MapKey } from './maps.ts';
+import type { FortKey } from './clan.ts';
 
 // ---------- zonas ----------
 export type ZoneKey = 'calmas' | 'aberto' | 'bravo';
@@ -28,7 +29,8 @@ export function zoneAt(x: number, y: number): ZoneKey {
 export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
   | 'enguia' | 'recifal' | 'hidra' | 'trovao' | 'devoradora' | 'colosso'
   | 'corsario' | 'saqueador' | 'bucaneiro' | 'cacador'
-  | 'alm_farol' | 'alm_correntes' | 'alm_tormenta';
+  | 'alm_farol' | 'alm_correntes' | 'alm_tormenta'
+  | 'forte_farol' | 'forte_correntes' | 'forte_tormenta';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -56,6 +58,8 @@ export interface MonsterDef {
   pirate?: { color: string; fleet: [number, number] };
   /** almirante: surge depois da cota de piratas afundados, com escolta deste tipo; recompensa dividida pelo dano */
   admiral?: { escort: MonsterKey };
+  /** forte de clã: não navega nem dá recompensa; afundar troca o dono (veja clan.ts) */
+  fort?: FortKey;
   /** pérolas para cada capitão que divide a recompensa (chefão e almirantes) */
   pearls?: [number, number];
   /** visual provisório: sprite da serpente (ou do modelo de navio, nos piratas) com outra cor e tamanho, até chegar arte própria */
@@ -270,6 +274,22 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     ],
     sprite: 'galeao', hue: 0, scale: 1.75,
   },
+  // ---------- fortes de clã (um por mar; ficam parados na borda de uma ilha) ----------
+  forte_farol: {
+    name: 'Forte do Farol', level: 12, zone: 'aberto', count: 0, fort: 'farol',
+    hp: 4000, speed: 0, dmg: 16, cooldown: 2.4, range: 430, aggro: 430, burns: false, dodge: 0, dr: 0.2, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.6,
+  },
+  forte_correntes: {
+    name: 'Forte das Correntes', level: 20, zone: 'bravo', sea: 'correntes', count: 0, fort: 'correntes',
+    hp: 7500, speed: 0, dmg: 26, cooldown: 2.4, range: 450, aggro: 450, burns: false, dodge: 0, dr: 0.22, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.75,
+  },
+  forte_tormenta: {
+    name: 'Forte da Tormenta', level: 30, zone: 'bravo', sea: 'tormenta', count: 0, fort: 'tormenta',
+    hp: 12000, speed: 0, dmg: 38, cooldown: 2.4, range: 470, aggro: 470, burns: true, dodge: 0, dr: 0.25, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.9,
+  },
 };
 export const MONSTER_KEYS = Object.keys(MONSTERS) as MonsterKey[];
 export const isMonsterKey = (k: unknown): k is MonsterKey => typeof k === 'string' && k in MONSTERS;
@@ -283,7 +303,7 @@ export const BOSS_SHARE_MIN = 0.05;
 /** Criaturas deixam em paz capitães com esta diferença de nível ou mais, a não ser que levem tiro deles. */
 export const IGNORE_GAP = 6;
 /** A criatura ignora este capitão? (chefão e almirantes nunca ignoram ninguém) */
-export const monsterIgnores = (def: MonsterDef, captainLevel: number) => !def.boss && !def.admiral && captainLevel - def.level >= IGNORE_GAP;
+export const monsterIgnores = (def: MonsterDef, captainLevel: number) => !def.boss && !def.admiral && !def.fort && captainLevel - def.level >= IGNORE_GAP;
 /** Recompensa dividida pelo dano de cada capitão (chefão e almirantes). */
 export const splitReward = (def: MonsterDef) => !!(def.boss || def.admiral);
 

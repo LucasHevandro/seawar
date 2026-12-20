@@ -7,6 +7,7 @@ import {
   monsterBand, monsterIgnores, ZONE_GRACE,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
   HARPOON, BOARD, boardChance, ADMIRAL, splitReward,
+  FORTS, FORT, type FortKey, type ClanRelation,
   bonusOf, priceWith, skillBlock, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
   type Bonus, type ModuleKey, type ModuleState, type SkillKey, type SkillState,
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, rollSalvo, absorb, WARD, type CombatStats,
@@ -72,6 +73,8 @@ export interface PlayerShip extends ShipBase {
   gold: number; kills: number; deaths: number; xp: number; level: number;
   /** moeda rara, árvore de habilidades e módulos; `bonus` é a soma deles no navio em uso */
   pearls: number; skills: SkillState; modules: ModuleState; bonus: Bonus;
+  /** clã (o GameServer mantém em dia) */
+  clanId: number | null; clanTag: string | null;
 }
 
 export interface PlayerInit {
@@ -79,6 +82,7 @@ export interface PlayerInit {
   gold: number; kills: number; deaths: number; xp: number;
   stock: Stock; upgrades: Upgrades;
   pearls?: number; skills?: SkillState; modules?: ModuleState;
+  clanId?: number | null; clanTag?: string | null;
 }
 
 const USE_NAME: Record<UseKey, { one: string; plural: string }> = {
@@ -135,6 +139,8 @@ export interface WorldEvents {
   exit?(ship: PlayerShip): void;
   /** O capitão entrou numa passagem: leva para o mar `to`, no ponto `at`. */
   travel?(ship: PlayerShip, to: MapKey, at: Vec): void;
+  /** Um forte trocou de dono (null = ficou sem dono). */
+  fortTaken?(key: FortKey, clanId: number | null, helpers: PlayerShip[]): void;
 }
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -164,8 +170,15 @@ export interface SharedState {
   nextPartyId: number;
   /** convites pendentes: convidado → (quem convidou → vence em) */
   invites: Map<number, Map<number, number>>;
+  /** relação entre dois clãs (o GameServer liga ao serviço de clãs) */
+  clanRel: (a: number | null, b: number | null) => ClanRelation | null;
 }
-export const newShared = (): SharedState => ({ nextId: 1, time: 0, players: new Map(), parties: new Map(), nextPartyId: 1, invites: new Map() });
+/** Sem serviço de clãs: só o próprio clã conta. */
+export const sameClanOnly = (a: number | null, b: number | null): ClanRelation | null => (a != null && a === b ? 'mesmo' : null);
+export const newShared = (): SharedState => ({ nextId: 1, time: 0, players: new Map(), parties: new Map(), nextPartyId: 1, invites: new Map(), clanRel: sameClanOnly });
+
+/** Forte de clã neste mar. */
+export interface Fort { key: FortKey; npc: NpcShip; owner: number | null; ownerTag: string | null; ownerColor: string | null; shieldT: number; quietT: number }
 
 export class World {
   readonly ships = new Map<number, Ship>();
@@ -181,10 +194,13 @@ export class World {
   bossT = Infinity;
   /** navios piratas afundados desde o último almirante (neste mar) */
   pirateSunk = 0;
+  /** fortes de clã deste mar */
+  readonly forts = new Map<FortKey, Fort>();
 
   /** `populate = false` cria um mar vazio (testes). */
   constructor(private ev: WorldEvents, populate = true, readonly map: MapDef = MAPS.principal, readonly shared: SharedState = newShared()) {
     if (!populate || !map.persistent) return;
+    for (const k of Object.keys(FORTS) as FortKey[]) if (FORTS[k].sea === map.key) this.spawnFort(k);
     for (const k of MONSTER_KEYS) {
       if ((MONSTERS[k].sea ?? 'principal') !== map.key) continue;
       for (let i = 0; i < MONSTERS[k].count; i++) {
@@ -262,7 +278,7 @@ export class World {
       harpoon: true, harpoonCd: 0, boarding: null, boardCd: 0, boardGoal: null,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
-      pearls: p.pearls ?? 0, skills, modules, bonus,
+      pearls: p.pearls ?? 0, skills, modules, bonus, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
     this.ships.set(s.id, s);
     this.shared.players.set(s.id, s);
@@ -321,6 +337,93 @@ export class World {
     };
     this.ships.set(s.id, s);
     return s;
+  }
+
+  /** Põe o forte no lugar dele (sem dono). */
+  spawnFort(key: FortKey): Fort {
+    const def = FORTS[key], npc = this.spawnMonster(def.monster, def.at);
+    npc.angle = Math.PI / 2; npc.wanderT = Infinity;
+    const f: Fort = { key, npc, owner: null, ownerTag: null, ownerColor: null, shieldT: 0, quietT: 0 };
+    this.forts.set(key, f);
+    return f;
+  }
+  /** Muda o dono (ao ligar o servidor, ou quando o clã some). shieldT: segundos de trégua. */
+  setFortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT = 0) {
+    const f = this.forts.get(key);
+    if (!f) return;
+    f.owner = clan?.id ?? null; f.ownerTag = clan?.tag ?? null; f.ownerColor = clan?.color ?? null;
+    f.shieldT = Math.max(0, shieldT);
+  }
+  private fortOf(s: Ship): Fort | undefined {
+    return s.kind === 'npc' && s.def.fort ? this.forts.get(s.def.fort) : undefined;
+  }
+  /** null se o capitão pode atacar o forte; senão, o motivo. */
+  fortWhy(att: PlayerShip, f: Fort): string | null {
+    const name = FORTS[f.key].name;
+    if (att.clanId == null) return 'Só capitães de clã atacam fortes.';
+    if (att.level < PVP.minLevel) return `Fortes só a partir do nível ${PVP.minLevel}.`;
+    const rel = f.owner != null ? this.shared.clanRel(att.clanId, f.owner) : null;
+    if (rel === 'mesmo') return `O ${name} é do seu clã.`;
+    if (rel === 'alianca') return `O ${name} é de um clã aliado.`;
+    if (f.shieldT > 0) return `O ${name} está em trégua por mais ${Math.ceil(f.shieldT / 60)} min.`;
+    return null;
+  }
+  /** O forte atira em quem o atacou e, se tiver dono, nos clãs em guerra com ele. */
+  private fortThink(s: NpcShip, f: Fort) {
+    if (f.shieldT > 0) f.shieldT = Math.max(0, f.shieldT - DT);
+    f.quietT += DT;
+    if (f.quietT > FORT.regenDelay && s.hp < s.maxHp) {
+      s.hp = Math.min(s.maxHp, s.hp + s.maxHp * FORT.regen * DT);
+      if (s.hp >= s.maxHp) s.dmgBy.clear();
+    }
+    s.destX = s.destY = null;
+    const range = s.def.range;
+    const hostile = (o: Ship | undefined): o is PlayerShip => {
+      if (!o || o.kind !== 'player' || o.dead || this.inPort(o) || dist(s, o) > range) return false;
+      const rel = f.owner != null ? this.shared.clanRel(o.clanId, f.owner) : null;
+      if (rel === 'mesmo' || rel === 'alianca') return false;
+      return s.dmgBy.has(o.id) || rel === 'guerra';
+    };
+    let t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
+    if (!hostile(t)) {
+      t = undefined; let best = Infinity;
+      for (const o of this.ships.values()) if (hostile(o) && dist(s, o) < best) { best = dist(s, o); t = o; }
+    }
+    s.targetId = t?.id ?? null;
+    if (t && s.cooldown <= 0) { this.fire(s, t, s.def.burns ? 'brasa' : 'ferro', s.def.dmg); s.cooldown = s.def.cooldown; }
+  }
+  /** Casco do forte chegou a zero: passa para o clã que mais bateu (sem contar o dono e aliados). */
+  private captureFort(s: NpcShip, f: Fort) {
+    const byClan = new Map<number, number>(), helpers = new Map<number, PlayerShip[]>();
+    for (const [id, d] of s.dmgBy) {
+      const p = this.shared.players.get(id);
+      if (!p || p.clanId == null) continue;
+      const rel = f.owner != null ? this.shared.clanRel(p.clanId, f.owner) : null;
+      if (rel === 'mesmo' || rel === 'alianca') continue;
+      byClan.set(p.clanId, (byClan.get(p.clanId) ?? 0) + d);
+      helpers.set(p.clanId, [...(helpers.get(p.clanId) ?? []), p]);
+    }
+    let winner: number | null = null, best = 0;
+    for (const [c, d] of byClan) if (d > best) { best = d; winner = c; }
+    s.hp = s.maxHp; s.dmgBy.clear(); s.targetId = null; s.burnT = s.slowT = 0; s.cooldown = 3;
+    for (const o of this.ships.values()) {
+      if (o.targetId !== s.id) continue;
+      o.targetId = null;
+      if (o.kind === 'player') o.attacking = o.chase = false;
+    }
+    this.ev.near(s, { type: 'blast', x: s.x, y: s.y, r: 200 });
+    if (winner == null) return; // ninguém de clã derrubou: o forte só se reergue
+    const team = helpers.get(winner)!;
+    const first = team[0]!;
+    this.setFortOwner(f.key, { id: winner, tag: first.clanTag ?? '?', color: first.color }, FORT.shield);
+    f.quietT = 0;
+    for (const p of team) {
+      if (this.ships.get(p.id) !== p) continue;
+      this.ev.notify(p, `Seu clã tomou o ${FORTS[f.key].name}! +${FORT.captureXp} XP.`, 'good');
+      this.gainXp(p, FORT.captureXp);
+      this.ev.progress(p);
+    }
+    this.ev.fortTaken?.(f.key, winner, team);
   }
 
   /** Frota pirata: o líder nasce num ponto livre e os outros em volta dele. */
@@ -391,6 +494,8 @@ export class World {
     // capitão que não pode ser atacado: fica selecionado em silêncio (para ver nível ou convidar);
     // o motivo aparece se o jogador mandar atacar
     if (t?.kind === 'player' && s.targetId != null && this.pvpWhy(s, t)) s.chase = s.attacking = false;
+    const fort = t ? this.fortOf(t) : undefined;
+    if (fort && this.fortWhy(s, fort)) s.chase = s.attacking = false;
     if (s.attacking) this.stopRepair(s);
   }
   commandAttack(s: PlayerShip, on: boolean) {
@@ -398,7 +503,8 @@ export class World {
     if (!on) { s.attacking = false; s.chase = false; return; }
     if (s.targetId == null) { this.ev.notify(s, 'Escolha um alvo antes de atacar.', 'bad'); return; }
     const t = this.ships.get(s.targetId);
-    const why = t?.kind === 'player' ? this.pvpWhy(s, t) : null;
+    const fort = t ? this.fortOf(t) : undefined;
+    const why = t?.kind === 'player' ? this.pvpWhy(s, t) : fort ? this.fortWhy(s, fort) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return; }
     s.attacking = s.chase = true;
     this.stopRepair(s);
@@ -869,7 +975,7 @@ export class World {
 
   /** Arpão: só em criaturas (navios piratas não), com recarga própria; gasta 1 do estoque. */
   private harpoonAt(s: PlayerShip, t: NpcShip) {
-    if (!s.harpoon || s.harpoonCd > 0 || t.def.pirate || this.inPort(s) || s.stock.arpao <= 0) return;
+    if (!s.harpoon || s.harpoonCd > 0 || t.def.pirate || t.def.fort || this.inPort(s) || s.stock.arpao <= 0) return;
     const d = dist(s, t);
     if (d > HARPOON.range) return;
     s.stock.arpao--;
@@ -894,6 +1000,8 @@ export class World {
   }
 
   private npcThink(s: NpcShip) {
+    const fort = this.fortOf(s);
+    if (fort) { this.fortThink(s, fort); return; }
     if (!this.map.persistent) { this.arenaThink(s); return; }
     if (s.heldT > 0) this.thinkHeld(s);
     else this.huntThink(s);
@@ -1018,6 +1126,12 @@ export class World {
   private damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec, crit = false) {
     if (target.dead || this.inPort(target)) return;
     if (target.kind === 'player' && this.pvpBlocked(target, shooterId, from)) return; // regra de PvP vale até para tiros já no ar
+    const fort = this.fortOf(target);
+    if (fort) {
+      const att = shooterId != null ? this.ships.get(shooterId) : undefined;
+      if (att?.kind !== 'player' || this.fortWhy(att, fort)) return; // só capitão de clã, fora da trégua, fere o forte
+      fort.quietT = 0;
+    }
     if (target.kind === 'player' && target.shieldT > 0) amount *= SHIELD.pass;
     // redução de dano; nos capitães a Couraça segura parte do resto
     let warded = 0;
@@ -1053,6 +1167,8 @@ export class World {
   }
 
   private sink(s: Ship, killerId: number | null, boarded = false) {
+    const fort = this.fortOf(s);
+    if (fort && s.kind === 'npc') { this.captureFort(s, fort); return; }
     s.dead = true; s.hp = 0; s.targetId = null; s.destX = s.destY = null;
     const killer = killerId != null ? this.ships.get(killerId) : undefined;
     if (killer?.kind === 'player') killer.kills++;
@@ -1237,11 +1353,20 @@ export class World {
   /** `o` é do mesmo grupo que o capitão `ownerId`? */
   private allyOf(ownerId: number, o: Ship) {
     const owner = this.shared.players.get(ownerId);
-    return owner?.kind === 'player' && o.kind === 'player' && owner.partyId != null && owner.partyId === o.partyId;
+    if (owner?.kind !== 'player' || o.kind !== 'player') return false;
+    const rel = this.shared.clanRel(owner.clanId, o.clanId);
+    return (owner.partyId != null && owner.partyId === o.partyId) || rel === 'mesmo' || rel === 'alianca';
   }
   /** Regras de PvP mais a do grupo: companheiro não se ataca. */
   private pvpWhy(att: PlayerShip, vic: PlayerShip, from: Vec = att) {
     if (att.partyId != null && att.partyId === vic.partyId) return `${vic.name} é do seu grupo.`;
+    const rel = this.shared.clanRel(att.clanId, vic.clanId);
+    if (rel === 'mesmo') return `${vic.name} é do seu clã.`;
+    if (rel === 'alianca') return `${vic.name} é de um clã aliado.`;
+    if (rel === 'guerra') { // clãs em guerra se enfrentam até nas Águas Calmas (o porto continua protegido)
+      if (this.map.key !== 'principal' && !this.map.pvp) return 'Aqui capitães não se enfrentam.';
+      return pvpBlock({ ...att, x: -1e5, y: -1e5 }, { ...vic, x: -1e5, y: -1e5 });
+    }
     if (this.map.key === 'principal') return pvpBlock(att, vic, from);
     if (!this.map.pvp) return 'Aqui capitães não se enfrentam.';
     // nos outros mares só o nível protege (o porto já protege à parte)
@@ -1461,13 +1586,19 @@ export class World {
   }
 
   // ---------- serialização ----------
+  /** Como o navio vai no snapshot (fortes levam dono e trégua). */
+  pack = (s: Ship): ShipSnap => {
+    const f = this.fortOf(s);
+    if (f) return { ...World.pack(s), fo: 1, ...(f.owner != null ? { ci: f.owner, cl: f.ownerTag ?? '', c: f.ownerColor ?? '#ccc' } : {}), ...(f.shieldT > 0 ? { sh: 1 as const } : {}) };
+    return World.pack(s);
+  };
   static pack(s: Ship): ShipSnap {
     return {
       id: s.id, k: s.kind === 'npc' ? 1 : 0, m: s.model, n: s.name,
       x: Math.round(s.x), y: Math.round(s.y), a: +s.angle.toFixed(2),
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
-      ...(s.kind === 'player' ? { c: s.color, lv: s.level, wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, lv: s.level, wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }
 

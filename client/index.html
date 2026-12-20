@@ -47,6 +47,7 @@
   <div class="bar hp red"><div id="tHp"></div><span id="tHpText"></span></div>
   <div id="tFx"></div>
   <button id="tInvite" hidden>⚓ Convidar para o grupo</button>
+  <button id="tClan" hidden>🏴 Convidar ao clã</button>
 </div>
 
 <div id="party" class="panel ui" hidden></div>
@@ -54,6 +55,11 @@
 <div id="partyInvite" class="panel ui" hidden>
   <div id="piText"></div>
   <div class="pi-actions"><button id="piYes">Aceitar</button><button id="piNo">Recusar</button></div>
+</div>
+
+<div id="clanInvite" class="panel ui" hidden>
+  <div id="clText"></div>
+  <div class="pi-actions"><button id="ciYes">Aceitar</button><button id="ciNo">Recusar</button></div>
 </div>
 
 <div id="miniwrap" class="panel ui">
@@ -70,6 +76,7 @@
     <button data-tab="todos" class="on">Todos</button>
     <button data-tab="geral">Geral</button>
     <button data-tab="grupo">Grupo</button>
+    <button data-tab="cla">Clã</button>
     <button data-tab="sistema">Sistema</button>
   </div>
   <div id="chatLog"></div>
@@ -121,9 +128,9 @@
   <header><h3>📜 Missões</h3><button class="close">✕</button></header>
   <div class="body" id="missionsBody"></div>
 </section>
-<section id="win-cla" class="window panel" hidden>
+<section id="win-cla" class="window panel wide" hidden>
   <header><h3>🏴 Clã</h3><button class="close">✕</button></header>
-  <div class="body soon"><div class="big">🏴</div>Crie ou entre num clã, com bandeira e chat próprios.<br><small>Em breve.</small></div>
+  <div class="body" id="clanBody"></div>
 </section>
 <section id="win-loja" class="window panel" hidden>
   <header><h3>⚖ Loja do porto</h3><button class="close">✕</button></header>
