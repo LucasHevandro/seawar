@@ -1,5 +1,5 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
-import type { AmmoDef, AmmoKey, Circle, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
+import type { AmmoDef, AmmoKey, Circle, ShipModelKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
 // ---------- cliente -> servidor ----------
 export type ClientMsg =
@@ -12,6 +12,8 @@ export type ClientMsg =
   | { type: 'buy'; item: StockKey; packs: number }   // loja (só no porto)
   | { type: 'upgrade'; key: UpgradeKey }             // loja (só no porto)
   | { type: 'use'; item: 'kit' }                     // consumível
+  | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
+  | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'chat'; text: string };
 
 // ---------- servidor -> cliente ----------
@@ -48,6 +50,8 @@ export interface MeSnap {
   up: Upgrades;    // melhorias compradas
   kitCd: number;   // segundos até poder usar outro kit
   port: 0 | 1;     // dentro do porto (loja aberta)
+  fleet: ShipModelKey[]; // navios comprados
+  model: ShipModelKey;   // navio em uso
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string }

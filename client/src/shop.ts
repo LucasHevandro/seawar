@@ -1,6 +1,9 @@
-// Janela da loja do porto: suprimentos (munição especial, kits) e melhorias do navio.
+// Janela da loja do porto: suprimentos (munição especial, kits), melhorias e estaleiro.
 // O servidor confere tudo (porto, ouro, limites); aqui só mostramos e enviamos o pedido.
-import { SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, upgradeMax, type StockKey, type UpgradeKey } from '@seawar/shared';
+import {
+  SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, hpForLevel, upgradeMax,
+  type ShipModelKey, type StockKey, type UpgradeKey,
+} from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
@@ -13,6 +16,8 @@ const ITEM_ICON: Record<StockKey, string> = {
 };
 const UPGRADE_ICON: Record<UpgradeKey, string> = { casco: '🛡️', canhoes: '💥', velas: '⛵' };
 const BULK = 5;
+/** tamanho das miniaturas do estaleiro em relação ao sprite */
+const ICON_SCALE = 0.4;
 
 const coin = (n: number) => `<span class="coin"></span> ${n}`;
 
@@ -38,13 +43,37 @@ export function renderShop() {
         <div class="shop-info"><b>${UPGRADES[k].name}</b><small>${UPGRADES[k].desc}</small>
           <div class="pips">${'<i></i>'.repeat(upgradeMax(k))}</div></div>
         <div class="shop-buy"><button class="shop-btn up" data-upgrade="${k}"></button></div>
-      </div>`).join('')}`;
+      </div>`).join('')}
+    <h4>Estaleiro</h4>
+    <p class="shop-note">As melhorias valem para todos os seus navios. Trocar de navio só no porto.</p>
+    ${SHIP_KEYS.map((k) => { const d = SHIP_MODELS[k]; return `
+      <div class="shop-row ship-row" data-ship="${k}">
+        <div class="shop-ico ship-ico"><img src="/assets/${k}_icon.png" alt="${d.name}"></div>
+        <div class="shop-info"><b>${d.name}</b><small>${d.desc}</small>
+          <div class="ship-stats">
+            <span title="Casco no nível ${d.level}">🛡️ ${hpForLevel(d.hp, d.level)}</span>
+            <span title="Velocidade">⛵ ${d.speed}</span>
+            <span title="Dano dos canhões">💥 ${Math.round(d.dmg * 100)}%</span>
+            <span title="Canhões">⚓ ${d.cannons}</span>
+          </div></div>
+        <div class="shop-buy"><button class="shop-btn ship" data-shipbtn="${k}"></button></div>
+      </div>`; }).join('')}`;
   body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
     const key = b.closest<HTMLElement>('[data-stock]')!.dataset.stock as StockKey;
     b.onclick = () => send({ type: 'buy', item: key, packs: Number(b.dataset.buy) });
   });
   body.querySelectorAll<HTMLButtonElement>('[data-upgrade]').forEach((b) => {
     b.onclick = () => send({ type: 'upgrade', key: b.dataset.upgrade as UpgradeKey });
+  });
+  // miniaturas na mesma escala entre si: o galeão aparece maior que a chalupa
+  body.querySelectorAll<HTMLImageElement>('.ship-ico img').forEach((im) => {
+    const fit = () => { im.style.width = `${Math.round(im.naturalWidth * ICON_SCALE)}px`; };
+    if (im.complete && im.naturalWidth) fit(); else im.onload = fit;
+    im.onerror = () => im.replaceWith('⛵');
+  });
+  body.querySelectorAll<HTMLButtonElement>('[data-shipbtn]').forEach((b) => {
+    const model = b.dataset.shipbtn as ShipModelKey;
+    b.onclick = () => send(state.me?.fleet.includes(model) ? { type: 'switchShip', model } : { type: 'buyShip', model });
   });
   updateShop();
 }
@@ -76,5 +105,20 @@ export function updateShop() {
     b.innerHTML = `Nível ${lvl + 1}/${max}<span>${coin(price)}</span>`;
     b.disabled = !inPort || me.gold < price;
     b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
+  }
+  for (const k of SHIP_KEYS) {
+    const d = SHIP_MODELS[k], row = document.querySelector<HTMLElement>(`[data-ship="${k}"]`)!;
+    const b = row.querySelector<HTMLButtonElement>('[data-shipbtn]')!;
+    const owned = me.fleet.includes(k), using = me.model === k, locked = me.lvl < d.level;
+    row.classList.toggle('using', using);
+    row.classList.toggle('locked', !owned && locked);
+    if (using) { b.innerHTML = 'Em uso'; b.disabled = true; b.title = ''; }
+    else if (owned) { b.innerHTML = 'Embarcar'; b.disabled = !inPort; b.title = inPort ? '' : 'Só dentro do porto'; }
+    else if (locked) { b.innerHTML = `🔒 Nível ${d.level}<span>${coin(d.price)}</span>`; b.disabled = true; b.title = `Requer nível ${d.level}`; }
+    else {
+      b.innerHTML = `Comprar<span>${coin(d.price)}</span>`;
+      b.disabled = !inPort || me.gold < d.price;
+      b.title = !inPort ? 'Só dentro do porto' : me.gold < d.price ? `Faltam ${d.price - me.gold} de ouro` : '';
+    }
   }
 }

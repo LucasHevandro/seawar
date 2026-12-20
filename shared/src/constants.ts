@@ -36,11 +36,38 @@ export const AMMO: Record<AmmoKey, AmmoDef> = {
 export const AMMO_KEYS = Object.keys(AMMO) as AmmoKey[];
 export const isAmmoKey = (k: unknown): k is AmmoKey => typeof k === 'string' && k in AMMO;
 
-export interface ShipModelDef { name: string; hp: number; speed: number; cannons: number }
-export const SHIP_MODELS: Record<string, ShipModelDef> = {
-  sloop: { name: 'Chalupa', hp: 100, speed: 170, cannons: 8 },
+// ---------- navios ----------
+export type ShipModelKey = 'sloop' | 'escuna' | 'bergantim' | 'fragata' | 'galeao';
+export interface ShipModelDef {
+  name: string;
+  desc: string;
+  /** casco no nível 1 do capitão, antes das melhorias */
+  hp: number;
+  speed: number;
+  /** multiplicador de dano dos canhões */
+  dmg: number;
+  cannons: number;
+  /** nível do capitão para comprar */
+  level: number;
+  price: number;
+  /** tamanho visual relativo à chalupa (usado quando o navio não tem sprite próprio) */
+  scale: number;
+}
+export const SHIP_MODELS: Record<ShipModelKey, ShipModelDef> = {
+  sloop: { name: 'Chalupa', desc: 'Navio inicial, equilibrado.', hp: 100, speed: 170, dmg: 1, cannons: 8, level: 1, price: 0, scale: 1 },
+  escuna: { name: 'Escuna Ligeira', desc: 'Casco fino e rápida: boa para fugir e perseguir.', hp: 90, speed: 210, dmg: 0.95, cannons: 4, level: 4, price: 600, scale: 0.92 },
+  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos e casco reforçado.', hp: 165, speed: 165, dmg: 1.15, cannons: 10, level: 8, price: 1800, scale: 1.12 },
+  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 245, speed: 158, dmg: 1.3, cannons: 14, level: 14, price: 4500, scale: 1.3 },
+  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 380, speed: 132, dmg: 1.5, cannons: 24, level: 22, price: 12000, scale: 1.5 },
 };
-export const START_MODEL = 'sloop';
+export const SHIP_KEYS = Object.keys(SHIP_MODELS) as ShipModelKey[];
+export const isShipKey = (k: unknown): k is ShipModelKey => typeof k === 'string' && k in SHIP_MODELS;
+export const START_MODEL: ShipModelKey = 'sloop';
+/** Navios do capitão vindos do banco: só modelos conhecidos, sem repetição, sempre com a chalupa. */
+export function normalizeFleet(raw: unknown): ShipModelKey[] {
+  const list = Array.isArray(raw) ? raw.filter(isShipKey) : [];
+  return SHIP_KEYS.filter((k) => k === START_MODEL || list.includes(k));
+}
 
 export const PLAYER_COLORS = ['#e4572e', '#29335c', '#f3a712', '#a8c686', '#669bbc', '#9b5de5', '#f15bb5', '#00bbf9'] as const;
 
@@ -116,7 +143,7 @@ export function shipStats(model: ShipModelDef, level: number, up: Upgrades) {
   return {
     maxHp: Math.round(hpForLevel(model.hp, level) * (1 + UPGRADES.casco.perLevel * up.casco)),
     speed: Math.round(model.speed * (1 + UPGRADES.velas.perLevel * up.velas)),
-    dmgMul: 1 + UPGRADES.canhoes.perLevel * up.canhoes,
+    dmgMul: model.dmg * (1 + UPGRADES.canhoes.perLevel * up.canhoes),
   };
 }
 

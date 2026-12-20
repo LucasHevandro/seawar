@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, HARBOR, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
+  AMMO, HARBOR, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   ZONES, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip } from '../src/game/world.ts';
@@ -17,7 +17,7 @@ function setup(populate = false) {
   return { world, progressed, notices, announces };
 }
 const player = (w: World, name = 'A', xp = 0) =>
-  w.addPlayer({ accountId: 1, name, color: '#fff', model: 'sloop', gold: 0, kills: 0, deaths: 0, xp,
+  w.addPlayer({ accountId: 1, name, color: '#fff', model: 'sloop', fleet: ['sloop'], gold: 0, kills: 0, deaths: 0, xp,
                 stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** Dois navios em mar aberto, dentro do alcance do ferro. */
@@ -293,4 +293,45 @@ test('criatura de brasa incendeia e criatura longe de casa desiste', () => {
   m.home = { x: 600 + 2000, y: 1800 }; // longe demais de casa
   ticks(world, 0.2);
   assert.equal(m.targetId, null);
+});
+
+// ---------- estaleiro ----------
+test('estaleiro: comprar exige porto, nível e ouro; troca mantém o casco proporcional', () => {
+  const { world, notices } = setup();
+  const p = player(world);
+  const brig = SHIP_MODELS.bergantim;
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+
+  p.gold = brig.price * 2;
+  world.commandBuyShip(p, 'bergantim'); // nível 1: recusado
+  assert.equal(p.model, 'sloop');
+  assert.match(notices.at(-1)!, /requer nível 8/);
+
+  p.xp = xpForLevel(brig.level); p.level = brig.level;
+  p.gold = brig.price - 1;
+  world.commandBuyShip(p, 'bergantim');
+  assert.equal(p.model, 'sloop');
+  assert.match(notices.at(-1)!, /faltam 1/);
+
+  p.gold = brig.price;
+  p.hp = p.maxHp / 2;
+  world.commandBuyShip(p, 'bergantim');
+  assert.equal(p.gold, 0);
+  assert.equal(p.model, 'bergantim');
+  assert.deepEqual(p.fleet, ['sloop', 'bergantim']);
+  assert.equal(p.maxHp, hpForLevel(brig.hp, brig.level));
+  assert.ok(Math.abs(p.hp / p.maxHp - 0.5) < 0.02);
+  assert.equal(p.dmgMul, brig.dmg);
+
+  world.commandSwitchShip(p, 'sloop'); // de volta à chalupa, sem pagar de novo
+  assert.equal(p.model, 'sloop');
+  world.commandBuyShip(p, 'bergantim');
+  assert.equal(p.model, 'bergantim');
+  assert.equal(p.gold, 0);
+
+  Object.assign(p, { x: 600, y: 1800 }); // longe do porto
+  world.commandSwitchShip(p, 'sloop');
+  assert.equal(p.model, 'bergantim');
+  world.commandSwitchShip(p, 'galeao');
+  assert.equal(p.model, 'bergantim');
 });

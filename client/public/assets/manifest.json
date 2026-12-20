@@ -1,5 +1,5 @@
 {
-  "version": 1797706168037,
+  "version": 1797787982406,
   "projection": {
     "elevation": 45
   },
@@ -17,6 +17,62 @@
       "frames": 8,
       "fps": 6,
       "scale": 1
+    },
+    "escuna": {
+      "type": "directional",
+      "image": "escuna.png",
+      "mask": "escuna_mask.png",
+      "frameW": 224,
+      "frameH": 216,
+      "anchorX": 112,
+      "anchorY": 128,
+      "directions": 32,
+      "frames": 8,
+      "fps": 6,
+      "scale": 1,
+      "lazy": true
+    },
+    "bergantim": {
+      "type": "directional",
+      "image": "bergantim.png",
+      "mask": "bergantim_mask.png",
+      "frameW": 258,
+      "frameH": 248,
+      "anchorX": 129,
+      "anchorY": 147,
+      "directions": 32,
+      "frames": 8,
+      "fps": 6,
+      "scale": 1,
+      "lazy": true
+    },
+    "fragata": {
+      "type": "directional",
+      "image": "fragata.png",
+      "mask": "fragata_mask.png",
+      "frameW": 296,
+      "frameH": 285,
+      "anchorX": 148,
+      "anchorY": 169,
+      "directions": 32,
+      "frames": 8,
+      "fps": 6,
+      "scale": 1,
+      "lazy": true
+    },
+    "galeao": {
+      "type": "directional",
+      "image": "galeao.png",
+      "mask": "galeao_mask.png",
+      "frameW": 340,
+      "frameH": 328,
+      "anchorX": 170,
+      "anchorY": 195,
+      "directions": 32,
+      "frames": 8,
+      "fps": 6,
+      "scale": 1,
+      "lazy": true
     },
     "serpent": {
       "type": "directional",

@@ -17,8 +17,13 @@ export interface SpriteDef {
 interface Manifest {
   version?: number;
   projection?: { elevation: number };
-  sprites?: Record<string, Partial<SpriteDef> & { type: SpriteType; image: string; anchorX: number; anchorY: number }>;
+  sprites?: Record<string, ManifestEntry>;
 }
+type ManifestEntry = Partial<SpriteDef> & {
+  type: SpriteType; image: string; anchorX: number; anchorY: number;
+  /** só baixa quando o jogo pedir este sprite (navios que poucos usam) */
+  lazy?: boolean;
+};
 
 export interface DrawOpts {
   angle?: number; time?: number; tint?: string | null; phase?: number;
@@ -35,6 +40,10 @@ class SpriteStore {
   private images = new Map<string, HTMLImageElement>();
   private masks = new Map<string, HTMLImageElement>();
   private tintCache = new Map<string, HTMLCanvasElement>();
+  /** sprites "lazy" ainda não baixados, e os que já estão baixando */
+  private pending = new Map<string, ManifestEntry>();
+  private loading = new Set<string>();
+  private loadOne: (key: string, def: ManifestEntry) => Promise<void> = async () => {};
   projection: { elevation: number } | null = null;
 
   async load(base = '/assets/') {
@@ -52,7 +61,7 @@ class SpriteStore {
       im.onerror = () => fail(new Error('não carregou ' + src));
       im.src = base + src + v;
     });
-    await Promise.all(Object.entries(manifest.sprites ?? {}).map(async ([key, def]) => {
+    this.loadOne = async (key, def) => {
       try {
         const img = await loadImg(def.image);
         const mask = def.mask ? await loadImg(def.mask).catch(() => null) : null;
@@ -64,10 +73,25 @@ class SpriteStore {
       } catch (e) {
         console.warn('[sprites]', key, (e as Error).message, '— usando arte procedural');
       }
-    }));
+    };
+    const eager: Promise<void>[] = [];
+    for (const [key, def] of Object.entries(manifest.sprites ?? {})) {
+      if (def.lazy) this.pending.set(key, def);
+      else eager.push(this.loadOne(key, def));
+    }
+    await Promise.all(eager);
   }
 
-  has(key: string) { return this.defs.has(key); }
+  /** true se o sprite está pronto. Um sprite "lazy" começa a baixar na primeira pergunta. */
+  has(key: string) {
+    if (this.defs.has(key)) return true;
+    const def = this.pending.get(key);
+    if (def && !this.loading.has(key)) {
+      this.loading.add(key);
+      void this.loadOne(key, def).then(() => this.pending.delete(key));
+    }
+    return false;
+  }
   get count() { return this.defs.size; }
 
   private pick(def: SpriteDef, angle: number, timeMs: number, phase: number) {

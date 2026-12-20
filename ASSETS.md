@@ -101,14 +101,23 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 
 | Chave | O que é | Tamanho de referência |
 |---|---|---|
-| `sloop` | navio inicial (o servidor manda `model: "sloop"`) | casco de ~120 unidades de comprimento |
-| `serpent` | Serpe Coralina (NPC) | ~90 unidades |
+| `sloop` | Chalupa, navio inicial (o servidor manda `model: "sloop"`) | casco de ~120 unidades de comprimento |
+| `escuna` | Escuna Ligeira, 2 mastros, casco fino | ~0,9× a chalupa |
+| `bergantim` | Bergantim, 2 mastros altos | ~1,1× |
+| `fragata` | Fragata, 3 mastros, bateria longa | ~1,3× |
+| `galeao` | Galeão de Guerra, 4 mastros, 2 fileiras de canhões | ~1,5× |
+| `<navio>_icon.png` | miniatura do estaleiro: só um PNG, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
+| `serpent` | todas as criaturas por enquanto: o jogo muda cor e tamanho por tipo (`MONSTERS` em `shared/src/monsters.ts`) | ~90 unidades |
 | `island_0` … `island_7` | as 8 ilhas, na ordem de `ISLANDS` em `server.js` | raio do campo `r` de cada ilha |
 | `harbor` | Porto Seguro | píeres até 180 unidades do centro; boias no raio 260 |
 
 O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servidor. Uma ilha desenhada muito maior ou menor que `r` fica estranha, porque o navio para "no meio da areia" ou "longe da praia".
 
-Para um **navio novo** (por exemplo `galleon`), adicione a entrada no manifesto e faça o servidor mandar `model: 'galleon'` para quem tiver esse navio.
+Para um **navio novo**, acrescente o modelo em `SHIP_MODELS` (`shared/src/constants.ts`), a entrada no manifesto e a miniatura `<chave>_icon.png`. Enquanto o sprite não existir, o jogo desenha a chalupa ampliada pelo campo `scale` do modelo.
+
+Uma **criatura nova** pode ganhar arte própria: crie a entrada com a mesma chave de `MONSTERS` (por exemplo `abissal`) e o jogo deixa de usar a serpente recolorida.
+
+Entradas com `"lazy": true` só são baixadas quando aparecem no mar. Use isso para navios e criaturas que poucos jogadores veem; o navio inicial e o porto devem vir no carregamento.
 
 ## Render no Blender, passo a passo
 

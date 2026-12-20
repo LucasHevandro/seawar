@@ -5,7 +5,7 @@ import {
   BOSS_RESPAWN, BOSS_SHARE_MIN, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, XP_PVP, ZONES,
   levelForXp, shipStats, upgradeMax,
   type MonsterDef, type MonsterKey, type ZoneKey,
-  type AmmoKey, type ServerMsg, type ShipModelDef, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
+  type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -34,8 +34,11 @@ export interface PlayerShip extends ShipBase {
   repairing: boolean;
   /** segundos até sair de combate (0 = pode reparar) */
   combatT: number;
+  model: ShipModelKey;
+  /** navios comprados no estaleiro */
+  fleet: ShipModelKey[];
   def: ShipModelDef;
-  /** multiplicador de dano (melhoria dos canhões) */
+  /** multiplicador de dano (modelo do navio × melhoria dos canhões) */
   dmgMul: number;
   stock: Stock;
   upgrades: Upgrades;
@@ -45,7 +48,7 @@ export interface PlayerShip extends ShipBase {
 }
 
 export interface PlayerInit {
-  accountId: number; name: string; color: string; model: string;
+  accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[];
   gold: number; kills: number; deaths: number; xp: number;
   stock: Stock; upgrades: Upgrades;
 }
@@ -129,11 +132,11 @@ export class World {
   }
 
   addPlayer(p: PlayerInit): PlayerShip {
-    const def = SHIP_MODELS[p.model] ?? SHIP_MODELS.sloop!;
+    const def = SHIP_MODELS[p.model];
     const level = levelForXp(p.xp), st = shipStats(def, level, p.upgrades);
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.nextId++, kind: 'player',
-      accountId: p.accountId, name: p.name, color: p.color, model: p.model,
+      accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet],
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, kitCd: 0,
@@ -238,6 +241,37 @@ export class World {
     s.upgrades[key] = lvl + 1;
     this.refreshStats(s);
     this.ev.notify(s, `${def.name}: nível ${lvl + 1}.`, 'good');
+    this.ev.progress(s);
+  }
+
+  // ---------- estaleiro ----------
+  /** Compra um navio novo (porto, nível e ouro) e já embarca nele. */
+  commandBuyShip(s: PlayerShip, model: ShipModelKey) {
+    const def = SHIP_MODELS[model];
+    if (!def || s.dead) return;
+    if (!inHarbor(s)) { this.ev.notify(s, 'O estaleiro só atende dentro do porto.', 'bad'); return; }
+    if (s.fleet.includes(model)) { this.commandSwitchShip(s, model); return; }
+    if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
+    if (s.gold < def.price) { this.ev.notify(s, `Ouro insuficiente: faltam ${def.price - s.gold}.`, 'bad'); return; }
+    s.gold -= def.price;
+    s.fleet.push(model);
+    this.ev.notify(s, `Você comprou: ${def.name}!`, 'good');
+    this.commandSwitchShip(s, model, true);
+  }
+
+  /** Troca de navio no porto. O casco proporcional é mantido (o porto repara o resto). */
+  commandSwitchShip(s: PlayerShip, model: ShipModelKey, quiet = false) {
+    const def = SHIP_MODELS[model];
+    if (!def || s.dead) return;
+    if (!inHarbor(s)) { this.ev.notify(s, 'Só dá para trocar de navio dentro do porto.', 'bad'); return; }
+    if (!s.fleet.includes(model)) { this.ev.notify(s, `Você ainda não tem: ${def.name}.`, 'bad'); return; }
+    if (s.model === model) return;
+    const frac = s.hp / s.maxHp;
+    s.model = model; s.def = def;
+    const st = shipStats(def, s.level, s.upgrades);
+    s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
+    s.hp = Math.max(1, Math.round(st.maxHp * frac));
+    if (!quiet) this.ev.notify(s, `Agora você comanda: ${def.name}.`, 'good');
     this.ev.progress(s);
   }
 

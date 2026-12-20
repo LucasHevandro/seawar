@@ -100,12 +100,44 @@ function between(a, b, r, mat) { // cilindro ligando dois pontos
 }
 
 // ===== Navio (proa em +X) =====
-function hullSections() {
+// Cada modelo é uma especificação: comprimento/largura do casco, mastros, canhões e castelo.
+// A chalupa usa exatamente as medidas originais (len 1, wid 1).
+const SAILS_SLOOP = {
+  fore: [[26, 17, 22], [20, 13, 42]],
+  main: [[46, 27, 30], [36, 21, 58], [26, 14, 80]],
+  mizzen: [[40, 23, 27], [31, 18, 51], [22, 12, 70]],
+};
+/** Velas empilhadas automaticamente pela altura do mastro (de baixo para cima). */
+function autoSails(h, baseW) {
+  const n = h > 112 ? 4 : h > 78 ? 3 : 2;
+  const weights = [27, 21, 14, 10].slice(0, n), widths = [1, 0.78, 0.57, 0.42];
+  const start = h * 0.31, avail = h * 0.97 - start, total = weights.reduce((a, b) => a + b, 0) + n;
+  const out = []; let y = start;
+  weights.forEach((w, k) => { const sh = avail * w / total; out.push([baseW * widths[k], sh, y]); y += sh + avail / total; });
+  return out;
+}
+const SHIP_SPECS = {
+  sloop: { len: 1, wid: 1, castle: 1, cannons: [-22, -8, 6, 20], rows: 1,
+    masts: [{ x: -36, h: 62, sails: SAILS_SLOOP.fore }, { x: -6, h: 96, sails: SAILS_SLOOP.main }, { x: 26, h: 80, sails: SAILS_SLOOP.mizzen }] },
+  escuna: { len: 0.9, wid: 0.8, castle: 0.75, cannons: [-14, 6], rows: 1,
+    masts: [{ x: -22, h: 84, sails: autoSails(84, 34) }, { x: 18, h: 74, sails: autoSails(74, 30) }] },
+  bergantim: { len: 1.12, wid: 1.12, castle: 1.1, cannons: [-30, -16, -2, 12, 26], rows: 1,
+    masts: [{ x: -16, h: 104, sails: autoSails(104, 50) }, { x: 30, h: 94, sails: autoSails(94, 44) }] },
+  fragata: { len: 1.32, wid: 1.15, castle: 1.2, cannons: [-44, -30, -16, -2, 12, 26, 40], rows: 1,
+    masts: [{ x: -48, h: 84, sails: autoSails(84, 40) }, { x: -6, h: 118, sails: autoSails(118, 54) }, { x: 36, h: 102, sails: autoSails(102, 48) }] },
+  galeao: { len: 1.48, wid: 1.34, castle: 1.6, cannons: [-40, -26, -12, 2, 16, 30], rows: 2,
+    masts: [{ x: -66, h: 72, sails: autoSails(72, 34) }, { x: -32, h: 104, sails: autoSails(104, 52) },
+            { x: 8, h: 126, sails: autoSails(126, 60) }, { x: 48, h: 108, sails: autoSails(108, 52) }] },
+};
+/** Tamanho do quadro do sprite de cada modelo, relativo à chalupa. */
+const SHIP_FRAME = { sloop: 1, escuna: 1, bergantim: 1.15, fragata: 1.32, galeao: 1.52 };
+
+function hullSections(len = 1, wid = 1) {
   const out = [];
   for (let i = 0; i <= 44; i++) {
-    const u = i / 44, x = -56 + u * 122;
+    const u = i / 44, x = (-56 + u * 122) * len;
     let halfW = u < 0.2 ? 13 + (u / 0.2) * 5 : u < 0.55 ? 18 : 18 * Math.pow(Math.cos((u - 0.55) / 0.45 * Math.PI / 2), 0.75);
-    halfW = Math.max(halfW, 0.3);
+    halfW = Math.max(halfW * wid, 0.3);
     const deckY = 14 + 7 * Math.max(0, (0.16 - u) / 0.16) + 5 * Math.pow(Math.max(0, (u - 0.78) / 0.22), 2);
     const keelY = -10 + 14 * Math.max(0, (u - 0.86) / 0.14);
     out.push({ x, halfW, deckY, keelY });
@@ -145,15 +177,16 @@ function sailGeo(width, height, bulge, rowsStripe) {
   return g;
 }
 
-function buildShip(phase) {
-  const P = phase * TAU;
+function buildShip(phase, spec = SHIP_SPECS.sloop) {
+  const P = phase * TAU, L = spec.len, W = spec.wid, C = spec.castle;
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
   body.rotation.z = Math.sin(P) * 0.025;           // arfagem
   body.rotation.x = Math.sin(P + 1.3) * 0.035;     // balanço lateral
   body.position.y = Math.sin(P * 2) * 0.6;
 
-  const S = hullSections();
+  const S = hullSections(L, W);
+  const stern = S[0].x, bow = S[S.length - 1].x;
   const hullMat = std({ map: TEX.hull, side: THREE.DoubleSide, roughness: 0.85 });
   body.add(mesh(loft(S, range(-Math.PI / 2, Math.PI / 2, 18)), hullMat));
   // faixa pintável logo abaixo da amurada (dos dois lados)
@@ -177,28 +210,28 @@ function buildShip(phase) {
   const deck = mesh(new THREE.ShapeGeometry(deckShape), std({ map: TEX.deck }));
   deck.rotation.x = -Math.PI / 2; deck.position.y = 7.2;
   top.add(deck);
-  // castelo de popa com janelas
-  const castle = mesh(new THREE.BoxGeometry(17, 8.5, 24), std({ map: TEX.hull }));
-  castle.position.set(-46, 11.2, 0); top.add(castle);
-  const castleTop = mesh(new THREE.BoxGeometry(18, 1, 25.5), std({ map: TEX.deck }));
-  castleTop.position.set(-46, 15.8, 0); top.add(castleTop);
+  // castelo de popa com janelas (mais alto nos navios grandes)
+  const cLen = 17 * Math.max(1, C * 0.9), cH = 8.5 * C, cx = stern + 1.5 + cLen / 2;
+  const castle = mesh(new THREE.BoxGeometry(cLen, cH, 24 * W), std({ map: TEX.hull }));
+  castle.position.set(cx, 7 + cH / 2, 0); top.add(castle);
+  const castleTop = mesh(new THREE.BoxGeometry(cLen + 1, 1, 25.5 * W), std({ map: TEX.deck }));
+  castleTop.position.set(cx, 7 + cH + 0.3, 0); top.add(castleTop);
   const glow = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb347, emissiveIntensity: 1.2, clippingPlanes: WATER });
-  for (const z of [-7, 0, 7]) { const w = mesh(new THREE.BoxGeometry(0.6, 3, 3.5), glow, false); w.position.set(-55.2, 11.5, z); top.add(w); }
-  // canhões
+  const winRows = C > 1.3 ? [0.45, 0.8] : [0.55];
+  for (const r of winRows) for (const z of [-7, 0, 7]) {
+    const w = mesh(new THREE.BoxGeometry(0.6, 3, 3.5), glow, false); w.position.set(stern + 0.8, 7 + cH * r, z * W); top.add(w);
+  }
+  // canhões (uma ou duas fileiras por bordo)
   const iron = std({ color: 0x1c1c1c, metalness: 0.6, roughness: 0.4 });
-  for (const x of [-22, -8, 6, 20]) for (const side of [-1, 1]) {
+  for (let row = 0; row < spec.rows; row++) for (const x of spec.cannons) for (const side of [-1, 1]) {
     const c = cyl(1.3, 1.6, 7, iron, 8); c.rotation.x = Math.PI / 2;
-    c.position.set(x, 8.3, side * 18.2); top.add(c);
+    c.position.set(x * L, 8.3 - row * 5.5, side * (18.2 * W - row * 0.6)); top.add(c);
   }
   // mastros, vergas e velas
   const wood = std({ color: 0x5a3a1f, roughness: 0.8 });
   const sailMat = [std({ map: TEX.canvas, side: THREE.DoubleSide, roughness: 0.95, emissive: 0x4a4434, emissiveIntensity: 0.9 }), paintable({ side: THREE.DoubleSide, roughness: 0.95, emissive: 0x3a3a3a, emissiveIntensity: 0.9 })];
   const billow = 1 + Math.sin(P) * 0.08;
-  const masts = [
-    { x: -36, h: 62, sails: [[26, 17, 22], [20, 13, 42]] },
-    { x: -6,  h: 96, sails: [[46, 27, 30], [36, 21, 58], [26, 14, 80]] },
-    { x: 26,  h: 80, sails: [[40, 23, 27], [31, 18, 51], [22, 12, 70]] },
-  ];
+  const masts = [...spec.masts].sort((a, b) => a.x - b.x);
   for (const m of masts) {
     const mast = cyl(1.0, 1.8, m.h, wood); mast.position.set(m.x, 7 + m.h / 2, 0); top.add(mast);
     m.sails.forEach(([w, h, y], k) => {
@@ -208,24 +241,26 @@ function buildShip(phase) {
       sail.position.set(m.x + 1.4, 7 + y, 0); top.add(sail);
     });
   }
-  const nest = cyl(4, 3.4, 3, wood, 12); nest.position.set(-6, 7 + 70, 0); top.add(nest);
+  const tallest = masts.reduce((a, b) => (b.h > a.h ? b : a)), fore = masts[masts.length - 1], aft = masts[0];
+  const nest = cyl(4, 3.4, 3, wood, 12); nest.position.set(tallest.x, 7 + tallest.h * 0.73, 0); top.add(nest);
   // gurupés e bujarrona
-  const bsA = new THREE.Vector3(60, 12, 0), bsB = new THREE.Vector3(86, 22, 0);
+  const bsA = new THREE.Vector3(bow - 6 * L, 12, 0), bsB = new THREE.Vector3(bow + 20 * L, 22, 0);
   top.add(between(bsA, bsB, 1.1, wood));
   const jib = new THREE.BufferGeometry();
-  jib.setAttribute('position', new THREE.Float32BufferAttribute([84, 21, 0, 27, 70, 0, 40, 16, 0], 3));
+  jib.setAttribute('position', new THREE.Float32BufferAttribute([bsB.x - 2, 21, 0, fore.x + 1, 7 + fore.h * 0.79, 0, fore.x + 14, 16, 0], 3));
   jib.computeVertexNormals();
   top.add(mesh(jib, sailMat[0]));
-  // cordame
+  // cordame: brandais dos mastros até a amurada e estais ligando os topos
   const rope = new THREE.LineBasicMaterial({ color: 0x2b1d12, transparent: true, opacity: 0.7, clippingPlanes: WATER });
   const pts = [];
   for (const m of masts) for (const side of [-1, 1]) for (const dx of [-8, 0, 8]) {
-    pts.push(m.x, 7 + m.h * 0.92, 0, m.x + dx, 10, side * 17);
+    pts.push(m.x, 7 + m.h * 0.92, 0, m.x + dx, 10, side * 17 * W);
   }
-  pts.push(-6, 7 + 96, 0, 26, 7 + 80, 0, 26, 7 + 80, 0, 86, 22, 0, -6, 7 + 96, 0, -36, 7 + 62, 0, -36, 7 + 62, 0, -54, 16, 0);
+  for (let i = 0; i < masts.length - 1; i++) pts.push(masts[i].x, 7 + masts[i].h, 0, masts[i + 1].x, 7 + masts[i + 1].h, 0);
+  pts.push(fore.x, 7 + fore.h, 0, bsB.x, bsB.y, 0, aft.x, 7 + aft.h, 0, stern + 2, 16, 0);
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   top.add(new THREE.LineSegments(rg, rope));
-  // bandeira tremulando no mastro principal (pintável)
+  // bandeira tremulando no mastro mais alto (pintável)
   const fg = new THREE.PlaneGeometry(18, 11, 10, 4), fp = fg.attributes.position;
   for (let i = 0; i < fp.count; i++) {
     const x = fp.getX(i) - 9; // 0 no mastro, -18 na ponta
@@ -234,7 +269,7 @@ function buildShip(phase) {
   }
   fg.computeVertexNormals();
   const flag = mesh(fg, paintable({ side: THREE.DoubleSide, roughness: 0.9 }), true);
-  flag.position.set(-6, 7 + 96 + 3, 0); top.add(flag);
+  flag.position.set(tallest.x, 7 + tallest.h + 3, 0); top.add(flag);
   return root;
 }
 
@@ -433,6 +468,19 @@ async function bakeDirectional({ build, frameW, frameH, anchorX, anchorY, direct
   }
   return { sheet, mask: mask ? lumToAlpha(mSheet) : null };
 }
+/** Recorta um quadro da folha no contorno do que não é transparente (com margem). */
+function cropToContent(sheet, sx, sy, w, h, pad) {
+  const d = sheet.getContext('2d').getImageData(sx, sy, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (d[(y * w + x) * 4 + 3] < 24) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
+  c.getContext('2d').drawImage(sheet, sx + x0, sy + y0, c.width, c.height, 0, 0, c.width, c.height);
+  return c;
+}
 function bakeStatic(root, w, h, ax, ay, shadowExtent) {
   const scene = makeScene(shadowExtent); scene.add(root);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -460,13 +508,19 @@ document.getElementById('go').onclick = async (e) => {
   try {
     const sprites = {};
 
-    say('Renderizando navio (32 direções × 8 quadros + máscara)…');
-    const ship = { frameW: 224, frameH: 216, anchorX: 112, anchorY: 128, directions: 32, frames: 8 };
-    const s = await bakeDirectional({ ...ship, build: buildShip, mask: true, shadowExtent: 160 });
-    await save('sloop.png', await toBlob(s.sheet)); await save('sloop_mask.png', await toBlob(s.mask));
-    preview('sloop.png (recorte)', s.sheet, ship.frameW * 4, ship.frameH * 8);
-    preview('sloop_mask.png (recorte)', s.mask, ship.frameW * 4, ship.frameH * 8);
-    sprites.sloop = { type: 'directional', image: 'sloop.png', mask: 'sloop_mask.png', ...ship, fps: 6, scale: 1 };
+    for (const [key, spec] of Object.entries(SHIP_SPECS)) {
+      say(`Renderizando navio ${key} (32 direções × 8 quadros + máscara)…`);
+      const f = SHIP_FRAME[key];
+      const ship = { frameW: Math.round(224 * f), frameH: Math.round(216 * f), anchorX: Math.round(112 * f), anchorY: Math.round(128 * f), directions: 32, frames: 8 };
+      const s = await bakeDirectional({ ...ship, build: (ph) => buildShip(ph, spec), mask: true, shadowExtent: 160 * f });
+      await save(`${key}.png`, await toBlob(s.sheet)); await save(`${key}_mask.png`, await toBlob(s.mask));
+      preview(`${key}.png (recorte)`, s.sheet, ship.frameW * 4, ship.frameH * 2);
+      // miniatura do estaleiro: primeiro quadro, proa para a direita da tela
+      const icon = cropToContent(s.sheet, 0, 0, ship.frameW, ship.frameH, 4);
+      await save(`${key}_icon.png`, await toBlob(icon));
+      // só a chalupa (navio inicial) vem no carregamento; os outros baixam quando aparecem
+      sprites[key] = { type: 'directional', image: `${key}.png`, mask: `${key}_mask.png`, ...ship, fps: 6, scale: 1, ...(key === 'sloop' ? {} : { lazy: true }) };
+    }
 
     say('Renderizando serpente (32 direções × 12 quadros)…');
     const serp = { frameW: 176, frameH: 144, anchorX: 88, anchorY: 84, directions: 32, frames: 12 };

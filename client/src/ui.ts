@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { MONSTERS, SHIP_MODELS, UPGRADES, ZONES, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { MONSTERS, SHIP_MODELS, ZONES, shipStats, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state } from './state.ts';
@@ -100,16 +100,18 @@ export function openWindow(name: string) {
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
+  const model = SHIP_MODELS[me.model], st = shipStats(model, me.lvl, me.up);
   const rows = (Object.keys(state.ammo) as AmmoKey[]).map((k) => {
     const a = state.ammo[k];
     return `<tr${k === me.ammo ? ' class="on"' : ''}><td><span class="ball mini ${AMMO_INFO[k].icon}"></span> ${AMMO_INFO[k].label}</td><td>${a.dmg}</td><td>${a.range}</td><td>${a.cooldown}s</td></tr>`;
   }).join('');
   $('shipBody').innerHTML = `
-    <div class="ship-head"><span class="flag" style="background:${escapeHtml(mine.c ?? '#888')}"></span><div><b>Chalupa</b><br><small>Navio inicial</small></div></div>
+    <div class="ship-head"><span class="flag" style="background:${escapeHtml(mine.c ?? '#888')}"></span><div><b>${model.name}</b><br><small>${model.desc}</small></div></div>
     <div class="stat"><span>Casco</span><b>${mine.hp} / ${mine.mhp}</b></div>
-    <div class="stat"><span>Velocidade</span><b>${Math.round(SHIP_MODELS.sloop!.speed * (1 + UPGRADES.velas.perLevel * me.up.velas))} nós</b></div>
-    <div class="stat"><span>Dano dos canhões</span><b>+${Math.round(UPGRADES.canhoes.perLevel * me.up.canhoes * 100)}%</b></div>
-    <div class="stat"><span>Canhões</span><b>8 (4 por bordo)</b></div>
+    <div class="stat"><span>Velocidade</span><b>${st.speed} nós</b></div>
+    <div class="stat"><span>Dano dos canhões</span><b>${Math.round(st.dmgMul * 100)}%</b></div>
+    <div class="stat"><span>Canhões</span><b>${model.cannons} (${model.cannons / 2} por bordo)</b></div>
+    <div class="stat"><span>Frota</span><b>${me.fleet.map((k) => SHIP_MODELS[k].name).join(', ')}</b></div>
     <div class="stat"><span>Melhorias</span><b>casco ${me.up.casco} · canhões ${me.up.canhoes} · velas ${me.up.velas}</b></div>
     <div class="stat"><span>Nível</span><b>${me.lvl} (${me.xp} XP)</b></div>
     <div class="stat"><span>Inimigos afundados</span><b>${me.kills}</b></div>

@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { MONSTERS, ZONES, ZONE_KEYS, isMonsterKey, type MonsterDef } from '@seawar/shared';
+import { MONSTERS, SHIP_MODELS, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 
@@ -111,7 +111,8 @@ function spawnWake(s: ShipView, pos: { x: number; y: number; a: number }, dt: nu
 export const monsterOf = (info: { k: number; m: string }): MonsterDef | undefined =>
   info.k === 1 && isMonsterKey(info.m) ? MONSTERS[info.m] : undefined;
 /** Tamanho visual relativo (criaturas maiores usam o mesmo sprite ampliado). */
-export const sizeOf = (info: { k: number; m: string }) => monsterOf(info)?.scale ?? 1;
+export const sizeOf = (info: { k: number; m: string }) =>
+  monsterOf(info)?.scale ?? (isShipKey(info.m) ? SHIP_MODELS[info.m].scale : 1);
 
 /** Cor do nível da criatura em relação ao capitão: cinza (fácil) → branco → laranja → vermelho (perigosa). */
 function levelColor(lv: number) {
@@ -130,7 +131,7 @@ function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: nu
 
 function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: boolean, now: number) {
   const info = s.info, sc = toScreen(pos.x, pos.y);
-  const mon = monsterOf(info), size = mon?.scale ?? 1;
+  const mon = monsterOf(info), size = sizeOf(info);
   // criatura sem arte própria: usa o sprite base com outra cor e tamanho
   const own = Sprites.has(info.m);
   const model = own ? info.m : mon ? mon.sprite : 'sloop';
@@ -150,7 +151,7 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
     ctx.restore();
   }
   // placa com nome, nível e vida
-  const { x, y } = toScreen(pos.x, pos.y, info.k === 1 ? 92 * size : 150);
+  const { x, y } = toScreen(pos.x, pos.y, (info.k === 1 ? 92 : 150) * size);
   const label = info.lv ? `${info.n} · Nv ${info.lv}` : info.n;
   ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'center';
   const w = Math.max(info.b ? 160 : 64, ctx.measureText(label).width + 16);
