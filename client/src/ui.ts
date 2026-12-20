@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { MONSTERS, PVP, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
@@ -118,7 +118,7 @@ function renderShipWindow() {
   if (!me || !mine) return;
   const model = SHIP_MODELS[me.model], st = shipStats(model, me.lvl, me.up);
   const rows = (Object.keys(state.ammo) as AmmoKey[]).map((k) => {
-    const a = state.ammo[k];
+    const a = ammoFor(k, me.wpn);
     return `<tr${k === me.ammo ? ' class="on"' : ''}><td><span class="ball mini ${AMMO_INFO[k].icon}"></span> ${AMMO_INFO[k].label}</td><td>${a.dmg}</td><td>${a.range}</td><td>${a.cooldown}s</td></tr>`;
   }).join('');
   $('shipBody').innerHTML = `
@@ -126,6 +126,7 @@ function renderShipWindow() {
     <div class="stat"><span>Casco</span><b>${mine.hp} / ${mine.mhp}</b></div>
     <div class="stat"><span>Velocidade</span><b>${st.speed} nós</b></div>
     <div class="stat"><span>Dano dos canhões</span><b>${Math.round(st.dmgMul * 100)}%</b></div>
+    <div class="stat"><span>Arma</span><b>${WEAPONS[me.wpn].name}</b></div>
     <div class="stat"><span>Canhões</span><b>${model.cannons} (${model.cannons / 2} por bordo)</b></div>
     <div class="stat"><span>Frota</span><b>${me.fleet.map((k) => SHIP_MODELS[k].name).join(', ')}</b></div>
     <div class="stat"><span>Melhorias</span><b>casco ${me.up.casco} · canhões ${me.up.canhoes} · velas ${me.up.velas}</b></div>

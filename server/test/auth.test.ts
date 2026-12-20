@@ -104,5 +104,9 @@ test('frota e missões salvas; navio desconhecido ou não comprado volta para a 
   assert.equal(r.pvpKills, 0);
   await repo.saveProgress({ ...r, pvpKills: 4 });
   assert.equal((await repo.getProgress(reg.account.id))!.pvpKills, 4);
+  assert.deepEqual([r.weapons, r.weapon], [['bronze'], 'bronze']);
+  await repo.saveProgress({ ...r, weapons: ['bronze', 'morteiro'], weapon: 'morteiro' });
+  const w = (await repo.getProgress(reg.account.id))!;
+  assert.deepEqual([w.weapons, w.weapon], [['bronze', 'morteiro'], 'morteiro']);
   await repo.close();
 });

@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { MONSTERS, SHIP_MODELS, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -280,7 +280,7 @@ export function frame() {
     // --- plano do mar ---
     groundBegin();
     ctx.strokeStyle = 'rgba(0,10,25,0.6)'; ctx.lineWidth = 80; ctx.strokeRect(-40, -40, world.w + 80, world.h + 80);
-    const ammo = me ? state.ammo[me.ammo] : undefined;
+    const ammo = me && state.ammo[me.ammo] ? ammoFor(me.ammo, me.wpn) : undefined;
     if (mine && !mine.info.d && ammo) {
       const p = renderPos(mine, now);
       ctx.strokeStyle = 'rgba(255,230,170,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([6, 12]); ctx.lineDashOffset = -now / 60;

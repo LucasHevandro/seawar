@@ -5,7 +5,7 @@ import {
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey,
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
-  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember,
+  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
   levelForXp, shipStats, upgradeMax,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
@@ -42,6 +42,9 @@ export interface PlayerShip extends ShipBase {
   model: ShipModelKey;
   /** navios comprados no estaleiro */
   fleet: ShipModelKey[];
+  /** armas compradas e a equipada */
+  weapons: WeaponKey[];
+  weapon: WeaponKey;
   missions: MissionState;
   /** capitães afundados com recompensa */
   pvpKills: number;
@@ -59,7 +62,7 @@ export interface PlayerShip extends ShipBase {
 }
 
 export interface PlayerInit {
-  accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[]; missions: MissionState; pvpKills: number;
+  accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[]; weapons: WeaponKey[]; weapon: WeaponKey; missions: MissionState; pvpKills: number;
   gold: number; kills: number; deaths: number; xp: number;
   stock: Stock; upgrades: Upgrades;
 }
@@ -112,7 +115,11 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 export const inHarbor = (s: Vec) => dist(s, HARBOR) < HARBOR.r;
 
 type HitSource = AmmoKey | 'foguete' | 'mina';
-interface PendingHit { t: number; shooterId: number; targetId: number; dmg: number; ammo: AmmoKey | 'foguete' }
+interface PendingHit {
+  t: number; shooterId: number; targetId: number; dmg: number; ammo: AmmoKey | 'foguete';
+  /** morteiro: cai neste ponto e atinge a área (o alvo pode ter saído de lá) */
+  at?: Vec; splash?: number;
+}
 export interface Mine { id: number; owner: number; x: number; y: number; armT: number; life: number }
 
 export class World {
@@ -177,7 +184,7 @@ export class World {
     const level = levelForXp(p.xp), st = shipStats(def, level, p.upgrades);
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.nextId++, kind: 'player',
-      accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet],
+      accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet], weapons: [...p.weapons], weapon: p.weapon,
       missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
@@ -363,6 +370,32 @@ export class World {
     this.commandSwitchShip(s, model, true);
   }
 
+  /** Compra uma arma no porto e já a equipa. */
+  commandBuyWeapon(s: PlayerShip, key: WeaponKey) {
+    const def = WEAPONS[key];
+    if (!def || s.dead) return;
+    if (s.weapons.includes(key)) { this.commandEquipWeapon(s, key); return; }
+    if (!inHarbor(s)) { this.ev.notify(s, 'O armeiro só atende dentro do porto.', 'bad'); return; }
+    if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
+    if (s.gold < def.price) { this.ev.notify(s, `Ouro insuficiente: faltam ${def.price - s.gold}.`, 'bad'); return; }
+    s.gold -= def.price;
+    s.weapons.push(key);
+    this.ev.notify(s, `Você comprou: ${def.name}!`, 'good');
+    this.commandEquipWeapon(s, key);
+    this.ev.progress(s);
+  }
+
+  /** Troca a arma equipada (em qualquer lugar); os canhões ficam alguns segundos sem disparar. */
+  commandEquipWeapon(s: PlayerShip, key: WeaponKey) {
+    const def = WEAPONS[key];
+    if (!def || s.dead || s.weapon === key) return;
+    if (!s.weapons.includes(key)) { this.ev.notify(s, `Você ainda não tem: ${def.name}. Compre no porto.`, 'bad'); return; }
+    s.weapon = key;
+    s.cooldown = Math.max(s.cooldown, WEAPON_SWAP_DELAY);
+    this.ev.notify(s, `Arma equipada: ${def.name}.`);
+    this.ev.progress(s);
+  }
+
   /** Troca de navio no porto. O casco proporcional é mantido (o porto repara o resto). */
   commandSwitchShip(s: PlayerShip, model: ShipModelKey, quiet = false) {
     const def = SHIP_MODELS[model];
@@ -497,6 +530,7 @@ export class World {
       h.t -= DT;
       if (h.t > 0) continue;
       this.pending.splice(i, 1);
+      if (h.at && h.splash) { this.splash(h); continue; }
       const t = this.ships.get(h.targetId);
       if (t && !t.dead) this.damage(t, h.dmg, h.shooterId, h.ammo);
     }
@@ -518,7 +552,7 @@ export class World {
       const why = this.pvpWhy(s, t);
       if (why) { s.attacking = s.chase = false; s.destX = s.destY = null; this.ev.notify(s, `Cessar fogo: ${why}`, 'bad'); return; }
     }
-    const a = AMMO[s.ammo];
+    const a = ammoFor(s.ammo, s.weapon);
     // persegue até entrar no alcance (clicar no mar cancela)
     if (s.chase) {
       if (dist(s, t) > a.range * 0.85) { s.destX = t.x; s.destY = t.y; }
@@ -535,7 +569,7 @@ export class World {
         s.stock[s.ammo]--;
         this.ev.progress(s);
       }
-      this.fire(s, t, s.ammo, a.dmg * s.dmgMul);
+      this.fire(s, t, s.ammo, a.dmg * s.dmgMul, a, WEAPONS[s.weapon].splash);
       s.cooldown = a.cooldown;
       s.combatT = REPAIR.combatLock;
     }
@@ -617,10 +651,24 @@ export class World {
     }
   }
 
-  private fire(shooter: Ship, target: Ship, ammo: AmmoKey, dmgOverride?: number) {
-    const a = AMMO[ammo], d = dist(shooter, target), flight = d / a.speed;
-    this.pending.push({ t: flight, shooterId: shooter.id, targetId: target.id, dmg: dmgOverride ?? a.dmg, ammo });
-    this.ev.near(shooter, { type: 'shot', from: shooter.id, to: target.id, x1: shooter.x, y1: shooter.y, x2: target.x, y2: target.y, flight, ammo });
+  private fire(shooter: Ship, target: Ship, ammo: AmmoKey, dmgOverride?: number, def: AmmoDef = AMMO[ammo], splash?: number) {
+    const d = dist(shooter, target), flight = d / def.speed;
+    const at = splash ? { x: target.x, y: target.y } : undefined; // morteiro mira o ponto, não o navio
+    this.pending.push({ t: flight, shooterId: shooter.id, targetId: target.id, dmg: dmgOverride ?? def.dmg, ammo, at, splash });
+    this.ev.near(shooter, { type: 'shot', from: shooter.id, to: target.id, x1: shooter.x, y1: shooter.y, x2: target.x, y2: target.y, flight, ammo,
+      ...(splash ? { splash } : {}) });
+  }
+
+  /** Bala de morteiro caiu: atinge quem estiver na área (menos quem atirou); dano cai até a metade na borda. */
+  private splash(h: PendingHit) {
+    const at = h.at!, r = h.splash!;
+    this.ev.near(at, { type: 'blast', x: at.x, y: at.y, r });
+    for (const o of [...this.ships.values()]) {
+      if (o.id === h.shooterId || o.dead) continue;
+      const d = dist(o, at);
+      if (d > r) continue;
+      this.damage(o, h.dmg * (1 - 0.5 * d / r), h.shooterId, h.ammo, at);
+    }
   }
 
   private damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec) {

@@ -1,10 +1,12 @@
 // Janela da loja do porto: suprimentos (munição especial, kits), melhorias e estaleiro.
 // O servidor confere tudo (porto, ouro, limites); aqui só mostramos e enviamos o pedido.
 import {
+  WEAPONS, WEAPON_KEYS, ammoFor, type WeaponKey,
   SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, hpForLevel, upgradeMax,
   type ShipModelKey, type StockKey, type UpgradeKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
+import { WEAPON_ICON } from './hud.ts';
 import { state } from './state.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -47,6 +49,20 @@ export function renderShop() {
           <div class="pips">${'<i></i>'.repeat(upgradeMax(k))}</div></div>
         <div class="shop-buy"><button class="shop-btn up" data-upgrade="${k}"></button></div>
       </div>`).join('')}
+    <h4>Armeiro</h4>
+    <p class="shop-note">A arma muda como as balas saem. Trocar de arma vale em qualquer lugar, pela bandeja Armas.</p>
+    ${WEAPON_KEYS.map((k) => { const w = WEAPONS[k]; return `
+      <div class="shop-row wpn-row" data-weapon="${k}">
+        <div class="shop-ico"><span class="shop-emoji">${WEAPON_ICON[k]}</span></div>
+        <div class="shop-info"><b>${w.name}</b><small>${w.desc}</small>
+          <div class="ship-stats">
+            <span title="Dano">💥 ${Math.round(w.dmg * 100)}%</span>
+            <span title="Alcance (bala de ferro)">🎯 ${ammoFor('ferro', k).range}</span>
+            <span title="Recarga">⏱ ${Math.round(w.cooldown * 100)}%</span>
+            ${w.splash ? `<span title="Raio da explosão">💣 ${w.splash}</span>` : ''}
+          </div></div>
+        <div class="shop-buy"><button class="shop-btn ship" data-wpnbtn="${k}"></button></div>
+      </div>`; }).join('')}
     <h4>Estaleiro</h4>
     <p class="shop-note">As melhorias valem para todos os seus navios. Trocar de navio só no porto.</p>
     ${SHIP_KEYS.map((k) => { const d = SHIP_MODELS[k]; return `
@@ -73,6 +89,10 @@ export function renderShop() {
     const fit = () => { im.style.width = `${Math.round(im.naturalWidth * ICON_SCALE)}px`; };
     if (im.complete && im.naturalWidth) fit(); else im.onload = fit;
     im.onerror = () => im.replaceWith('⛵');
+  });
+  body.querySelectorAll<HTMLButtonElement>('[data-wpnbtn]').forEach((b) => {
+    const key = b.dataset.wpnbtn as WeaponKey;
+    b.onclick = () => send({ type: 'weapon', action: state.me?.wp.includes(key) ? 'equip' : 'buy', key });
   });
   body.querySelectorAll<HTMLButtonElement>('[data-shipbtn]').forEach((b) => {
     const model = b.dataset.shipbtn as ShipModelKey;
@@ -108,6 +128,22 @@ export function updateShop() {
     b.innerHTML = `Nível ${lvl + 1}/${max}<span>${coin(price)}</span>`;
     b.disabled = !inPort || me.gold < price;
     b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
+  }
+  for (const k of WEAPON_KEYS) {
+    const w = WEAPONS[k], row = document.querySelector<HTMLElement>(`[data-weapon="${k}"]`);
+    if (!row) continue;
+    const b = row.querySelector<HTMLButtonElement>('[data-wpnbtn]')!;
+    const owned = me.wp.includes(k), using = me.wpn === k, locked = me.lvl < w.level;
+    row.classList.toggle('using', using);
+    row.classList.toggle('locked', !owned && locked);
+    if (using) { b.innerHTML = 'Equipada'; b.disabled = true; b.title = ''; }
+    else if (owned) { b.innerHTML = 'Equipar'; b.disabled = false; b.title = ''; }
+    else if (locked) { b.innerHTML = `🔒 Nível ${w.level}<span>${coin(w.price)}</span>`; b.disabled = true; b.title = `Requer nível ${w.level}`; }
+    else {
+      b.innerHTML = `Comprar<span>${coin(w.price)}</span>`;
+      b.disabled = !inPort || me.gold < w.price;
+      b.title = !inPort ? 'Só dentro do porto' : me.gold < w.price ? `Faltam ${w.price - me.gold} de ouro` : '';
+    }
   }
   for (const k of SHIP_KEYS) {
     const d = SHIP_MODELS[k], row = document.querySelector<HTMLElement>(`[data-ship="${k}"]`)!;

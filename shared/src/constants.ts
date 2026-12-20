@@ -195,3 +195,42 @@ export function normalizeUpgrades(raw: unknown): Upgrades {
   for (const k of UPGRADE_KEYS) out[k] = Math.max(0, Math.min(upgradeMax(k), Math.floor(Number(o[k]) || 0)));
   return out;
 }
+
+// ---------- armas ----------
+// A arma muda como as balas saem: multiplica dano, alcance, recarga e velocidade da munição.
+export type WeaponKey = 'bronze' | 'longo' | 'morteiro';
+export interface WeaponDef {
+  name: string;
+  desc: string;
+  level: number;
+  price: number;
+  dmg: number; range: number; cooldown: number; speed: number;
+  /** morteiro: a bala cai no ponto mirado e atinge todos neste raio (dano cai até a metade na borda) */
+  splash?: number;
+}
+export const WEAPONS: Record<WeaponKey, WeaponDef> = {
+  bronze: { name: 'Canhões de bronze', desc: 'Equilibrados. Vêm com todo navio.', level: 1, price: 0,
+    dmg: 1, range: 1, cooldown: 1, speed: 1 },
+  longo: { name: 'Canhão longo', desc: 'Alcance bem maior e bala mais rápida; dano um pouco menor e recarga mais lenta.', level: 6, price: 1200,
+    dmg: 0.85, range: 1.45, cooldown: 1.15, speed: 1.3 },
+  morteiro: { name: 'Morteiro', desc: 'Bala em arco que cai onde o alvo estava e explode em área. Lento: alvo em movimento pode escapar.', level: 10, price: 2800,
+    dmg: 1.4, range: 1.15, cooldown: 2, speed: 0.55, splash: 110 },
+};
+export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
+export const isWeaponKey = (k: unknown): k is WeaponKey => typeof k === 'string' && k in WEAPONS;
+export const START_WEAPON: WeaponKey = 'bronze';
+/** Segundos sem disparar depois de trocar de arma. */
+export const WEAPON_SWAP_DELAY = 3;
+
+/** Munição como sai desta arma. */
+export function ammoFor(ammo: AmmoKey, weapon: WeaponKey): AmmoDef {
+  const a = AMMO[ammo], w = WEAPONS[weapon];
+  return { ...a, dmg: +(a.dmg * w.dmg).toFixed(1), range: Math.round(a.range * w.range),
+    cooldown: +(a.cooldown * w.cooldown).toFixed(2), speed: Math.round(a.speed * w.speed) };
+}
+
+/** Armas compradas, vindas do banco: só chaves conhecidas, sem repetir, sempre com a de bronze. */
+export function normalizeWeapons(raw: unknown): WeaponKey[] {
+  const list = Array.isArray(raw) ? raw.filter(isWeaponKey) : [];
+  return [...new Set<WeaponKey>([START_WEAPON, ...list])];
+}

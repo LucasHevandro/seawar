@@ -54,7 +54,7 @@ function handle(m: ServerMsg) {
         sx += Math.cos(a + side * Math.PI / 2) * 20; sy += Math.sin(a + side * Math.PI / 2) * 20;
       }
       const npc = shooter?.info.k === 1;
-      effects.push({ kind: 'ball', x1: sx, y1: sy, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000, ammo: m.ammo, npc });
+      effects.push({ kind: 'ball', x1: sx, y1: sy, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000, ammo: m.ammo, npc, ...(m.splash ? { lob: m.splash } : {}) });
       muzzle(sx, sy, Math.atan2(m.y2 - sy, m.x2 - sx), npc);
       break;
     }
@@ -158,7 +158,22 @@ addEventListener('keydown', (e) => {
   if (handleDockKey(e)) { e.preventDefault(); return; }
   if (e.key === 'l' || e.key === 'L') { openWindow('loja'); return; }
   if (e.key === 'Escape' && !closeTray() && !closeTopWindow()) send({ type: 'target', id: null });
+  if (e.key === 'Tab') { e.preventDefault(); targetNearest(); }
 });
+
+/** Tab: seleciona a criatura mais próxima; apertar de novo passa para a seguinte. */
+function targetNearest() {
+  const mine = state.myId != null ? state.ships.get(state.myId) : undefined;
+  if (!mine) return;
+  const list = [...state.ships.values()]
+    .filter((s) => s.info.k === 1 && !s.info.d)
+    .map((s) => ({ id: s.info.id, d: Math.hypot(s.next.x - mine.next.x, s.next.y - mine.next.y) }))
+    .filter((s) => s.d < 1100)
+    .sort((a, b) => a.d - b.d);
+  if (!list.length) return;
+  const i = list.findIndex((s) => s.id === state.me?.target);
+  send({ type: 'target', id: list[(i + 1) % list.length]!.id });
+}
 addEventListener('resize', resize);
 
 // ---------- início ----------

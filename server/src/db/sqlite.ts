@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { START_MODEL, isShipKey, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades } from '@seawar/shared';
+import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades } from '@seawar/shared';
 import { UsernameTakenError, type Account, type Progress, type Repo } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
@@ -38,6 +38,9 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE progress ADD COLUMN missions TEXT NOT NULL DEFAULT '{}';`,
   // 6: abates de capitães (PvP)
   `ALTER TABLE progress ADD COLUMN pvp_kills INTEGER NOT NULL DEFAULT 0;`,
+  // 7: armas compradas e equipada
+  `ALTER TABLE progress ADD COLUMN weapons TEXT NOT NULL DEFAULT '[]';
+   ALTER TABLE progress ADD COLUMN weapon TEXT NOT NULL DEFAULT 'bronze';`,
 ];
 
 type Row = Record<string, unknown>;
@@ -47,6 +50,12 @@ const toAccount = (r: Row): Account => ({
 });
 
 /** Frota e navio em uso: o navio em uso precisa estar na frota; se não, volta para a chalupa. */
+function weaponsOf(rawList: unknown, rawWeapon: unknown) {
+  const weapons = normalizeWeapons(parseJson(rawList));
+  const weapon = isWeaponKey(rawWeapon) && weapons.includes(rawWeapon) ? rawWeapon : START_WEAPON;
+  return { weapons, weapon };
+}
+
 function fleetOf(rawFleet: unknown, rawModel: unknown) {
   const fleet = normalizeFleet(parseJson(rawFleet));
   const shipModel = isShipKey(rawModel) && fleet.includes(rawModel) ? rawModel : START_MODEL;
@@ -85,9 +94,9 @@ export class SqliteRepo implements Repo {
     try {
       const res = this.db.prepare('INSERT INTO accounts (username, pass_hash, created_at) VALUES (?, ?, ?)').run(username, passHash, now);
       const id = Number(res.lastInsertRowid);
-      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, upgrades, fleet, missions, color, ship_model, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, now);
+      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, upgrades, fleet, missions, color, ship_model, weapons, weapon, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, now);
       this.db.exec('COMMIT');
       return { id, username, passHash, createdAt: now };
     } catch (e) {
@@ -107,13 +116,13 @@ export class SqliteRepo implements Repo {
     if (!r) return null;
     return { accountId, gold: Number(r.gold), kills: Number(r.kills), deaths: Number(r.deaths), xp: Number(r.xp), pvpKills: Number(r.pvp_kills) || 0,
              stock: normalizeStock(parseJson(r.stock)), upgrades: normalizeUpgrades(parseJson(r.upgrades)),
-             ...fleetOf(r.fleet, r.ship_model), missions: normalizeMissions(parseJson(r.missions)), color: String(r.color) };
+             ...fleetOf(r.fleet, r.ship_model), ...weaponsOf(r.weapons, r.weapon), missions: normalizeMissions(parseJson(r.missions)), color: String(r.color) };
   }
 
   async saveProgress(p: Progress) {
-    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, updated_at = ?
+    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, weapons = ?, weapon = ?, updated_at = ?
                      WHERE account_id = ?`)
-      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, Date.now(), p.accountId);
+      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, Date.now(), p.accountId);
   }
 
   async createSession(tokenHash: string, accountId: number, expiresAt: number) {

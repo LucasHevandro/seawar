@@ -308,3 +308,8 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 #piYes { color: #9ff08a !important; border-color: #6cbf5d88 !important; }
 .msg.party b { text-shadow: 0 0 4px #4caf5066; }
 .msg.party { color: #c8f5bf; }
+
+/* ---------- armas ---------- */
+.titem.unowned { opacity: .55; filter: grayscale(.6); }
+.titem.on { box-shadow: 0 0 0 2px var(--gold), 0 0 10px #e6b65c88; }
+.shop-row.wpn-row.using { background: #e6b65c14; }

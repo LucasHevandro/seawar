@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
+  ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip } from '../src/game/world.ts';
 
@@ -19,7 +19,7 @@ function setup(populate = false) {
 }
 let nextAccount = 1;
 const player = (w: World, name = 'A', xp = 0) =>
-  w.addPlayer({ accountId: nextAccount++, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp,
+  w.addPlayer({ accountId: nextAccount++, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp,
                 stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** Dois capitães (já com nível de PvP) em mar aberto, dentro do alcance do ferro. */
@@ -647,4 +647,81 @@ test('grupo: quem está perto divide a recompensa, com bônus; o saque fica com 
   assert.ok(a.gold >= Math.round(lo * partyShare(2)) && a.gold <= Math.round(hi * partyShare(2)));
   assert.ok(notices.some((t) => t.startsWith('Parte do grupo')));
   assert.equal(b.kills, 0); // o abate é de quem afundou
+});
+
+// ---------- armas ----------
+test('armeiro: comprar exige porto, nível e ouro; trocar atrasa o disparo', () => {
+  const { world, notices } = setup();
+  const p = player(world, 'A', xpForLevel(WEAPONS.longo.level));
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  p.gold = WEAPONS.longo.price - 1;
+  world.commandBuyWeapon(p, 'longo');
+  assert.match(notices.at(-1)!, /Ouro insuficiente/);
+  world.commandBuyWeapon(p, 'morteiro'); // nível baixo
+  assert.match(notices.at(-1)!, /requer nível/);
+  p.gold = WEAPONS.longo.price;
+  Object.assign(p, { x: 600, y: 1800 });
+  world.commandBuyWeapon(p, 'longo'); // fora do porto
+  assert.match(notices.at(-1)!, /só atende dentro do porto/);
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  world.commandBuyWeapon(p, 'longo');
+  assert.equal(p.gold, 0);
+  assert.deepEqual(p.weapons, ['bronze', 'longo']);
+  assert.equal(p.weapon, 'longo');
+  assert.ok(p.cooldown >= WEAPON_SWAP_DELAY - 0.01);
+
+  // trocar vale no mar
+  Object.assign(p, { x: 600, y: 1800 });
+  p.cooldown = 0;
+  world.commandEquipWeapon(p, 'bronze');
+  assert.equal(p.weapon, 'bronze');
+  assert.equal(p.cooldown, WEAPON_SWAP_DELAY);
+  world.commandEquipWeapon(p, 'morteiro'); // não comprada
+  assert.equal(p.weapon, 'bronze');
+});
+
+test('canhão longo alcança onde o de bronze não chega', () => {
+  const { world } = setup();
+  const { a, b } = duel(world);
+  const far = (AMMO.ferro.range + ammoFor('ferro', 'longo').range) / 2;
+  Object.assign(b, { x: a.x + far, y: a.y });
+  world.commandTarget(a, b.id); a.chase = false;
+  ticks(world, 3);
+  assert.equal(b.hp, b.maxHp); // bronze: fora de alcance
+  a.weapons.push('longo');
+  world.commandEquipWeapon(a, 'longo');
+  ticks(world, WEAPON_SWAP_DELAY + 2);
+  assert.ok(b.hp < b.maxHp);
+});
+
+test('morteiro: cai no ponto mirado, fere a área e poupa quem atirou e o grupo', () => {
+  const { world, sent } = setup();
+  const a = player(world, 'A', xpForLevel(WEAPONS.morteiro.level)), ally = player(world, 'Aliado', xpForLevel(5));
+  party(world, sent, a, ally);
+  a.weapons.push('morteiro'); a.weapon = 'morteiro';
+  Object.assign(a, { x: 2000, y: 2000 - 700 });
+  const r = WEAPONS.morteiro.splash!;
+  const m1 = world.spawnMonster('serpe', { x: a.x + 300, y: a.y });
+  const m2 = world.spawnMonster('serpe', { x: a.x + 300 + r * 0.6, y: a.y });
+  const out = world.spawnMonster('serpe', { x: a.x + 300 + r + 60, y: a.y });
+  for (const m of [m1, m2, out]) { m.hp = m.maxHp = 5000; m.cooldown = 99; m.wanderT = 99; }
+  Object.assign(ally, { x: m1.x, y: m1.y + 20 });
+  world.commandTarget(a, m1.id); a.chase = false;
+  ticks(world, 2.5);
+  assert.ok(m1.hp < m1.maxHp && m2.hp < m2.maxHp, 'a área não pegou');
+  assert.ok(m1.maxHp - m1.hp > m2.maxHp - m2.hp, 'o centro deveria levar mais');
+  assert.equal(out.hp, out.maxHp);
+  assert.equal(ally.hp, ally.maxHp);
+  assert.equal(a.hp, a.maxHp);
+});
+
+test('morteiro: alvo que sai do lugar escapa', () => {
+  const { world } = setup();
+  const { a, b } = duel(world, WEAPONS.morteiro.level);
+  a.weapons.push('morteiro'); a.weapon = 'morteiro';
+  world.commandTarget(a, b.id); a.chase = false;
+  for (let i = 0; i < TICK_RATE && a.cooldown <= 0; i++) world.tick(); // disparou
+  Object.assign(b, { y: b.y + 400, destX: null, destY: null }); // saiu de baixo
+  ticks(world, 1.5);
+  assert.equal(b.hp, b.maxHp);
 });

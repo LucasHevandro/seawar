@@ -1,6 +1,6 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
-import { AMMO_KEYS, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, type AmmoKey } from '@seawar/shared';
+import { AMMO_KEYS, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, type AmmoKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
@@ -37,6 +37,14 @@ const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: string }> =
   brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: 'Incendeia o alvo por alguns segundos.' },
 };
 const emoji = (e: string) => `<span>${e}</span>`;
+const pct = (m: number) => `${Math.round(m * 100)}%`;
+export const WEAPON_ICON: Record<WeaponKey, string> = { bronze: '💥', longo: '🔭', morteiro: '🌋' };
+/** sublegenda da arma na bandeja */
+function weaponSub(k: WeaponKey) {
+  const me = state.me;
+  if (!me) return '';
+  return me.wpn === k ? 'equipada' : me.wp.includes(k) ? 'clique para equipar' : `nível ${WEAPONS[k].level} · loja`;
+}
 
 const ITEMS: ItemDef[] = [
   { id: 'act:attack', name: 'Atacar', desc: 'Dispara no alvo selecionado (Espaço).', icon: ICON.attack, cat: 'action', use: () => send({ type: 'attack', on: true }) },
@@ -46,9 +54,15 @@ const ITEMS: ItemDef[] = [
     id: `ammo:${k}`, name: AMMO_LOOK[k].name, desc: AMMO_LOOK[k].desc, cat: 'ammo',
     icon: `<span class="ball ${AMMO_LOOK[k].ball}"></span>`, use: () => send({ type: 'ammo', ammo: k }),
   })),
-  { id: 'wpn:bronze', name: 'Canhões de bronze', desc: 'Equipados. 4 por bordo.', icon: emoji('💥'), cat: 'weapon' },
-  { id: 'wpn:longo', name: 'Canhão longo', desc: 'Mais alcance. Em breve.', icon: emoji('🔭'), cat: 'weapon', locked: true },
-  { id: 'wpn:morteiro', name: 'Morteiro', desc: 'Dano em área. Em breve.', icon: emoji('🌋'), cat: 'weapon', locked: true },
+  ...WEAPON_KEYS.map((k): ItemDef => ({
+    id: `wpn:${k}`, name: WEAPONS[k].name, cat: 'weapon', icon: emoji(WEAPON_ICON[k]),
+    desc: `${WEAPONS[k].desc}\nDano ${pct(WEAPONS[k].dmg)} · alcance ${pct(WEAPONS[k].range)} · recarga ${pct(WEAPONS[k].cooldown)}${WEAPONS[k].splash ? ` · área ${WEAPONS[k].splash}` : ''}` +
+      (WEAPONS[k].price ? `\nNível ${WEAPONS[k].level} · ${WEAPONS[k].price} de ouro na loja do porto.` : '') + `\nTrocar de arma deixa os canhões ${WEAPON_SWAP_DELAY}s sem disparar.`,
+    use: () => {
+      if (state.me?.wp.includes(k)) send({ type: 'weapon', action: 'equip', key: k });
+      else toast(`${WEAPONS[k].name}: compre na loja do porto (nível ${WEAPONS[k].level}).`, 'bad');
+    },
+  })),
   { id: 'item:kit', name: 'Kit de reparo', desc: `Recupera ${Math.round(REPAIR_KIT.heal * 100)}% do casco na hora, mesmo em combate. Recarga de ${REPAIR_KIT.cooldown}s.`, icon: emoji('🧰'), cat: 'consumable', use: () => send({ type: 'use', item: 'kit' }) },
   { id: 'item:mina', name: 'Mina', desc: `Cai na água atrás do navio e explode quando um inimigo passa (${MINE.dmg} de dano em área). Até ${MINE.maxPerPlayer} no mar. Recarga de ${USE_COOLDOWN.mina}s.`, icon: emoji('💣'), cat: 'consumable', use: () => send({ type: 'use', item: 'mina' }) },
   { id: 'item:foguete', name: 'Foguete', desc: `Tiro de ${ROCKET.dmg} de dano no alvo, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), cat: 'consumable', use: () => send({ type: 'use', item: 'foguete' }) },
@@ -190,13 +204,14 @@ function renderTray() {
   for (const it of ITEMS.filter((i) => i.cat === openCat)) {
     const wrap = document.createElement('div'); wrap.className = 'titem-wrap';
     const b = document.createElement('button');
-    b.className = 'titem' + (it.locked ? ' locked' : '');
+    const notOwned = it.id.startsWith('wpn:') && !state.me?.wp.includes(it.id.slice(4) as WeaponKey);
+    b.className = 'titem' + (it.locked ? ' locked' : '') + (notOwned ? ' unowned' : '');
     b.dataset.item = it.id; b.title = tooltip(it);
     b.innerHTML = slotIcon(it) + (it.locked ? '<span class="lockbadge">🔒</span>' : '') + '<span class="qty"></span><span class="cdmask"></span>';
     b.draggable = !it.locked;
     b.ondragstart = (e) => { e.dataTransfer!.setData('text/plain', `item:${it.id}`); e.dataTransfer!.effectAllowed = 'copy'; };
     b.onclick = () => useItem(it);
-    const sub = it.locked ? 'em breve' : it.cat === 'weapon' ? 'equipado' : '';
+    const sub = it.locked ? 'em breve' : it.id.startsWith('wpn:') ? weaponSub(it.id.slice(4) as WeaponKey) : '';
     wrap.append(b);
     wrap.insertAdjacentHTML('beforeend', `<div class="nm">${it.name}${sub ? `<small>${sub}</small>` : ''}</div>`);
     list.appendChild(wrap);
@@ -219,6 +234,7 @@ export function toast(text: string, kind?: 'good' | 'bad') {
 const bar = (id: string, frac: number) => { $(id).style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; };
 let lastLvl = 0;
 
+let lastWeapons = '';
 export function updateDock() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
@@ -233,7 +249,12 @@ export function updateDock() {
   if (lastLvl && me.lvl > lastLvl) { const b = $('lvlBadge'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); }
   lastLvl = me.lvl;
 
-  const ammo = state.ammo[me.ammo], cdFrac = ammo ? Math.min(1, me.cd / ammo.cooldown) : 0;
+  const ammo = state.ammo[me.ammo] ? ammoFor(me.ammo, me.wpn) : undefined;
+  const cdFrac = ammo ? Math.min(1, me.cd / Math.max(ammo.cooldown, me.cd)) : 0;
+  // arma trocada ou comprada: refaz a bandeja aberta e marca a equipada
+  const wkey = me.wpn + me.wp.join();
+  if (wkey !== lastWeapons) { lastWeapons = wkey; if (openCat === 'weapon') renderTray(); }
+  document.querySelectorAll<HTMLElement>('[data-item^="wpn:"]').forEach((el) => el.classList.toggle('on', el.dataset.item === `wpn:${me.wpn}`));
   bar('dCd', 1 - cdFrac);
   $('dCd').parentElement!.classList.toggle('ready', me.cd <= 0);
   $('dCdText').textContent = me.cd > 0 ? `${me.cd.toFixed(1)}s` : me.att ? 'Disparando' : 'Prontos';

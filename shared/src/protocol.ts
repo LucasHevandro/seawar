@@ -1,7 +1,7 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
 import type { PartyMember } from './party.ts';
 import type { MissionKey, MissionState } from './missions.ts';
-import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
+import type { AmmoDef, AmmoKey, Circle, WeaponKey, ItemCooldowns, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
 // ---------- cliente -> servidor ----------
 export type ClientMsg =
@@ -20,7 +20,8 @@ export type ClientMsg =
   | { type: 'chat'; text: string; ch?: 'grupo' }
   | { type: 'party'; action: 'invite' | 'kick'; id: number }
   | { type: 'party'; action: 'accept' | 'decline'; from: number }
-  | { type: 'party'; action: 'leave' };
+  | { type: 'party'; action: 'leave' }
+  | { type: 'weapon'; action: 'buy' | 'equip'; key: WeaponKey };
 
 // ---------- servidor -> cliente ----------
 /** Navio/criatura visível (nomes curtos para economizar banda). */
@@ -64,6 +65,8 @@ export interface MeSnap {
   model: ShipModelKey;   // navio em uso
   ms: MissionState;      // missões em andamento e as de jornada já feitas
   pt?: PartyMember[];    // grupo de caça (ausente fora de grupo)
+  wp: WeaponKey[];       // armas compradas
+  wpn: WeaponKey;        // arma equipada
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }
@@ -85,7 +88,7 @@ export type ServerMsg =
   | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeSnap; mines: MineSnap[]; mini?: MiniEntry[]; online?: number;
       /** posição do chefão vivo (vem junto do minimapa; ausente = nenhum no mar) */
       boss?: [number, number] }
-  | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey }
+  | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey; splash?: number }
   | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' }
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'blast'; x: number; y: number; r: number }                     // explosão de mina
