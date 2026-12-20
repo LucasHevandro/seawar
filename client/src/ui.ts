@@ -1,6 +1,7 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
 import { MONSTERS, SHIP_MODELS, ZONES, shipStats, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
+import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state } from './state.ts';
 
@@ -38,6 +39,8 @@ export function updateHud() {
   $('gold').textContent = String(me.gold); $('kills').textContent = String(me.kills);
   $('coords').textContent = `${Math.round(cam.x / 10)} : ${Math.round(cam.y / 10)}`;
   updateZone(cam.x, cam.y);
+  updateMissionTracker();
+  renderMissions();
   $('online').textContent = `${state.online} capitão(ães) no mar`;
   const target = me.target != null ? state.ships.get(me.target)?.info : undefined;
   $('targetFrame').hidden = !target;
@@ -96,6 +99,7 @@ export function openWindow(name: string) {
   if (name === 'navio') renderShipWindow();
   if (name === 'ranking') renderRanking();
   if (name === 'loja') renderShop();
+  if (name === 'missoes') renderMissions(true);
 }
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
@@ -125,6 +129,7 @@ function renderRanking() {
 }
 
 export function initUi(onLogout: () => void) {
+  $('missionTracker').onclick = () => openWindow('missoes');
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => { b.onclick = () => openWindow(b.dataset.open!); });
   document.querySelectorAll<HTMLElement>('.window .close').forEach((b) => { b.onclick = () => { b.closest<HTMLElement>('.window')!.hidden = true; }; });
   document.querySelectorAll<HTMLButtonElement>('#chatTabs button').forEach((b) => {

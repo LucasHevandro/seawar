@@ -2,7 +2,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
-  AMMO, CHAT_MAX, HARBOR, ISLANDS, VIEW_RADIUS, WORLD, isAmmoKey, isShipKey, isStockKey, isUpgradeKey,
+  AMMO, CHAT_MAX, HARBOR, ISLANDS, VIEW_RADIUS, WORLD, isAmmoKey, isMissionKey, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type MiniEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
@@ -50,7 +50,7 @@ export class GameServer {
 
   private saveShip(s: PlayerShip) {
     return this.repo.saveProgress({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
-      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet] });
+      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
 
   // ---------- conexões ----------
@@ -103,7 +103,7 @@ export class GameServer {
     const progress = await this.repo.getProgress(account.id);
     if (!progress) { c.ws.close(4500); return; }
     c.ship = this.world.addPlayer({
-      accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet,
+      accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, missions: progress.missions,
       gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
       stock: progress.stock, upgrades: progress.upgrades,
     });
@@ -121,6 +121,7 @@ export class GameServer {
       case 'upgrade': if (isUpgradeKey(msg.key)) this.world.commandUpgrade(me, msg.key); break;
       case 'use': if (msg.item === 'kit') this.world.commandUseKit(me); break;
         case 'buyShip': if (isShipKey(msg.model)) this.world.commandBuyShip(me, msg.model); break;
+        case 'mission': if (isMissionKey(msg.id)) this.world.commandMission(me, msg.action, msg.id); break;
         case 'switchShip': if (isShipKey(msg.model)) this.world.commandSwitchShip(me, msg.model); break;
       case 'chat': {
         const text = String(msg.text ?? '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
@@ -166,7 +167,7 @@ export class GameServer {
               cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
               xp: me.xp, lvl: me.level, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
-              kitCd: +me.kitCd.toFixed(1), port: inHarbor(me) ? 1 : 0, fleet: me.fleet, model: me.model },
+              kitCd: +me.kitCd.toFixed(1), port: inHarbor(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions },
         ...(mini ? { mini, online: mini.length, ...(boss ? { boss } : {}) } : {}),
       });
     }

@@ -2,9 +2,9 @@
 // avisa o que aconteceu pelos callbacks de WorldEvents.
 import {
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
-  BOSS_RESPAWN, BOSS_SHARE_MIN, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, XP_PVP, ZONES,
+  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, XP_PVP, ZONES,
   levelForXp, shipStats, upgradeMax,
-  type MonsterDef, type MonsterKey, type ZoneKey,
+  type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
 } from '@seawar/shared';
 
@@ -37,6 +37,7 @@ export interface PlayerShip extends ShipBase {
   model: ShipModelKey;
   /** navios comprados no estaleiro */
   fleet: ShipModelKey[];
+  missions: MissionState;
   def: ShipModelDef;
   /** multiplicador de dano (modelo do navio × melhoria dos canhões) */
   dmgMul: number;
@@ -48,7 +49,7 @@ export interface PlayerShip extends ShipBase {
 }
 
 export interface PlayerInit {
-  accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[];
+  accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[]; missions: MissionState;
   gold: number; kills: number; deaths: number; xp: number;
   stock: Stock; upgrades: Upgrades;
 }
@@ -137,6 +138,7 @@ export class World {
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.nextId++, kind: 'player',
       accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet],
+      missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, kitCd: 0,
@@ -242,6 +244,59 @@ export class World {
     this.refreshStats(s);
     this.ev.notify(s, `${def.name}: nível ${lvl + 1}.`, 'good');
     this.ev.progress(s);
+  }
+
+  // ---------- quadro de missões ----------
+  commandMission(s: PlayerShip, action: 'accept' | 'claim' | 'abandon', id: MissionKey) {
+    const def = missionDef(id), ms = s.missions, prog = ms.active[id];
+    if (action === 'abandon') {
+      if (prog == null) return;
+      delete ms.active[id];
+      this.ev.notify(s, `Missão abandonada: ${def.name}.`);
+      this.ev.progress(s);
+      return;
+    }
+    if (!inHarbor(s)) { this.ev.notify(s, 'O quadro de missões fica no porto.', 'bad'); return; }
+    if (action === 'accept') {
+      if (prog != null) return;
+      if (ms.done.includes(id)) { this.ev.notify(s, 'Você já cumpriu esta missão.', 'bad'); return; }
+      if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
+      if (Object.keys(ms.active).length >= MAX_ACTIVE_MISSIONS) {
+        this.ev.notify(s, `No máximo ${MAX_ACTIVE_MISSIONS} missões ao mesmo tempo.`, 'bad'); return;
+      }
+      ms.active[id] = 0;
+      this.ev.notify(s, `Missão aceita: ${def.name}.`, 'good');
+      this.ev.progress(s);
+      return;
+    }
+    // receber a recompensa
+    if (prog == null) return;
+    if (prog < def.goal.count) { this.ev.notify(s, `Ainda falta: ${prog}/${def.goal.count}.`, 'bad'); return; }
+    delete ms.active[id];
+    if (!def.repeat) ms.done.push(id);
+    s.gold += def.reward.gold;
+    const parts = [`${def.reward.gold} de ouro`, `${def.reward.xp} XP`];
+    for (const [item, qty] of Object.entries(def.reward.stock ?? {}) as [StockKey, number][]) {
+      const add = Math.min(qty, MAX_STOCK - s.stock[item]);
+      if (add <= 0) continue;
+      s.stock[item] += add;
+      parts.push(`${add} ${STOCK_NAME[item][add === 1 ? 0 : 1]}`);
+    }
+    this.ev.notify(s, `Recompensa de "${def.name}": ${parts.join(', ')}.`, 'good');
+    this.gainXp(s, def.reward.xp);
+    this.ev.progress(s);
+  }
+
+  /** Conta uma criatura afundada nas missões ativas do capitão. */
+  private missionProgress(p: PlayerShip, victim: NpcShip) {
+    for (const id of Object.keys(p.missions.active) as MissionKey[]) {
+      const def = missionDef(id), g = def.goal, cur = p.missions.active[id]!;
+      if (cur >= g.count) continue;
+      const counts = g.kind === 'boss' ? !!victim.def.boss : !g.monster || g.monster === victim.type;
+      if (!counts) continue;
+      p.missions.active[id] = cur + 1;
+      if (cur + 1 >= g.count) this.ev.notify(p, `Missão cumprida: ${def.name}! Receba a recompensa no porto.`, 'good');
+    }
   }
 
   // ---------- estaleiro ----------
@@ -513,6 +568,7 @@ export class World {
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
       this.ev.notify(p, `Saque: ${parts.join(', ')}.`, 'good');
+      this.missionProgress(p, s);
       this.gainXp(p, x); // depois do saque, para o aviso de nível novo aparecer por último
       this.ev.progress(p);
     }

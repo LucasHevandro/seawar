@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, HARBOR, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
+  AMMO, HARBOR, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   ZONES, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip } from '../src/game/world.ts';
@@ -17,7 +17,7 @@ function setup(populate = false) {
   return { world, progressed, notices, announces };
 }
 const player = (w: World, name = 'A', xp = 0) =>
-  w.addPlayer({ accountId: 1, name, color: '#fff', model: 'sloop', fleet: ['sloop'], gold: 0, kills: 0, deaths: 0, xp,
+  w.addPlayer({ accountId: 1, name, color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp,
                 stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** Dois navios em mar aberto, dentro do alcance do ferro. */
@@ -334,4 +334,68 @@ test('estaleiro: comprar exige porto, nível e ouro; troca mantém o casco propo
   assert.equal(p.model, 'bergantim');
   world.commandSwitchShip(p, 'galeao');
   assert.equal(p.model, 'bergantim');
+});
+
+// ---------- missões ----------
+test('missões: aceitar no porto, contar abates do tipo certo e receber uma vez', () => {
+  const { world, notices } = setup();
+  const p = player(world);
+  const kill = (type: 'serpe' | 'abissal') => {
+    const m = world.spawnMonster(type, { x: p.x + 200, y: p.y });
+    m.hp = 1;
+    world.commandTarget(p, m.id); p.chase = false;
+    for (let i = 0; i < 40 && !m.dead; i++) world.tick();
+    assert.equal(m.dead, true);
+  };
+
+  Object.assign(p, { x: 600, y: 1800 });
+  world.commandMission(p, 'accept', 'primeira_cacada'); // fora do porto
+  assert.equal(p.missions.active.primeira_cacada, undefined);
+
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  world.commandMission(p, 'accept', 'primeira_cacada');
+  world.commandMission(p, 'accept', 'contrato_cacador'); // nível 3: recusado
+  assert.deepEqual(p.missions.active, { primeira_cacada: 0 });
+
+  Object.assign(p, { x: 600, y: 1800 });
+  kill('abissal'); // tipo errado
+  assert.equal(p.missions.active.primeira_cacada, 0);
+  kill('serpe'); kill('serpe');
+  world.commandMission(p, 'claim', 'primeira_cacada'); // longe do porto
+  kill('serpe'); kill('serpe'); // passa do objetivo: fica em 3
+  assert.equal(p.missions.active.primeira_cacada, 3);
+  assert.ok(notices.some((t) => /Missão cumprida: Primeira caçada/.test(t)));
+
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  const gold = p.gold, xp = p.xp, chain = p.stock.corrente;
+  world.commandMission(p, 'claim', 'primeira_cacada');
+  assert.equal(p.gold, gold + MISSIONS.primeira_cacada.reward.gold);
+  assert.equal(p.xp, xp + MISSIONS.primeira_cacada.reward.xp);
+  assert.equal(p.stock.corrente, chain + 20);
+  assert.deepEqual(p.missions, { active: {}, done: ['primeira_cacada'] });
+  world.commandMission(p, 'accept', 'primeira_cacada'); // jornada não repete
+  assert.deepEqual(p.missions.active, {});
+
+  world.commandMission(p, 'accept', 'contrato_coralinas'); // contrato repete
+  (p.missions.active as Record<string, number>).contrato_coralinas = MISSIONS.contrato_coralinas.goal.count;
+  world.commandMission(p, 'claim', 'contrato_coralinas');
+  world.commandMission(p, 'accept', 'contrato_coralinas');
+  assert.equal((p.missions.active as Record<string, number>).contrato_coralinas, 0);
+  assert.deepEqual(p.missions.done, ['primeira_cacada']);
+
+  world.commandMission(p, 'abandon', 'contrato_coralinas');
+  assert.deepEqual(p.missions.active, {});
+});
+
+test('missões: no máximo três ativas; dados do banco são corrigidos', () => {
+  const { world } = setup();
+  const p = player(world, 'A', xpForLevel(12));
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  for (const k of ['primeira_cacada', 'mar_aberto', 'fogo_horizonte', 'lenda_leviata'] as const) world.commandMission(p, 'accept', k);
+  assert.equal(Object.keys(p.missions.active).length, MAX_ACTIVE_MISSIONS);
+  assert.equal(p.missions.active.lenda_leviata, undefined);
+
+  assert.deepEqual(normalizeMissions({ active: { mar_aberto: 99, nada: 3, contrato_brasas: -2 }, done: ['primeira_cacada', 'contrato_brasas', 'x'] }),
+    { active: { mar_aberto: 2, contrato_brasas: 0 }, done: ['primeira_cacada'] });
+  assert.deepEqual(normalizeMissions('lixo'), { active: {}, done: [] });
 });

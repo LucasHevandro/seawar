@@ -50,6 +50,7 @@
   <canvas id="mini" width="200" height="200"></canvas>
   <div class="title"><span>CARTA NÁUTICA</span><span id="zone"></span><span id="coords"></span></div>
   <div id="online"></div>
+  <div id="missionTracker" hidden title="Missões ativas (abre a janela Missões)"></div>
 </div>
 
 <div id="chat" class="panel ui">
@@ -97,7 +98,7 @@
 </section>
 <section id="win-missoes" class="window panel" hidden>
   <header><h3>📜 Missões</h3><button class="close">✕</button></header>
-  <div class="body soon"><div class="big">📜</div>Quadro de missões do porto: caçadas, entregas e escoltas.<br><small>Em breve.</small></div>
+  <div class="body" id="missionsBody"></div>
 </section>
 <section id="win-cla" class="window panel" hidden>
   <header><h3>🏴 Clã</h3><button class="close">✕</button></header>

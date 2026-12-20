@@ -81,7 +81,7 @@ test('estoque e melhorias são salvos; dados estranhos no banco são corrigidos'
   await repo.close();
 });
 
-test('frota salva; navio desconhecido ou não comprado volta para a chalupa', async () => {
+test('frota e missões salvas; navio desconhecido ou não comprado volta para a chalupa', async () => {
   const repo = new SqliteRepo(':memory:');
   const auth = new AuthService(repo);
   const reg = await auth.register('Armador', 'navegar1');
@@ -98,5 +98,8 @@ test('frota salva; navio desconhecido ou não comprado volta para a chalupa', as
   const r = (await repo.getProgress(reg.account.id))!;
   assert.deepEqual(r.fleet, ['sloop', 'fragata']);
   assert.equal(r.shipModel, 'sloop');
+  assert.deepEqual(r.missions, { active: {}, done: [] });
+  await repo.saveProgress({ ...r, missions: { active: { mar_aberto: 1 }, done: ['primeira_cacada'] } });
+  assert.deepEqual((await repo.getProgress(reg.account.id))!.missions, { active: { mar_aberto: 1 }, done: ['primeira_cacada'] });
   await repo.close();
 });

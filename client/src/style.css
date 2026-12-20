@@ -68,6 +68,11 @@
 
   /* --- minimapa --- */
   #miniwrap { position: fixed; top: 10px; right: 10px; padding: 8px; }
+  #missionTracker { margin-top: 6px; padding-top: 5px; border-top: 1px solid #ffffff22; font-size: 12px; cursor: pointer; }
+  #missionTracker .t-row { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; }
+  #missionTracker .t-row b { color: var(--gold); font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #missionTracker .t-row span { white-space: nowrap; }
+  #missionTracker .t-row.ok span { color: #9bf08a; }
   #mini { display: block; width: 200px; height: 200px; border: 2px solid #000; border-radius: 4px; }
   #miniwrap #zone { font-weight: bold; letter-spacing: 0; }
   #miniwrap .title { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--gold); margin-top: 5px; letter-spacing: 1px; }
@@ -255,3 +260,20 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
   .pips i.on { background: linear-gradient(180deg, #ffe39a, #d89a2c); box-shadow: 0 0 4px #e6b65c99; }
   .qslot.out .slot-ico, .titem.out .slot-ico { filter: grayscale(1) brightness(.5); }
   .qslot.out .qty, .titem.out .qty { color: #ff9a8a; }
+
+/* ---------- quadro de missões ---------- */
+.m-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px dashed #ffffff18; }
+.m-row.on { background: #ffd16612; border-radius: 6px; }
+.m-row.locked, .m-row.done { opacity: 0.55; }
+.m-info { flex: 1; min-width: 0; line-height: 1.35; }
+.m-info em { font-size: 10px; font-style: normal; text-transform: uppercase; letter-spacing: 1px; color: #8fd3a8; margin-left: 6px; }
+.m-info small { display: block; font-size: 11px; opacity: .8; }
+.m-info .m-goal { opacity: 1; color: #f4e6c4; }
+.m-reward { display: block; font-size: 11px; color: #ffd76a; margin-top: 2px; }
+.m-bar { position: relative; height: 12px; margin: 4px 0 2px; background: #1a0d0d; border-radius: 3px; overflow: hidden; }
+.m-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#9bf08a, #3fae3a); }
+.m-bar span { position: relative; display: block; text-align: center; font-size: 10px; line-height: 12px; color: #fff; text-shadow: 0 1px 1px #000; }
+.m-btns { display: flex; align-items: center; gap: 4px; flex: none; }
+.m-abandon { background: none; border: 1px solid #ffffff30; color: #ffc4b8; border-radius: 4px; cursor: pointer; padding: 3px 6px; }
+.m-done { color: #9bf08a; font-size: 12px; }
+.m-lock { font-size: 12px; opacity: .8; }

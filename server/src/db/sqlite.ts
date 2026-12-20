@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { START_MODEL, isShipKey, normalizeFleet, normalizeStock, normalizeUpgrades } from '@seawar/shared';
+import { START_MODEL, isShipKey, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades } from '@seawar/shared';
 import { UsernameTakenError, type Account, type Progress, type Repo } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
@@ -34,6 +34,8 @@ const MIGRATIONS: string[] = [
    ALTER TABLE progress ADD COLUMN upgrades TEXT NOT NULL DEFAULT '{}';`,
   // 4: navios comprados no estaleiro
   `ALTER TABLE progress ADD COLUMN fleet TEXT NOT NULL DEFAULT '[]';`,
+  // 5: quadro de missões
+  `ALTER TABLE progress ADD COLUMN missions TEXT NOT NULL DEFAULT '{}';`,
 ];
 
 type Row = Record<string, unknown>;
@@ -81,9 +83,9 @@ export class SqliteRepo implements Repo {
     try {
       const res = this.db.prepare('INSERT INTO accounts (username, pass_hash, created_at) VALUES (?, ?, ?)').run(username, passHash, now);
       const id = Number(res.lastInsertRowid);
-      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, stock, upgrades, fleet, color, ship_model, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(id, p.gold, p.kills, p.deaths, p.xp, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), p.color, p.shipModel, now);
+      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, stock, upgrades, fleet, missions, color, ship_model, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, p.gold, p.kills, p.deaths, p.xp, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, now);
       this.db.exec('COMMIT');
       return { id, username, passHash, createdAt: now };
     } catch (e) {
@@ -103,13 +105,13 @@ export class SqliteRepo implements Repo {
     if (!r) return null;
     return { accountId, gold: Number(r.gold), kills: Number(r.kills), deaths: Number(r.deaths), xp: Number(r.xp),
              stock: normalizeStock(parseJson(r.stock)), upgrades: normalizeUpgrades(parseJson(r.upgrades)),
-             ...fleetOf(r.fleet, r.ship_model), color: String(r.color) };
+             ...fleetOf(r.fleet, r.ship_model), missions: normalizeMissions(parseJson(r.missions)), color: String(r.color) };
   }
 
   async saveProgress(p: Progress) {
-    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, stock = ?, upgrades = ?, fleet = ?, color = ?, ship_model = ?, updated_at = ?
+    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, updated_at = ?
                      WHERE account_id = ?`)
-      .run(p.gold, p.kills, p.deaths, p.xp, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), p.color, p.shipModel, Date.now(), p.accountId);
+      .run(p.gold, p.kills, p.deaths, p.xp, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, Date.now(), p.accountId);
   }
 
   async createSession(tokenHash: string, accountId: number, expiresAt: number) {
