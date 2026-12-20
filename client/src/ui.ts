@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
@@ -131,8 +131,11 @@ function renderWorldMap() {
   const cols = Math.max(...SEA_KEYS.map((k) => MAPS[k].grid![0])) + 1;
   const cards = SEA_KEYS.map((k) => {
     const m = MAPS[k], here = k === state.mapKey, why = seaBlock(k, me.lvl, me.ms.done);
-    const fauna = MONSTER_KEYS.filter((t) => (MONSTERS[t].sea ?? 'principal') === k && !MONSTERS[t].boss)
-      .map((t) => `${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level}</small>`).join('<br>');
+    const live = MONSTER_KEYS.filter((t) => (MONSTERS[t].sea ?? 'principal') === k);
+    const fauna = live.filter((t) => MONSTERS[t].count > 0) // chefões e almirantes vêm por evento; o guardião só nas Brumas
+      .map((t) => `${MONSTERS[t].pirate ? '☠ ' : ''}${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level}</small>`)
+      .concat(live.filter((t) => MONSTERS[t].admiral).map((t) => `<span class="wm-adm">⚑ ${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level} · após ${ADMIRAL.quota} piratas afundados</small></span>`))
+      .join('<br>');
     const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: atravesse pelas passagens nas bordas</span>';
     return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
       <h4>${m.name}</h4><div class="wm-lv">Nível ${m.minLevel}+${m.prova ? ` · ${escapeHtml(missionDef(m.prova).name)}` : ''}</div>

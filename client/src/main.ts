@@ -75,15 +75,19 @@ function handle(m: ServerMsg) {
     case 'hit': {
       const s = state.ships.get(m.id);
       if (!s) break;
-      const color = m.ammo === 'brasa' || m.ammo === 'mina' ? '#ff8c42' : m.ammo === 'corrente' ? '#9ad1ff' : m.ammo === 'foguete' ? '#ffe36a' : '#ffd166';
+      const color = m.ammo === 'brasa' || m.ammo === 'mina' ? '#ff8c42' : m.ammo === 'corrente' ? '#9ad1ff' : m.ammo === 'foguete' ? '#ffe36a' : m.ammo === 'arpao' ? '#e9eef2' : '#ffd166';
       if (m.miss) { // a salva toda caiu na água
         effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: 'Errou', t0: now, dur: 900, color: '#c9d6e2', small: true });
         break;
       }
       effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: '-' + m.dmg + (m.crit ? '!' : ''), t0: now, dur: m.crit ? 1400 : 1100,
         color: m.crit ? '#ffef5a' : color, ...(m.crit ? { big: true } : {}) });
-      if (m.ammo !== 'mina') impact(s.next.x + rnd(-10, 10), s.next.y + rnd(-8, 8), m.ammo === 'foguete' ? 'brasa' : m.ammo);
+      if (m.ammo !== 'mina') impact(s.next.x + rnd(-10, 10), s.next.y + rnd(-8, 8), m.ammo === 'foguete' ? 'brasa' : m.ammo === 'arpao' ? 'ferro' : m.ammo);
       if (m.id === state.myId) cam.shake = Math.min(10, cam.shake + 5);
+      break;
+    }
+    case 'harpoon': {
+      effects.push({ kind: 'harpoon', from: m.from, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 * 2.2 });
       break;
     }
     case 'rocket': {

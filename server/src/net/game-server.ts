@@ -192,6 +192,8 @@ export class GameServer {
   private handle(c: Conn, me: PlayerShip, msg: ClientMsg, now: number) {
     const world = this.sea(me);
     switch (msg.type) {
+      case 'harpoon': world.commandHarpoon(me, !!msg.on); break;
+      case 'board': world.commandBoard(me); break;
       case 'bonus':
         if (msg.action === 'enter') this.openBonus(me);
         else if (msg.action === 'leave' && !world.map.persistent) {
@@ -267,7 +269,7 @@ export class GameServer {
       if (this.tickCount % 10 === 0) { // minimapa e ranking: 2x por segundo
         v.mini = ships.filter((s): s is PlayerShip => s.kind === 'player')
           .map((p) => ({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), n: p.name, k: p.kills, c: p.color, pk: p.pvpKills, lv: p.level }));
-        const b = ships.find((s) => s.kind === 'npc' && s.def.boss && !s.dead);
+        const b = ships.find((s) => s.kind === 'npc' && (s.def.boss || s.def.admiral) && !s.dead);
         if (b) v.boss = [Math.round(b.x), Math.round(b.y)];
       }
       lists.set(w, v);
@@ -289,7 +291,8 @@ export class GameServer {
               xp: me.xp, lvl: me.level, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
-              pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}) },
+              pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),
+              hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
         ...(mini ? { mini, online, ...(boss ? { boss } : {}) } : {}),
       });
     }

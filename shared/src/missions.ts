@@ -6,7 +6,11 @@ export type MissionGoal =
   /** afundar criaturas de um tipo (ou de qualquer tipo, sem `monster`) */
   | { kind: 'kill'; monster?: MonsterKey; count: number }
   /** estar entre os que afundaram o chefão (dano mínimo de BOSS_SHARE_MIN) */
-  | { kind: 'boss'; count: number };
+  | { kind: 'boss'; count: number }
+  /** afundar (ou tomar) navios piratas de qualquer frota */
+  | { kind: 'pirate'; count: number }
+  /** estar entre os que afundaram um almirante */
+  | { kind: 'admiral'; count: number };
 
 export interface MissionDef {
   name: string;
@@ -91,6 +95,18 @@ export const MISSIONS = {
     goal: { kind: 'kill', monster: 'trovao', count: 5 },
     reward: { gold: 2600, xp: 2200, stock: { foguete: 6 } },
   },
+  contrato_piratas: {
+    name: 'Contrato: rota dos corsários', level: 6, repeat: true,
+    desc: 'Frotas piratas saqueiam os mercantes do Mar Aberto. Afunde ou tome os navios.',
+    goal: { kind: 'pirate', count: 6 },
+    reward: { gold: 500, xp: 400, stock: { arpao: 25 } },
+  },
+  cabeca_almirante: {
+    name: 'A cabeça do almirante', level: 12,
+    desc: 'Quando os piratas perdem navios demais, um almirante vem cobrar. Ajude a afundá-lo.',
+    goal: { kind: 'admiral', count: 1 },
+    reward: { gold: 1800, xp: 1200, stock: { escudo: 2 } },
+  },
   contrato_brasas: {
     name: 'Contrato: brasas apagadas', level: 9, repeat: true,
     desc: 'Serpes de Brasa queimaram dois mercantes. Cobre a dívida.',
@@ -140,5 +156,7 @@ export const playerLevel = (xp: number, done: readonly MissionKey[]) => Math.min
 /** Texto curto do objetivo, para a interface. */
 export function goalText(g: MissionGoal, names: Record<MonsterKey, string>): string {
   if (g.kind === 'boss') return 'Ajude a afundar o chefão';
+  if (g.kind === 'admiral') return 'Ajude a afundar um almirante pirata';
+  if (g.kind === 'pirate') return `Afunde ou tome ${g.count} navios piratas`;
   return g.monster ? `Afunde ${g.count} × ${names[g.monster]}` : `Afunde ${g.count} criaturas`;
 }

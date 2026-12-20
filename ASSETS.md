@@ -108,6 +108,8 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `galeao` | Galeão de Guerra, 4 mastros, 2 fileiras de canhões | ~1,5× |
 | `<navio>_icon.png` | miniatura do estaleiro: só um PNG, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
 | `serpent` | todas as criaturas por enquanto: o jogo muda cor e tamanho por tipo (`MONSTERS` em `shared/src/monsters.ts`) | ~90 unidades |
+| `corsario`, `saqueador`, `bucaneiro`, `cacador` | navios piratas (frotas). Sem arte, usam o sprite do modelo de navio (`sprite` em `MONSTERS`) escurecido | o tamanho do modelo de navio |
+| `alm_farol`, `alm_correntes`, `alm_tormenta` | naus capitânias dos almirantes piratas, maiores que a escolta | ~1,5–1,75× |
 | `island_0` … `island_7` | as 8 ilhas, na ordem de `ISLANDS` em `server.js` | raio do campo `r` de cada ilha |
 | `brumas_island_0` … `brumas_island_7` | rochedos do Mar das Brumas, na ordem de `MAPS.brumas.islands` em `shared/src/maps.ts` (sem arte, usa o desenho procedural) | raio do campo `r` de cada rochedo |
 | `correntes_island_0` … `correntes_island_7` | ilhas do Mar das Correntes (nível 10+), na ordem de `MAPS.correntes.islands` | raio do campo `r` de cada ilha |
@@ -118,7 +120,7 @@ O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servid
 
 Para um **navio novo**, acrescente o modelo em `SHIP_MODELS` (`shared/src/constants.ts`), a entrada no manifesto e a miniatura `<chave>_icon.png`. Enquanto o sprite não existir, o jogo desenha a chalupa ampliada pelo campo `scale` do modelo.
 
-Uma **criatura nova** pode ganhar arte própria: crie a entrada com a mesma chave de `MONSTERS` (por exemplo `abissal`) e o jogo deixa de usar a serpente recolorida.
+Uma **criatura nova** (ou um navio pirata) pode ganhar arte própria: crie a entrada com a mesma chave de `MONSTERS` (por exemplo `abissal` ou `corsario`) e o jogo deixa de usar a serpente recolorida ou o navio escurecido.
 
 Entradas com `"lazy": true` só são baixadas quando aparecem no mar. Use isso para navios e criaturas que poucos jogadores veem; o navio inicial e o porto devem vir no carregamento.
 

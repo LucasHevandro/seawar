@@ -105,12 +105,12 @@ export const REPAIR = {
 
 // ---------- Loja do porto ----------
 /** Itens com estoque. O ferro é infinito e não entra aqui. */
-export type StockKey = 'corrente' | 'brasa' | 'kit' | 'mina' | 'foguete' | 'escudo' | 'bilhete';
-export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'kit', 'mina', 'foguete', 'escudo', 'bilhete'];
+export type StockKey = 'corrente' | 'brasa' | 'kit' | 'mina' | 'foguete' | 'escudo' | 'bilhete' | 'arpao';
+export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'kit', 'mina', 'foguete', 'escudo', 'bilhete', 'arpao'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 9999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
-export const START_STOCK: Stock = { corrente: 60, brasa: 40, kit: 2, mina: 3, foguete: 5, escudo: 1, bilhete: 0 };
+export const START_STOCK: Stock = { corrente: 60, brasa: 40, kit: 2, mina: 3, foguete: 5, escudo: 1, bilhete: 0, arpao: 30 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
 export interface ShopItem { key: StockKey; name: string; desc: string; pack: number; price: number }
@@ -121,6 +121,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'mina', name: 'Minas', desc: 'Ficam na água e explodem quando um inimigo passa.', pack: 5, price: 70 },
   { key: 'foguete', name: 'Foguetes', desc: 'Tiro longo e forte no alvo, fora da recarga dos canhões.', pack: 10, price: 90 },
   { key: 'escudo', name: 'Escudo', desc: 'Reduz o dano recebido pela metade por alguns segundos.', pack: 1, price: 55 },
+  { key: 'arpao', name: 'Arpões', desc: 'Disparados sozinhos contra criaturas, junto com os canhões (liga e desliga no botão Arpão). Não ferem navios.', pack: 25, price: 60 },
   { key: 'bilhete', name: 'Bilhete das Brumas', desc: 'Abre o Mar das Brumas para você e seu grupo (pela bandeja Mapa bônus).', pack: 1, price: 150 },
 ];
 export const MAX_PACKS_PER_BUY = 10;

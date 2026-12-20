@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
+  HARPOON, BOARD, ADMIRAL, boardChance,
   ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, levelCap, homeSea, type MapKey, type MissionKey, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -298,8 +299,13 @@ test('cada criatura nasce na própria zona, na quantidade definida', () => {
   const npcs = [...world.ships.values()].filter((s) => s.kind === 'npc');
   for (const k of MONSTER_KEYS) {
     const mine = npcs.filter((s) => s.kind === 'npc' && s.type === k);
-    // as criaturas dos outros mares vivem lá, não no mar inicial
-    assert.equal(mine.length, (MONSTERS[k].sea ?? 'principal') === 'principal' ? MONSTERS[k].count : 0, k);
+    // as criaturas dos outros mares vivem lá, não no mar inicial; piratas vêm em frotas
+    const def = MONSTERS[k], here = (def.sea ?? 'principal') === 'principal';
+    if (def.pirate) {
+      const fleets = new Set(mine.map((s) => s.kind === 'npc' && s.fleet));
+      assert.equal(fleets.size, here ? def.count : 0, k);
+      if (here) assert.ok(mine.length >= def.count * def.pirate.fleet[0] && mine.length <= def.count * def.pirate.fleet[1], k);
+    } else assert.equal(mine.length, here ? def.count : 0, k);
     for (const s of mine) assert.equal(zoneAt(s.x, s.y), MONSTERS[k].zone, `${k} em ${s.x},${s.y}`);
   }
   assert.ok(world.bossT > 0 && world.bossT < Infinity); // o chefão está agendado
@@ -960,7 +966,9 @@ test('cada mar tem suas criaturas, longe do porto e das passagens', () => {
     const m = MAPS[key], npcs = [...sea.ships.values()].filter((o): o is NpcShip => o.kind === 'npc');
     const kinds = MONSTER_KEYS.filter((k) => MONSTERS[k].sea === key);
     assert.ok(kinds.length >= 3);
-    assert.equal(npcs.length, kinds.reduce((n, k) => n + MONSTERS[k].count, 0));
+    const solo = kinds.filter((k) => !MONSTERS[k].pirate), pirates = npcs.filter((n) => n.def.pirate);
+    assert.equal(npcs.length - pirates.length, solo.reduce((n, k) => n + MONSTERS[k].count, 0));
+    assert.equal(new Set(pirates.map((n) => n.fleet)).size, kinds.reduce((n, k) => n + (MONSTERS[k].pirate && !MONSTERS[k].admiral ? MONSTERS[k].count : 0), 0));
     for (const n of npcs) {
       assert.equal(n.def.sea, key);
       assert.ok(Math.hypot(n.x - m.harbor!.x, n.y - m.harbor!.y) > m.harbor!.r + 300, `${n.name} perto do porto`);
@@ -1003,4 +1011,185 @@ test('criaturas não emboscam quem chega pela passagem', () => {
   Object.assign(eel, { x: at.x + 750, y: at.y, home: { x: at.x + 750, y: at.y } });
   ticks(sea, 10);
   assert.equal(eel.targetId, p.id);
+});
+
+// ---------- caça de verdade ----------
+/** Capitão forte o bastante para as criaturas e piratas de nível baixo o deixarem em paz. */
+const strong = (w: World, name = 'Forte', level = 20) => {
+  const p = veteran(w, name, level, ['prova_travessia', 'prova_tormenta']);
+  Object.assign(p, { x: 600, y: 1800 });
+  return p;
+};
+
+test('arpão dispara sozinho contra criaturas, com recarga própria e gasto de estoque', () => {
+  const { world } = setup();
+  const p = strong(world);
+  const m = world.spawnMonster('abissal', { x: 600 + 250, y: 1800 });
+  m.hp = m.maxHp = 1e6;
+  world.commandTarget(p, m.id); p.chase = false;
+  const start = p.stock.arpao;
+  world.tick();
+  assert.equal(p.stock.arpao, start - 1);
+  assert.ok(p.harpoonCd > HARPOON.cooldown - 0.2);
+  ticks(world, HARPOON.cooldown - 0.5);
+  assert.equal(p.stock.arpao, start - 1); // ainda na recarga
+  ticks(world, 0.6);
+  assert.equal(p.stock.arpao, start - 2);
+  assert.ok(m.dmgBy.get(p.id)! > 0);
+  world.commandHarpoon(p, false);
+  ticks(world, HARPOON.cooldown + 1);
+  assert.equal(p.stock.arpao, start - 2); // recolhido: canhões continuam, arpão não
+});
+
+test('arpão não fere navios piratas e para quando acaba', () => {
+  const { world, notices } = setup();
+  const p = strong(world);
+  const [c] = world.spawnFleet('corsario', { x: 600 + 250, y: 1800 }, 1);
+  c!.hp = c!.maxHp = 1e6;
+  world.commandTarget(p, c!.id); p.chase = false;
+  ticks(world, 2);
+  assert.equal(p.stock.arpao, START_STOCK.arpao);
+  const m = world.spawnMonster('abissal', { x: 600, y: 1800 + 250 });
+  m.hp = m.maxHp = 1e6;
+  p.stock.arpao = 1;
+  world.commandTarget(p, m.id); p.chase = false;
+  ticks(world, HARPOON.cooldown * 2 + 0.5);
+  assert.equal(p.stock.arpao, 0);
+  assert.match(notices.join('|'), /Acabaram os arpões/);
+});
+
+test('frota pirata: navios nascem juntos e defendem o companheiro atacado', () => {
+  const { world } = setup();
+  const p = strong(world);
+  const fleet = world.spawnFleet('corsario', { x: 600 + 360, y: 1800 }, 3);
+  assert.equal(fleet.length, 3);
+  assert.equal(new Set(fleet.map((s) => s.fleet)).size, 1);
+  for (const s of fleet) assert.ok(Math.hypot(s.x - fleet[0]!.x, s.y - fleet[0]!.y) < 200);
+  for (const s of fleet) { s.hp = s.maxHp = 1e6; s.x = Math.max(s.x, 600 + 300); s.wanderT = 1e9; } // sem passear: o líder fica no alcance
+  ticks(world, 1);
+  assert.ok(fleet.every((s) => s.targetId == null)); // capitão forte: deixam em paz
+  world.commandTarget(p, fleet[0]!.id); p.chase = false;
+  ticks(world, 1);
+  for (const s of fleet.slice(1)) assert.equal(s.targetId, p.id);
+});
+
+test('cota de piratas afundados traz o almirante; recompensa dividida pelo dano e sem renascer', () => {
+  const { world, announces, notices } = setup();
+  const a = strong(world, 'A'), b = strong(world, 'B');
+  b.y = 1850;
+  for (const p of [a, b]) p.missions.active.cabeca_almirante = 0;
+  world.pirateSunk = ADMIRAL.quota - 1;
+  const [c] = world.spawnFleet('corsario', { x: 600 + 250, y: 1800 }, 1);
+  c!.hp = 1;
+  world.commandTarget(a, c!.id); a.chase = false;
+  ticks(world, 1);
+  assert.ok(c!.dead);
+  assert.match(announces.at(-1)!, /Almirante Corvo-Negro/);
+  const adm = [...world.ships.values()].find((s): s is NpcShip => s.kind === 'npc' && !!s.def.admiral)!;
+  const escort = [...world.ships.values()].filter((s): s is NpcShip => s.kind === 'npc' && s.temp);
+  assert.equal(escort.length, ADMIRAL.escort);
+  assert.ok(escort.every((e) => e.fleet === adm.fleet && e.type === 'saqueador'));
+  assert.equal(world.pirateSunk, 0);
+  // dois capitães bateram; B afunda
+  Object.assign(adm, { x: 600 + 250, y: 1820, hp: 1, home: { x: 600 + 250, y: 1820 } });
+  adm.dmgBy.set(a.id, 1500); adm.dmgBy.set(b.id, 900);
+  for (const e of escort) e.dead = true; // escolta fora da conta
+  const gold = [a.gold, b.gold];
+  world.commandTarget(b, adm.id); b.chase = false; a.attacking = false;
+  ticks(world, 1);
+  assert.ok(adm.dead);
+  assert.ok(a.gold - gold[0]! > b.gold - gold[1]! && b.gold > gold[1]!);
+  assert.equal(a.missions.active.cabeca_almirante, 1);
+  assert.equal(b.missions.active.cabeca_almirante, 1);
+  assert.match(announces.at(-1)!, /afundou! Glória a/);
+  ticks(world, 4);
+  assert.ok(!world.ships.has(adm.id)); // não renasce
+  assert.ok(escort.every((e) => !world.ships.has(e.id)));
+  assert.ok(notices.length > 0);
+});
+
+test('abordagem: só pirata comum, fraco e perto; toma o navio com saque maior', () => {
+  const { world, notices } = setup();
+  const p = strong(world, 'Abordador', 12);
+  const [c] = world.spawnFleet('corsario', { x: 600 + 100, y: 1800 }, 1);
+  world.commandTarget(p, c!.id); world.commandAttack(p, false);
+  world.commandBoard(p);
+  assert.match(notices.at(-1)!, /ainda está forte/);
+  c!.hp = c!.maxHp * 0.2;
+  c!.x = 600 + BOARD.approach + 100;
+  world.commandBoard(p);
+  assert.match(notices.at(-1)!, /Longe demais/);
+  c!.x = 600 + 100;
+  const m = world.spawnMonster('serpe', { x: 600, y: 1700 });
+  world.commandTarget(p, m.id); world.commandAttack(p, false);
+  world.commandBoard(p);
+  assert.match(notices.at(-1)!, /navio pirata/);
+
+  world.commandTarget(p, c!.id); world.commandAttack(p, false);
+  const gold = p.gold;
+  world.commandBoard(p);
+  assert.ok(p.boarding);
+  assert.ok(boardChance(p.level, c!.def.level) > 0.5); // rng 0.5: toma
+  ticks(world, BOARD.time + 0.2);
+  assert.ok(c!.dead);
+  assert.equal(p.boarding, null);
+  assert.ok(p.gold - gold >= Math.floor(c!.def.gold[0] * BOARD.bonus));
+  assert.match(notices.join('|'), /Você tomou o Corsário do Recife/);
+  assert.match(notices.join('|'), /Porão tomado/);
+  assert.ok(p.boardCd > BOARD.cooldown - 1);
+  world.commandBoard(p);
+  assert.match(notices.at(-1)!, /navio pirata/); // alvo afundou
+
+  const adm = world.spawnMonster('alm_farol', { x: 700, y: 1800 });
+  adm.hp = 1;
+  world.commandTarget(p, adm.id); world.commandAttack(p, false);
+  p.boardCd = 0;
+  world.commandBoard(p);
+  assert.match(notices.at(-1)!, /não se rendem/);
+});
+
+test('abordagem pedida de longe: o navio encosta sozinho e lança os ganchos', () => {
+  const { world, notices } = setup();
+  const p = strong(world, 'Encosta', 12);
+  const [c] = world.spawnFleet('corsario', { x: 600 + 350, y: 1800 }, 1);
+  c!.hp = c!.maxHp * 0.2; c!.wanderT = 1e9; c!.heldT = 0;
+  world.commandTarget(p, c!.id); world.commandAttack(p, false);
+  world.commandBoard(p);
+  assert.equal(p.boarding, null);
+  assert.equal(p.boardGoal, c!.id);
+  assert.match(notices.at(-1)!, /Encostando/);
+  ticks(world, 4);
+  assert.ok(p.boarding || c!.dead, 'chegou perto e abordou');
+  assert.equal(p.boardGoal, null);
+});
+
+test('abordagem repelida custa casco; soltar os ganchos cancela', () => {
+  const { world, notices } = setup();
+  const p = strong(world, 'Azarado', 12);
+  const [c] = world.spawnFleet('corsario', { x: 700, y: 1800 }, 1);
+  c!.hp = c!.maxHp * 0.2;
+  world.commandTarget(p, c!.id); world.commandAttack(p, false);
+  world.rng = () => 0.99;
+  world.commandBoard(p);
+  ticks(world, BOARD.time + 0.2);
+  assert.ok(!c!.dead);
+  assert.match(notices.join('|'), /repelida/);
+  assert.ok(p.hp <= p.maxHp * (1 - BOARD.failDmg) + 1);
+  p.boardCd = 0;
+  world.commandBoard(p);
+  world.commandMove(p, 100, 100);
+  assert.equal(p.boarding, null);
+  assert.match(notices.at(-1)!, /soltou os ganchos/);
+});
+
+test('contrato de piratas conta navios; "criaturas" não conta piratas', () => {
+  const { world } = setup();
+  const p = strong(world);
+  p.missions.active.contrato_piratas = 0; p.missions.active.contrato_cacador = 0;
+  const [c] = world.spawnFleet('corsario', { x: 600 + 250, y: 1800 }, 1);
+  c!.hp = 1;
+  world.commandTarget(p, c!.id); p.chase = false;
+  ticks(world, 1);
+  assert.equal(p.missions.active.contrato_piratas, 1);
+  assert.equal(p.missions.active.contrato_cacador, 0);
 });

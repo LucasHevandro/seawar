@@ -133,6 +133,7 @@
   .mbtn:hover { border-color: var(--gold); color: #fff; }
   .mbtn.on { border-color: var(--gold); background: linear-gradient(180deg, #7a4f22, #3a240f); box-shadow: 0 0 10px #e6b65c88, inset 0 0 8px #ffd77a55; }
   .mbtn.attack.on { border-color: #ff7a5a; box-shadow: 0 0 12px #ff5a3a99, inset 0 0 8px #ff8a6a55; }
+  .wm-adm { color: #ffd27a; }
   .mbtn.wait .lbl::after { content: attr(data-wait); color: #ffab9a; margin-left: 2px; }
   .mbtn.open { border-color: #9fe6ff; }
   .mbtn .caret { position: absolute; top: 2px; right: 4px; font-size: 8px; color: var(--gold); }

@@ -19,6 +19,7 @@ const ITEM_ICON: Record<StockKey, string> = {
   foguete: '<span class="shop-emoji">🚀</span>',
   escudo: '<span class="shop-emoji">🛡️</span>',
   bilhete: '<span class="shop-emoji">🎫</span>',
+  arpao: '<span class="shop-emoji">🔱</span>',
 };
 const UPGRADE_ICON: Record<UpgradeKey, string> = { casco: '🛡️', canhoes: '💥', velas: '⛵', mira: '🔭', couraca: '🔷' };
 const BULK = 5;

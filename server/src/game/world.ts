@@ -6,6 +6,7 @@ import {
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
+  HARPOON, BOARD, boardChance, ADMIRAL, splitReward,
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, rollSalvo, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
@@ -60,6 +61,12 @@ export interface PlayerShip extends ShipBase {
   shieldT: number;
   /** Couraça: barra azul que segura parte do dano antes do casco */
   ward: number; maxWard: number;
+  /** arpão automático contra criaturas, e segundos até o próximo */
+  harpoon: boolean; harpoonCd: number;
+  /** abordagem em andamento (alvo e segundos restantes) e espera até a próxima */
+  boarding: { id: number; t: number } | null; boardCd: number;
+  /** navegando para encostar no pirata e abordar */
+  boardGoal: number | null;
   gold: number; kills: number; deaths: number; xp: number; level: number;
 }
 
@@ -84,6 +91,12 @@ export interface NpcShip extends ShipBase {
   wanderT: number;
   /** dano recebido de cada jogador (divide a recompensa do chefão) */
   dmgBy: Map<number, number>;
+  /** frota pirata (navios da mesma frota se defendem e renascem juntos) */
+  fleet: number | null;
+  /** escolta de almirante: não renasce */
+  temp: boolean;
+  /** segundos preso por ganchos de abordagem (não navega) */
+  heldT: number;
 }
 export type Ship = PlayerShip | NpcShip;
 
@@ -99,6 +112,7 @@ const STOCK_NAME: Record<StockKey, [string, string]> = {
   foguete: ['foguete', 'foguetes'],
   escudo: ['escudo', 'escudos'],
   bilhete: ['Bilhete das Brumas', 'Bilhetes das Brumas'],
+  arpao: ['arpão', 'arpões'],
 };
 
 export interface WorldEvents {
@@ -123,11 +137,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 export const inHarbor = (s: Vec) => dist(s, HARBOR) < HARBOR.r;
 
-type HitSource = AmmoKey | 'foguete' | 'mina';
+type HitSource = AmmoKey | 'foguete' | 'mina' | 'arpao';
 interface PendingHit {
   t: number; shooterId: number; targetId: number;
   /** dano médio da salva (antes de acerto, crítico e redução) */
-  dmg: number; ammo: AmmoKey | 'foguete';
+  dmg: number; ammo: AmmoKey | 'foguete' | 'arpao';
   /** atributos do atirador no momento do disparo; sem eles (foguete) o tiro sempre acerta */
   att?: CombatStats;
   /** morteiro: cai neste ponto e atinge a área (o alvo pode ter saído de lá) */
@@ -160,13 +174,17 @@ export class World {
   rng: () => number = Math.random;
   /** segundos até o chefão aparecer (Infinity = desligado, como nos testes) */
   bossT = Infinity;
+  /** navios piratas afundados desde o último almirante (neste mar) */
+  pirateSunk = 0;
 
   /** `populate = false` cria um mar vazio (testes). */
   constructor(private ev: WorldEvents, populate = true, readonly map: MapDef = MAPS.principal, readonly shared: SharedState = newShared()) {
     if (!populate || !map.persistent) return;
     for (const k of MONSTER_KEYS) {
       if ((MONSTERS[k].sea ?? 'principal') !== map.key) continue;
-      for (let i = 0; i < MONSTERS[k].count; i++) this.spawnMonster(k);
+      for (let i = 0; i < MONSTERS[k].count; i++) {
+        if (MONSTERS[k].pirate) this.spawnFleet(k); else this.spawnMonster(k);
+      }
     }
     if (map.key === 'principal') this.bossT = rand(BOSS_RESPAWN.firstMin, BOSS_RESPAWN.firstMax); // o Leviatã é do mar inicial
   }
@@ -233,6 +251,7 @@ export class World {
       missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def, ward: st.maxWard, maxWard: st.maxWard,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
+      harpoon: true, harpoonCd: 0, boarding: null, boardCd: 0, boardGoal: null,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
     };
@@ -288,10 +307,50 @@ export class World {
     const s: NpcShip = {
       ...this.base(), id: this.shared.nextId++, kind: 'npc', type, def, model: type, name: def.name,
       x: p.x, y: p.y, angle: rand(0, Math.PI * 2), hp: def.hp, maxHp: def.hp, speed: def.speed,
-      home: { ...p }, wanderT: 0, dmgBy: new Map(),
+      home: { ...p }, wanderT: 0, dmgBy: new Map(), fleet: null, temp: false, heldT: 0,
     };
     this.ships.set(s.id, s);
     return s;
+  }
+
+  /** Frota pirata: o líder nasce num ponto livre e os outros em volta dele. */
+  spawnFleet(type: MonsterKey, at?: Vec, size?: number): NpcShip[] {
+    const def = MONSTERS[type], [lo, hi] = def.pirate?.fleet ?? [1, 1];
+    const n = size ?? Math.floor(rand(lo, hi + 1)), c = at ?? this.freeSpot(def), id = this.shared.nextId++;
+    const out: NpcShip[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, p = i === 0 ? c : this.nearSpot(c, def, 110);
+      const m = this.spawnMonster(type, p);
+      m.fleet = id; m.angle = a;
+      out.push(m);
+    }
+    return out;
+  }
+  /** Ponto válido perto de `c` (para companheiros de frota); sem nenhum, o próprio centro. */
+  private nearSpot(c: Vec, def: MonsterDef, r: number): Vec {
+    for (let i = 0; i < 12; i++) {
+      const a = rand(0, Math.PI * 2), d = rand(r * 0.6, r * 1.4), p = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
+      if (this.validSpot(p, def)) return p;
+    }
+    return { x: c.x + rand(-40, 40), y: c.y + rand(-40, 40) };
+  }
+
+  private admiralAlive() {
+    for (const s of this.ships.values()) if (s.kind === 'npc' && s.def.admiral && !s.dead) return true;
+    return false;
+  }
+  /** A cota de piratas afundados chegou: o almirante do mar vem com escolta. */
+  spawnAdmiral(): NpcShip | null {
+    const key = MONSTER_KEYS.find((k) => MONSTERS[k].admiral && (MONSTERS[k].sea ?? 'principal') === this.map.key);
+    if (!key) return null;
+    const def = MONSTERS[key], [boss] = this.spawnFleet(key, undefined, 1);
+    for (let i = 0; i < ADMIRAL.escort; i++) {
+      const e = this.spawnMonster(def.admiral!.escort, this.nearSpot(boss!, MONSTERS[def.admiral!.escort], 130));
+      e.fleet = boss!.fleet; e.temp = true;
+    }
+    this.pirateSunk = 0;
+    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${def.name} chegou ao ${this.map.name} com sua escolta! Os piratas querem vingança.` });
+    return boss!;
   }
 
   private bossAlive() {
@@ -309,6 +368,8 @@ export class World {
     if (s.dead || !Number.isFinite(x) || !Number.isFinite(y)) return;
     s.destX = clamp(x, 0, this.map.w); s.destY = clamp(y, 0, this.map.h);
     s.chase = false;
+    if (s.boarding) { s.boarding = null; this.ev.notify(s, 'Abordagem cancelada: você soltou os ganchos.', 'bad'); }
+    s.boardGoal = null;
     this.stopRepair(s);
   }
   /** Escolher um alvo já começa o ataque (e o navio vai atrás dele). */
@@ -332,6 +393,62 @@ export class World {
     s.attacking = s.chase = true;
     this.stopRepair(s);
   }
+  /** Liga ou desliga o arpão automático. */
+  commandHarpoon(s: PlayerShip, on: boolean) {
+    if (s.harpoon === on) return;
+    s.harpoon = on;
+    this.ev.notify(s, on ? (s.stock.arpao > 0 ? 'Arpão pronto: dispara sozinho contra criaturas.' : 'Arpão ligado, mas sem arpões no porão. Compre na loja do porto.') : 'Arpão recolhido.', on && s.stock.arpao <= 0 ? 'bad' : undefined);
+  }
+
+  /** Lança os ganchos no navio pirata alvo (pouco casco e colado nele). A luta no convés dura BOARD.time. */
+  commandBoard(s: PlayerShip) {
+    if (s.dead || s.boarding) return;
+    const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
+    const no = (why: string) => { this.ev.notify(s, why, 'bad'); };
+    if (!t || t.dead || t.kind !== 'npc' || !t.def.pirate) return no('Escolha um navio pirata para abordar.');
+    if (t.def.admiral) return no('Almirantes não se rendem: afunde a nau capitânia a canhão.');
+    if (this.inPort(s)) return no('Não há abordagem dentro do porto.');
+    if (s.boardCd > 0) return no(`Sua tripulação ainda se recupera: ${Math.ceil(s.boardCd)}s.`);
+    if (t.hp > t.maxHp * BOARD.hpFrac) return no(`O ${t.name} ainda está forte: baixe o casco dele para menos de ${Math.round(BOARD.hpFrac * 100)}%.`);
+    const d = dist(s, t);
+    if (d > BOARD.approach) return no('Longe demais para abordar: chegue mais perto do navio.');
+    if (d > BOARD.range) { // encosta sozinho e lança os ganchos ao chegar
+      if (s.boardGoal !== t.id) this.ev.notify(s, `Encostando no ${t.name} para a abordagem...`);
+      s.boardGoal = t.id; s.attacking = s.chase = false;
+      return;
+    }
+    s.boardGoal = null;
+    s.boarding = { id: t.id, t: BOARD.time };
+    s.attacking = s.chase = false; s.destX = s.destY = null;
+    s.combatT = REPAIR.combatLock;
+    this.stopRepair(s);
+    this.ev.notify(s, `Ganchos lançados! Luta no convés do ${t.name} (${Math.round(boardChance(s.level, t.def.level) * 100)}% de chance)...`);
+  }
+
+  /** Abordagem em andamento: segura os dois navios; no fim, toma o navio ou a tripulação é repelida. */
+  private tickBoarding(s: PlayerShip) {
+    const b = s.boarding!, t = this.ships.get(b.id);
+    if (!t || t.dead || t.kind !== 'npc' || dist(s, t) > BOARD.range * 1.4) {
+      s.boarding = null; s.boardCd = 5;
+      this.ev.notify(s, 'A abordagem falhou: o navio escapou dos ganchos.', 'bad');
+      return;
+    }
+    s.destX = s.destY = null; s.combatT = REPAIR.combatLock;
+    t.heldT = 0.3;
+    b.t -= DT;
+    if (b.t > 0) return;
+    s.boarding = null; s.boardCd = BOARD.cooldown;
+    if (this.rng() < boardChance(s.level, t.def.level)) {
+      this.ev.notify(s, `Você tomou o ${t.name}! O porão dele é seu.`, 'good');
+      this.sink(t, s.id, true);
+    } else {
+      const lost = Math.round(s.maxHp * BOARD.failDmg);
+      s.hp = Math.max(1, s.hp - lost);
+      this.ev.near(s, { type: 'hit', id: s.id, dmg: lost, ammo: 'ferro' });
+      this.ev.notify(s, `Sua tripulação foi repelida do ${t.name} (-${lost} de casco).`, 'bad');
+    }
+  }
+
   commandAmmo(s: PlayerShip, ammo: AmmoKey) {
     if (s.dead) return;
     if (ammo !== 'ferro' && s.stock[ammo] <= 0) {
@@ -419,7 +536,8 @@ export class World {
     for (const id of Object.keys(p.missions.active) as MissionKey[]) {
       const def = missionDef(id), g = def.goal, cur = p.missions.active[id]!;
       if (cur >= g.count) continue;
-      const counts = g.kind === 'boss' ? !!victim.def.boss : !g.monster || g.monster === victim.type;
+      const counts = g.kind === 'boss' ? !!victim.def.boss : g.kind === 'admiral' ? !!victim.def.admiral : g.kind === 'pirate' ? !!victim.def.pirate
+        : g.monster ? g.monster === victim.type : !victim.def.pirate; // "criaturas" não conta navios
       if (!counts) continue;
       p.missions.active[id] = cur + 1;
       if (cur + 1 >= g.count) this.ev.notify(p, `Missão cumprida: ${def.name}! Receba a recompensa no porto.`, 'good');
@@ -582,7 +700,7 @@ export class World {
       if (s.dead) {
         s.respawnT -= DT;
         if (s.respawnT > 0) continue;
-        if (s.kind === 'npc' && (s.def.boss || !this.map.persistent)) this.removeShip(s.id); // o chefão volta por evento; nas instâncias ninguém renasce
+        if (s.kind === 'npc' && (splitReward(s.def) || s.temp || !this.map.persistent)) this.removeShip(s.id); // chefão e almirante voltam por evento; escoltas e instâncias não renascem
         else if (s.kind === 'player' && !this.map.persistent) {
           // afundou na instância: volta ao porto (o mar principal o recebe já inteiro)
           s.respawnT = Infinity; // um aviso só, mesmo se a troca de mar demorar
@@ -617,6 +735,8 @@ export class World {
   private playerThink(s: PlayerShip) {
     if (s.combatT > 0) s.combatT = Math.max(0, s.combatT - DT);
     for (const k of USE_KEYS) if (s.itemCd[k] > 0) s.itemCd[k] = Math.max(0, s.itemCd[k] - DT);
+    if (s.harpoonCd > 0) s.harpoonCd = Math.max(0, s.harpoonCd - DT);
+    if (s.boardCd > 0) s.boardCd = Math.max(0, s.boardCd - DT);
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
     if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
     this.checkPassage(s);
@@ -626,8 +746,16 @@ export class World {
       if (s.hp >= s.maxHp) { s.repairing = false; this.ev.notify(s, 'Reparo concluído.', 'good'); }
       return;
     }
+    if (s.boarding) { this.tickBoarding(s); return; }
+    if (s.boardGoal != null) {
+      const g = this.ships.get(s.boardGoal);
+      if (!g || g.dead || g.kind !== 'npc' || s.targetId !== g.id) s.boardGoal = null;
+      else if (dist(s, g) <= BOARD.range) this.commandBoard(s);
+      else { s.destX = g.x; s.destY = g.y; return; }
+    }
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead || !s.attacking) return;
+    if (t.kind === 'npc') this.harpoonAt(s, t);
     if (t.kind === 'player') { // o alvo fugiu para a zona segura (ou o atacante entrou nela): cessar fogo
       const why = this.pvpWhy(s, t);
       if (why) { s.attacking = s.chase = false; s.destX = s.destY = null; this.ev.notify(s, `Cessar fogo: ${why}`, 'bad'); return; }
@@ -655,6 +783,21 @@ export class World {
     }
   }
 
+  /** Arpão: só em criaturas (navios piratas não), com recarga própria; gasta 1 do estoque. */
+  private harpoonAt(s: PlayerShip, t: NpcShip) {
+    if (!s.harpoon || s.harpoonCd > 0 || t.def.pirate || this.inPort(s) || s.stock.arpao <= 0) return;
+    const d = dist(s, t);
+    if (d > HARPOON.range) return;
+    s.stock.arpao--;
+    if (s.stock.arpao === 0) this.ev.notify(s, 'Acabaram os arpões. Compre mais na loja do porto.', 'bad');
+    s.harpoonCd = HARPOON.cooldown;
+    s.combatT = REPAIR.combatLock;
+    const flight = d / HARPOON.speed;
+    this.pending.push({ t: flight, shooterId: s.id, targetId: t.id, dmg: HARPOON.dmg * s.dmgMul, ammo: 'arpao', att: this.combatOf(s) });
+    this.ev.near(s, { type: 'harpoon', from: s.id, to: t.id, x1: s.x, y1: s.y, x2: t.x, y2: t.y, flight });
+    this.ev.progress(s);
+  }
+
   /** A criatura quer (e pode) caçar este capitão agora? */
   private preyFor(s: NpcShip, o: Ship): o is PlayerShip {
     if (o.kind !== 'player' || o.dead || this.inPort(o)) return false;
@@ -668,6 +811,16 @@ export class World {
 
   private npcThink(s: NpcShip) {
     if (!this.map.persistent) { this.arenaThink(s); return; }
+    if (s.heldT > 0) this.thinkHeld(s);
+    else this.huntThink(s);
+  }
+  /** Preso pelos ganchos: não navega, mas os canhões continuam. */
+  private thinkHeld(s: NpcShip) {
+    s.heldT -= DT;
+    this.huntThink(s);
+    s.destX = s.destY = null;
+  }
+  private huntThink(s: NpcShip) {
     const def = s.def;
     const farFromHome = dist(s, s.home) > LEASH;
     let target = s.targetId != null ? this.ships.get(s.targetId) : undefined;
@@ -791,6 +944,7 @@ export class World {
     target.hp -= amount;
     if (target.kind === 'npc' && shooterId != null && this.ships.get(shooterId)?.kind === 'player') {
       target.dmgBy.set(shooterId, (target.dmgBy.get(shooterId) ?? 0) + Math.min(amount, target.hp + amount));
+      if (target.fleet != null) this.alertFleet(target, shooterId);
     }
     if (target.kind === 'player') {
       target.combatT = REPAIR.combatLock;
@@ -805,11 +959,23 @@ export class World {
     if (target.hp <= 0) this.sink(target, shooterId);
   }
 
-  private sink(s: Ship, killerId: number | null) {
+  /** Atacaram um navio da frota: os companheiros perto vêm defender. */
+  private alertFleet(hurt: NpcShip, shooterId: number) {
+    for (const o of this.ships.values()) {
+      if (o.kind !== 'npc' || o === hurt || o.dead || o.fleet !== hurt.fleet || o.targetId != null || dist(o, hurt) > 1200) continue;
+      if (!o.dmgBy.has(shooterId)) o.dmgBy.set(shooterId, 0);
+      o.targetId = shooterId;
+    }
+  }
+
+  private sink(s: Ship, killerId: number | null, boarded = false) {
     s.dead = true; s.hp = 0; s.targetId = null; s.destX = s.destY = null;
     const killer = killerId != null ? this.ships.get(killerId) : undefined;
     if (killer?.kind === 'player') killer.kills++;
-    if (s.kind === 'npc') this.rewardMonster(s, killer?.kind === 'player' ? killer : undefined);
+    if (s.kind === 'npc') {
+      this.rewardMonster(s, killer?.kind === 'player' ? killer : undefined, boarded);
+      if (s.def.pirate && !s.def.admiral && this.map.persistent && ++this.pirateSunk >= ADMIRAL.quota && !this.admiralAlive()) this.spawnAdmiral();
+    }
     else if (killer?.kind === 'player') this.rewardPvp(killer, s);
     if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; s.shieldT = 0; this.ev.progress(s); }
     for (const o of this.ships.values()) {
@@ -818,7 +984,7 @@ export class World {
       if (o.kind === 'player') o.attacking = o.chase = false;
     }
     this.ev.near(s, { type: 'sunk', id: s.id, by: killer?.name });
-    s.respawnT = s.kind === 'npc' ? (s.def.boss || !this.map.persistent ? 3 : s.def.respawn) : 5;
+    s.respawnT = s.kind === 'npc' ? (splitReward(s.def) || s.temp || !this.map.persistent ? 3 : s.def.respawn) : 5;
   }
 
   // ---------- passagens entre mares ----------
@@ -1115,13 +1281,13 @@ export class World {
    * Recompensa de uma criatura. Normal: tudo para quem afundou (ou, se ninguém, para quem mais bateu).
    * Chefão: ouro e XP divididos pelo dano de cada um (mínimo BOSS_SHARE_MIN), e cada um rola o saque.
    */
-  private rewardMonster(s: NpcShip, killer: PlayerShip | undefined) {
+  private rewardMonster(s: NpcShip, killer: PlayerShip | undefined, boarded = false) {
     const def = s.def;
     const shares = new Map<PlayerShip, number>();
     /** quem rola o saque (no chefão, todos) */
     let looter: PlayerShip | null = null;
     const present = (id: number) => { const p = this.ships.get(id); return p?.kind === 'player' ? p : undefined; };
-    if (def.boss) {
+    if (splitReward(def)) {
       const total = [...s.dmgBy.values()].reduce((a, b) => a + b, 0);
       for (const [id, dmg] of s.dmgBy) {
         const p = present(id);
@@ -1143,13 +1309,14 @@ export class World {
         looter = who;
       }
     }
-    const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1));
-    const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1));
+    const mul = boarded ? BOARD.bonus : 1; // navio tomado: o porão inteiro
+    const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1) * mul);
+    const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1) * mul);
     for (const [p, share] of shares) {
       const g = Math.max(1, Math.round(gold * share)), x = Math.max(1, Math.round(xp * share));
       p.gold += g;
       const parts = [`${g} de ouro`, `${x} XP`];
-      for (const drop of def.loot) {
+      for (const drop of boarded ? [...def.loot, ...def.loot] : def.loot) {
         if (looter && p !== looter) break;
         if (Math.random() >= drop.chance) continue;
         const qty = Math.min(Math.floor(rand(drop.min, drop.max + 1)), MAX_STOCK - p.stock[drop.item]);
@@ -1157,12 +1324,12 @@ export class World {
         p.stock[drop.item] += qty;
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
-      this.ev.notify(p, `${p === looter || !looter ? 'Saque' : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
+      this.ev.notify(p, `${p === looter || !looter ? (boarded && p === looter ? 'Porão tomado' : 'Saque') : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
       this.missionProgress(p, s);
       this.gainXp(p, x); // depois do saque, para o aviso de nível novo aparecer por último
       this.ev.progress(p);
     }
-    if (def.boss) {
+    if (splitReward(def)) {
       const who = [...shares.keys()].map((p) => p.name);
       this.ev.broadcast({ type: 'announce', kind: 'good',
         text: who.length ? `O ${def.name} afundou! Glória a ${who.join(', ')}.` : `O ${def.name} afundou.` });
@@ -1186,7 +1353,12 @@ export class World {
   private respawn(s: Ship) {
     s.dead = false; s.hp = s.maxHp; s.slowT = s.burnT = 0; s.vx = s.vy = 0;
     if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; }
-    else { const p = this.freeSpot(s.def); s.x = p.x; s.y = p.y; s.home = p; s.dmgBy.clear(); }
+    else {
+      // pirata volta para perto da frota (se ela ainda navega); os outros, num ponto livre
+      const mate = s.fleet != null ? [...this.ships.values()].find((o) => o.kind === 'npc' && o !== s && !o.dead && o.fleet === s.fleet) : undefined;
+      const p = mate?.kind === 'npc' ? this.nearSpot(mate.home, s.def, 110) : this.freeSpot(s.def);
+      s.x = p.x; s.y = p.y; s.home = p; s.dmgBy.clear(); s.heldT = 0;
+    }
   }
 
   // ---------- serialização ----------
@@ -1196,7 +1368,7 @@ export class World {
       x: Math.round(s.x), y: Math.round(s.y), a: +s.angle.toFixed(2),
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
-      ...(s.kind === 'player' ? { c: s.color, lv: s.level, wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}) } : { lv: s.def.level, ...(s.def.boss ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, lv: s.level, wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }
 

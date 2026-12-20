@@ -24,7 +24,9 @@ export type ClientMsg =
   | { type: 'party'; action: 'accept' | 'decline'; from: number }
   | { type: 'party'; action: 'leave' }
   | { type: 'weapon'; action: 'buy' | 'equip'; key: WeaponKey }
-  | { type: 'bonus'; action: 'enter' | 'leave' };
+  | { type: 'bonus'; action: 'enter' | 'leave' }
+  | { type: 'harpoon'; on: boolean }               // liga/desliga o arpão automático
+  | { type: 'board' };                             // lança os ganchos no navio pirata alvo
 
 // ---------- servidor -> cliente ----------
 /** Navio/criatura visível (nomes curtos para economizar banda). */
@@ -40,7 +42,7 @@ export interface ShipSnap {
   br: 0 | 1;       // em chamas
   c?: string;      // cor do jogador
   lv?: number;     // nível (criatura ou capitão)
-  b?: 1;           // chefão
+  b?: 1;           // chefão ou almirante
   sh?: 1;          // escudo ativo
   wd?: number; mwd?: number; // Couraça (só capitães)
 }
@@ -72,6 +74,10 @@ export interface MeSnap {
   wp: WeaponKey[];       // armas compradas
   wpn: WeaponKey;        // arma equipada
   run?: RunSnap;         // expedição no Mar das Brumas
+  hpn: 0 | 1;            // arpão automático ligado
+  hcd: number;           // segundos até o próximo arpão
+  bcd: number;           // segundos até poder abordar de novo
+  brd?: number;          // abordagem em andamento: segundos restantes
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }
@@ -97,7 +103,8 @@ export type ServerMsg =
       boss?: [number, number] }
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey; splash?: number }
   /** dmg inclui o que a Couraça segurou (wd); miss = a salva toda errou */
-  | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina'; crit?: 1; miss?: 1; wd?: number }
+  | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' | 'arpao'; crit?: 1; miss?: 1; wd?: number }
+  | { type: 'harpoon'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'blast'; x: number; y: number; r: number }                     // explosão de mina
   | { type: 'sunk'; id: number; by?: string }

@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { BOARD, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -101,7 +101,7 @@ function spawnWake(s: ShipView, pos: { x: number; y: number; a: number }, dt: nu
   s.wakeT -= dt;
   if (s.wakeT > 0) return;
   s.wakeT = 0.035;
-  const a = pos.a, npc = s.info.k === 1, back = npc ? -45 : -58, half = npc ? 8 : 14;
+  const a = pos.a, npc = s.info.k === 1 && !monsterOf(s.info)?.pirate, back = npc ? -45 : -58, half = npc ? 8 : 14;
   const bx = pos.x + Math.cos(a) * back, by = pos.y + Math.sin(a) * back;
   for (const side of [-1, 1]) {
     emit({ type: 'wake', x: bx + Math.cos(a + Math.PI / 2) * side * half, y: by + Math.sin(a + Math.PI / 2) * side * half,
@@ -151,8 +151,10 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   // criatura sem arte própria: usa o sprite base com outra cor e tamanho
   const own = Sprites.has(info.m);
   const model = own ? info.m : mon ? mon.sprite : 'sloop';
-  const filter = !own && mon?.hue ? `hue-rotate(${mon.hue}deg) saturate(1.3)` : undefined;
-  const scale = own ? 1 : size;
+  // pirata sem arte própria: casco escurecido; criatura: outra cor
+  const filter = own ? undefined : mon?.pirate ? 'brightness(0.62) saturate(0.7) contrast(1.15)' : mon?.hue ? `hue-rotate(${mon.hue}deg) saturate(1.3)` : undefined;
+  // pirata: usa o sprite do modelo de navio, já no tamanho dele
+  const scale = own || (mon?.pirate && Sprites.has(mon.sprite)) ? 1 : size;
   if (Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: info.c, phase: s.seed % 1, scale, filter })) {
     if (info.br) { // em chamas: brilho alaranjado tremulando
       const c = toScreen(pos.x, pos.y, 30), grd = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 55);
@@ -163,17 +165,19 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   } else {
     groundBegin(); ctx.translate(pos.x, pos.y); ctx.rotate(pos.a); ctx.scale(SHIP_SCALE * scale, SHIP_SCALE * scale);
     if (filter) ctx.filter = filter;
-    if (info.k === 1) drawSerpent(ctx, info, now, s.seed); else drawShipBody(ctx, info, now, s.seed);
+    if (info.k === 1 && !mon?.pirate) drawSerpent(ctx, info, now, s.seed); else drawShipBody(ctx, info, now, s.seed);
     ctx.restore();
   }
   if (info.sh) drawShield(pos, size, now);
   // placa com nome, nível e vida
-  const { x, y } = toScreen(pos.x, pos.y, (info.k === 1 ? 92 : 150) * size);
+  const { x, y } = toScreen(pos.x, pos.y, (info.k === 1 && !mon?.pirate ? 92 : 150) * size);
   const mate = !isMe && info.k === 0 && isMate(info.id);
   const hostile = !isMe && !mate && info.k === 0 && canAttack(s, pos);
   // criatura que deixa você em paz (nível bem abaixo do seu): placa com 💤
   const calm = info.k === 1 && isMonsterKey(info.m) && !!state.me && state.mapKey === 'principal' && monsterIgnores(MONSTERS[info.m], state.me.lvl);
-  const label = info.lv ? `${hostile ? '⚔ ' : ''}${mate ? '⚓ ' : ''}${calm ? '💤 ' : ''}${info.n} · Nv ${info.lv}` : info.n;
+  // pirata comum com pouco casco: dá para abordar
+  const boardable = !!mon?.pirate && !mon.admiral && info.hp > 0 && info.hp < info.mhp * BOARD.hpFrac;
+  const label = info.lv ? `${hostile ? '⚔ ' : ''}${mate ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.n} · Nv ${info.lv}${boardable ? ' · abordar (B)' : ''}` : info.n;
   ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'center';
   const w = Math.max(info.b ? 160 : 64, ctx.measureText(label).width + 16);
   ctx.fillStyle = info.b ? 'rgba(40,8,4,0.75)' : 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();

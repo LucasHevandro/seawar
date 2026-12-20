@@ -1,6 +1,6 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
-import { AMMO_KEYS, BONUS, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey } from '@seawar/shared';
+import { AMMO_KEYS, BONUS, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
@@ -49,6 +49,10 @@ function weaponSub(k: WeaponKey) {
 const ITEMS: ItemDef[] = [
   { id: 'act:attack', name: 'Atacar', desc: 'Dispara no alvo selecionado (Espaço).', icon: ICON.attack, cat: 'action', use: () => send({ type: 'attack', on: true }) },
   { id: 'act:stop', name: 'Parar', desc: 'Para de disparar, mantendo o alvo (Espaço).', icon: ICON.stop, cat: 'action', use: () => send({ type: 'attack', on: false }) },
+  { id: 'act:arpao', name: 'Arpão', desc: `Liga ou desliga o arpão (H). Ligado, dispara sozinho contra criaturas junto com os canhões: ${HARPOON.dmg} de dano base, alcance ${HARPOON.range}, a cada ${HARPOON.cooldown}s. Gasta 1 arpão por tiro e não fere navios.`,
+    icon: emoji('🔱'), cat: 'action', use: () => send({ type: 'harpoon', on: !state.me?.hpn }) },
+  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo (B). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco; pedindo a até ${BOARD.approach} de distância, o navio encosta sozinho. ${BOARD.time}s de luta no convés: vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Almirantes não se rendem.`,
+    icon: emoji('🏴‍☠️'), cat: 'action', use: () => send({ type: 'board' }) },
   { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate (R).`, icon: ICON.repair, cat: 'action', use: () => send({ type: 'repair' }) },
   ...AMMO_KEYS.map((k): ItemDef => ({
     id: `ammo:${k}`, name: AMMO_LOOK[k].name, desc: AMMO_LOOK[k].desc, cat: 'ammo',
@@ -172,7 +176,7 @@ function mainButton(label: string, icon: string, cls: string, onClick: () => voi
 
 function renderMainbar() {
   const acts = $('actionBtns'); acts.innerHTML = '';
-  for (const id of ['act:attack', 'act:stop', 'act:repair']) {
+  for (const id of ['act:attack', 'act:stop', 'act:repair', 'act:arpao', 'act:board']) {
     const it = byId.get(id)!;
     const b = mainButton(it.name, it.icon, id.slice(4), () => useItem(it), tooltip(it));
     b.draggable = true;
@@ -278,6 +282,15 @@ export function updateDock() {
   setOn('.mbtn.attack, [data-item="act:attack"]', !!me.att);
   setOn('.mbtn.stop, [data-item="act:stop"]', !me.att && me.target != null);
   setOn('.mbtn.repair, [data-item="act:repair"]', !!me.rep);
+  setOn('.mbtn.arpao, [data-item="act:arpao"]', !!me.hpn);
+  document.querySelectorAll<HTMLElement>('[data-item="act:arpao"] .cdmask').forEach((m) => { m.style.transform = `scaleY(${me.hcd / HARPOON.cooldown})`; });
+  const brdBtn = document.querySelector<HTMLElement>('.mbtn.board');
+  if (brdBtn) {
+    brdBtn.classList.toggle('on', me.brd != null);
+    brdBtn.classList.toggle('wait', me.brd != null || me.bcd > 0);
+    brdBtn.dataset.wait = me.brd != null ? ` ${Math.ceil(me.brd)}s` : ` ${Math.ceil(me.bcd)}s`;
+  }
+  document.querySelectorAll<HTMLElement>('[data-item="act:board"] .cdmask').forEach((m) => { m.style.transform = `scaleY(${me.brd != null ? 1 : me.bcd / BOARD.cooldown})`; });
   const repBtn = document.querySelector<HTMLElement>('.mbtn.repair')!;
   repBtn.classList.toggle('wait', !me.rep && me.combat > 0);
   repBtn.dataset.wait = ` ${Math.ceil(me.combat)}s`;
@@ -303,6 +316,8 @@ export function handleDockKey(e: KeyboardEvent) {
   if (e.key === ' ') { send({ type: 'attack', on: !state.me?.att }); return true; }
   if (e.key === 'r' || e.key === 'R') { send({ type: 'repair' }); return true; }
   if (e.key === 'k' || e.key === 'K') { send({ type: 'use', item: 'kit' }); return true; }
+  if (e.key === 'h' || e.key === 'H') { send({ type: 'harpoon', on: !state.me?.hpn }); return true; }
+  if (e.key === 'b' || e.key === 'B') { send({ type: 'board' }); return true; }
   if (/^[0-9]$/.test(e.key)) {
     const i = e.key === '0' ? 9 : Number(e.key) - 1;
     useItem(quick[i] ? byId.get(quick[i]!) : undefined);

@@ -19,6 +19,8 @@ export type Effect =
   | { kind: 'sinkRing'; x: number; y: number; t0: number; dur: number }
   | { kind: 'marker'; x: number; y: number; t0: number; dur: number }
   | { kind: 'rocket'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
+  /** arpão: ponta voando com a corda presa ao navio (que segue o navio enquanto dura) */
+  | { kind: 'harpoon'; from: number; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
   | { kind: 'blastRing'; x: number; y: number; r: number; t0: number; dur: number };
 
 const particles: Particle[] = [];
@@ -190,6 +192,17 @@ export function drawAirEffects(now: number) {
         grd.addColorStop(0, '#999'); grd.addColorStop(1, '#111');
         ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, TAU); ctx.fill();
       }
+    } else if (e.kind === 'harpoon') { // corda do navio até a ponta; depois de cravar, fica esticada e some
+      const q = Math.min(1, p * 2.2), x = e.x1 + (e.x2 - e.x1) * q, y = e.y1 + (e.y2 - e.y1) * q, z = 14 + Math.sin(q * Math.PI) * 30;
+      const s = toScreen(x, y, z), o = toScreen(e.x1, e.y1, 14);
+      ctx.globalAlpha = q < 1 ? 1 : Math.max(0, 1 - (p - 0.45) / 0.55);
+      ctx.strokeStyle = '#d9c79a'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.quadraticCurveTo((o.x + s.x) / 2, (o.y + s.y) / 2 + 14, s.x, s.y); ctx.stroke();
+      const ang = Math.atan2(s.y - o.y, s.x - o.x);
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(ang);
+      ctx.fillStyle = '#e9eef2'; ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-3, -5); ctx.lineTo(-1, 0); ctx.lineTo(-3, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore(); ctx.globalAlpha = 1;
     } else if (e.kind === 'rocket') { // foguete: sobe pouco, rápido, com rastro de fumaça e brilho
       const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p, z = 22 + Math.sin(p * Math.PI) * 26;
       const s = toScreen(x, y, z), back = toScreen(x - (e.x2 - e.x1) * 0.04, y - (e.y2 - e.y1) * 0.04, z);

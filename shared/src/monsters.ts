@@ -26,7 +26,9 @@ export function zoneAt(x: number, y: number): ZoneKey {
 
 // ---------- criaturas ----------
 export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
-  | 'enguia' | 'recifal' | 'hidra' | 'trovao' | 'devoradora' | 'colosso';
+  | 'enguia' | 'recifal' | 'hidra' | 'trovao' | 'devoradora' | 'colosso'
+  | 'corsario' | 'saqueador' | 'bucaneiro' | 'cacador'
+  | 'alm_farol' | 'alm_correntes' | 'alm_tormenta';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -50,7 +52,11 @@ export interface MonsterDef {
   xp: [number, number];
   loot: LootDrop[];
   boss?: boolean;
-  /** visual provisório: sprite da serpente com outra cor e tamanho, até chegar arte própria */
+  /** navio pirata: casco pintado desta cor; `count` passa a ser o número de frotas, cada uma com `fleet` navios */
+  pirate?: { color: string; fleet: [number, number] };
+  /** almirante: surge depois da cota de piratas afundados, com escolta deste tipo; recompensa dividida pelo dano */
+  admiral?: { escort: MonsterKey };
+  /** visual provisório: sprite da serpente (ou do modelo de navio, nos piratas) com outra cor e tamanho, até chegar arte própria */
   sprite: string; hue: number; scale: number;
 }
 
@@ -175,6 +181,93 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     ],
     sprite: 'serpent', hue: 280, scale: 1.9,
   },
+  // ---------- frotas piratas (navios: canhões de longo alcance, andam em grupo) ----------
+  // cada navio bate bem menos que uma criatura do mesmo nível: a frota inteira entra na briga
+  // (medido para o navio típico do nível: um bergantim nível 9 vence 3 corsários com 1/3 do casco)
+  corsario: {
+    name: 'Corsário do Recife', level: 6, zone: 'aberto', count: 2, pirate: { color: '#262626', fleet: [2, 3] },
+    hp: 150, speed: 150, dmg: 4, cooldown: 1.8, range: 340, aggro: 420, burns: false, dodge: 0.1, respawn: 40,
+    gold: [70, 110], xp: [65, 85],
+    loot: [
+      { item: 'corrente', chance: 0.3, min: 10, max: 20 },
+      { item: 'foguete', chance: 0.2, min: 2, max: 4 },
+      { item: 'arpao', chance: 0.3, min: 5, max: 10 },
+    ],
+    sprite: 'escuna', hue: 0, scale: 0.92,
+  },
+  saqueador: {
+    name: 'Saqueador Rubro', level: 10, zone: 'bravo', count: 2, pirate: { color: '#7a1616', fleet: [2, 3] },
+    hp: 280, speed: 150, dmg: 6, cooldown: 1.8, range: 350, aggro: 430, burns: false, dodge: 0.08, dr: 0.04, respawn: 45,
+    gold: [130, 190], xp: [130, 170],
+    loot: [
+      { item: 'brasa', chance: 0.3, min: 10, max: 20 },
+      { item: 'kit', chance: 0.1, min: 1, max: 1 },
+      { item: 'arpao', chance: 0.3, min: 8, max: 14 },
+      { item: 'bilhete', chance: 0.04, min: 1, max: 1 },
+    ],
+    sprite: 'bergantim', hue: 0, scale: 1.12,
+  },
+  bucaneiro: {
+    name: 'Bucaneiro das Correntes', level: 15, zone: 'bravo', sea: 'correntes', count: 2, pirate: { color: '#14524f', fleet: [2, 3] },
+    hp: 560, speed: 150, dmg: 9, cooldown: 1.8, range: 360, aggro: 440, burns: false, dodge: 0.07, dr: 0.07, respawn: 50,
+    gold: [260, 360], xp: [300, 380],
+    loot: [
+      { item: 'foguete', chance: 0.25, min: 3, max: 5 },
+      { item: 'escudo', chance: 0.06, min: 1, max: 1 },
+      { item: 'arpao', chance: 0.3, min: 10, max: 18 },
+      { item: 'bilhete', chance: 0.05, min: 1, max: 1 },
+    ],
+    sprite: 'fragata', hue: 0, scale: 1.3,
+  },
+  cacador: {
+    name: 'Caçador da Tormenta', level: 24, zone: 'bravo', sea: 'tormenta', count: 2, pirate: { color: '#3d2650', fleet: [2, 3] },
+    hp: 1000, speed: 140, dmg: 14, cooldown: 1.9, range: 370, aggro: 450, burns: false, dodge: 0.05, dr: 0.1, respawn: 55,
+    gold: [500, 680], xp: [620, 760],
+    loot: [
+      { item: 'mina', chance: 0.25, min: 2, max: 3 },
+      { item: 'kit', chance: 0.12, min: 1, max: 1 },
+      { item: 'arpao', chance: 0.3, min: 12, max: 20 },
+      { item: 'bilhete', chance: 0.08, min: 1, max: 1 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 1.5,
+  },
+  // ---------- almirantes (surgem pela cota de piratas afundados no mar) ----------
+  alm_farol: {
+    name: 'Almirante Corvo-Negro', level: 14, zone: 'bravo', count: 0, admiral: { escort: 'saqueador' }, pirate: { color: '#111111', fleet: [1, 1] },
+    hp: 2400, speed: 135, dmg: 24, cooldown: 1.9, range: 380, aggro: 520, burns: false, dodge: 0.04, dr: 0.14, respawn: 0,
+    gold: [900, 1200], xp: [900, 900],
+    loot: [
+      { item: 'arpao', chance: 1, min: 20, max: 30 },
+      { item: 'kit', chance: 1, min: 2, max: 3 },
+      { item: 'escudo', chance: 0.6, min: 1, max: 2 },
+      { item: 'bilhete', chance: 1, min: 1, max: 2 },
+    ],
+    sprite: 'fragata', hue: 0, scale: 1.55,
+  },
+  alm_correntes: {
+    name: 'Almirante das Marés', level: 19, zone: 'bravo', sea: 'correntes', count: 0, admiral: { escort: 'bucaneiro' }, pirate: { color: '#0b3b39', fleet: [1, 1] },
+    hp: 4200, speed: 130, dmg: 32, cooldown: 1.9, range: 390, aggro: 520, burns: false, dodge: 0.04, dr: 0.15, respawn: 0,
+    gold: [1800, 2300], xp: [1700, 1700],
+    loot: [
+      { item: 'arpao', chance: 1, min: 25, max: 40 },
+      { item: 'escudo', chance: 1, min: 1, max: 2 },
+      { item: 'foguete', chance: 1, min: 6, max: 10 },
+      { item: 'bilhete', chance: 1, min: 1, max: 2 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 1.6,
+  },
+  alm_tormenta: {
+    name: 'Almirante Tempestade', level: 29, zone: 'bravo', sea: 'tormenta', count: 0, admiral: { escort: 'cacador' }, pirate: { color: '#2a1238', fleet: [1, 1] },
+    hp: 7000, speed: 125, dmg: 46, cooldown: 2, range: 400, aggro: 540, burns: true, dodge: 0.03, dr: 0.17, respawn: 0,
+    gold: [3200, 4000], xp: [3000, 3000],
+    loot: [
+      { item: 'arpao', chance: 1, min: 30, max: 50 },
+      { item: 'escudo', chance: 1, min: 2, max: 3 },
+      { item: 'mina', chance: 1, min: 3, max: 5 },
+      { item: 'bilhete', chance: 1, min: 2, max: 3 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 1.75,
+  },
 };
 export const MONSTER_KEYS = Object.keys(MONSTERS) as MonsterKey[];
 export const isMonsterKey = (k: unknown): k is MonsterKey => typeof k === 'string' && k in MONSTERS;
@@ -187,8 +280,10 @@ export const BOSS_SHARE_MIN = 0.05;
 // ---------- comportamento ----------
 /** Criaturas deixam em paz capitães com esta diferença de nível ou mais, a não ser que levem tiro deles. */
 export const IGNORE_GAP = 6;
-/** A criatura ignora este capitão? (o chefão nunca ignora ninguém) */
-export const monsterIgnores = (def: MonsterDef, captainLevel: number) => !def.boss && captainLevel - def.level >= IGNORE_GAP;
+/** A criatura ignora este capitão? (chefão e almirantes nunca ignoram ninguém) */
+export const monsterIgnores = (def: MonsterDef, captainLevel: number) => !def.boss && !def.admiral && captainLevel - def.level >= IGNORE_GAP;
+/** Recompensa dividida pelo dano de cada capitão (chefão e almirantes). */
+export const splitReward = (def: MonsterDef) => !!(def.boss || def.admiral);
 
 /** Faixa de distância ao porto onde a criatura nasce e passeia. */
 export function monsterBand(zone: ZoneKey): { lo: number; hi: number } {

@@ -76,7 +76,7 @@ test('estoque e melhorias são salvos; dados estranhos no banco são corrigidos'
   assert.equal(q.upgrades.velas, 3);
   await repo.saveProgress({ ...q, stock: { corrente: -5, brasa: 1e9, kit: 2.7 } as never, upgrades: { casco: 99 } as never });
   const r = (await repo.getProgress(reg.account.id))!;
-  assert.deepEqual(r.stock, { corrente: 0, brasa: 9999, kit: 2, mina: 3, foguete: 5, escudo: 1, bilhete: 0 }); // itens que faltam vêm com o estoque inicial
+  assert.deepEqual(r.stock, { corrente: 0, brasa: 9999, kit: 2, mina: 3, foguete: 5, escudo: 1, bilhete: 0, arpao: 30 }); // itens que faltam vêm com o estoque inicial
   assert.equal(r.upgrades.casco, 5);
   assert.equal(r.sea, 'principal');
   await repo.saveProgress({ ...r, sea: 'tormenta' });
