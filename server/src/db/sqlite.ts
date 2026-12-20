@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel } from '@seawar/shared';
-import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type Progress, type Repo } from './repo.ts';
+import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type Progress, type Repo } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** XP dos níveis 11 e 21: quem já tinha isso antes das provas ganha a prova (migração 8) */
@@ -92,6 +92,24 @@ const MIGRATIONS: string[] = [
      clan_id     INTEGER REFERENCES clans(id) ON DELETE SET NULL,
      since       INTEGER NOT NULL,
      paid_at     INTEGER NOT NULL
+   );`,
+  // 11: liga semanal (pontos, temporadas fechadas e prêmios a entregar)
+  `CREATE TABLE league_points (
+     season      TEXT NOT NULL,
+     account_id  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     points      INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (season, account_id)
+   );
+   CREATE INDEX league_points_rank ON league_points(season, points DESC);
+   CREATE TABLE league_seasons (
+     season      TEXT PRIMARY KEY,
+     closed_at   INTEGER NOT NULL
+   );
+   CREATE TABLE league_rewards (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     account_id  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     pearls      INTEGER NOT NULL,
+     text        TEXT NOT NULL
    );`,
 ];
 
@@ -271,6 +289,50 @@ export class SqliteRepo implements Repo {
   }
   async setFort(f: FortRow) {
     this.db.prepare('INSERT OR REPLACE INTO forts (key, clan_id, since, paid_at) VALUES (?, ?, ?, ?)').run(f.key, f.clanId, f.since, f.paidAt);
+  }
+
+  // ---------- liga ----------
+  async addLeaguePoints(season: string, accountId: number, points: number) {
+    const r = this.db.prepare(`INSERT INTO league_points (season, account_id, points) VALUES (?, ?, ?)
+      ON CONFLICT (season, account_id) DO UPDATE SET points = points + excluded.points RETURNING points`).get(season, accountId, Math.max(0, Math.floor(points))) as Row;
+    return Number(r.points);
+  }
+  async leaguePoints(season: string, accountId: number) {
+    const r = this.db.prepare('SELECT points FROM league_points WHERE season = ? AND account_id = ?').get(season, accountId) as Row | undefined;
+    return r ? Number(r.points) : 0;
+  }
+  async leagueTable(season: string, limit = 1_000_000): Promise<LeagueRow[]> {
+    return (this.db.prepare(`SELECT l.account_id, l.points, a.username FROM league_points l JOIN accounts a ON a.id = l.account_id
+      WHERE l.season = ? AND l.points > 0 ORDER BY l.points DESC, l.account_id ASC LIMIT ?`).all(season, limit) as Row[])
+      .map((r) => ({ accountId: Number(r.account_id), name: String(r.username), points: Number(r.points) }));
+  }
+  async leagueRank(season: string, accountId: number) {
+    const me = this.db.prepare('SELECT points FROM league_points WHERE season = ? AND account_id = ?').get(season, accountId) as Row | undefined;
+    if (!me || Number(me.points) <= 0) return null;
+    const r = this.db.prepare(`SELECT COUNT(*) AS n FROM league_points WHERE season = ? AND (points > ? OR (points = ? AND account_id < ?))`)
+      .get(season, Number(me.points), Number(me.points), accountId) as Row;
+    return Number(r.n) + 1;
+  }
+  async openSeasons() {
+    return (this.db.prepare(`SELECT DISTINCT season FROM league_points WHERE season NOT IN (SELECT season FROM league_seasons) ORDER BY season`).all() as Row[])
+      .map((r) => String(r.season));
+  }
+  async closeSeason(season: string, rewards: { accountId: number; pearls: number; text: string }[], at: number) {
+    return this.tx(() => {
+      if (this.db.prepare('SELECT 1 FROM league_seasons WHERE season = ?').get(season)) return false;
+      this.db.prepare('INSERT INTO league_seasons (season, closed_at) VALUES (?, ?)').run(season, at);
+      const ins = this.db.prepare('INSERT INTO league_rewards (account_id, pearls, text) VALUES (?, ?, ?)');
+      for (const r of rewards) ins.run(r.accountId, r.pearls, r.text);
+      return true;
+    });
+  }
+  async takeLeagueRewards(accountId: number) {
+    return this.tx(() => {
+      const rows = (this.db.prepare('SELECT pearls, text FROM league_rewards WHERE account_id = ? ORDER BY id').all(accountId) as Row[])
+        .map((r) => ({ pearls: Number(r.pearls), text: String(r.text) }));
+      this.db.prepare('DELETE FROM league_rewards WHERE account_id = ?').run(accountId);
+      return rows;
+    });
   }
 
   async close() { this.db.close(); }

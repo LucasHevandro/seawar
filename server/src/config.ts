@@ -21,4 +21,6 @@ export const config = {
   assetsDir: path.join(ROOT, 'client', 'public', 'assets'),
   sessionDays: 30,
   saveIntervalMs: 10_000,
+  /** Só em desenvolvimento: liga este evento ao subir o servidor (mare_dourada, kraken ou perolas), para testar. */
+  eventNow: production ? undefined : process.env.SEAWAR_EVENT,
 };

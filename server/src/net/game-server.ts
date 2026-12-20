@@ -9,6 +9,8 @@ import {
 import type { AuthService } from '../auth.ts';
 import type { Progress, Repo } from '../db/repo.ts';
 import { ClanService } from '../game/clans.ts';
+import { EventService } from '../game/events.ts';
+import { LeagueService } from '../game/league.ts';
 import { World, newShared, type PlayerShip, type Ship, type WorldEvents } from '../game/world.ts';
 
 interface Conn { ws: WebSocket; ship: PlayerShip | null; lastMsg: number; burst: number; lastChat: number }
@@ -35,6 +37,10 @@ export class GameServer {
 
   /** clãs, cofres, diplomacia e fortes */
   readonly clans: ClanService;
+  /** liga semanal */
+  readonly league: LeagueService;
+  /** eventos agendados */
+  readonly events: EventService;
 
   constructor(private repo: Repo, private auth: AuthService) {
     for (const k of SEA_KEYS) this.seas.set(k, this.makeWorld(MAPS[k], true));
@@ -49,10 +55,16 @@ export class GameServer {
       fortOwner: (key, clan, shieldT) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT),
     });
     this.shared.clanRel = this.clans.relation;
+    const onlineAll = () => [...this.conns].flatMap((c) => (c.ship ? [c.ship] : []));
+    this.league = new LeagueService(repo, {
+      online: (id) => this.shipOf(id), onlineAll,
+      send: (p, msg) => this.sendTo(p, msg), broadcast: (msg) => this.broadcast(msg), changed: (p) => this.dirty.add(p),
+    });
+    this.events = new EventService({ seas: () => [...this.seas.values()], home: () => this.world, broadcast: (msg) => this.broadcast(msg), shared: this.shared });
   }
 
   /** Lê clãs e donos dos fortes do banco (antes de abrir as conexões). */
-  load() { return this.clans.load(); }
+  async load() { await this.clans.load(); await this.league.load(); }
 
   private shipOf(accountId: number) { return [...this.conns].find((c) => c.ship?.accountId === accountId)?.ship ?? undefined; }
 
@@ -67,6 +79,7 @@ export class GameServer {
       exit: (ship) => this.moveTo(ship, this.origin.get(ship) ?? this.world),
       travel: (ship, to, at) => { const w = this.seas.get(to); if (w) this.moveTo(ship, w, at); },
       fortTaken: (key, clanId) => this.clans.fortTaken(key, clanId),
+      score: (ship, points) => this.league.add(ship, points),
     };
     return (ref.w = new World(ev, populate, map, this.shared));
   }
@@ -124,7 +137,11 @@ export class GameServer {
       if (![...w.ships.values()].some((o) => o.kind === 'player')) this.instances.delete(w);
     }
     this.tickCount++;
-    if (this.tickCount % 20 === 0) this.clans.tick();
+    if (this.tickCount % 20 === 0) {
+      this.clans.tick();
+      this.events.tick();
+      this.league.tick().catch((e) => console.error('[liga]', e));
+    }
     this.sendSnapshots();
   }
 
@@ -178,6 +195,7 @@ export class GameServer {
         this.dirty.delete(s);
         this.saveShip(s, sea).catch((e) => console.error('[save]', e));
         this.clans.onLogout(s.accountId);
+        this.league.onLogout(s.accountId);
       }
     });
   }
@@ -211,6 +229,8 @@ export class GameServer {
     });
     this.seaOf.set(c.ship, sea);
     this.clans.onLogin(c.ship);
+    this.sendTo(c.ship, { type: 'events', events: this.events.snap() });
+    this.league.onLogin(c.ship).catch((e) => console.error('[liga]', e));
     const m = MAPS.principal;
     this.send(c.ws, { type: 'welcome', id: c.ship.id, name: c.ship.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor!, passages: m.passages, ammo: AMMO });
     if (sea !== this.world) this.sendMap(c.ship, sea.map);
@@ -267,6 +287,7 @@ export class GameServer {
         break;
       }
       case 'clan': this.clanMsg(me, msg); break;
+      case 'league': this.league.snap(me).then((league) => this.sendTo(me, { type: 'league', league })).catch((e) => console.error('[liga]', e)); break;
       case 'party': {
         const id = 'id' in msg ? Number(msg.id) : 'from' in msg ? Number(msg.from) : NaN;
         if (msg.action === 'leave') world.commandPartyLeave(me);
@@ -327,7 +348,7 @@ export class GameServer {
       if (this.tickCount % 10 === 0) { // minimapa e ranking: 2x por segundo
         v.mini = ships.filter((s): s is PlayerShip => s.kind === 'player')
           .map((p) => ({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), n: p.name, k: p.kills, c: p.color, pk: p.pvpKills, lv: p.level }));
-        const b = ships.find((s) => s.kind === 'npc' && (s.def.boss || s.def.admiral) && !s.dead);
+        const b = ships.find((s) => s.kind === 'npc' && (s.def.boss || s.def.admiral || s.def.event) && !s.dead);
         if (b) v.boss = [Math.round(b.x), Math.round(b.y)];
       }
       lists.set(w, v);
@@ -350,8 +371,9 @@ export class GameServer {
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),
-              pearls: me.pearls, sk: me.skills, mods: me.modules, hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
+              pearls: me.pearls, sk: me.skills, mods: me.modules, lp: this.league.points(me.accountId), hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
         ...(mini ? { mini, online, ...(boss ? { boss } : {}) } : {}),
+        ...(world.chests.length ? { chests: world.chests.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
       });
     }
   }

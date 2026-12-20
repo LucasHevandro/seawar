@@ -30,7 +30,8 @@ export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
   | 'enguia' | 'recifal' | 'hidra' | 'trovao' | 'devoradora' | 'colosso'
   | 'corsario' | 'saqueador' | 'bucaneiro' | 'cacador'
   | 'alm_farol' | 'alm_correntes' | 'alm_tormenta'
-  | 'forte_farol' | 'forte_correntes' | 'forte_tormenta';
+  | 'forte_farol' | 'forte_correntes' | 'forte_tormenta'
+  | 'kraken';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -58,6 +59,8 @@ export interface MonsterDef {
   pirate?: { color: string; fleet: [number, number] };
   /** almirante: surge depois da cota de piratas afundados, com escolta deste tipo; recompensa dividida pelo dano */
   admiral?: { escort: MonsterKey };
+  /** criatura de evento (Caçada ao Kraken): recompensa dividida pelo dano, como o chefão */
+  event?: boolean;
   /** forte de clã: não navega nem dá recompensa; afundar troca o dono (veja clan.ts) */
   fort?: FortKey;
   /** pérolas para cada capitão que divide a recompensa (chefão e almirantes) */
@@ -274,6 +277,18 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     ],
     sprite: 'galeao', hue: 0, scale: 1.75,
   },
+  // ---------- criatura de evento (aparece na Caçada ao Kraken) ----------
+  kraken: {
+    name: 'Kraken', level: 18, zone: 'bravo', count: 0, event: true, pearls: [3, 6],
+    hp: 9000, speed: 95, dmg: 32, cooldown: 2, range: 380, aggro: 620, burns: false, dodge: 0.05, dr: 0.15, respawn: 0,
+    gold: [1800, 2400], xp: [1600, 1600],
+    loot: [
+      { item: 'kit', chance: 1, min: 2, max: 3 },
+      { item: 'arpao', chance: 1, min: 20, max: 40 },
+      { item: 'bilhete', chance: 0.6, min: 1, max: 2 },
+    ],
+    sprite: 'serpent', hue: 230, scale: 2.4,
+  },
   // ---------- fortes de clã (um por mar; ficam parados na borda de uma ilha) ----------
   forte_farol: {
     name: 'Forte do Farol', level: 12, zone: 'aberto', count: 0, fort: 'farol',
@@ -303,9 +318,9 @@ export const BOSS_SHARE_MIN = 0.05;
 /** Criaturas deixam em paz capitães com esta diferença de nível ou mais, a não ser que levem tiro deles. */
 export const IGNORE_GAP = 6;
 /** A criatura ignora este capitão? (chefão e almirantes nunca ignoram ninguém) */
-export const monsterIgnores = (def: MonsterDef, captainLevel: number) => !def.boss && !def.admiral && !def.fort && captainLevel - def.level >= IGNORE_GAP;
+export const monsterIgnores = (def: MonsterDef, captainLevel: number) => !def.boss && !def.admiral && !def.fort && !def.event && captainLevel - def.level >= IGNORE_GAP;
 /** Recompensa dividida pelo dano de cada capitão (chefão e almirantes). */
-export const splitReward = (def: MonsterDef) => !!(def.boss || def.admiral);
+export const splitReward = (def: MonsterDef) => !!(def.boss || def.admiral || def.event);
 
 /** Faixa de distância ao porto onde a criatura nasce e passeia. */
 export function monsterBand(zone: ZoneKey): { lo: number; hi: number } {

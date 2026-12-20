@@ -226,6 +226,7 @@
     #chatLog { height: 110px; }
   }
   @media (max-width: 1060px) {
+    #eventBar { top: 10px; }
     #menu { top: 128px; left: 10px; transform: none; flex-direction: column; }
     #menu button { flex-direction: row; gap: 6px; min-width: 0; padding: 5px 9px; }
     #menu button span { font-size: 15px; }
@@ -416,3 +417,22 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 .cl-log > div { padding: 3px 0; border-bottom: 1px solid #ffffff12; }
 .cl-log small { opacity: .6; margin-right: 4px; }
 .wm-fort { font-size: 12px; margin: 4px 0; }
+
+/* ---------- liga e eventos ---------- */
+#eventBar { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); padding: 5px 14px; font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 5; }
+#eventBar.live { border-color: #ffe08a; box-shadow: 0 0 14px #ffd76a66; color: #ffe08a; }
+#eventBar .ev-next { opacity: .85; }
+#lgPts { color: #ffe08a; }
+.lg-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.lg-me { text-align: right; display: flex; flex-direction: column; }
+.lg-div { font-size: 18px; font-weight: bold; }
+.lg-bar { position: relative; height: 18px; margin: 8px 0; border-radius: 9px; background: #0007; border: 1px solid #a87a2a66; overflow: hidden; }
+.lg-bar div { height: 100%; background: linear-gradient(90deg, #c98a4b, #ffe08a); }
+.lg-bar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 18px; text-shadow: 0 1px 2px #000; }
+.lg-divs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.lg-divs > div { display: flex; flex-direction: column; align-items: center; padding: 5px 2px; border-radius: 6px; background: #0005; border: 1px solid #a87a2a44; font-size: 12px; }
+.lg-divs > div.on { border-color: #ffe08a; box-shadow: 0 0 8px #ffe08a55; }
+.lg-divs small { opacity: .7; }
+.lg-events > div { padding: 4px 6px; border-bottom: 1px solid #ffffff12; font-size: 13px; }
+.lg-events > div.live { color: #ffe08a; }
+.lg-events small { opacity: .7; }

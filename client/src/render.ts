@@ -10,6 +10,7 @@ import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
 import { clanRel, clanState } from './clan.ts';
+import { leagueState } from './league.ts';
 
 const SHIP_SCALE = 1.35 * 1.4; // arte procedural (fallback sem sprites)
 export const BODY_LIFT = 34;    // centro visual do navio fica acima da linha d'água
@@ -253,6 +254,20 @@ function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, no
   if (info.sh) ctx.fillText('🛡️', ix, y + 4);
 }
 
+/** Baú da Corrida das Pérolas: caixa de madeira boiando, com brilho perolado. */
+function drawChest([id, x, y]: [number, number, number], now: number) {
+  const bob = Math.sin(now / 380 + id) * 2, w = toScreen(x, y), s = toScreen(x, y, 8 + bob);
+  const glow = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, 34);
+  glow.addColorStop(0, `rgba(255,250,235,${0.45 + Math.sin(now / 200 + id) * 0.15})`); glow.addColorStop(1, 'rgba(255,250,235,0)');
+  ctx.fillStyle = 'rgba(0,15,35,0.35)'; ctx.beginPath(); ctx.ellipse(w.x, w.y, 16, 16 * proj.K, 0, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(s.x, s.y, 34, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#7a4a1e'; ctx.fillRect(s.x - 12, s.y - 6, 24, 14);
+  ctx.fillStyle = '#9b6230'; ctx.beginPath(); ctx.ellipse(s.x, s.y - 6, 12, 6, 0, Math.PI, TAU); ctx.fill();
+  ctx.strokeStyle = '#e6b65c'; ctx.lineWidth = 2; ctx.strokeRect(s.x - 12, s.y - 6, 24, 14);
+  ctx.beginPath(); ctx.moveTo(s.x, s.y - 12); ctx.lineTo(s.x, s.y + 8); ctx.stroke();
+  ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(s.x + 6, s.y - 9, 3, 0, TAU); ctx.fill();
+}
+
 /** Mina boiando: esfera escura com pinos e luz piscando (verde = sua, vermelha = de outro capitão). */
 function drawMine([id, x, y, mine]: MineSnap, now: number) {
   const bob = Math.sin(now / 420 + id) * 1.5, s = toScreen(x, y, 6 + bob), w = toScreen(x, y);
@@ -370,6 +385,9 @@ function drawMinimap() {
     mctx.fillStyle = '#7dff8a'; mctx.strokeStyle = '#0b2a10'; mctx.lineWidth = 1.5;
     mctx.beginPath(); mctx.arc(m.x * k, m.y * k, 3.6, 0, TAU); mctx.fill(); mctx.stroke();
   }
+  for (const [, x, y] of leagueState.chests) { // baús por perto
+    mctx.fillStyle = '#fffaf0'; mctx.beginPath(); mctx.arc(x * k, y * k, 2.2, 0, TAU); mctx.fill();
+  }
   for (const fk of FORT_KEYS) { // fortes deste mar: quadrado na cor do dono
     const f = FORTS[fk];
     if (f.sea !== state.mapKey) continue;
@@ -433,6 +451,7 @@ export function frame() {
       list.push({ y: pos.y, draw: () => drawShip(s, pos, id === state.myId, now) });
     }
     for (const m of state.mines) if (near(m[1], m[2])) list.push({ y: m[2], draw: () => drawMine(m, now) });
+    for (const c of leagueState.chests) if (near(c[1], c[2])) list.push({ y: c[2], draw: () => drawChest(c, now) });
     list.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
     // --- no ar ---
     drawAirParticles();

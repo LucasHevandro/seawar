@@ -1,4 +1,4 @@
-import { TICK_RATE } from '@seawar/shared';
+import { TICK_RATE, isEventKey } from '@seawar/shared';
 import { AuthService } from './auth.ts';
 import { config } from './config.ts';
 import { SqliteRepo } from './db/sqlite.ts';
@@ -10,6 +10,7 @@ const repo = new SqliteRepo(config.dbFile);
 const auth = new AuthService(repo);
 const game = new GameServer(repo, auth);
 await game.load();
+if (isEventKey(config.eventNow)) game.events.startNow(config.eventNow);
 const http = createHttpServer(auth);
 game.attach(http);
 

@@ -1,6 +1,7 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
 import type { PartyMember } from './party.ts';
 import type { ClanListEntry, ClanSnap, FortKey, FortOwner } from './clan.ts';
+import type { EventsSnap, LeagueSnap } from './league.ts';
 import type { MapKey, Passage } from './maps.ts';
 import type { RunSnap } from './bonus.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
@@ -44,7 +45,8 @@ export type ClientMsg =
   | { type: 'clan'; action: 'motd'; text: string }
   | { type: 'clan'; action: 'ally' | 'war' | 'peace' | 'unally'; tag: string } // diplomacia com outro clã
   | { type: 'clan'; action: 'answer'; clan: number; accept: boolean }          // proposta de aliança ou paz
-  | { type: 'clan'; action: 'list' };                                          // pede a lista de clãs
+  | { type: 'clan'; action: 'list' }                                           // pede a lista de clãs
+  | { type: 'league' };                                                        // pede a tabela da liga
 
 // ---------- servidor -> cliente ----------
 /** Navio/criatura visível (nomes curtos para economizar banda). */
@@ -101,6 +103,7 @@ export interface MeSnap {
   pearls: number;        // moeda rara
   sk: SkillState;        // árvore de habilidades
   mods: ModuleState;     // módulos possuídos e encaixados
+  lp: number;            // pontos de liga na temporada
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }
@@ -123,7 +126,9 @@ export type ServerMsg =
   | { type: 'kicked'; reason: string }
   | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeSnap; mines: MineSnap[]; mini?: MiniEntry[]; online?: number;
       /** posição do chefão vivo (vem junto do minimapa; ausente = nenhum no mar) */
-      boss?: [number, number] }
+      boss?: [number, number];
+      /** baús da Corrida das Pérolas por perto: [id, x, y] */
+      chests?: [number, number, number][] }
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey; splash?: number }
   /** dmg inclui o que a Couraça segurou (wd); miss = a salva toda errou */
   | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' | 'arpao'; crit?: 1; miss?: 1; wd?: number }
@@ -139,6 +144,8 @@ export type ServerMsg =
   | { type: 'clanInvite'; clan: string; tag: string; from: string }
   /** lista pública de clãs e donos dos fortes (ao entrar e quando muda) */
   | { type: 'clans'; list: ClanListEntry[]; forts: Record<FortKey, FortOwner | null> }
+  | { type: 'league'; league: LeagueSnap }
+  | { type: 'events'; events: EventsSnap }
   | { type: 'partyInvite'; from: number; name: string }
   /** o navio passou para outro mar: o cliente troca o mapa */
   | { type: 'map'; key: MapKey; name: string; world: { w: number; h: number }; islands: readonly Circle[]; harbor: Circle | null; passages: Passage[] };

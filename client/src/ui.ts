@@ -3,6 +3,8 @@ import { bonusOf, skillPoints, spentPoints } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
+import { openLeague, renderLeague, updateEventBar } from './league.ts';
+import { DIVISIONS, divisionOf } from '@seawar/shared';
 import { canAttack } from './render.ts';
 import { FORTS, FORT_KEYS } from '@seawar/shared';
 import { ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
@@ -49,6 +51,7 @@ function updateZone(x: number, y: number, level: number) {
   lastZone = z;
 }
 
+let lastLeagueDraw = 0;
 export function updateHud() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
@@ -57,9 +60,13 @@ export function updateHud() {
   $('gold').textContent = String(me.gold); $('kills').textContent = String(me.kills);
   $('pearls').textContent = String(me.pearls);
   const freePts = skillPoints(me.lvl) - spentPoints(me.sk.ranks);
-  $('skPts').textContent = freePts > 0 ? `📖 ${freePts} ponto${freePts === 1 ? '' : 's'}` : '';
+  $('skPts').textContent = freePts > 0 ? `📖 ${freePts}` : '';
   $('skillBtn').classList.toggle('glow', freePts > 0);
   renderProgress();
+  const div = divisionOf(me.lp);
+  $('lgPts').textContent = me.lp ? `${div ? DIVISIONS[div].icon : '🏅'} ${me.lp}` : '';
+  updateEventBar();
+  if (performance.now() - lastLeagueDraw > 1000) { lastLeagueDraw = performance.now(); renderLeague(); }
   $('coords').textContent = `${Math.round(cam.x / 10)} : ${Math.round(cam.y / 10)}`;
   updateZone(cam.x, cam.y, me.lvl);
   updateMissionTracker();
@@ -141,6 +148,7 @@ export function openWindow(name: string) {
   if (name === 'missoes') renderMissions(true);
   if (name === 'mundo') renderWorldMap();
   if (name === 'progresso') openProgress();
+  if (name === 'liga') openLeague();
   if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
 }
 

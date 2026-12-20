@@ -7,7 +7,7 @@ import {
   monsterBand, monsterIgnores, ZONE_GRACE,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
   HARPOON, BOARD, boardChance, ADMIRAL, splitReward,
-  FORTS, FORT, type FortKey, type ClanRelation,
+  FORTS, FORT, type FortKey, type ClanRelation, LEAGUE, PEARL_RACE,
   bonusOf, priceWith, skillBlock, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
   type Bonus, type ModuleKey, type ModuleState, type SkillKey, type SkillState,
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, rollSalvo, absorb, WARD, type CombatStats,
@@ -141,6 +141,8 @@ export interface WorldEvents {
   travel?(ship: PlayerShip, to: MapKey, at: Vec): void;
   /** Um forte trocou de dono (null = ficou sem dono). */
   fortTaken?(key: FortKey, clanId: number | null, helpers: PlayerShip[]): void;
+  /** Pontos de liga para o capitão (caça, PvP, fortes, Brumas, missões, baús). */
+  score?(ship: PlayerShip, points: number): void;
 }
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -172,10 +174,12 @@ export interface SharedState {
   invites: Map<number, Map<number, number>>;
   /** relação entre dois clãs (o GameServer liga ao serviço de clãs) */
   clanRel: (a: number | null, b: number | null) => ClanRelation | null;
+  /** multiplicador do ouro das caçadas (Maré Dourada) */
+  goldMul: number;
 }
 /** Sem serviço de clãs: só o próprio clã conta. */
 export const sameClanOnly = (a: number | null, b: number | null): ClanRelation | null => (a != null && a === b ? 'mesmo' : null);
-export const newShared = (): SharedState => ({ nextId: 1, time: 0, players: new Map(), parties: new Map(), nextPartyId: 1, invites: new Map(), clanRel: sameClanOnly });
+export const newShared = (): SharedState => ({ nextId: 1, time: 0, players: new Map(), parties: new Map(), nextPartyId: 1, invites: new Map(), clanRel: sameClanOnly, goldMul: 1 });
 
 /** Forte de clã neste mar. */
 export interface Fort { key: FortKey; npc: NpcShip; owner: number | null; ownerTag: string | null; ownerColor: string | null; shieldT: number; quietT: number }
@@ -196,6 +200,8 @@ export class World {
   pirateSunk = 0;
   /** fortes de clã deste mar */
   readonly forts = new Map<FortKey, Fort>();
+  /** baús da Corrida das Pérolas boiando neste mar */
+  readonly chests: { id: number; x: number; y: number }[] = [];
 
   /** `populate = false` cria um mar vazio (testes). */
   constructor(private ev: WorldEvents, populate = true, readonly map: MapDef = MAPS.principal, readonly shared: SharedState = newShared()) {
@@ -339,6 +345,43 @@ export class World {
     return s;
   }
 
+  // ---------- eventos ----------
+  /** Criatura de evento (Kraken): nasce na zona dela e avisa todos os mares. */
+  spawnEventMonster(type: MonsterKey, at?: Vec): NpcShip {
+    const m = this.spawnMonster(type, at);
+    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${m.name} subiu no ${ZONES[m.def.zone].name} do ${this.map.name}! Siga a ☠ na carta náutica.` });
+    return m;
+  }
+  eventMonsterAlive() { return [...this.ships.values()].some((o) => o.kind === 'npc' && o.def.event && !o.dead); }
+  /** Fim do evento: a criatura volta ao fundo. */
+  removeEventMonsters() {
+    for (const o of [...this.ships.values()]) if (o.kind === 'npc' && o.def.event) this.removeShip(o.id);
+  }
+  /** Corrida das Pérolas: espalha baús fora do porto e das ilhas. */
+  spawnChests(n: number = PEARL_RACE.chestsPerSea) {
+    const h = this.map.harbor;
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 60; k++) {
+        const p = { x: rand(200, this.map.w - 200), y: rand(200, this.map.h - 200) };
+        if (h && dist(p, h) < h.r + 250) continue;
+        if (this.map.islands.some((is) => dist(p, is) < is.r + 80)) continue;
+        if (this.map.passages.some((g) => dist(p, g) < g.r + 150)) continue;
+        this.chests.push({ id: this.shared.nextId++, ...p });
+        break;
+      }
+    }
+  }
+  clearChests() { this.chests.length = 0; }
+  private pickChest(s: PlayerShip) {
+    const i = this.chests.findIndex((c) => dist(c, s) < PEARL_RACE.pickup);
+    if (i < 0) return;
+    const c = this.chests.splice(i, 1)[0]!;
+    const got = this.addPearls(s, Math.floor(rand(PEARL_RACE.pearls[0], PEARL_RACE.pearls[1] + 1)));
+    this.ev.notify(s, `Baú das pérolas: ${got}!`, 'good');
+    this.ev.score?.(s, LEAGUE.chest);
+    this.ev.progress(s);
+  }
+
   /** Põe o forte no lugar dele (sem dono). */
   spawnFort(key: FortKey): Fort {
     const def = FORTS[key], npc = this.spawnMonster(def.monster, def.at);
@@ -421,6 +464,7 @@ export class World {
       if (this.ships.get(p.id) !== p) continue;
       this.ev.notify(p, `Seu clã tomou o ${FORTS[f.key].name}! +${FORT.captureXp} XP.`, 'good');
       this.gainXp(p, FORT.captureXp);
+      this.ev.score?.(p, LEAGUE.fort);
       this.ev.progress(p);
     }
     this.ev.fortTaken?.(f.key, winner, team);
@@ -716,6 +760,7 @@ export class World {
     }
     if (def.reward.pearls) parts.push(this.addPearls(s, def.reward.pearls));
     this.ev.notify(s, `Recompensa de "${def.name}": ${parts.join(', ')}.`, 'good');
+    this.ev.score?.(s, LEAGUE.mission);
     this.gainXp(s, def.reward.xp);
     this.ev.progress(s);
   }
@@ -930,6 +975,7 @@ export class World {
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
     if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
     this.checkPassage(s);
+    if (this.chests.length && !s.dead) this.pickChest(s);
     if (s.combatT <= 0 && s.ward < s.maxWard) s.ward = Math.min(s.maxWard, s.ward + s.maxWard * (this.inPort(s) ? WARD.regenPort : WARD.regen) * DT);
     if (s.repairing) {
       s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * (1 + s.bonus.repair) * DT);
@@ -1310,6 +1356,7 @@ export class World {
       }
       parts.push(this.addPearls(p, Math.floor(rand(c.pearls[0], c.pearls[1] + 1))));
       this.ev.notify(p, `As Brumas se abrem! Baú: ${parts.join(', ')}.`, 'good');
+      this.ev.score?.(p, LEAGUE.brumas);
       this.gainXp(p, xp);
       this.ev.progress(p);
     }
@@ -1482,6 +1529,7 @@ export class World {
     const r = pvpReward(victim.level);
     killer.gold += r.gold;
     killer.pvpKills++;
+    this.ev.score?.(killer, LEAGUE.pvp(victim.level));
     this.ev.notify(killer, `Você afundou o capitão ${victim.name}: ${r.gold} de ouro, ${r.xp} XP.`, 'good');
     this.gainXp(killer, r.xp);
     this.ev.progress(killer);
@@ -1520,7 +1568,7 @@ export class World {
       }
     }
     const mul = boarded ? BOARD.bonus : 1; // navio tomado: o porão inteiro
-    const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1) * mul);
+    const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1) * mul * this.shared.goldMul);
     const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1) * mul);
     // almirante: o módulo raro vai para quem mais bateu
     const top = def.admiral ? [...shares].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
@@ -1550,6 +1598,7 @@ export class World {
       }
       this.ev.notify(p, `${p === looter || !looter ? (boarded && p === looter ? 'Porão tomado' : 'Saque') : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
       this.missionProgress(p, s);
+      this.ev.score?.(p, splitReward(def) ? LEAGUE.boss : LEAGUE.creature(def));
       this.gainXp(p, x); // depois do saque, para o aviso de nível novo aparecer por último
       this.ev.progress(p);
     }

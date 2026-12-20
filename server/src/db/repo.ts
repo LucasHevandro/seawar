@@ -46,6 +46,8 @@ export interface ClanRelationRow { a: number; b: number; kind: 'alianca' | 'guer
 /** dono de um forte; since = quando trocou de dono, paidAt = último pagamento ao cofre (ms) */
 export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number }
 
+export interface LeagueRow { accountId: number; name: string; points: number }
+
 export interface Repo {
   createAccount(username: string, passHash: string, progress: Omit<Progress, 'accountId'>): Promise<Account>;
   findAccountByUsername(username: string): Promise<Account | null>;
@@ -76,6 +78,21 @@ export interface Repo {
   setClanRelation(a: number, b: number, kind: 'alianca' | 'guerra' | null, since: number): Promise<void>;
   addClanLog(clanId: number, at: number, text: string, keep: number): Promise<void>;
   setFort(f: FortRow): Promise<void>;
+
+  // ---------- liga ----------
+  /** Soma pontos na temporada e devolve o total do capitão. */
+  addLeaguePoints(season: string, accountId: number, points: number): Promise<number>;
+  leaguePoints(season: string, accountId: number): Promise<number>;
+  /** Classificação da temporada (mais pontos primeiro; empate: conta mais antiga). */
+  leagueTable(season: string, limit?: number): Promise<LeagueRow[]>;
+  /** posição de quem tem estes pontos (1 = primeiro) */
+  leagueRank(season: string, accountId: number): Promise<number | null>;
+  /** temporadas com pontos que ainda não foram fechadas */
+  openSeasons(): Promise<string[]>;
+  /** Fecha a temporada e guarda os prêmios (false se já estava fechada). */
+  closeSeason(season: string, rewards: { accountId: number; pearls: number; text: string }[], at: number): Promise<boolean>;
+  /** Prêmios esperando o capitão (e apaga a fila). */
+  takeLeagueRewards(accountId: number): Promise<{ pearls: number; text: string }[]>;
 
   close(): Promise<void>;
 }

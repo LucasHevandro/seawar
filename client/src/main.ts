@@ -12,6 +12,7 @@ import { closeTray, handleDockKey, initDock, toast } from './hud.ts';
 import { chatLine, chatTarget, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
 import { initParty, showInvite } from './party.ts';
 import { initClan, setClan, setClanList, showClanInvite } from './clan.ts';
+import { leagueState, setEvents, setLeague } from './league.ts';
 import './style.css';
 
 const emitSmokeAt = (x: number, y: number) =>
@@ -42,6 +43,7 @@ function handle(m: ServerMsg) {
     case 'snap': {
       state.me = m.me;
       state.mines = m.mines;
+      leagueState.chests = m.chests ?? [];
       if (m.mini) { state.mini = m.mini; state.online = m.online ?? m.mini.length; state.boss = m.boss ?? null; }
       const seen = new Set<number>();
       for (const s of m.ships) {
@@ -112,6 +114,8 @@ function handle(m: ServerMsg) {
     case 'chat': chatLine(m.from, m.text, m.color, m.ch); break;
     case 'clan': setClan(m.clan); updateHud(); break;
     case 'clans': setClanList(m.list, m.forts); break;
+    case 'league': setLeague(m.league); break;
+    case 'events': setEvents(m.events); break;
     case 'clanInvite': showClanInvite(m.clan, m.tag, m.from); sys(`${m.from} convidou você para o clã [${m.tag}] ${m.clan}.`, 'good'); break;
     case 'partyInvite': showInvite(m.from, m.name); sys(`${m.name} convidou você para um grupo de caça.`, 'good'); break;
     case 'notice': sys(m.text, m.kind); toast(m.text, m.kind); break;
@@ -186,6 +190,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'l' || e.key === 'L') { openWindow('loja'); return; }
   if (e.key === 'm' || e.key === 'M') { openWindow('mundo'); return; }
   if (e.key === 't' || e.key === 'T') { openWindow('progresso'); return; }
+  if (e.key === 'l' || e.key === 'L') { openWindow('liga'); return; }
   if (e.key === 'Escape' && !closeTray() && !closeTopWindow()) send({ type: 'target', id: null });
   if (e.key === 'Tab') { e.preventDefault(); targetNearest(); }
 });
