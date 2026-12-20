@@ -25,10 +25,8 @@ export class GameServer {
       near: (pos, msg) => this.near(pos, msg),
       progress: (ship) => this.dirty.add(ship),
       broadcast: (msg) => this.broadcast(msg),
-      notify: (ship, text, kind) => {
-        const c = [...this.conns].find((x) => x.ship === ship);
-        if (c) this.send(c.ws, { type: 'notice', text, ...(kind ? { kind } : {}) });
-      },
+      notify: (ship, text, kind) => this.sendTo(ship, { type: 'notice', text, ...(kind ? { kind } : {}) }),
+      to: (ship, msg) => this.sendTo(ship, msg),
     });
   }
 
@@ -130,13 +128,29 @@ export class GameServer {
         const text = String(msg.text ?? '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
         if (!text || now - c.lastChat < 700) return;
         c.lastChat = now;
-        this.broadcast({ type: 'chat', from: me.name, color: me.color, text });
+        if (msg.ch === 'grupo') {
+          if (me.partyId == null) { this.sendTo(me, { type: 'notice', text: 'Você não está em um grupo.', kind: 'bad' }); return; }
+          for (const m of this.world.partyOf(me)) this.sendTo(m, { type: 'chat', from: me.name, color: me.color, text, ch: 'grupo' });
+        } else this.broadcast({ type: 'chat', from: me.name, color: me.color, text });
+        break;
+      }
+      case 'party': {
+        const id = 'id' in msg ? Number(msg.id) : 'from' in msg ? Number(msg.from) : NaN;
+        if (msg.action === 'leave') this.world.commandPartyLeave(me);
+        else if (!Number.isInteger(id)) return;
+        else if (msg.action === 'invite') this.world.commandPartyInvite(me, id);
+        else if (msg.action === 'kick') this.world.commandPartyKick(me, id);
+        else if (msg.action === 'accept' || msg.action === 'decline') this.world.commandPartyAnswer(me, id, msg.action === 'accept');
         break;
       }
     }
   }
 
   // ---------- envio ----------
+  private sendTo(ship: PlayerShip, msg: ServerMsg) {
+    const c = [...this.conns].find((x) => x.ship === ship);
+    if (c) this.send(c.ws, msg);
+  }
   private send(ws: WebSocket, msg: ServerMsg) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
 
   private broadcast(msg: ServerMsg) {
@@ -172,7 +186,7 @@ export class GameServer {
               cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
               xp: me.xp, lvl: me.level, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
-              icd: cds(me.itemCd), port: inHarbor(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions },
+              icd: cds(me.itemCd), port: inHarbor(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions, pt: this.world.partySnap(me) },
         ...(mini ? { mini, online: mini.length, ...(boss ? { boss } : {}) } : {}),
       });
     }

@@ -4,6 +4,7 @@ import { toast, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state } from './state.ts';
+import { isMate, renderParty, updateInviteButton } from './party.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -47,11 +48,13 @@ export function updateHud() {
   $('online').textContent = `${state.online} capitão(ães) no mar`;
   const target = me.target != null ? state.ships.get(me.target)?.info : undefined;
   $('targetFrame').hidden = !target;
+  updateInviteButton(me.target, target?.k === 0);
+  renderParty();
   if (target) {
     $('tName').textContent = target.n;
     $('tKind').textContent = target.k === 1
       ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}${me && monsterIgnores(MONSTERS[target.m], me.lvl) ? ' · só reage se atacada' : ''}` : ''}`
-      : `Capitão · Nível ${target.lv ?? 1}${pvpLabel(target)}`;
+      : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : pvpLabel(target)}`;
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $('tFx').textContent = (target.sl ? '⛓ lento ' : '') + (target.br ? '🔥 em chamas' : '');
   }
@@ -74,9 +77,15 @@ function chatAppend(node: HTMLElement) {
   while (log.children.length > 120) log.firstChild!.remove();
   if (stick) log.scrollTop = log.scrollHeight;
 }
-export function chatLine(from: string, text: string, color?: string) {
-  const d = document.createElement('div'); d.className = 'msg'; d.dataset.tab = 'geral';
-  const n = document.createElement('b'); n.textContent = from + ': '; n.style.color = color || '#ffd98a';
+/** Canal para onde vai o que o jogador digita: a aba Grupo fala com o grupo; "/g texto" também. */
+export function chatTarget(raw: string): { text: string; ch?: 'grupo' } {
+  const m = /^\/g(?:rupo)?\s+(.*)$/i.exec(raw);
+  if (m) return { text: m[1]!, ch: 'grupo' };
+  return chatTab === 'grupo' ? { text: raw, ch: 'grupo' } : { text: raw };
+}
+export function chatLine(from: string, text: string, color?: string, ch?: 'grupo') {
+  const d = document.createElement('div'); d.className = 'msg' + (ch ? ' party' : ''); d.dataset.tab = ch ?? 'geral';
+  const n = document.createElement('b'); n.textContent = (ch ? '[Grupo] ' : '') + from + ': '; n.style.color = color || '#ffd98a';
   d.append(n, document.createTextNode(text));
   chatAppend(d);
 }

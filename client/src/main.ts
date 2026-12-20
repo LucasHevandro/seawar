@@ -9,7 +9,8 @@ import { BODY_LIFT, frame, prepareWorldArt, resize } from './render.ts';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, proj, renderPos, state, toScreen, toWorld } from './state.ts';
 import { closeTray, handleDockKey, initDock, toast } from './hud.ts';
-import { chatLine, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
+import { chatLine, chatTarget, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
+import { initParty, showInvite } from './party.ts';
 import './style.css';
 
 const emitSmokeAt = (x: number, y: number) =>
@@ -84,7 +85,8 @@ function handle(m: ServerMsg) {
       else if (m.by && s) sys(`${s.info.n} afundou por ${m.by}.`);
       break;
     }
-    case 'chat': chatLine(m.from, m.text, m.color); break;
+    case 'chat': chatLine(m.from, m.text, m.color, m.ch); break;
+    case 'partyInvite': showInvite(m.from, m.name); sys(`${m.name} convidou você para um grupo de caça.`, 'good'); break;
     case 'notice': sys(m.text, m.kind); toast(m.text, m.kind); break;
     case 'announce': sys(m.text, m.kind === 'boss' ? 'bad' : 'good'); toast(m.text, m.kind === 'boss' ? 'bad' : 'good'); break;
     case 'auth_error': clearToken(); kickedReason = m.reason; break;
@@ -145,7 +147,7 @@ addEventListener('keydown', (e) => {
   if (document.activeElement === chatInput) {
     if (e.key === 'Enter') {
       const t = chatInput.value.trim();
-      if (t) send({ type: 'chat', text: t });
+      if (t) { const c = chatTarget(t); if (c.text) send({ type: 'chat', ...c }); }
       chatInput.value = ''; chatInput.blur();
     }
     if (e.key === 'Escape') chatInput.blur();
@@ -161,6 +163,7 @@ addEventListener('resize', resize);
 
 // ---------- início ----------
 initUi(async () => { await logout(); disconnect(); });
+initParty();
 resize();
 requestAnimationFrame(frame);
 Sprites.load().then(() => {

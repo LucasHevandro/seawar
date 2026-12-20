@@ -5,7 +5,7 @@ import {
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey,
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
-  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward,
+  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember,
   levelForXp, shipStats, upgradeMax,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
@@ -29,6 +29,8 @@ interface ShipBase {
 export interface PlayerShip extends ShipBase {
   kind: 'player';
   accountId: number;
+  /** grupo de caça (null = sozinho) */
+  partyId: number | null;
   color: string;
   ammo: AmmoKey;
   chase: boolean;
@@ -100,6 +102,8 @@ export interface WorldEvents {
   progress(ship: PlayerShip): void;
   /** Aviso só para este jogador. */
   notify(ship: PlayerShip, text: string, kind?: 'bad' | 'good'): void;
+  /** Mensagem só para este jogador. */
+  to(ship: PlayerShip, msg: ServerMsg): void;
 }
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -177,7 +181,7 @@ export class World {
       missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
-      stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0,
+      stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
     };
     this.ships.set(s.id, s);
@@ -193,6 +197,8 @@ export class World {
   }
 
   removeShip(id: number) {
+    const gone = this.ships.get(id);
+    if (gone?.kind === 'player' && gone.partyId != null) this.leaveParty(gone, 'saiu do mar');
     this.ships.delete(id);
     for (let i = this.mines.length - 1; i >= 0; i--) if (this.mines[i]!.owner === id) this.mines.splice(i, 1);
     for (const o of this.ships.values()) if (o.targetId === id) o.targetId = null;
@@ -233,11 +239,9 @@ export class World {
     const t = id == null ? undefined : this.ships.get(id);
     s.targetId = t && t.id !== s.id && !t.dead ? t.id : null;
     s.chase = s.attacking = s.targetId != null;
-    // capitão protegido: fica selecionado (para ver nome e nível), mas sem ataque
-    if (t?.kind === 'player' && s.targetId != null) {
-      const why = pvpBlock(s, t);
-      if (why) { s.chase = s.attacking = false; this.ev.notify(s, why, 'bad'); }
-    }
+    // capitão que não pode ser atacado: fica selecionado em silêncio (para ver nível ou convidar);
+    // o motivo aparece se o jogador mandar atacar
+    if (t?.kind === 'player' && s.targetId != null && this.pvpWhy(s, t)) s.chase = s.attacking = false;
     if (s.attacking) this.stopRepair(s);
   }
   commandAttack(s: PlayerShip, on: boolean) {
@@ -245,7 +249,7 @@ export class World {
     if (!on) { s.attacking = false; s.chase = false; return; }
     if (s.targetId == null) { this.ev.notify(s, 'Escolha um alvo antes de atacar.', 'bad'); return; }
     const t = this.ships.get(s.targetId);
-    const why = t?.kind === 'player' ? pvpBlock(s, t) : null;
+    const why = t?.kind === 'player' ? this.pvpWhy(s, t) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return; }
     s.attacking = s.chase = true;
     this.stopRepair(s);
@@ -407,7 +411,7 @@ export class World {
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para o foguete.', 'bad'); return false; }
     if (inHarbor(t)) { this.ev.notify(s, 'O alvo está protegido no porto.', 'bad'); return false; }
-    const why = t.kind === 'player' ? pvpBlock(s, t) : null;
+    const why = t.kind === 'player' ? this.pvpWhy(s, t) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return false; }
     const d = dist(s, t);
     if (d > ROCKET.range) { this.ev.notify(s, `Alvo longe demais para o foguete (${Math.round(d)} de ${ROCKET.range}).`, 'bad'); return false; }
@@ -433,7 +437,7 @@ export class World {
       if (m.armT > 0) { m.armT -= DT; continue; }
       let hit = false;
       for (const o of this.ships.values()) {
-        if (o.id !== m.owner && !o.dead && !inHarbor(o) && dist(o, m) < MINE.trigger) { hit = true; break; }
+        if (o.id !== m.owner && !o.dead && !inHarbor(o) && !this.allyOf(m.owner, o) && dist(o, m) < MINE.trigger) { hit = true; break; }
       }
       if (!hit) continue;
       this.mines.splice(i, 1);
@@ -441,7 +445,7 @@ export class World {
       const owner = this.ships.get(m.owner), mul = owner?.kind === 'player' ? owner.dmgMul : 1;
       for (const o of [...this.ships.values()]) {
         const d = dist(o, m);
-        if (o.id === m.owner || o.dead || d > MINE.blast) continue;
+        if (o.id === m.owner || o.dead || d > MINE.blast || this.allyOf(m.owner, o)) continue;
         this.damage(o, MINE.dmg * mul * (1 - 0.5 * d / MINE.blast), owner ? m.owner : null, 'mina', m);
       }
     }
@@ -511,7 +515,7 @@ export class World {
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead || !s.attacking) return;
     if (t.kind === 'player') { // o alvo fugiu para a zona segura (ou o atacante entrou nela): cessar fogo
-      const why = pvpBlock(s, t);
+      const why = this.pvpWhy(s, t);
       if (why) { s.attacking = s.chase = false; s.destX = s.destY = null; this.ev.notify(s, `Cessar fogo: ${why}`, 'bad'); return; }
     }
     const a = AMMO[s.ammo];
@@ -623,7 +627,7 @@ export class World {
     if (target.dead || inHarbor(target)) return;
     if (target.kind === 'player' && shooterId != null) {
       const att = this.ships.get(shooterId);
-      if (att?.kind === 'player' && pvpBlock(att, target, from ?? att)) return; // regra de PvP vale até para tiros já no ar
+      if (att?.kind === 'player' && this.pvpWhy(att, target, from ?? att)) return; // regra de PvP vale até para tiros já no ar
     }
     if (target.kind === 'player' && target.shieldT > 0) amount *= SHIELD.pass;
     target.hp -= amount;
@@ -659,6 +663,126 @@ export class World {
     s.respawnT = s.kind === 'npc' ? (s.def.boss ? 3 : s.def.respawn) : 5;
   }
 
+  // ---------- grupo de caça ----------
+  private parties = new Map<number, { id: number; leader: number; members: number[] }>();
+  private nextPartyId = 1;
+  /** convites pendentes: convidado → (quem convidou → vence em) */
+  private invites = new Map<number, Map<number, number>>();
+
+  /** Capitães do grupo de `s` (só ele, se estiver sozinho). */
+  partyOf(s: PlayerShip): PlayerShip[] {
+    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
+    if (!party) return [s];
+    return party.members.map((id) => this.ships.get(id)).filter((o): o is PlayerShip => o?.kind === 'player');
+  }
+  /** `o` é do mesmo grupo que o capitão `ownerId`? */
+  private allyOf(ownerId: number, o: Ship) {
+    const owner = this.ships.get(ownerId);
+    return owner?.kind === 'player' && o.kind === 'player' && owner.partyId != null && owner.partyId === o.partyId;
+  }
+  /** Regras de PvP mais a do grupo: companheiro não se ataca. */
+  private pvpWhy(att: PlayerShip, vic: PlayerShip, from: Vec = att) {
+    if (att.partyId != null && att.partyId === vic.partyId) return `${vic.name} é do seu grupo.`;
+    return pvpBlock(att, vic, from);
+  }
+  private tellParty(partyId: number, text: string, kind?: 'bad' | 'good', except?: PlayerShip) {
+    const party = this.parties.get(partyId);
+    if (!party) return;
+    for (const id of party.members) {
+      const m = this.ships.get(id);
+      if (m?.kind === 'player' && m !== except) this.ev.notify(m, text, kind);
+    }
+  }
+
+  commandPartyInvite(s: PlayerShip, targetId: number) {
+    const t = this.ships.get(targetId);
+    if (!t || t.kind !== 'player' || t === s) return;
+    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
+    if (party && party.leader !== s.id) { this.ev.notify(s, 'Só o líder do grupo pode convidar.', 'bad'); return; }
+    if (t.partyId != null && t.partyId === s.partyId) { this.ev.notify(s, `${t.name} já está no seu grupo.`); return; }
+    if (t.partyId != null) { this.ev.notify(s, `${t.name} já está em outro grupo.`, 'bad'); return; }
+    if (party && party.members.length >= PARTY.max) { this.ev.notify(s, `O grupo já tem ${PARTY.max} capitães.`, 'bad'); return; }
+    const mine = this.invites.get(t.id) ?? new Map<number, number>();
+    if ((mine.get(s.id) ?? 0) > this.time) { this.ev.notify(s, `Convite para ${t.name} ainda aguardando resposta.`); return; }
+    mine.set(s.id, this.time + PARTY.inviteTtl);
+    this.invites.set(t.id, mine);
+    this.ev.to(t, { type: 'partyInvite', from: s.id, name: s.name });
+    this.ev.notify(s, `Convite enviado para ${t.name}.`);
+  }
+
+  commandPartyAnswer(s: PlayerShip, fromId: number, accept: boolean) {
+    const mine = this.invites.get(s.id), until = mine?.get(fromId);
+    mine?.delete(fromId);
+    const from = this.ships.get(fromId);
+    if (until == null || until < this.time || !from || from.kind !== 'player') {
+      if (accept) this.ev.notify(s, 'O convite venceu.', 'bad');
+      return;
+    }
+    if (!accept) { this.ev.notify(from, `${s.name} recusou o convite.`); return; }
+    if (s.partyId != null) { this.ev.notify(s, 'Saia do seu grupo antes de entrar em outro.', 'bad'); return; }
+    let party = from.partyId != null ? this.parties.get(from.partyId) : undefined;
+    if (party && party.leader !== from.id) { this.ev.notify(s, 'Quem convidou não lidera mais o grupo.', 'bad'); return; }
+    if (party && party.members.length >= PARTY.max) { this.ev.notify(s, 'O grupo ficou cheio.', 'bad'); return; }
+    if (!party) {
+      party = { id: this.nextPartyId++, leader: from.id, members: [from.id] };
+      this.parties.set(party.id, party);
+      from.partyId = party.id;
+    }
+    party.members.push(s.id);
+    s.partyId = party.id;
+    this.invites.delete(s.id); // entrou: os outros convites caem
+    // companheiros que se miravam param de atirar
+    for (const m of this.partyOf(s)) {
+      const t = m.targetId != null ? this.ships.get(m.targetId) : undefined;
+      if (t?.kind === 'player' && t.partyId === party.id) { m.targetId = null; m.attacking = m.chase = false; }
+    }
+    this.tellParty(party.id, `${s.name} entrou no grupo.`, 'good', s);
+    this.ev.notify(s, `Você entrou no grupo de ${from.name}. A recompensa das criaturas é dividida entre quem estiver perto.`, 'good');
+  }
+
+  commandPartyLeave(s: PlayerShip) {
+    if (s.partyId == null) return;
+    this.leaveParty(s, 'saiu do grupo');
+    this.ev.notify(s, 'Você saiu do grupo.');
+  }
+
+  commandPartyKick(s: PlayerShip, id: number) {
+    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
+    const t = this.ships.get(id);
+    if (!party || party.leader !== s.id || !t || t.kind !== 'player' || t.partyId !== party.id || t === s) return;
+    this.leaveParty(t, 'foi retirado do grupo');
+    this.ev.notify(t, `${s.name} tirou você do grupo.`, 'bad');
+  }
+
+  private leaveParty(s: PlayerShip, why: string) {
+    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
+    s.partyId = null;
+    if (!party) return;
+    party.members = party.members.filter((id) => id !== s.id);
+    if (party.members.length <= 1) { // sozinho não é grupo
+      for (const id of party.members) {
+        const m = this.ships.get(id);
+        if (m?.kind === 'player') { m.partyId = null; this.ev.notify(m, `${s.name} ${why}. O grupo se desfez.`); }
+      }
+      this.parties.delete(party.id);
+      return;
+    }
+    let text = `${s.name} ${why}.`;
+    if (party.leader === s.id) {
+      party.leader = party.members[0]!;
+      text += ` ${this.ships.get(party.leader)?.name ?? '?'} agora lidera o grupo.`;
+    }
+    this.tellParty(party.id, text);
+  }
+
+  /** O grupo de `s` como o cliente vê (undefined fora de grupo). */
+  partySnap(s: PlayerShip): PartyMember[] | undefined {
+    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
+    if (!party) return undefined;
+    return this.partyOf(s).map((m) => ({ id: m.id, n: m.name, c: m.color, lv: m.level, hp: Math.ceil(m.hp), mhp: m.maxHp,
+      x: Math.round(m.x), y: Math.round(m.y), lead: m.id === party.leader ? 1 : 0, d: m.dead ? 1 : 0 }));
+  }
+
   /** Abate de capitão: recompensa pelo nível da vítima, uma vez a cada PVP.repeatCooldown pelo mesmo adversário. */
   private rewardPvp(killer: PlayerShip, victim: PlayerShip) {
     const key = `${killer.accountId}:${victim.accountId}`, last = this.pvpRecent.get(key);
@@ -683,6 +807,8 @@ export class World {
   private rewardMonster(s: NpcShip, killer: PlayerShip | undefined) {
     const def = s.def;
     const shares = new Map<PlayerShip, number>();
+    /** quem rola o saque (no chefão, todos) */
+    let looter: PlayerShip | null = null;
     const present = (id: number) => { const p = this.ships.get(id); return p?.kind === 'player' ? p : undefined; };
     if (def.boss) {
       const total = [...s.dmgBy.values()].reduce((a, b) => a + b, 0);
@@ -698,7 +824,13 @@ export class World {
         const top = [...s.dmgBy].sort((a, b) => b[1] - a[1])[0];
         who = top ? present(top[0]) : undefined;
       }
-      if (who) shares.set(who, 1);
+      if (who) {
+        // grupo: quem está perto divide, com bônus por companheiro
+        const crew = this.partyOf(who).filter((p) => !p.dead && dist(p, s) <= PARTY.shareRange);
+        const each = partyShare(crew.length);
+        for (const p of crew) shares.set(p, each);
+        looter = who;
+      }
     }
     const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1));
     const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1));
@@ -707,13 +839,14 @@ export class World {
       p.gold += g;
       const parts = [`${g} de ouro`, `${x} XP`];
       for (const drop of def.loot) {
+        if (looter && p !== looter) break;
         if (Math.random() >= drop.chance) continue;
         const qty = Math.min(Math.floor(rand(drop.min, drop.max + 1)), MAX_STOCK - p.stock[drop.item]);
         if (qty <= 0) continue;
         p.stock[drop.item] += qty;
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
-      this.ev.notify(p, `Saque: ${parts.join(', ')}.`, 'good');
+      this.ev.notify(p, `${p === looter || !looter ? 'Saque' : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
       this.missionProgress(p, s);
       this.gainXp(p, x); // depois do saque, para o aviso de nível novo aparecer por último
       this.ev.progress(p);

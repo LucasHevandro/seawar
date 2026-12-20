@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  ZONES, IGNORE_GAP, monsterBand, hpForLevel, levelForXp, xpForLevel, zoneAt,
+  ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip } from '../src/game/world.ts';
 
@@ -10,11 +10,12 @@ function setup(populate = false) {
   const progressed: PlayerShip[] = [];
   const notices: string[] = [];
   const announces: string[] = [];
+  const sent: [PlayerShip, ServerMsg][] = [];
   const world = new World({
-    near: () => {}, progress: (s) => progressed.push(s), notify: (_s, t) => notices.push(t),
+    near: () => {}, progress: (s) => progressed.push(s), notify: (_s, t) => notices.push(t), to: (s, m) => sent.push([s, m]),
     broadcast: (m) => { if (m.type === 'announce') announces.push(m.text); },
   }, populate);
-  return { world, progressed, notices, announces };
+  return { world, progressed, notices, announces, sent };
 }
 let nextAccount = 1;
 const player = (w: World, name = 'A', xp = 0) =>
@@ -147,6 +148,8 @@ test('PvP: zona segura e proteção de iniciante bloqueiam o ataque e o dano', (
   const { a, b } = duel(world, 1);
   world.commandTarget(a, b.id);
   assert.equal(a.attacking, false);
+  assert.equal(notices.length, 0); // selecionar não dá bronca
+  world.commandAttack(a, true);
   assert.match(notices.at(-1)!, /protegido até o nível/);
 
   // nível suficiente, mas a vítima está nas Águas Calmas
@@ -155,6 +158,7 @@ test('PvP: zona segura e proteção de iniciante bloqueiam o ataque e o dano', (
   Object.assign(c, { x: HARBOR.x + 600 + AMMO.ferro.range - 50, y: HARBOR.y });
   world.commandTarget(c, d.id);
   assert.equal(c.attacking, false);
+  world.commandAttack(c, true);
   assert.match(notices.at(-1)!, /Águas Calmas/);
 
   // ataque liberado em mar aberto; a vítima foge para a zona segura com o tiro no ar
@@ -534,6 +538,7 @@ test('criatura fraca ignora capitão muito mais forte, mas revida se levar tiro'
   assert.equal(m.targetId, null);
   assert.equal(p.hp, p.maxHp);
   m.hp = m.maxHp = 10_000; // aguenta os tiros enquanto verificamos
+  Object.assign(m, { x: p.x + 150, y: p.y, destX: null, destY: null, wanderT: 99 }); // de volta ao alcance, parada
   world.commandTarget(p, m.id); p.chase = false;
   for (let i = 0; i < 5 * TICK_RATE && !m.dmgBy.has(p.id); i++) world.tick();
   world.tick();
@@ -559,4 +564,87 @@ test('criatura não persegue capitão para dentro de mar mais calmo', () => {
   ticks(world, 4);
   assert.equal(m.targetId, null);
   assert.ok(Math.hypot(m.x - HARBOR.x, m.y - HARBOR.y) > edge - 200, 'a criatura entrou nas Águas Calmas');
+});
+
+// ---------- grupo de caça ----------
+/** Forma um grupo com o primeiro capitão como líder. */
+function party(world: World, sent: [PlayerShip, ServerMsg][], ...ships: PlayerShip[]) {
+  const [lead, ...rest] = ships;
+  for (const s of rest) {
+    world.commandPartyInvite(lead!, s.id);
+    assert.ok(sent.some(([to, m]) => to === s && m.type === 'partyInvite' && m.from === lead!.id));
+    world.commandPartyAnswer(s, lead!.id, true);
+  }
+}
+
+test('grupo: convite, limite, saída e troca de líder', () => {
+  const { world, sent, notices } = setup();
+  const [a, b, c, d, e] = ['A', 'B', 'C', 'D', 'E'].map((n) => player(world, n));
+  party(world, sent, a!, b!, c!, d!);
+  assert.equal(world.partyOf(a!).length, PARTY.max);
+  assert.ok(a!.partyId != null && [b, c, d].every((s) => s!.partyId === a!.partyId));
+
+  world.commandPartyInvite(a!, e!.id);
+  assert.match(notices.at(-1)!, /já tem 4/);
+  world.commandPartyInvite(b!, e!.id); // não é líder
+  assert.match(notices.at(-1)!, /Só o líder/);
+
+  // recusar e convite vencido
+  world.commandPartyLeave(d!);
+  world.commandPartyInvite(a!, e!.id);
+  world.commandPartyAnswer(e!, a!.id, false);
+  assert.equal(e!.partyId, null);
+  world.commandPartyInvite(a!, e!.id);
+  ticks(world, PARTY.inviteTtl + 1);
+  world.commandPartyAnswer(e!, a!.id, true);
+  assert.equal(e!.partyId, null);
+  assert.match(notices.at(-1)!, /venceu/);
+
+  // líder sai: o próximo assume; o último sozinho desfaz o grupo
+  world.commandPartyLeave(a!);
+  assert.equal(world.partySnap(b!)!.find((m) => m.lead)!.id, b!.id);
+  world.removeShip(c!.id); // desconectou
+  assert.equal(b!.partyId, null);
+  assert.equal(world.partySnap(b!), undefined);
+});
+
+test('grupo: companheiros não se atacam e minas não pegam o grupo', () => {
+  const { world, sent, notices } = setup();
+  const { a, b } = duel(world);
+  party(world, sent, a, b);
+  world.commandTarget(a, b.id);
+  assert.equal(a.attacking, false);
+  world.commandAttack(a, true);
+  assert.equal(a.attacking, false);
+  assert.match(notices.at(-1)!, /é do seu grupo/);
+
+  Object.assign(a, { angle: 0 });
+  world.commandUse(a, 'mina');
+  const m = world.mines[0]!;
+  Object.assign(a, { x: 300, y: 1800 });
+  ticks(world, MINE.arm + 0.1);
+  Object.assign(b, { x: m.x, y: m.y, destX: null, destY: null });
+  ticks(world, 0.5);
+  assert.equal(world.mines.length, 1); // não explodiu
+  assert.equal(b.hp, b.maxHp);
+});
+
+test('grupo: quem está perto divide a recompensa, com bônus; o saque fica com quem afundou', () => {
+  const { world, sent, notices } = setup();
+  const a = player(world, 'A'), b = player(world, 'B'), far = player(world, 'Longe');
+  party(world, sent, a, b, far);
+  Object.assign(a, { x: 2000, y: 1300 }); Object.assign(b, { x: 2100, y: 1300 });
+  Object.assign(far, { x: 2000, y: 1300 + PARTY.shareRange + 400 });
+  const m = world.spawnMonster('serpe', { x: a.x + 150, y: a.y });
+  m.cooldown = 99; m.hp = 1;
+  world.commandTarget(a, m.id); a.chase = false;
+  for (let i = 0; i < 5 * TICK_RATE && !m.dead; i++) world.tick();
+  assert.equal(m.dead, true);
+  assert.ok(a.gold > 0 && a.gold === b.gold, `${a.gold} x ${b.gold}`);
+  assert.equal(far.gold, 0);
+  // cada um leva mais da metade: 1,15 / 2
+  const [lo, hi] = MONSTERS.serpe.gold;
+  assert.ok(a.gold >= Math.round(lo * partyShare(2)) && a.gold <= Math.round(hi * partyShare(2)));
+  assert.ok(notices.some((t) => t.startsWith('Parte do grupo')));
+  assert.equal(b.kills, 0); // o abate é de quem afundou
 });

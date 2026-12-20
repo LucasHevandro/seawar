@@ -1,4 +1,5 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
+import type { PartyMember } from './party.ts';
 import type { MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
@@ -16,7 +17,10 @@ export type ClientMsg =
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
-  | { type: 'chat'; text: string };
+  | { type: 'chat'; text: string; ch?: 'grupo' }
+  | { type: 'party'; action: 'invite' | 'kick'; id: number }
+  | { type: 'party'; action: 'accept' | 'decline'; from: number }
+  | { type: 'party'; action: 'leave' };
 
 // ---------- servidor -> cliente ----------
 /** Navio/criatura visível (nomes curtos para economizar banda). */
@@ -59,6 +63,7 @@ export interface MeSnap {
   fleet: ShipModelKey[]; // navios comprados
   model: ShipModelKey;   // navio em uso
   ms: MissionState;      // missões em andamento e as de jornada já feitas
+  pt?: PartyMember[];    // grupo de caça (ausente fora de grupo)
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }
@@ -87,7 +92,8 @@ export type ServerMsg =
   | { type: 'sunk'; id: number; by?: string }
   | { type: 'notice'; text: string; kind?: 'bad' | 'good' }   // aviso só para este jogador
   | { type: 'announce'; text: string; kind?: 'boss' | 'good' } // evento do mundo, para todos
-  | { type: 'chat'; from: string; color: string; text: string };
+  | { type: 'chat'; from: string; color: string; text: string; ch?: 'grupo' }
+  | { type: 'partyInvite'; from: number; name: string };
 
 // ---------- API HTTP ----------
 export interface AuthRequest { username: string; password: string }
