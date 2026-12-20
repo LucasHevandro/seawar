@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  ZONES, hpForLevel, levelForXp, xpForLevel, zoneAt,
+  ZONES, IGNORE_GAP, monsterBand, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip } from '../src/game/world.ts';
 
@@ -339,12 +339,12 @@ test('chefão: aparece por evento, divide a recompensa pelo dano e não renasce 
 test('criatura de brasa incendeia e criatura longe de casa desiste', () => {
   const { world } = setup();
   const p = player(world);
-  Object.assign(p, { x: 600, y: 1800 });
-  const m = world.spawnMonster('brasa', { x: 700, y: 1800 });
+  Object.assign(p, { x: 300, y: 1800 }); // Mar Bravo, a zona da criatura
+  const m = world.spawnMonster('brasa', { x: 400, y: 1800 });
   ticks(world, 2);
   assert.ok(p.burnT > 0 || p.hp < p.maxHp);
 
-  m.home = { x: 600 + 2000, y: 1800 }; // longe demais de casa
+  m.home = { x: 300 + 2000, y: 1800 }; // longe demais de casa
   ticks(world, 0.2);
   assert.equal(m.targetId, null);
 });
@@ -507,4 +507,56 @@ test('escudo: metade do dano enquanto dura', () => {
   world.commandUse(b, 'escudo'); // acabou o estoque
   ticks(world, SHIELD.time);
   assert.equal(b.shieldT, 0);
+});
+
+test('criaturas nascem espalhadas pela faixa da zona, não amontoadas', () => {
+  const { world } = setup(true);
+  for (const k of ['serpe', 'abissal', 'brasa'] as const) {
+    const { lo, hi } = monsterBand(MONSTERS[k].zone);
+    const list = [...world.ships.values()].filter((o): o is NpcShip => o.kind === 'npc' && o.type === k);
+    assert.equal(list.length, MONSTERS[k].count);
+    for (const m of list) {
+      const d = Math.hypot(m.x - HARBOR.x, m.y - HARBOR.y);
+      assert.ok(d >= lo && d <= hi, `${k} fora da faixa: ${d}`);
+    }
+    // nenhuma criatura colada em outra da mesma espécie
+    const gap = Math.min(...list.map((a) => Math.min(...list.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y)))));
+    assert.ok(gap > 150, `${k} amontoadas: ${gap}`);
+  }
+});
+
+test('criatura fraca ignora capitão muito mais forte, mas revida se levar tiro', () => {
+  const { world } = setup();
+  const p = player(world, 'Veterano', xpForLevel(MONSTERS.serpe.level + IGNORE_GAP));
+  Object.assign(p, { x: 2000, y: 2000 - 700 });
+  const m = world.spawnMonster('serpe', { x: p.x + 150, y: p.y });
+  ticks(world, 3);
+  assert.equal(m.targetId, null);
+  assert.equal(p.hp, p.maxHp);
+  m.hp = m.maxHp = 10_000; // aguenta os tiros enquanto verificamos
+  world.commandTarget(p, m.id); p.chase = false;
+  for (let i = 0; i < 5 * TICK_RATE && !m.dmgBy.has(p.id); i++) world.tick();
+  world.tick();
+  assert.equal(m.targetId, p.id); // levou tiro: revidou
+
+  // novato continua sendo caçado
+  const n = player(world, 'Novato');
+  Object.assign(n, { x: 2000, y: 2000 + 700 });
+  const m2 = world.spawnMonster('serpe', { x: n.x + 150, y: n.y });
+  ticks(world, 1);
+  assert.equal(m2.targetId, n.id);
+});
+
+test('criatura não persegue capitão para dentro de mar mais calmo', () => {
+  const { world } = setup();
+  const p = player(world);
+  const edge = ZONES.aberto.from;
+  Object.assign(p, { x: HARBOR.x + edge + 60, y: HARBOR.y });
+  const m = world.spawnMonster('abissal', { x: p.x + 150, y: p.y });
+  ticks(world, 0.5);
+  assert.equal(m.targetId, p.id);
+  Object.assign(p, { x: HARBOR.x + edge - 300, destX: null, destY: null }); // fugiu para as Águas Calmas
+  ticks(world, 4);
+  assert.equal(m.targetId, null);
+  assert.ok(Math.hypot(m.x - HARBOR.x, m.y - HARBOR.y) > edge - 200, 'a criatura entrou nas Águas Calmas');
 });

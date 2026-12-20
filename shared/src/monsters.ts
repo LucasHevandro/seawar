@@ -100,3 +100,17 @@ export const isMonsterKey = (k: unknown): k is MonsterKey => typeof k === 'strin
 export const BOSS_RESPAWN = { min: 6 * 60, max: 10 * 60, firstMin: 90, firstMax: 180 } as const;
 /** Para dividir a recompensa do chefão, conta quem causou pelo menos esta fração do dano. */
 export const BOSS_SHARE_MIN = 0.05;
+
+// ---------- comportamento ----------
+/** Criaturas deixam em paz capitães com esta diferença de nível ou mais, a não ser que levem tiro deles. */
+export const IGNORE_GAP = 6;
+/** A criatura ignora este capitão? (o chefão nunca ignora ninguém) */
+export const monsterIgnores = (def: MonsterDef, captainLevel: number) => !def.boss && captainLevel - def.level >= IGNORE_GAP;
+
+/** Faixa de distância ao porto onde a criatura nasce e passeia. */
+export function monsterBand(zone: ZoneKey): { lo: number; hi: number } {
+  const z = ZONES[zone];
+  return { lo: Math.max(z.from + 80, HARBOR.r + 250), hi: Math.min(z.to - 80, 3000) };
+}
+/** A criatura não persegue ninguém para dentro de uma zona mais calma que a dela (com esta folga). */
+export const ZONE_GRACE = 120;

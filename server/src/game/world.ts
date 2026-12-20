@@ -4,6 +4,7 @@ import {
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey,
   type ItemCooldowns, type UseKey,
+  monsterBand, monsterIgnores, ZONE_GRACE,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward,
   levelForXp, shipStats, upgradeMax,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
@@ -136,18 +137,30 @@ export class World {
     return { x: HARBOR.x + Math.cos(a) * d, y: HARBOR.y + Math.sin(a) * d, angle: a };
   }
 
-  /** Ponto livre (fora de ilhas e longe do porto) dentro da faixa da zona. */
+/** Ponto válido para uma criatura da zona: dentro da faixa, no mapa e fora das ilhas. */
+  private validSpot(p: Vec, zone: ZoneKey) {
+    const { lo, hi } = monsterBand(zone), d = dist(p, HARBOR);
+    return d >= lo && d <= hi && p.x >= 150 && p.y >= 150 && p.x <= WORLD.w - 150 && p.y <= WORLD.h - 150
+      && !ISLANDS.some((is) => dist(p, is) < is.r + 80);
+  }
+
+  /**
+   * Ponto livre na faixa da zona, espalhado: sorteia por área (não por raio, que amontoa perto do porto)
+   * e, entre alguns candidatos, fica com o mais longe das outras criaturas.
+   */
   freeSpot(zone: ZoneKey): Vec {
-    const z = ZONES[zone];
-    const lo = Math.max(z.from, HARBOR.r + 400) + 60, hi = Math.min(z.to, WORLD.w) - 60;
-    for (let i = 0; i < 300; i++) {
-      const a = rand(0, Math.PI * 2), d = rand(lo, hi);
+    const { lo, hi } = monsterBand(zone);
+    const others = [...this.ships.values()].filter((o) => o.kind === 'npc' && !o.dead);
+    let best: Vec | null = null, bestGap = -1;
+    for (let i = 0, found = 0; i < 400 && found < 10; i++) {
+      const a = rand(0, Math.PI * 2), d = Math.sqrt(rand(lo * lo, hi * hi));
       const p = { x: HARBOR.x + Math.cos(a) * d, y: HARBOR.y + Math.sin(a) * d };
-      if (p.x < 150 || p.y < 150 || p.x > WORLD.w - 150 || p.y > WORLD.h - 150) continue;
-      if (ISLANDS.some((is) => dist(p, is) < is.r + 80)) continue;
-      return p;
+      if (!this.validSpot(p, zone)) continue;
+      found++;
+      const gap = others.reduce((g, o) => Math.min(g, dist(p, o)), Infinity);
+      if (gap > bestGap) { best = p; bestGap = gap; }
     }
-    return { x: 300, y: 300 };
+    return best ?? { x: HARBOR.x + (lo + hi) / 2, y: HARBOR.y };
   }
 
   private base(): Omit<ShipBase, 'id' | 'name' | 'model' | 'hp' | 'maxHp' | 'speed'> {
@@ -524,17 +537,30 @@ export class World {
     }
   }
 
+  /** A criatura quer (e pode) caçar este capitão agora? */
+  private preyFor(s: NpcShip, o: Ship): o is PlayerShip {
+    if (o.kind !== 'player' || o.dead || inHarbor(o)) return false;
+    // não entra em mar mais calmo que o dela
+    if (dist(o, HARBOR) < ZONES[s.def.zone].from - ZONE_GRACE) return false;
+    // capitão muito mais forte só vira alvo se atacou primeiro
+    return !monsterIgnores(s.def, o.level) || s.dmgBy.has(o.id);
+  }
+
   private npcThink(s: NpcShip) {
     const def = s.def;
     const farFromHome = dist(s, s.home) > LEASH;
     let target = s.targetId != null ? this.ships.get(s.targetId) : undefined;
-    if (!target || target.dead || inHarbor(target) || dist(s, target) > def.aggro * 1.8 || farFromHome) {
+    if (!target || !this.preyFor(s, target) || dist(s, target) > def.aggro * 1.8 || farFromHome) {
       target = undefined; s.targetId = null;
       if (!farFromHome) {
+        let bestD = Infinity;
         for (const o of this.ships.values()) {
-          if (o.kind !== 'player' || o.dead || inHarbor(o)) continue;
-          if (dist(s, o) < def.aggro) { target = o; s.targetId = o.id; break; }
+          if (!this.preyFor(s, o)) continue;
+          // quem atirou nela é percebido de mais longe (o canhão alcança além do faro da criatura)
+          const d = dist(s, o), reach = s.dmgBy.has(o.id) ? def.aggro * 1.8 : def.aggro;
+          if (d < reach && d < bestD) { target = o; bestD = d; }
         }
+        if (target) s.targetId = target.id;
       }
     }
     if (target) {
@@ -552,8 +578,11 @@ export class World {
       s.wanderT -= DT;
       if (s.wanderT <= 0) {
         s.wanderT = rand(3, 7);
-        s.destX = clamp(s.home.x + rand(-300, 300), 100, WORLD.w - 100);
-        s.destY = clamp(s.home.y + rand(-300, 300), 100, WORLD.h - 100);
+        // passeia perto de casa sem sair da faixa da zona
+        for (let i = 0; i < 8; i++) {
+          const p = { x: s.home.x + rand(-300, 300), y: s.home.y + rand(-300, 300) };
+          if (this.validSpot(p, def.zone)) { s.destX = p.x; s.destY = p.y; break; }
+        }
       }
     }
   }

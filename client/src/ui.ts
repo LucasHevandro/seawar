@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { MONSTERS, PVP, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { MONSTERS, PVP, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
@@ -50,7 +50,7 @@ export function updateHud() {
   if (target) {
     $('tName').textContent = target.n;
     $('tKind').textContent = target.k === 1
-      ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}` : ''}`
+      ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}${me && monsterIgnores(MONSTERS[target.m], me.lvl) ? ' · só reage se atacada' : ''}` : ''}`
       : `Capitão · Nível ${target.lv ?? 1}${pvpLabel(target)}`;
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $('tFx').textContent = (target.sl ? '⛓ lento ' : '') + (target.br ? '🔥 em chamas' : '');
