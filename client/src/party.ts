@@ -22,7 +22,7 @@ export function renderParty() {
       return `<div class="pt-row${m.d ? ' dead' : ''}${me ? ' me' : ''}">
         <span class="flag sm" style="background:${esc(m.c)}"></span>
         <span class="pt-name">${m.lead ? '<b title="Líder">★</b> ' : ''}${esc(m.n)}</span>
-        <span class="pt-lv">Nv ${m.lv}</span>
+        <span class="pt-lv">${m.o ? '<span title="Em outro mar">🌫️</span> ' : ''}Nv ${m.lv}</span>
         ${iLead && !me ? `<button data-pt="kick" data-id="${m.id}" title="Tirar do grupo">✕</button>` : ''}
         <div class="pt-bar"><div style="width:${m.d ? 0 : pct}%"></div></div>
       </div>`;

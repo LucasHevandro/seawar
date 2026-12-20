@@ -109,6 +109,7 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `<navio>_icon.png` | miniatura do estaleiro: só um PNG, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
 | `serpent` | todas as criaturas por enquanto: o jogo muda cor e tamanho por tipo (`MONSTERS` em `shared/src/monsters.ts`) | ~90 unidades |
 | `island_0` … `island_7` | as 8 ilhas, na ordem de `ISLANDS` em `server.js` | raio do campo `r` de cada ilha |
+| `brumas_island_0` … `brumas_island_7` | rochedos do Mar das Brumas, na ordem de `MAPS.brumas.islands` em `shared/src/maps.ts` (sem arte, usa o desenho procedural) | raio do campo `r` de cada rochedo |
 | `harbor` | Porto Seguro | píeres até 180 unidades do centro; boias no raio 260 |
 
 O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servidor. Uma ilha desenhada muito maior ou menor que `r` fica estranha, porque o navio para "no meio da areia" ou "longe da praia".

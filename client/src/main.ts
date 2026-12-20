@@ -23,12 +23,20 @@ function handle(m: ServerMsg) {
   const now = performance.now();
   switch (m.type) {
     case 'welcome':
-      Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, harbor: m.harbor, ammo: m.ammo });
+      Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, harbor: m.harbor, ammo: m.ammo, mapKey: 'principal', mapName: '' });
       state.ships.clear();
       prepareWorldArt();
       initDock();
       document.body.classList.add('playing');
       sys(`Bem-vindo a bordo, capitão ${m.name}. Boa caçada!`);
+      break;
+    case 'map': // o navio passou para outro mar
+      Object.assign(state, { world: m.world, islands: m.islands, harbor: m.harbor, mapKey: m.key, mapName: m.name });
+      state.ships.clear(); state.mines = []; state.mini = []; state.boss = null;
+      effects.length = 0;
+      prepareWorldArt();
+      sys(m.key === 'principal' ? 'De volta ao mar principal.' : `Você entrou no ${m.name}.`, m.key === 'principal' ? 'good' : 'bad');
+      toast(m.key === 'principal' ? 'De volta ao porto' : m.name, m.key === 'principal' ? 'good' : 'bad');
       break;
     case 'snap': {
       state.me = m.me;

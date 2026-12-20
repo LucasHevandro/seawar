@@ -5,7 +5,7 @@ import {
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey,
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
-  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
+  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, type MapDef, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
   levelForXp, shipStats, upgradeMax,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
@@ -94,6 +94,7 @@ const STOCK_NAME: Record<StockKey, [string, string]> = {
   mina: ['mina', 'minas'],
   foguete: ['foguete', 'foguetes'],
   escudo: ['escudo', 'escudos'],
+  bilhete: ['Bilhete das Brumas', 'Bilhetes das Brumas'],
 };
 
 export interface WorldEvents {
@@ -107,6 +108,8 @@ export interface WorldEvents {
   notify(ship: PlayerShip, text: string, kind?: 'bad' | 'good'): void;
   /** Mensagem só para este jogador. */
   to(ship: PlayerShip, msg: ServerMsg): void;
+  /** O capitão precisa voltar ao mar principal (expedição acabou ou afundou na instância). */
+  exit?(ship: PlayerShip): void;
 }
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -122,21 +125,33 @@ interface PendingHit {
 }
 export interface Mine { id: number; owner: number; x: number; y: number; armT: number; life: number }
 
+/** Estado comum a todos os mares (o principal e as instâncias): ids, capitães online e grupos. */
+export interface SharedState {
+  nextId: number;
+  /** relógio do mar principal, em segundos (convites e recompensas de PvP contam por ele) */
+  time: number;
+  players: Map<number, PlayerShip>;
+  parties: Map<number, { id: number; leader: number; members: number[] }>;
+  nextPartyId: number;
+  /** convites pendentes: convidado → (quem convidou → vence em) */
+  invites: Map<number, Map<number, number>>;
+}
+export const newShared = (): SharedState => ({ nextId: 1, time: 0, players: new Map(), parties: new Map(), nextPartyId: 1, invites: new Map() });
+
 export class World {
   readonly ships = new Map<number, Ship>();
   private pending: PendingHit[] = [];
-  private nextId = 1;
   readonly mines: Mine[] = [];
   /** relógio da simulação, em segundos */
-  time = 0;
+  get time() { return this.shared.time; }
   /** último abate recompensado de cada par atacante:vítima (contas), no relógio da simulação */
   private pvpRecent = new Map<string, number>();
   /** segundos até o chefão aparecer (Infinity = desligado, como nos testes) */
   bossT = Infinity;
 
   /** `populate = false` cria um mar vazio (testes). */
-  constructor(private ev: WorldEvents, populate = true) {
-    if (!populate) return;
+  constructor(private ev: WorldEvents, populate = true, readonly map: MapDef = MAPS.principal, readonly shared: SharedState = newShared()) {
+    if (!populate || map.key !== 'principal') return;
     for (const k of MONSTER_KEYS) for (let i = 0; i < MONSTERS[k].count; i++) this.spawnMonster(k);
     this.bossT = rand(BOSS_RESPAWN.firstMin, BOSS_RESPAWN.firstMax);
   }
@@ -144,15 +159,22 @@ export class World {
   // ---------- criação ----------
   /** Nasce entre os píeres do porto (diagonais), nunca em cima deles. */
   harborSpawn() {
+    const h = this.map.harbor;
+    if (!h) { // mar sem porto: chegam em volta do ponto de entrada
+      const a = rand(0, Math.PI * 2), d = rand(60, 160);
+      return { x: this.map.spawn.x + Math.cos(a) * d, y: this.map.spawn.y + Math.sin(a) * d, angle: a };
+    }
     const a = Math.PI / 4 + Math.floor(Math.random() * 4) * Math.PI / 2 + rand(-0.25, 0.25), d = rand(130, 190);
-    return { x: HARBOR.x + Math.cos(a) * d, y: HARBOR.y + Math.sin(a) * d, angle: a };
+    return { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, angle: a };
   }
+  /** Dentro do porto deste mar? */
+  inPort(s: Vec) { const h = this.map.harbor; return !!h && dist(s, h) < h.r; }
 
 /** Ponto válido para uma criatura da zona: dentro da faixa, no mapa e fora das ilhas. */
   private validSpot(p: Vec, zone: ZoneKey) {
     const { lo, hi } = monsterBand(zone), d = dist(p, HARBOR);
-    return d >= lo && d <= hi && p.x >= 150 && p.y >= 150 && p.x <= WORLD.w - 150 && p.y <= WORLD.h - 150
-      && !ISLANDS.some((is) => dist(p, is) < is.r + 80);
+    return d >= lo && d <= hi && p.x >= 150 && p.y >= 150 && p.x <= this.map.w - 150 && p.y <= this.map.h - 150
+      && !this.map.islands.some((is) => dist(p, is) < is.r + 80);
   }
 
   /**
@@ -183,7 +205,7 @@ export class World {
     const def = SHIP_MODELS[p.model];
     const level = levelForXp(p.xp), st = shipStats(def, level, p.upgrades);
     const s: PlayerShip = {
-      ...this.base(), ...this.harborSpawn(), id: this.nextId++, kind: 'player',
+      ...this.base(), ...this.harborSpawn(), id: this.shared.nextId++, kind: 'player',
       accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet], weapons: [...p.weapons], weapon: p.weapon,
       missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def,
@@ -192,6 +214,7 @@ export class World {
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
     };
     this.ships.set(s.id, s);
+    this.shared.players.set(s.id, s);
     return s;
   }
 
@@ -203,19 +226,43 @@ export class World {
     if (!s.dead) s.hp = Math.min(s.maxHp, s.hp + Math.max(0, extra));
   }
 
+  /** Capitão desconectou: sai do mar e do grupo. */
   removeShip(id: number) {
     const gone = this.ships.get(id);
-    if (gone?.kind === 'player' && gone.partyId != null) this.leaveParty(gone, 'saiu do mar');
+    if (gone?.kind === 'player') {
+      if (gone.partyId != null) this.leaveParty(gone, 'saiu do mar');
+      this.shared.players.delete(id);
+    }
+    this.detach(id);
+  }
+
+  /** Tira o navio deste mar sem desconectar (vai para outro mar): continua no grupo. */
+  detach(id: number) {
     this.ships.delete(id);
     for (let i = this.mines.length - 1; i >= 0; i--) if (this.mines[i]!.owner === id) this.mines.splice(i, 1);
-    for (const o of this.ships.values()) if (o.targetId === id) o.targetId = null;
+    for (let i = this.pending.length - 1; i >= 0; i--) if (this.pending[i]!.targetId === id && !this.pending[i]!.at) this.pending.splice(i, 1);
+    for (const o of this.ships.values()) {
+      if (o.targetId !== id) continue;
+      o.targetId = null;
+      if (o.kind === 'player') o.attacking = o.chase = false;
+    }
+  }
+
+  /** Recebe um capitão vindo de outro mar, no ponto de chegada deste. */
+  attach(s: PlayerShip) {
+    Object.assign(s, this.harborSpawn());
+    s.vx = s.vy = 0; s.destX = s.destY = null; s.targetId = null;
+    s.attacking = s.chase = s.repairing = false;
+    s.dead = false; s.respawnT = 0; s.slowT = s.burnT = 0; s.burnBy = null;
+    if (s.hp <= 0) s.hp = s.maxHp;
+    this.ships.set(s.id, s);
   }
 
   /** Cria uma criatura na zona dela (ou em `at`, nos testes). */
   spawnMonster(type: MonsterKey, at?: Vec): NpcShip {
     const def = MONSTERS[type], p = at ?? this.freeSpot(def.zone);
     const s: NpcShip = {
-      ...this.base(), id: this.nextId++, kind: 'npc', type, def, model: type, name: def.name,
+      ...this.base(), id: this.shared.nextId++, kind: 'npc', type, def, model: type, name: def.name,
       x: p.x, y: p.y, angle: rand(0, Math.PI * 2), hp: def.hp, maxHp: def.hp, speed: def.speed,
       home: { ...p }, wanderT: 0, dmgBy: new Map(),
     };
@@ -236,7 +283,7 @@ export class World {
   // ---------- comandos dos jogadores ----------
   commandMove(s: PlayerShip, x: number, y: number) {
     if (s.dead || !Number.isFinite(x) || !Number.isFinite(y)) return;
-    s.destX = clamp(x, 0, WORLD.w); s.destY = clamp(y, 0, WORLD.h);
+    s.destX = clamp(x, 0, this.map.w); s.destY = clamp(y, 0, this.map.h);
     s.chase = false;
     this.stopRepair(s);
   }
@@ -274,7 +321,7 @@ export class World {
   commandBuy(s: PlayerShip, key: StockKey, packs: number) {
     const item = SHOP_ITEMS.find((i) => i.key === key);
     if (!item || s.dead) return;
-    if (!inHarbor(s)) { this.ev.notify(s, 'A loja só atende dentro do porto.', 'bad'); return; }
+    if (!this.inPort(s)) { this.ev.notify(s, 'A loja só atende dentro do porto.', 'bad'); return; }
     const n = Math.floor(packs);
     if (!(n >= 1 && n <= MAX_PACKS_PER_BUY)) return;
     const qty = Math.min(item.pack * n, MAX_STOCK - s.stock[key]);
@@ -290,7 +337,7 @@ export class World {
   commandUpgrade(s: PlayerShip, key: UpgradeKey) {
     const def = UPGRADES[key];
     if (!def || s.dead) return;
-    if (!inHarbor(s)) { this.ev.notify(s, 'Melhorias só são feitas no porto.', 'bad'); return; }
+    if (!this.inPort(s)) { this.ev.notify(s, 'Melhorias só são feitas no porto.', 'bad'); return; }
     const lvl = s.upgrades[key];
     if (lvl >= upgradeMax(key)) { this.ev.notify(s, `${def.name} já está no máximo.`); return; }
     const price = def.costs[lvl]!;
@@ -312,7 +359,7 @@ export class World {
       this.ev.progress(s);
       return;
     }
-    if (!inHarbor(s)) { this.ev.notify(s, 'O quadro de missões fica no porto.', 'bad'); return; }
+    if (!this.inPort(s)) { this.ev.notify(s, 'O quadro de missões fica no porto.', 'bad'); return; }
     if (action === 'accept') {
       if (prog != null) return;
       if (ms.done.includes(id)) { this.ev.notify(s, 'Você já cumpriu esta missão.', 'bad'); return; }
@@ -360,7 +407,7 @@ export class World {
   commandBuyShip(s: PlayerShip, model: ShipModelKey) {
     const def = SHIP_MODELS[model];
     if (!def || s.dead) return;
-    if (!inHarbor(s)) { this.ev.notify(s, 'O estaleiro só atende dentro do porto.', 'bad'); return; }
+    if (!this.inPort(s)) { this.ev.notify(s, 'O estaleiro só atende dentro do porto.', 'bad'); return; }
     if (s.fleet.includes(model)) { this.commandSwitchShip(s, model); return; }
     if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
     if (s.gold < def.price) { this.ev.notify(s, `Ouro insuficiente: faltam ${def.price - s.gold}.`, 'bad'); return; }
@@ -375,7 +422,7 @@ export class World {
     const def = WEAPONS[key];
     if (!def || s.dead) return;
     if (s.weapons.includes(key)) { this.commandEquipWeapon(s, key); return; }
-    if (!inHarbor(s)) { this.ev.notify(s, 'O armeiro só atende dentro do porto.', 'bad'); return; }
+    if (!this.inPort(s)) { this.ev.notify(s, 'O armeiro só atende dentro do porto.', 'bad'); return; }
     if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
     if (s.gold < def.price) { this.ev.notify(s, `Ouro insuficiente: faltam ${def.price - s.gold}.`, 'bad'); return; }
     s.gold -= def.price;
@@ -400,7 +447,7 @@ export class World {
   commandSwitchShip(s: PlayerShip, model: ShipModelKey, quiet = false) {
     const def = SHIP_MODELS[model];
     if (!def || s.dead) return;
-    if (!inHarbor(s)) { this.ev.notify(s, 'Só dá para trocar de navio dentro do porto.', 'bad'); return; }
+    if (!this.inPort(s)) { this.ev.notify(s, 'Só dá para trocar de navio dentro do porto.', 'bad'); return; }
     if (!s.fleet.includes(model)) { this.ev.notify(s, `Você ainda não tem: ${def.name}.`, 'bad'); return; }
     if (s.model === model) return;
     const frac = s.hp / s.maxHp;
@@ -433,17 +480,17 @@ export class World {
   }
   /** Mina: cai na água atrás do navio e arma depois de um instante. */
   private useMine(s: PlayerShip) {
-    if (inHarbor(s)) { this.ev.notify(s, 'Não dá para lançar minas no porto.', 'bad'); return false; }
+    if (this.inPort(s)) { this.ev.notify(s, 'Não dá para lançar minas no porto.', 'bad'); return false; }
     const mine = this.mines.filter((m) => m.owner === s.id);
     if (mine.length >= MINE.maxPerPlayer) this.mines.splice(this.mines.indexOf(mine[0]!), 1); // a mais antiga afunda
-    this.mines.push({ id: this.nextId++, owner: s.id, x: s.x - Math.cos(s.angle) * 45, y: s.y - Math.sin(s.angle) * 45, armT: MINE.arm, life: MINE.life });
+    this.mines.push({ id: this.shared.nextId++, owner: s.id, x: s.x - Math.cos(s.angle) * 45, y: s.y - Math.sin(s.angle) * 45, armT: MINE.arm, life: MINE.life });
     return true;
   }
   /** Foguete: tiro longo no alvo atual, independente da recarga dos canhões. */
   private useRocket(s: PlayerShip) {
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para o foguete.', 'bad'); return false; }
-    if (inHarbor(t)) { this.ev.notify(s, 'O alvo está protegido no porto.', 'bad'); return false; }
+    if (this.inPort(t)) { this.ev.notify(s, 'O alvo está protegido no porto.', 'bad'); return false; }
     const why = t.kind === 'player' ? this.pvpWhy(s, t) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return false; }
     const d = dist(s, t);
@@ -470,7 +517,7 @@ export class World {
       if (m.armT > 0) { m.armT -= DT; continue; }
       let hit = false;
       for (const o of this.ships.values()) {
-        if (o.id !== m.owner && !o.dead && !inHarbor(o) && !this.allyOf(m.owner, o) && dist(o, m) < MINE.trigger) { hit = true; break; }
+        if (o.id !== m.owner && !o.dead && !this.inPort(o) && !this.allyOf(m.owner, o) && dist(o, m) < MINE.trigger) { hit = true; break; }
       }
       if (!hit) continue;
       this.mines.splice(i, 1);
@@ -500,7 +547,8 @@ export class World {
 
   // ---------- simulação ----------
   tick() {
-    this.time += DT;
+    if (this.map.key === 'principal') this.shared.time += DT;
+    this.tickRun();
     if (this.bossT !== Infinity && !this.bossAlive()) {
       this.bossT -= DT;
       if (this.bossT <= 0) { this.spawnBoss(); this.bossT = rand(BOSS_RESPAWN.min, BOSS_RESPAWN.max); }
@@ -509,8 +557,13 @@ export class World {
       if (s.dead) {
         s.respawnT -= DT;
         if (s.respawnT > 0) continue;
-        if (s.kind === 'npc' && s.def.boss) this.removeShip(s.id); // o chefão não renasce no lugar: volta por evento
-        else this.respawn(s);
+        if (s.kind === 'npc' && (s.def.boss || this.map.key !== 'principal')) this.removeShip(s.id); // o chefão volta por evento; nas instâncias ninguém renasce
+        else if (s.kind === 'player' && this.map.key !== 'principal') {
+          // afundou na instância: volta ao porto (o mar principal o recebe já inteiro)
+          s.respawnT = Infinity; // um aviso só, mesmo se a troca de mar demorar
+          this.ev.notify(s, 'Seu navio afundou nas Brumas. A corrente levou você de volta ao porto.', 'bad');
+          this.ev.exit?.(s);
+        } else this.respawn(s);
         continue;
       }
       s.cooldown -= DT;
@@ -540,7 +593,7 @@ export class World {
     if (s.combatT > 0) s.combatT = Math.max(0, s.combatT - DT);
     for (const k of USE_KEYS) if (s.itemCd[k] > 0) s.itemCd[k] = Math.max(0, s.itemCd[k] - DT);
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
-    if (inHarbor(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
+    if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
     if (s.repairing) {
       s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * DT);
       if (s.hp >= s.maxHp) { s.repairing = false; this.ev.notify(s, 'Reparo concluído.', 'good'); }
@@ -558,7 +611,7 @@ export class World {
       if (dist(s, t) > a.range * 0.85) { s.destX = t.x; s.destY = t.y; }
       else s.destX = s.destY = null;
     }
-    if (!inHarbor(s) && dist(s, t) <= a.range && s.cooldown <= 0) {
+    if (!this.inPort(s) && dist(s, t) <= a.range && s.cooldown <= 0) {
       if (s.ammo !== 'ferro') {
         // munição especial gasta estoque; acabou, volta para o ferro
         if (s.stock[s.ammo] <= 0) {
@@ -577,14 +630,15 @@ export class World {
 
   /** A criatura quer (e pode) caçar este capitão agora? */
   private preyFor(s: NpcShip, o: Ship): o is PlayerShip {
-    if (o.kind !== 'player' || o.dead || inHarbor(o)) return false;
+    if (o.kind !== 'player' || o.dead || this.inPort(o)) return false;
     // não entra em mar mais calmo que o dela
-    if (dist(o, HARBOR) < ZONES[s.def.zone].from - ZONE_GRACE) return false;
+    if (this.map.key === 'principal' && dist(o, HARBOR) < ZONES[s.def.zone].from - ZONE_GRACE) return false;
     // capitão muito mais forte só vira alvo se atacou primeiro
     return !monsterIgnores(s.def, o.level) || s.dmgBy.has(o.id);
   }
 
   private npcThink(s: NpcShip) {
+    if (this.map.key !== 'principal') { this.arenaThink(s); return; }
     const def = s.def;
     const farFromHome = dist(s, s.home) > LEASH;
     let target = s.targetId != null ? this.ships.get(s.targetId) : undefined;
@@ -643,9 +697,9 @@ export class World {
         s.vx = Math.cos(s.angle) * sp; s.vy = Math.sin(s.angle) * sp;
       }
     }
-    s.x = clamp(s.x + s.vx * DT, 40, WORLD.w - 40);
-    s.y = clamp(s.y + s.vy * DT, 40, WORLD.h - 40);
-    for (const is of ISLANDS) { // empurra para fora das ilhas
+    s.x = clamp(s.x + s.vx * DT, 40, this.map.w - 40);
+    s.y = clamp(s.y + s.vy * DT, 40, this.map.h - 40);
+    for (const is of this.map.islands) { // empurra para fora das ilhas
       const d = dist(s, is), min = is.r + 30;
       if (d < min && d > 0) { s.x = is.x + (s.x - is.x) / d * min; s.y = is.y + (s.y - is.y) / d * min; }
     }
@@ -672,7 +726,7 @@ export class World {
   }
 
   private damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec) {
-    if (target.dead || inHarbor(target)) return;
+    if (target.dead || this.inPort(target)) return;
     if (target.kind === 'player' && shooterId != null) {
       const att = this.ships.get(shooterId);
       if (att?.kind === 'player' && this.pvpWhy(att, target, from ?? att)) return; // regra de PvP vale até para tiros já no ar
@@ -708,24 +762,152 @@ export class World {
       if (o.kind === 'player') o.attacking = o.chase = false;
     }
     this.ev.near(s, { type: 'sunk', id: s.id, by: killer?.name });
-    s.respawnT = s.kind === 'npc' ? (s.def.boss ? 3 : s.def.respawn) : 5;
+    s.respawnT = s.kind === 'npc' ? (s.def.boss || this.map.key !== 'principal' ? 3 : s.def.respawn) : 5;
+  }
+
+  // ---------- Mar das Brumas ----------
+  /** expedição em andamento (só nas instâncias do mapa bônus) */
+  run: { wave: number; st: RunSnap['st']; next: number; t: number; crew: Set<number>; scale: number; endT: number } | null = null;
+
+  /**
+   * Quem entra nas Brumas com `s`: ele e os companheiros que estão no porto (nível mínimo).
+   * Gasta o bilhete do líder. null = não pode (o motivo já foi avisado).
+   */
+  bonusCrew(s: PlayerShip): PlayerShip[] | null {
+    if (this.map.key !== 'principal' || s.dead) return null;
+    if (!this.inPort(s)) { this.ev.notify(s, 'O Mar das Brumas se abre a partir do porto.', 'bad'); return null; }
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
+    if (party && party.leader !== s.id) { this.ev.notify(s, 'Só o líder do grupo abre o Mar das Brumas.', 'bad'); return null; }
+    if (s.level < BONUS.minLevel) { this.ev.notify(s, `O Mar das Brumas é para capitães a partir do nível ${BONUS.minLevel}.`, 'bad'); return null; }
+    if (s.stock.bilhete <= 0) { this.ev.notify(s, 'Você precisa de um Bilhete das Brumas (loja do porto).', 'bad'); return null; }
+    const ready = (m: PlayerShip) => m === s || (this.ships.get(m.id) === m && !m.dead && this.inPort(m) && m.level >= BONUS.minLevel);
+    const crew = this.partyOf(s).filter(ready);
+    for (const m of this.partyOf(s)) {
+      if (!ready(m)) this.ev.notify(m, `${s.name} abriu o Mar das Brumas, mas só entra quem está no porto e tem nível ${BONUS.minLevel}+.`, 'bad');
+    }
+    s.stock.bilhete--;
+    this.ev.progress(s);
+    return crew;
+  }
+
+  /** Começa a expedição com estes capitães (já presos a este mar). */
+  startRun(crew: PlayerShip[]) {
+    this.run = { wave: 0, st: 'pausa', next: 5, t: BONUS.timeLimit, crew: new Set(crew.map((s) => s.id)),
+      scale: 1 + BONUS.hpPerExtra * (crew.length - 1), endT: 0 };
+    for (const s of crew) {
+      this.ev.notify(s, `Mar das Brumas: ${BONUS.waves.length} ondas e um baú no fim. Vocês têm ${BONUS.timeLimit / 60} minutos.`, 'good');
+    }
+  }
+
+  private crewHere() {
+    return [...this.ships.values()].filter((o): o is PlayerShip => o.kind === 'player');
+  }
+
+  private tickRun() {
+    const r = this.run;
+    if (!r) return;
+    const crew = this.crewHere();
+    if (r.st === 'vitoria' || r.st === 'derrota') {
+      r.endT -= DT;
+      if (r.endT <= 0) { r.endT = Infinity; for (const p of crew) this.ev.exit?.(p); }
+      return;
+    }
+    r.t -= DT;
+    if (r.t <= 0) { this.endRun(false, 'O tempo acabou: a névoa engoliu a expedição.'); return; }
+    if (!crew.some((p) => !p.dead)) { this.endRun(false, 'Toda a frota afundou nas Brumas.'); return; }
+    if (r.st === 'pausa') {
+      r.next -= DT;
+      if (r.next <= 0) this.spawnWave();
+    } else if (![...this.ships.values()].some((o) => o.kind === 'npc' && !o.dead)) {
+      if (r.wave >= BONUS.waves.length) { this.endRun(true); return; }
+      r.st = 'pausa'; r.next = BONUS.pause;
+      for (const p of crew) this.ev.notify(p, `Onda ${r.wave} vencida! A próxima vem em ${BONUS.pause}s.`, 'good');
+    }
+  }
+
+  private spawnWave() {
+    const r = this.run!;
+    r.wave++; r.st = 'onda';
+    const wave = BONUS.waves[r.wave - 1]!, c = this.map.spawn;
+    for (const [type, n] of wave.monsters) {
+      for (let i = 0; i < n; i++) {
+        let p = { x: c.x + 800, y: c.y };
+        for (let k = 0; k < 50; k++) { // em volta do centro, fora dos rochedos
+          const a = rand(0, Math.PI * 2), d = rand(700, 1000);
+          const q = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
+          if (q.x < 120 || q.y < 120 || q.x > this.map.w - 120 || q.y > this.map.h - 120) continue;
+          if (this.map.islands.some((is) => dist(q, is) < is.r + 60)) continue;
+          p = q; break;
+        }
+        const m = this.spawnMonster(type, p);
+        m.hp = m.maxHp = Math.round(m.def.hp * r.scale);
+      }
+    }
+    for (const p of this.crewHere()) this.ev.notify(p, `Onda ${r.wave}/${BONUS.waves.length}: ${wave.name}.`, 'bad');
+  }
+
+  /** Fim da expedição. Vitória: cada capitão presente abre o baú. */
+  private endRun(win: boolean, text?: string) {
+    const r = this.run!;
+    r.st = win ? 'vitoria' : 'derrota';
+    r.endT = BONUS.exitDelay;
+    for (const o of [...this.ships.values()]) if (o.kind === 'npc') this.removeShip(o.id);
+    for (const p of this.crewHere()) {
+      if (!win) { this.ev.notify(p, `${text ?? 'A expedição falhou.'} Voltando ao porto.`, 'bad'); continue; }
+      const c = BONUS.chest, gold = Math.floor(rand(c.gold[0], c.gold[1] + 1)), xp = Math.floor(rand(c.xp[0], c.xp[1] + 1));
+      p.gold += gold;
+      const parts = [`${gold} de ouro`, `${xp} XP`];
+      for (const drop of c.items) {
+        if (Math.random() >= drop.chance) continue;
+        const qty = Math.min(Math.floor(rand(drop.min, drop.max + 1)), MAX_STOCK - p.stock[drop.item]);
+        if (qty <= 0) continue;
+        p.stock[drop.item] += qty;
+        parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
+      }
+      this.ev.notify(p, `As Brumas se abrem! Baú: ${parts.join(', ')}.`, 'good');
+      this.gainXp(p, xp);
+      this.ev.progress(p);
+    }
+  }
+
+  /** Placar da expedição para o cliente. */
+  runSnap(): RunSnap | undefined {
+    const r = this.run;
+    if (!r) return undefined;
+    const wave = BONUS.waves[Math.max(0, r.wave - 1)]!;
+    return { wave: r.wave, waves: BONUS.waves.length, name: r.wave ? wave.name : 'Preparem-se',
+      left: [...this.ships.values()].filter((o) => o.kind === 'npc' && !o.dead).length,
+      t: Math.max(0, Math.ceil(r.t)), next: r.st === 'pausa' ? Math.ceil(r.next) : r.st === 'onda' ? 0 : Math.ceil(r.endT), st: r.st };
+  }
+
+  /** Criaturas das Brumas: caçam o capitão mais próximo, sem coleira nem medo. */
+  private arenaThink(s: NpcShip) {
+    let target: PlayerShip | undefined, best = Infinity;
+    for (const o of this.ships.values()) {
+      if (o.kind !== 'player' || o.dead) continue;
+      const d = dist(s, o);
+      if (d < best) { best = d; target = o; }
+    }
+    s.targetId = target?.id ?? null;
+    if (!target) { s.destX = s.destY = null; return; }
+    if (best > s.def.range * 0.8) { s.destX = target.x; s.destY = target.y; } else s.destX = s.destY = null;
+    if (best < s.def.range && s.cooldown <= 0) {
+      this.fire(s, target, s.def.burns ? 'brasa' : 'ferro', s.def.dmg * BONUS.dmgMul);
+      s.cooldown = s.def.cooldown;
+    }
   }
 
   // ---------- grupo de caça ----------
-  private parties = new Map<number, { id: number; leader: number; members: number[] }>();
-  private nextPartyId = 1;
-  /** convites pendentes: convidado → (quem convidou → vence em) */
-  private invites = new Map<number, Map<number, number>>();
 
   /** Capitães do grupo de `s` (só ele, se estiver sozinho). */
   partyOf(s: PlayerShip): PlayerShip[] {
-    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
     if (!party) return [s];
-    return party.members.map((id) => this.ships.get(id)).filter((o): o is PlayerShip => o?.kind === 'player');
+    return party.members.map((id) => this.shared.players.get(id)).filter((o): o is PlayerShip => o?.kind === 'player');
   }
   /** `o` é do mesmo grupo que o capitão `ownerId`? */
   private allyOf(ownerId: number, o: Ship) {
-    const owner = this.ships.get(ownerId);
+    const owner = this.shared.players.get(ownerId);
     return owner?.kind === 'player' && o.kind === 'player' && owner.partyId != null && owner.partyId === o.partyId;
   }
   /** Regras de PvP mais a do grupo: companheiro não se ataca. */
@@ -734,10 +916,10 @@ export class World {
     return pvpBlock(att, vic, from);
   }
   private tellParty(partyId: number, text: string, kind?: 'bad' | 'good', except?: PlayerShip) {
-    const party = this.parties.get(partyId);
+    const party = this.shared.parties.get(partyId);
     if (!party) return;
     for (const id of party.members) {
-      const m = this.ships.get(id);
+      const m = this.shared.players.get(id);
       if (m?.kind === 'player' && m !== except) this.ev.notify(m, text, kind);
     }
   }
@@ -745,43 +927,43 @@ export class World {
   commandPartyInvite(s: PlayerShip, targetId: number) {
     const t = this.ships.get(targetId);
     if (!t || t.kind !== 'player' || t === s) return;
-    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
     if (party && party.leader !== s.id) { this.ev.notify(s, 'Só o líder do grupo pode convidar.', 'bad'); return; }
     if (t.partyId != null && t.partyId === s.partyId) { this.ev.notify(s, `${t.name} já está no seu grupo.`); return; }
     if (t.partyId != null) { this.ev.notify(s, `${t.name} já está em outro grupo.`, 'bad'); return; }
     if (party && party.members.length >= PARTY.max) { this.ev.notify(s, `O grupo já tem ${PARTY.max} capitães.`, 'bad'); return; }
-    const mine = this.invites.get(t.id) ?? new Map<number, number>();
+    const mine = this.shared.invites.get(t.id) ?? new Map<number, number>();
     if ((mine.get(s.id) ?? 0) > this.time) { this.ev.notify(s, `Convite para ${t.name} ainda aguardando resposta.`); return; }
     mine.set(s.id, this.time + PARTY.inviteTtl);
-    this.invites.set(t.id, mine);
+    this.shared.invites.set(t.id, mine);
     this.ev.to(t, { type: 'partyInvite', from: s.id, name: s.name });
     this.ev.notify(s, `Convite enviado para ${t.name}.`);
   }
 
   commandPartyAnswer(s: PlayerShip, fromId: number, accept: boolean) {
-    const mine = this.invites.get(s.id), until = mine?.get(fromId);
+    const mine = this.shared.invites.get(s.id), until = mine?.get(fromId);
     mine?.delete(fromId);
-    const from = this.ships.get(fromId);
+    const from = this.shared.players.get(fromId);
     if (until == null || until < this.time || !from || from.kind !== 'player') {
       if (accept) this.ev.notify(s, 'O convite venceu.', 'bad');
       return;
     }
     if (!accept) { this.ev.notify(from, `${s.name} recusou o convite.`); return; }
     if (s.partyId != null) { this.ev.notify(s, 'Saia do seu grupo antes de entrar em outro.', 'bad'); return; }
-    let party = from.partyId != null ? this.parties.get(from.partyId) : undefined;
+    let party = from.partyId != null ? this.shared.parties.get(from.partyId) : undefined;
     if (party && party.leader !== from.id) { this.ev.notify(s, 'Quem convidou não lidera mais o grupo.', 'bad'); return; }
     if (party && party.members.length >= PARTY.max) { this.ev.notify(s, 'O grupo ficou cheio.', 'bad'); return; }
     if (!party) {
-      party = { id: this.nextPartyId++, leader: from.id, members: [from.id] };
-      this.parties.set(party.id, party);
+      party = { id: this.shared.nextPartyId++, leader: from.id, members: [from.id] };
+      this.shared.parties.set(party.id, party);
       from.partyId = party.id;
     }
     party.members.push(s.id);
     s.partyId = party.id;
-    this.invites.delete(s.id); // entrou: os outros convites caem
+    this.shared.invites.delete(s.id); // entrou: os outros convites caem
     // companheiros que se miravam param de atirar
     for (const m of this.partyOf(s)) {
-      const t = m.targetId != null ? this.ships.get(m.targetId) : undefined;
+      const t = m.targetId != null ? this.shared.players.get(m.targetId) : undefined;
       if (t?.kind === 'player' && t.partyId === party.id) { m.targetId = null; m.attacking = m.chase = false; }
     }
     this.tellParty(party.id, `${s.name} entrou no grupo.`, 'good', s);
@@ -795,40 +977,40 @@ export class World {
   }
 
   commandPartyKick(s: PlayerShip, id: number) {
-    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
-    const t = this.ships.get(id);
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
+    const t = this.shared.players.get(id);
     if (!party || party.leader !== s.id || !t || t.kind !== 'player' || t.partyId !== party.id || t === s) return;
     this.leaveParty(t, 'foi retirado do grupo');
     this.ev.notify(t, `${s.name} tirou você do grupo.`, 'bad');
   }
 
   private leaveParty(s: PlayerShip, why: string) {
-    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
     s.partyId = null;
     if (!party) return;
     party.members = party.members.filter((id) => id !== s.id);
     if (party.members.length <= 1) { // sozinho não é grupo
       for (const id of party.members) {
-        const m = this.ships.get(id);
+        const m = this.shared.players.get(id);
         if (m?.kind === 'player') { m.partyId = null; this.ev.notify(m, `${s.name} ${why}. O grupo se desfez.`); }
       }
-      this.parties.delete(party.id);
+      this.shared.parties.delete(party.id);
       return;
     }
     let text = `${s.name} ${why}.`;
     if (party.leader === s.id) {
       party.leader = party.members[0]!;
-      text += ` ${this.ships.get(party.leader)?.name ?? '?'} agora lidera o grupo.`;
+      text += ` ${this.shared.players.get(party.leader)?.name ?? '?'} agora lidera o grupo.`;
     }
     this.tellParty(party.id, text);
   }
 
   /** O grupo de `s` como o cliente vê (undefined fora de grupo). */
   partySnap(s: PlayerShip): PartyMember[] | undefined {
-    const party = s.partyId != null ? this.parties.get(s.partyId) : undefined;
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
     if (!party) return undefined;
     return this.partyOf(s).map((m) => ({ id: m.id, n: m.name, c: m.color, lv: m.level, hp: Math.ceil(m.hp), mhp: m.maxHp,
-      x: Math.round(m.x), y: Math.round(m.y), lead: m.id === party.leader ? 1 : 0, d: m.dead ? 1 : 0 }));
+      x: Math.round(m.x), y: Math.round(m.y), lead: m.id === party.leader ? 1 : 0, d: m.dead ? 1 : 0, ...(this.ships.get(m.id) === m ? {} : { o: 1 as const }) }));
   }
 
   /** Abate de capitão: recompensa pelo nível da vítima, uma vez a cada PVP.repeatCooldown pelo mesmo adversário. */
@@ -874,7 +1056,7 @@ export class World {
       }
       if (who) {
         // grupo: quem está perto divide, com bônus por companheiro
-        const crew = this.partyOf(who).filter((p) => !p.dead && dist(p, s) <= PARTY.shareRange);
+        const crew = this.partyOf(who).filter((p) => !p.dead && this.ships.get(p.id) === p && dist(p, s) <= PARTY.shareRange);
         const each = partyShare(crew.length);
         for (const p of crew) shares.set(p, each);
         looter = who;

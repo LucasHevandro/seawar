@@ -66,6 +66,8 @@ export function prepareWorldArt() {
   islandFallbacks = state.islands.map((is, i) => ({ i, ...makeIslandSprite(is) }));
   harborFallback = state.harbor ? makeHarborSprite(state.harbor) : null;
 }
+/** Chave do sprite da ilha: os mares de instância têm arte própria (ou o desenho procedural). */
+const islandKey = (i: number) => state.mapKey === 'principal' ? `island_${i}` : `${state.mapKey}_island_${i}`;
 
 // ---------- mar ----------
 function drawWater(now: number) {
@@ -165,7 +167,7 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   const mate = !isMe && info.k === 0 && isMate(info.id);
   const hostile = !isMe && !mate && info.k === 0 && canAttack(s, pos);
   // criatura que deixa você em paz (nível bem abaixo do seu): placa com 💤
-  const calm = info.k === 1 && isMonsterKey(info.m) && !!state.me && monsterIgnores(MONSTERS[info.m], state.me.lvl);
+  const calm = info.k === 1 && isMonsterKey(info.m) && !!state.me && state.mapKey === 'principal' && monsterIgnores(MONSTERS[info.m], state.me.lvl);
   const label = info.lv ? `${hostile ? '⚔ ' : ''}${mate ? '⚓ ' : ''}${calm ? '💤 ' : ''}${info.n} · Nv ${info.lv}` : info.n;
   ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'center';
   const w = Math.max(info.b ? 160 : 64, ctx.measureText(label).width + 16);
@@ -213,6 +215,15 @@ function drawShield(pos: { x: number; y: number }, size: number, now: number) {
   ctx.restore();
 }
 
+/** Névoa do Mar das Brumas: véu arroxeado que respira, mais denso nas bordas. */
+function drawMist(now: number) {
+  const W = canvas.width, H = canvas.height, pulse = 0.5 + Math.sin(now / 2400) * 0.5;
+  ctx.fillStyle = `rgba(70,60,105,${0.16 + 0.05 * pulse})`; ctx.fillRect(0, 0, W, H);
+  const grd = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
+  grd.addColorStop(0, 'rgba(190,185,220,0)'); grd.addColorStop(1, `rgba(190,185,220,${0.35 + 0.08 * pulse})`);
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+}
+
 function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | null) {
   const sc = toScreen(x, y);
   if (Sprites.draw(ctx, key, sc.x, sc.y) || !fallback) return;
@@ -220,11 +231,11 @@ function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | 
 }
 
 function drawMinimap() {
-  const world = state.world, harbor = state.harbor;
-  if (!world || !harbor) return;
+  const world = state.world, harbor = state.harbor, mist = state.mapKey === 'brumas';
+  if (!world) return;
   const W = miniCanvas.width, k = W / world.w;
   const grd = mctx.createRadialGradient(W / 2, W / 2, 10, W / 2, W / 2, W * 0.7);
-  grd.addColorStop(0, '#1d6f94'); grd.addColorStop(1, '#0b3f5c');
+  grd.addColorStop(0, mist ? '#4b4a6e' : '#1d6f94'); grd.addColorStop(1, mist ? '#24223b' : '#0b3f5c');
   mctx.fillStyle = grd; mctx.fillRect(0, 0, W, W);
   mctx.strokeStyle = 'rgba(255,255,255,0.07)'; mctx.lineWidth = 1;
   for (let i = 1; i < 8; i++) { const p = i * W / 8; mctx.beginPath(); mctx.moveTo(p, 0); mctx.lineTo(p, W); mctx.moveTo(0, p); mctx.lineTo(W, p); mctx.stroke(); }
@@ -234,15 +245,18 @@ function drawMinimap() {
   }
   // anéis das zonas (a cor marca onde o mar começa a ficar perigoso)
   mctx.lineWidth = 2; mctx.setLineDash([5, 3]);
-  for (const z of ZONE_KEYS) {
+  if (harbor) for (const z of ZONE_KEYS) {
     const r = ZONES[z].from;
     if (!r) continue;
     mctx.strokeStyle = ZONES[z].color + 'dd';
     mctx.beginPath(); mctx.arc(harbor.x * k, harbor.y * k, r * k, 0, TAU); mctx.stroke();
   }
   mctx.lineWidth = 1;
-  mctx.strokeStyle = '#ffd166'; mctx.setLineDash([3, 2]);
-  mctx.beginPath(); mctx.arc(harbor.x * k, harbor.y * k, harbor.r * k, 0, TAU); mctx.stroke(); mctx.setLineDash([]);
+  if (harbor) {
+    mctx.strokeStyle = '#ffd166'; mctx.setLineDash([3, 2]);
+    mctx.beginPath(); mctx.arc(harbor.x * k, harbor.y * k, harbor.r * k, 0, TAU); mctx.stroke();
+  }
+  mctx.setLineDash([]);
   mctx.strokeStyle = 'rgba(255,255,255,0.5)';
   mctx.strokeRect((cam.x - canvas.width / 2) * k, (cam.y - canvas.height / proj.K / 2) * k, canvas.width * k, canvas.height / proj.K * k);
   for (const p of state.mini) {
@@ -276,7 +290,7 @@ export function frame() {
   cam.shake *= 0.88; cam.sx = Math.round(rnd(-cam.shake, cam.shake)); cam.sy = Math.round(rnd(-cam.shake, cam.shake));
   updateParticles(dt);
   drawWater(now);
-  if (world && harbor) {
+  if (world) {
     // --- plano do mar ---
     groundBegin();
     ctx.strokeStyle = 'rgba(0,10,25,0.6)'; ctx.lineWidth = 80; ctx.strokeRect(-40, -40, world.w + 80, world.h + 80);
@@ -299,10 +313,10 @@ export function frame() {
     const vw = canvas.width / 2 + 500, vh = canvas.height / proj.K / 2 + 500;
     const near = (x: number, y: number) => Math.abs(x - cam.x) < vw && Math.abs(y - cam.y) < vh;
     const list: { y: number; draw: () => void }[] = [];
-    if (near(harbor.x, harbor.y)) list.push({ y: harbor.y, draw: () => drawStatic('harbor', harbor.x, harbor.y, harborFallback) });
+    if (harbor && near(harbor.x, harbor.y)) list.push({ y: harbor.y, draw: () => drawStatic('harbor', harbor.x, harbor.y, harborFallback) });
     for (const f of islandFallbacks) {
       const is = state.islands[f.i]!;
-      if (near(is.x, is.y)) list.push({ y: is.y, draw: () => drawStatic(`island_${f.i}`, is.x, is.y, f) });
+      if (near(is.x, is.y)) list.push({ y: is.y, draw: () => drawStatic(islandKey(f.i), is.x, is.y, f) });
     }
     for (const [id, s] of ships) {
       if (s.info.d) continue;
@@ -314,6 +328,7 @@ export function frame() {
     // --- no ar ---
     drawAirParticles();
     drawAirEffects(now);
+    if (state.mapKey === 'brumas') drawMist(now);
     ctx.drawImage(vignette, 0, 0);
     drawMinimap();
   }

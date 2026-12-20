@@ -2,20 +2,25 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
+  ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
-import { World, inHarbor, type NpcShip, type PlayerShip } from '../src/game/world.ts';
+import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
 function setup(populate = false) {
   const progressed: PlayerShip[] = [];
   const notices: string[] = [];
   const announces: string[] = [];
   const sent: [PlayerShip, ServerMsg][] = [];
-  const world = new World({
+  const exits: PlayerShip[] = [];
+  const ev: WorldEvents = {
     near: () => {}, progress: (s) => progressed.push(s), notify: (_s, t) => notices.push(t), to: (s, m) => sent.push([s, m]),
     broadcast: (m) => { if (m.type === 'announce') announces.push(m.text); },
-  }, populate);
-  return { world, progressed, notices, announces, sent };
+    exit: (s) => exits.push(s),
+  };
+  const world = new World(ev, populate);
+  /** um Mar das Brumas ligado a este mundo (mesmos ids e grupos) */
+  const brumas = () => new World(ev, false, MAPS.brumas, world.shared);
+  return { world, progressed, notices, announces, sent, exits, brumas };
 }
 let nextAccount = 1;
 const player = (w: World, name = 'A', xp = 0) =>
@@ -724,4 +729,93 @@ test('morteiro: alvo que sai do lugar escapa', () => {
   Object.assign(b, { y: b.y + 400, destX: null, destY: null }); // saiu de baixo
   ticks(world, 1.5);
   assert.equal(b.hp, b.maxHp);
+});
+
+// ---------- Mar das Brumas ----------
+/** Leva os capitães do mar principal para a instância, como o servidor de rede faz. */
+function enter(world: World, inst: World, crew: PlayerShip[]) {
+  for (const m of crew) { world.detach(m.id); inst.attach(m); }
+  inst.startRun(crew);
+}
+type Hit = { damage: (t: NpcShip | PlayerShip, n: number, by: number | null, at: null) => void };
+const hit = (w: World, t: NpcShip | PlayerShip, n: number, by: number | null) => (w as unknown as Hit).damage(t, n, by, null);
+
+test('brumas: entrar exige porto, nível, bilhete e ser o líder; só vai quem está no porto', () => {
+  const { world, sent, notices } = setup();
+  const lead = player(world, 'Líder', xpForLevel(BONUS.minLevel)), mate = player(world, 'Junto', xpForLevel(BONUS.minLevel));
+  const away = player(world, 'Longe', xpForLevel(BONUS.minLevel)), newbie = player(world, 'Novato');
+  for (const s of [lead, mate, away, newbie]) Object.assign(s, { x: HARBOR.x + 40, y: HARBOR.y });
+  Object.assign(away, { x: 600, y: 1800 });
+  lead.stock.bilhete = 0;
+  assert.equal(world.bonusCrew(lead), null);
+  assert.match(notices.at(-1)!, /Bilhete das Brumas/);
+  lead.stock.bilhete = 1;
+  party(world, sent, lead, mate, away, newbie);
+  assert.equal(world.bonusCrew(mate), null);
+  assert.match(notices.at(-1)!, /Só o líder/);
+  const crew = world.bonusCrew(lead)!;
+  assert.deepEqual(crew.map((c) => c.name).sort(), ['Junto', 'Líder']);
+  assert.equal(lead.stock.bilhete, 0);
+  assert.ok(notices.some((t) => /só entra quem está no porto/.test(t)));
+});
+
+test('brumas: ondas em sequência, baú no fim e volta ao porto', () => {
+  const { world, notices, exits, brumas } = setup();
+  const a = player(world, 'A', xpForLevel(BONUS.minLevel)), b = player(world, 'B', xpForLevel(BONUS.minLevel));
+  const inst = brumas();
+  enter(world, inst, [a, b]);
+  assert.equal(world.ships.has(a.id), false);
+  assert.equal(inst.ships.get(a.id), a);
+  for (const s of [a, b]) s.hp = s.maxHp = 1e6; // a expedição testa as ondas, não o casco
+
+  for (let w = 1; w <= BONUS.waves.length; w++) {
+    for (let i = 0; i < 15 * TICK_RATE && inst.runSnap()!.st !== 'onda'; i++) inst.tick();
+    assert.equal(inst.runSnap()!.wave, w);
+    const npcs = [...inst.ships.values()].filter((o): o is NpcShip => o.kind === 'npc');
+    assert.equal(npcs.length, BONUS.waves[w - 1]!.monsters.reduce((n, [, c]) => n + c, 0));
+    assert.equal(npcs[0]!.maxHp, Math.round(npcs[0]!.def.hp * (1 + BONUS.hpPerExtra))); // vida escalada para dois
+    for (const m of npcs) { m.hp = 1; hit(inst, m, 5, a.id); }
+    ticks(inst, 4); // os afundados somem
+  }
+  assert.equal(inst.runSnap()!.st, 'vitoria');
+  assert.ok(notices.some((t) => t.startsWith('As Brumas se abrem! Baú:')));
+  assert.ok(a.gold >= BONUS.chest.gold[0] && b.gold >= BONUS.chest.gold[0]);
+  ticks(inst, BONUS.exitDelay + 1);
+  assert.ok(exits.includes(a) && exits.includes(b));
+});
+
+test('brumas: afundar lá dentro manda de volta; o tempo esgotado encerra', () => {
+  const { world, exits, notices, brumas } = setup();
+  const a = player(world, 'A', xpForLevel(BONUS.minLevel)), b = player(world, 'B', xpForLevel(BONUS.minLevel));
+  const inst = brumas();
+  enter(world, inst, [a, b]);
+  a.hp = 1;
+  hit(inst, a, 5, null);
+  assert.equal(a.dead, true);
+  ticks(inst, 6);
+  assert.deepEqual(exits, [a]);
+  inst.detach(a.id); world.attach(a); // o servidor de rede faz a troca
+  assert.equal(a.dead, false);
+  assert.equal(a.hp, a.maxHp);
+  assert.ok(world.inPort(a));
+
+  b.hp = b.maxHp = 1e6;
+  inst.run!.t = 1;
+  ticks(inst, 1.5);
+  assert.equal(inst.runSnap()!.st, 'derrota');
+  assert.match(notices.join('|'), /O tempo acabou/);
+});
+
+test('mudar de mar mantém o grupo e o painel marca quem está longe', () => {
+  const { world, sent, brumas } = setup();
+  const a = player(world, 'A'), b = player(world, 'B');
+  party(world, sent, a, b);
+  const inst = brumas();
+  world.detach(a.id); inst.attach(a);
+  assert.equal(a.partyId, b.partyId);
+  const fromB = world.partySnap(b)!;
+  assert.equal(fromB.find((m) => m.id === a.id)!.o, 1);
+  assert.equal(fromB.find((m) => m.id === b.id)!.o, undefined);
+  inst.removeShip(a.id); // desconectou lá dentro
+  assert.equal(b.partyId, null);
 });

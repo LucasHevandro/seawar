@@ -21,6 +21,11 @@ let lastZone: ZoneKey | null = null;
 
 /** Zona onde o capitão está; avisa ao cruzar para outra. */
 function updateZone(x: number, y: number, level: number) {
+  if (state.mapKey !== 'principal') { // mar de instância: sem zonas nem PvP
+    const el = $('zone'); el.textContent = state.mapName; el.style.color = '#c9b8ff'; el.title = 'Mar de instância: só você e seu grupo.';
+    lastZone = null;
+    return;
+  }
   const z = zoneAt(x, y), def = ZONES[z], el = $('zone'), pvp = inPvp({ x, y, level });
   el.textContent = def.name + (pvp ? ' ⚔' : ''); el.style.color = def.color;
   el.title = `Nível sugerido: ${def.level}` + (pvp ? '\nCombate entre capitães liberado.' : z === PVP.safeZone ? '\nSem combate entre capitães.' : `\nProtegido de outros capitães até o nível ${PVP.minLevel}.`);
@@ -44,6 +49,7 @@ export function updateHud() {
   $('coords').textContent = `${Math.round(cam.x / 10)} : ${Math.round(cam.y / 10)}`;
   updateZone(cam.x, cam.y, me.lvl);
   updateMissionTracker();
+  updateRun();
   renderMissions();
   $('online').textContent = `${state.online} capitão(ães) no mar`;
   const target = me.target != null ? state.ships.get(me.target)?.info : undefined;
@@ -53,7 +59,7 @@ export function updateHud() {
   if (target) {
     $('tName').textContent = target.n;
     $('tKind').textContent = target.k === 1
-      ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}${me && monsterIgnores(MONSTERS[target.m], me.lvl) ? ' · só reage se atacada' : ''}` : ''}`
+      ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${state.mapKey !== 'principal' ? ` · ${state.mapName}` : isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}${me && monsterIgnores(MONSTERS[target.m], me.lvl) ? ' · só reage se atacada' : ''}` : ''}`
       : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : pvpLabel(target)}`;
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $('tFx').textContent = (target.sl ? '⛓ lento ' : '') + (target.br ? '🔥 em chamas' : '');
@@ -135,6 +141,22 @@ function renderShipWindow() {
     <h4>Munições</h4>
     <table><tr><th></th><th>Dano</th><th>Alcance</th><th>Recarga</th></tr>${rows}</table>`;
 }
+/** Placar da expedição no Mar das Brumas (dentro da carta náutica). */
+function updateRun() {
+  const r = state.me?.run, el = $('runPanel');
+  el.hidden = !r;
+  $('miniwrap').classList.toggle('in-run', !!r); // o placar toma o lugar das missões
+  if (!r) return;
+  const mmss = `${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}`;
+  const line = r.st === 'vitoria' ? `<b class="win">Vitória!</b> Voltando ao porto em ${r.next}s.`
+    : r.st === 'derrota' ? `<b class="lose">Expedição perdida.</b> Voltando em ${r.next}s.`
+    : r.st === 'pausa' ? `Próxima onda em <b>${r.next}s</b>`
+    : `Criaturas restantes: <b>${r.left}</b>`;
+  el.innerHTML = `<div class="run-head"><span>🌫️ Onda ${r.wave}/${r.waves}</span><span title="Tempo restante">⏳ ${mmss}</span></div>
+    <div class="run-name">${r.wave ? escapeHtml(r.name) : 'A névoa se agita…'}</div><div class="run-line">${line}</div>
+    <div class="run-pips">${Array.from({ length: r.waves }, (_, i) => `<i class="${i < r.wave - (r.st === 'onda' ? 1 : 0) ? 'done' : i === r.wave - 1 && r.st === 'onda' ? 'on' : ''}"></i>`).join('')}</div>`;
+}
+
 /** " · protegido" quando eu não posso atacar este capitão agora. */
 function pvpLabel(target: { id: number; lv?: number }) {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId) : undefined, them = state.ships.get(target.id);

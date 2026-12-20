@@ -313,3 +313,14 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 .titem.unowned { opacity: .55; filter: grayscale(.6); }
 .titem.on { box-shadow: 0 0 0 2px var(--gold), 0 0 10px #e6b65c88; }
 .shop-row.wpn-row.using { background: #e6b65c14; }
+
+/* ---------- Mar das Brumas ---------- */
+#runPanel { margin-top: 6px; padding: 7px 9px; border-radius: 6px; font-size: 12px; background: #2a2245cc; border: 1px solid #8f7fd088; color: #e6defc; }
+#runPanel .run-head { display: flex; justify-content: space-between; font-weight: bold; color: #c9b8ff; }
+#runPanel .run-name { font-style: italic; margin: 3px 0; }
+#runPanel .win { color: #9ff08a; } #runPanel .lose { color: #ff8a7a; }
+#runPanel .run-pips { display: flex; gap: 4px; margin-top: 5px; }
+#runPanel .run-pips i { flex: 1; height: 5px; border-radius: 3px; background: #ffffff22; }
+#runPanel .run-pips i.done { background: #9ff08a; }
+#runPanel .run-pips i.on { background: #c9b8ff; animation: glow 1.2s ease-in-out infinite; }
+#miniwrap.in-run #missionTracker { display: none; }

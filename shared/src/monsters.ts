@@ -24,7 +24,7 @@ export function zoneAt(x: number, y: number): ZoneKey {
 }
 
 // ---------- criaturas ----------
-export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata';
+export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -65,6 +65,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
       { item: 'brasa', chance: 0.2, min: 5, max: 12 },
       { item: 'kit', chance: 0.08, min: 1, max: 1 },
       { item: 'foguete', chance: 0.15, min: 2, max: 4 },
+      { item: 'bilhete', chance: 0.03, min: 1, max: 1 },
     ],
     sprite: 'serpent', hue: 60, scale: 1.2,
   },
@@ -77,6 +78,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
       { item: 'kit', chance: 0.15, min: 1, max: 2 },
       { item: 'mina', chance: 0.2, min: 1, max: 3 },
       { item: 'foguete', chance: 0.2, min: 3, max: 6 },
+      { item: 'bilhete', chance: 0.06, min: 1, max: 1 },
     ],
     sprite: 'serpent', hue: -150, scale: 1.35,
   },
@@ -89,8 +91,17 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
       { item: 'kit', chance: 1, min: 2, max: 3 },
       { item: 'escudo', chance: 0.6, min: 1, max: 2 },
       { item: 'foguete', chance: 1, min: 8, max: 12 },
+      { item: 'bilhete', chance: 1, min: 1, max: 2 },
     ],
     sprite: 'serpent', hue: 110, scale: 2.1,
+  },
+  // só aparece na última onda do Mar das Brumas
+  guardiao: {
+    name: 'Guardião das Brumas', level: 12, zone: 'bravo', count: 0,
+    hp: 900, speed: 115, dmg: 20, cooldown: 2, range: 280, aggro: 2000, burns: false, respawn: 0,
+    gold: [250, 350], xp: [300, 300],
+    loot: [{ item: 'bilhete', chance: 0.25, min: 1, max: 1 }],
+    sprite: 'serpent', hue: 200, scale: 1.75,
   },
 };
 export const MONSTER_KEYS = Object.keys(MONSTERS) as MonsterKey[];

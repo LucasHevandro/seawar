@@ -9,7 +9,7 @@ import { state } from './state.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const NAMES = Object.fromEntries(MONSTER_KEYS.map((k) => [k, MONSTERS[k].name])) as Record<MonsterKey, string>;
-const STOCK_LABEL: Record<StockKey, string> = { corrente: 'corrente', brasa: 'brasa', kit: 'kit', mina: 'mina', foguete: 'foguete', escudo: 'escudo' };
+const STOCK_LABEL: Record<StockKey, string> = { corrente: 'corrente', brasa: 'brasa', kit: 'kit', mina: 'mina', foguete: 'foguete', escudo: 'escudo', bilhete: 'bilhete' };
 const coin = (n: number) => `<span class="coin"></span> ${n}`;
 
 function rewardHtml(d: MissionDef) {

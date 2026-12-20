@@ -25,4 +25,5 @@ export interface PartyMember {
   x: number; y: number;
   lead: 0 | 1; // líder (pode convidar e expulsar)
   d: 0 | 1;    // afundado
+  o?: 1;       // está em outro mar (fora deste mapa)
 }

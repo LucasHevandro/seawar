@@ -1,6 +1,6 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
-import { AMMO_KEYS, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, type AmmoKey } from '@seawar/shared';
+import { AMMO_KEYS, BONUS, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, type AmmoKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
@@ -68,7 +68,11 @@ const ITEMS: ItemDef[] = [
   { id: 'item:foguete', name: 'Foguete', desc: `Tiro de ${ROCKET.dmg} de dano no alvo, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), cat: 'consumable', use: () => send({ type: 'use', item: 'foguete' }) },
   { id: 'item:escudo', name: 'Escudo', desc: `Reduz o dano recebido pela metade por ${SHIELD.time}s. Recarga de ${USE_COOLDOWN.escudo}s.`, icon: emoji('🛡️'), cat: 'consumable', use: () => send({ type: 'use', item: 'escudo' }) },
   { id: 'item:racao', name: 'Ração', desc: 'Tripulação mais rápida no reparo. Em breve.', icon: emoji('🍖'), cat: 'consumable', locked: true },
-  { id: 'map:bonus', name: 'Mapa do tesouro', desc: 'Leva a um mar bônus. Em breve.', icon: ICON.map, cat: 'map', locked: true },
+  { id: 'map:bilhete', name: 'Mar das Brumas', cat: 'map', icon: emoji('🌫️'),
+    desc: `Use um Bilhete das Brumas no porto para abrir uma expedição só sua (e do seu grupo que estiver no porto): ${BONUS.waves.length} ondas de criaturas e um baú no fim. Nível ${BONUS.minLevel}+, ${BONUS.timeLimit / 60} minutos. Afundar lá dentro leva você de volta ao porto.`,
+    use: () => send({ type: 'bonus', action: 'enter' }) },
+  { id: 'map:sair', name: 'Sair das Brumas', cat: 'map', icon: emoji('⚓'),
+    desc: 'Volta ao porto. A expedição continua para quem ficar.', use: () => send({ type: 'bonus', action: 'leave' }) },
 ];
 const byId = new Map(ITEMS.map((i) => [i.id, i]));
 

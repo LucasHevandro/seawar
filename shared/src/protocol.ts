@@ -1,5 +1,7 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
 import type { PartyMember } from './party.ts';
+import type { MapKey } from './maps.ts';
+import type { RunSnap } from './bonus.ts';
 import type { MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, WeaponKey, ItemCooldowns, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
@@ -21,7 +23,8 @@ export type ClientMsg =
   | { type: 'party'; action: 'invite' | 'kick'; id: number }
   | { type: 'party'; action: 'accept' | 'decline'; from: number }
   | { type: 'party'; action: 'leave' }
-  | { type: 'weapon'; action: 'buy' | 'equip'; key: WeaponKey };
+  | { type: 'weapon'; action: 'buy' | 'equip'; key: WeaponKey }
+  | { type: 'bonus'; action: 'enter' | 'leave' };
 
 // ---------- servidor -> cliente ----------
 /** Navio/criatura visível (nomes curtos para economizar banda). */
@@ -67,6 +70,7 @@ export interface MeSnap {
   pt?: PartyMember[];    // grupo de caça (ausente fora de grupo)
   wp: WeaponKey[];       // armas compradas
   wpn: WeaponKey;        // arma equipada
+  run?: RunSnap;         // expedição no Mar das Brumas
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }
@@ -96,7 +100,9 @@ export type ServerMsg =
   | { type: 'notice'; text: string; kind?: 'bad' | 'good' }   // aviso só para este jogador
   | { type: 'announce'; text: string; kind?: 'boss' | 'good' } // evento do mundo, para todos
   | { type: 'chat'; from: string; color: string; text: string; ch?: 'grupo' }
-  | { type: 'partyInvite'; from: number; name: string };
+  | { type: 'partyInvite'; from: number; name: string }
+  /** o navio passou para outro mar: o cliente troca o mapa */
+  | { type: 'map'; key: MapKey; name: string; world: { w: number; h: number }; islands: readonly Circle[]; harbor: Circle | null };
 
 // ---------- API HTTP ----------
 export interface AuthRequest { username: string; password: string }
