@@ -1,6 +1,7 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
-import { AMMO_KEYS, BONUS, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey } from '@seawar/shared';
+import { AMMO_KEYS, BONUS, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey,
+  AMMO, AMULET, SMOKE, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
@@ -35,6 +36,13 @@ const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: string }> =
   ferro:    { name: 'Bala de ferro', ball: 'ball-iron', desc: 'Sólida. Maior dano.' },
   corrente: { name: 'Bala de corrente', ball: 'ball-chain', desc: 'Rasga as velas: deixa o alvo lento.' },
   brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: 'Incendeia o alvo por alguns segundos.' },
+  peconha:  { name: 'Bala de peçonha', ball: 'ball-poison', desc: `Elite: mais dano que o ferro e envenena por ${AMMO.peconha.poison}s, mesmo fora do alcance. Compre com pérolas.` },
+  sangria:  { name: 'Bala sangradora', ball: 'ball-blood', desc: `Elite: mais dano que o ferro, e ${Math.round(AMMO.sangria.drain! * 100)}% do dano causado volta como casco. Compre com pérolas.` },
+  presa:    { name: 'Bala de presa', ball: 'ball-fang', desc: `Elite: ${Math.round((AMMO.presa.beast! - 1) * 100)}% a mais de dano em criaturas. Compre com pérolas.` },
+};
+const PASSIVE_LOOK: Record<PassiveKey, { name: string; icon: string; desc: string }> = {
+  polvora: { name: 'Pólvora fina', icon: '⚫', desc: `Passivo: clique para ligar ou desligar. Ligada, gasta 1 por salva: +${Math.round(PASSIVE.polvora.dmg * 100)}% de dano e +${Math.round(PASSIVE.polvora.acc * 100)}% de acerto.` },
+  placa: { name: 'Placas de blindagem', icon: '🔩', desc: `Passivo: clique para ligar ou desligar. Ligadas, gastam 1 por golpe recebido e seguram ${Math.round(PASSIVE.placa.cut * 100)}% do dano.` },
 };
 const emoji = (e: string) => `<span>${e}</span>`;
 const pct = (m: number) => `${Math.round(m * 100)}%`;
@@ -51,7 +59,7 @@ const ITEMS: ItemDef[] = [
   { id: 'act:stop', name: 'Parar', desc: 'Para de disparar, mantendo o alvo (Espaço).', icon: ICON.stop, cat: 'action', use: () => send({ type: 'attack', on: false }) },
   { id: 'act:arpao', name: 'Arpão', desc: `Liga ou desliga o arpão (H). Ligado, dispara sozinho contra criaturas junto com os canhões: ${HARPOON.dmg} de dano base, alcance ${HARPOON.range}, a cada ${HARPOON.cooldown}s. Gasta 1 arpão por tiro e não fere navios.`,
     icon: emoji('🔱'), cat: 'action', use: () => send({ type: 'harpoon', on: !state.me?.hpn }) },
-  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo (B). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco; pedindo a até ${BOARD.approach} de distância, o navio encosta sozinho. ${BOARD.time}s de luta no convés: vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Almirantes não se rendem.`,
+  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo (B). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco; pedindo a até ${BOARD.approach} de distância, o navio encosta sozinho. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (nível + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
     icon: emoji('🏴‍☠️'), cat: 'action', use: () => send({ type: 'board' }) },
   { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate (R).`, icon: ICON.repair, cat: 'action', use: () => send({ type: 'repair' }) },
   ...AMMO_KEYS.map((k): ItemDef => ({
@@ -71,7 +79,13 @@ const ITEMS: ItemDef[] = [
   { id: 'item:mina', name: 'Mina', desc: `Cai na água atrás do navio e explode quando um inimigo passa (${MINE.dmg} de dano em área). Até ${MINE.maxPerPlayer} no mar. Recarga de ${USE_COOLDOWN.mina}s.`, icon: emoji('💣'), cat: 'consumable', use: () => send({ type: 'use', item: 'mina' }) },
   { id: 'item:foguete', name: 'Foguete', desc: `Tiro de ${ROCKET.dmg} de dano no alvo, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), cat: 'consumable', use: () => send({ type: 'use', item: 'foguete' }) },
   { id: 'item:escudo', name: 'Escudo', desc: `Reduz o dano recebido pela metade por ${SHIELD.time}s. Recarga de ${USE_COOLDOWN.escudo}s.`, icon: emoji('🛡️'), cat: 'consumable', use: () => send({ type: 'use', item: 'escudo' }) },
-  { id: 'item:racao', name: 'Ração', desc: 'Tripulação mais rápida no reparo. Em breve.', icon: emoji('🍖'), cat: 'consumable', locked: true },
+  { id: 'item:amuleto', name: 'Amuleto de coral', desc: `Recarrega ${Math.round(AMULET.ward * 100)}% da Couraça na hora, mesmo em combate. Recarga de ${USE_COOLDOWN.amuleto}s.`, icon: emoji('🔷'), cat: 'consumable', use: () => send({ type: 'use', item: 'amuleto' }) },
+  { id: 'item:fumaca', name: 'Bomba de fumaça', desc: `Cobre o navio por ${SMOKE.time}s: quem atira em você tem ${Math.round(SMOKE.dodge * 100)}% a menos de acerto. Boa para fugir. Recarga de ${USE_COOLDOWN.fumaca}s.`, icon: emoji('💨'), cat: 'consumable', use: () => send({ type: 'use', item: 'fumaca' }) },
+  { id: 'item:gelo', name: 'Corrente de gelo', desc: `Prende o alvo no lugar: ${FROST.npc}s em criaturas e piratas, ${FROST.player}s em capitães e chefões. Alcance ${FROST.range}. Recarga de ${USE_COOLDOWN.gelo}s.`, icon: emoji('❄️'), cat: 'consumable', use: () => send({ type: 'use', item: 'gelo' }) },
+  ...PASSIVE_KEYS.map((k): ItemDef => ({
+    id: `pas:${k}`, name: PASSIVE_LOOK[k].name, desc: PASSIVE_LOOK[k].desc, icon: emoji(PASSIVE_LOOK[k].icon), cat: 'consumable',
+    use: () => send({ type: 'passive', item: k, on: !state.me?.pv.includes(k) }),
+  })),
   { id: 'map:bilhete', name: 'Mar das Brumas', cat: 'map', icon: emoji('🌫️'),
     desc: `Use um Bilhete das Brumas no porto para abrir uma expedição só sua (e do seu grupo que estiver no porto): ${BONUS.waves.length} ondas de criaturas e um baú no fim. Nível ${BONUS.minLevel}+, ${BONUS.timeLimit / 60} minutos. Afundar lá dentro leva você de volta ao porto.`,
     use: () => send({ type: 'bonus', action: 'enter' }) },
@@ -295,6 +309,8 @@ export function updateDock() {
   repBtn.classList.toggle('wait', !me.rep && me.combat > 0);
   repBtn.dataset.wait = ` ${Math.ceil(me.combat)}s`;
   for (const k of AMMO_KEYS) setOn(`[data-item="ammo:${k}"]`, me.ammo === k);
+  for (const k of PASSIVE_KEYS) setOn(`[data-item="pas:${k}"]`, me.pv.includes(k));
+  if (brdBtn) brdBtn.title = `Abordar (B) · valor de abordagem ${me.bp}: nível ${me.lvl} + ${Math.min(me.stock.marujo, SHIP_MODELS[me.model].crew)} marujos (de ${SHIP_MODELS[me.model].crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, SHIP_MODELS[me.model].crew)} sabres`;
   document.querySelectorAll<HTMLElement>('[data-item^="ammo:"] .cdmask').forEach((m) => { m.style.transform = `scaleY(${cdFrac})`; });
   for (const k of USE_KEYS) {
     document.querySelectorAll<HTMLElement>(`[data-item="item:${k}"] .cdmask`).forEach((m) => { m.style.transform = `scaleY(${me.icd[k] / USE_COOLDOWN[k]})`; });

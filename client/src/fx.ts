@@ -42,9 +42,12 @@ export function muzzle(x: number, y: number, ang: number, npc: boolean) {
   }
 }
 
+/** brilho das balas de elite (miolo, aura) */
+export const ELITE_COLOR: Partial<Record<AmmoKey, [string, string]>> = { peconha: ['#c6ff9a', '#3fd14a'], sangria: ['#ff9aa8', '#d1203a'], presa: ['#fff6dc', '#e0c58a'] };
+
 export function impact(x: number, y: number, ammo: AmmoKey) {
   effects.push({ kind: 'boom', x, y, z: 18, t0: performance.now(), dur: 380, ammo });
-  const col = ammo === 'brasa' ? ['#ffb347', '#ff5e1a'] : ammo === 'corrente' ? ['#dfefff', '#9ad1ff'] : ['#ffe29a', '#ff9f1c'];
+  const col = ammo === 'brasa' ? ['#ffb347', '#ff5e1a'] : ammo === 'corrente' ? ['#dfefff', '#9ad1ff'] : ELITE_COLOR[ammo] ?? ['#ffe29a', '#ff9f1c'];
   for (let i = 0; i < 14; i++) {
     const a = rnd(0, TAU), v = rnd(60, 180);
     emit({ type: 'spark', x, y, z: 18, vz: rnd(30, 120), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.6), size: rnd(1.5, 3), color: col[i % 2], grav: 300 });
@@ -187,6 +190,11 @@ export function drawAirEffects(now: number) {
         const a1 = { x: s.x + Math.cos(ang) * 8, y: s.y + Math.sin(ang) * 4 }, a2 = { x: s.x - Math.cos(ang) * 8, y: s.y - Math.sin(ang) * 4 };
         ctx.strokeStyle = '#d8e6f0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
         ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.arc(a1.x, a1.y, 3.2, 0, TAU); ctx.arc(a2.x, a2.y, 3.2, 0, TAU); ctx.fill();
+      } else if (e.ammo && ELITE_COLOR[e.ammo]) { // elite: bala com aura colorida e rastro
+        const [core, aura] = ELITE_COLOR[e.ammo]!;
+        ctx.fillStyle = core; ctx.shadowColor = aura; ctx.shadowBlur = 16;
+        ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+        emit({ type: 'spark', x, y, z, vz: rnd(-8, 8), vx: rnd(-12, 12), vy: rnd(-12, 12), life: 0.35, size: 2, color: aura });
       } else {
         const grd = ctx.createRadialGradient(s.x - 1.5, s.y - 1.5, 0.5, s.x, s.y, 5);
         grd.addColorStop(0, '#999'); grd.addColorStop(1, '#111');

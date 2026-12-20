@@ -3,7 +3,7 @@ import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   isWeaponKey, isSkillKey, isModuleKey, FORTS,
-  AMMO, CHAT_MAX, MAPS, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
+  AMMO, CHAT_MAX, MAPS, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
@@ -264,6 +264,7 @@ export class GameServer {
       case 'buy': if (isStockKey(msg.item)) world.commandBuy(me, msg.item, Number(msg.packs)); break;
       case 'upgrade': if (isUpgradeKey(msg.key)) world.commandUpgrade(me, msg.key); break;
       case 'use': if (isUseKey(msg.item)) world.commandUse(me, msg.item); break;
+      case 'passive': if (isPassiveKey(msg.item)) world.commandPassive(me, msg.item, !!msg.on); break;
         case 'buyShip': if (isShipKey(msg.model)) world.commandBuyShip(me, msg.model); break;
         case 'mission': if (isMissionKey(msg.id)) world.commandMission(me, msg.action, msg.id); break;
         case 'weapon':
@@ -371,7 +372,7 @@ export class GameServer {
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),
-              pearls: me.pearls, sk: me.skills, mods: me.modules, lp: this.league.points(me.accountId), hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
+              pearls: me.pearls, sk: me.skills, mods: me.modules, lp: this.league.points(me.accountId), pv: [...me.passives], bp: world.boardPowerOf(me), hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
         ...(mini ? { mini, online, ...(boss ? { boss } : {}) } : {}),
         ...(world.chests.length ? { chests: world.chests.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
       });

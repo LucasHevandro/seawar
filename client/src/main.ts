@@ -98,6 +98,25 @@ function handle(m: ServerMsg) {
       for (let i = 0; i < 8; i++) emitSmokeAt(m.x1, m.y1);
       break;
     }
+    case 'fx': { // efeitos de item
+      const s = state.ships.get(m.id);
+      if (!s) break;
+      const { x, y } = s.next;
+      if (m.kind === 'amuleto') for (let i = 0; i < 26; i++) {
+        const a = rnd(0, Math.PI * 2), r = rnd(20, 60);
+        emit({ type: 'spark', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.6, z: rnd(10, 60), vz: rnd(30, 70), vx: 0, vy: 0, life: rnd(0.6, 1.1), size: rnd(2, 3.5), color: i % 2 ? '#5fb8ff' : '#dff2ff' });
+      }
+      if (m.kind === 'fumaca') for (let i = 0; i < 30; i++)
+        emit({ type: 'smoke', x: x + rnd(-40, 40), y: y + rnd(-30, 30), z: rnd(5, 30), vz: rnd(6, 20), vx: rnd(-40, 40), vy: rnd(-30, 30), life: rnd(1.5, 2.5), size: rnd(14, 24), grow: 26 });
+      if (m.kind === 'gelo') {
+        for (let i = 0; i < 24; i++) {
+          const a = rnd(0, Math.PI * 2), v = rnd(40, 120);
+          emit({ type: 'spark', x, y, z: 20, vz: rnd(30, 90), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.5, 0.9), size: rnd(2, 3.5), color: i % 2 ? '#bfe8ff' : '#ffffff', grav: 200 });
+        }
+        if (m.id === state.myId) toast('Seu navio está preso no gelo!', 'bad');
+      }
+      break;
+    }
     case 'blast': {
       blastFx(m.x, m.y, m.r);
       const me = state.myId != null ? state.ships.get(state.myId) : undefined;

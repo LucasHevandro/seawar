@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  HARPOON, BOARD, ADMIRAL, boardChance, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
+  HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
   ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, levelCap, homeSea, type MapKey, type MissionKey, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -1131,7 +1131,7 @@ test('abordagem: só pirata comum, fraco e perto; toma o navio com saque maior',
   const gold = p.gold;
   world.commandBoard(p);
   assert.ok(p.boarding);
-  assert.ok(boardChance(p.level, c!.def.level) > 0.5); // rng 0.5: toma
+  assert.ok(boardChance(world.boardPowerOf(p), boardDefense(c!.def.level)) > 0.5); // rng 0.5: toma
   ticks(world, BOARD.time + 0.2);
   assert.ok(c!.dead);
   assert.equal(p.boarding, null);

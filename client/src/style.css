@@ -185,6 +185,9 @@
   .ball-iron { background: radial-gradient(circle at 35% 30%, #aaa, #3a3a3a 55%, #0d0d0d); }
   .ball-chain { background: radial-gradient(circle at 35% 30%, #e6f2ff, #6d8ba3 55%, #1f2f3d); outline: 2px dashed #9ab; outline-offset: 2px; }
   .ball.mini.ball-chain { outline-width: 1px; outline-offset: 1px; }
+  .ball-poison { background: radial-gradient(circle at 35% 30%, #e6ffd0, #5fd14a 50%, #1c5a17 85%); box-shadow: 0 0 10px #3fd14a, 0 3px 4px #000a; }
+  .ball-blood { background: radial-gradient(circle at 35% 30%, #ffd0d6, #d1203a 50%, #4a0812 85%); box-shadow: 0 0 10px #d1203a, 0 3px 4px #000a; }
+  .ball-fang { background: radial-gradient(circle at 35% 30%, #fffaf0, #d8c08a 55%, #6b5428 90%); box-shadow: 0 0 10px #e0c58a, 0 3px 4px #000a; outline: 2px dotted #fff4; outline-offset: 1px; }
   .ball-fire { background: radial-gradient(circle at 40% 35%, #fff2a8, #ff9a2e 45%, #b8340b 80%); box-shadow: 0 0 12px #ff7a1a, 0 3px 4px #000a; }
 
   /* --- chat --- */

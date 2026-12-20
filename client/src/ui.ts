@@ -20,6 +20,9 @@ const AMMO_INFO: Record<AmmoKey, { label: string; icon: string; desc: string }> 
   ferro:    { label: 'Ferro', icon: 'ball-iron', desc: 'Bala sólida. Dano alto.' },
   corrente: { label: 'Corrente', icon: 'ball-chain', desc: 'Rasga velas: deixa o alvo lento.' },
   brasa:    { label: 'Brasa', icon: 'ball-fire', desc: 'Incendeia o alvo por alguns segundos.' },
+  peconha:  { label: 'Peçonha', icon: 'ball-poison', desc: 'Elite: envenena o alvo.' },
+  sangria:  { label: 'Sangradora', icon: 'ball-blood', desc: 'Elite: parte do dano volta como casco.' },
+  presa:    { label: 'Presa', icon: 'ball-fang', desc: 'Elite: dano extra em criaturas.' },
 };
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));

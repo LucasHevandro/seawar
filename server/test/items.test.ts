@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  AMMO, AMULET, BOARD, FROST, HARBOR, NO_UPGRADES, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
+  boardChance, boardCrew, boardDefense, boardPower, xpForLevel, type ServerMsg,
+} from '@seawar/shared';
+import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
+
+function setup() {
+  const notices: string[] = [];
+  const fx: ServerMsg[] = [];
+  const ev: WorldEvents = {
+    near: (_p, m) => { if (m.type === 'fx') fx.push(m); }, progress: () => {}, notify: (_s, t) => notices.push(t), to: () => {}, broadcast: () => {},
+  };
+  const world = new World(ev, false);
+  world.rng = () => 0.5; // todas as balas acertam, nenhuma é crítica
+  return { world, notices, fx };
+}
+let acc = 1;
+const player = (w: World, name: string, level = 12) =>
+  w.addPlayer({ accountId: acc++, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+    missions: { active: {}, done: ['prova_travessia'] }, gold: 5000, kills: 0, deaths: 0, xp: xpForLevel(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
+/** dois capitães em mar aberto, no alcance do ferro */
+function duel(w: World) {
+  const a = player(w, 'A', PVP.minLevel + 2), b = player(w, 'B', PVP.minLevel + 2);
+  Object.assign(a, { x: 600, y: 1800 }); Object.assign(b, { x: 600 + AMMO.ferro.range - 50, y: 1800 });
+  return { a, b };
+}
+/** atira até a primeira salva chegar */
+function oneSalvo(w: World, a: PlayerShip, id: number) {
+  w.commandTarget(a, id); a.chase = false;
+  ticks(w, 1.2);
+  w.commandAttack(a, false);
+  ticks(w, 0.6);
+}
+
+test('loja: munição de elite custa pérolas, o resto custa ouro', () => {
+  const { world, notices } = setup();
+  const p = player(world, 'Comprador');
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  const elite = SHOP_ITEMS.find((i) => i.key === 'peconha')!;
+  assert.ok(elite.pearls);
+  p.pearls = 1;
+  world.commandBuy(p, 'peconha', 1);
+  assert.match(notices.at(-1)!, /Pérolas insuficientes/);
+  p.pearls = 10;
+  const gold = p.gold;
+  world.commandBuy(p, 'peconha', 2);
+  assert.equal(p.stock.peconha, elite.pack * 2);
+  assert.equal(p.pearls, 10 - elite.price * 2);
+  assert.equal(p.gold, gold);
+  world.commandBuy(p, 'marujo', 1);
+  assert.ok(p.gold < gold);
+  assert.equal(p.stock.marujo, START_STOCK.marujo + 10);
+});
+
+test('peçonha: o veneno segue tirando casco depois que o tiro para', () => {
+  const { world } = setup();
+  const p = player(world, 'Venenoso');
+  Object.assign(p, { x: 600, y: 1800 });
+  const m = world.spawnMonster('abissal', { x: 900, y: 1800 }); m.wanderT = 1e9;
+  p.stock.peconha = 5;
+  world.commandAmmo(p, 'peconha');
+  oneSalvo(world, p, m.id);
+  assert.ok(m.poisonT > 0);
+  const hp = m.hp;
+  ticks(world, 2);
+  assert.ok(m.hp < hp - AMMO.peconha.poisonDps! * 1.5 * p.dmgMul * 0.9, 'o veneno continuou');
+});
+
+test('sangria devolve casco; presa bate mais forte só em criaturas', () => {
+  const { world } = setup();
+  const p = player(world, 'Sangrador');
+  Object.assign(p, { x: 600, y: 1800 });
+  p.hp = 20;
+  const m = world.spawnMonster('abissal', { x: 900, y: 1800 }); m.wanderT = 1e9;
+  p.stock.sangria = 5;
+  world.commandAmmo(p, 'sangria');
+  oneSalvo(world, p, m.id);
+  assert.ok(p.hp > 20, 'recuperou casco');
+
+  const dealt = (ammo: 'ferro' | 'presa', type: 'abissal' | 'corsario') => {
+    const w = setup().world, q = player(w, 'Q');
+    Object.assign(q, { x: 600, y: 1800 }); q.stock.presa = 5; q.harpoon = false; // só canhões
+    const t = type === 'abissal' ? w.spawnMonster(type, { x: 900, y: 1800 }) : w.spawnFleet(type, { x: 900, y: 1800 }, 1)[0]!;
+    t.wanderT = 1e9; t.heldT = 1e9;
+    w.commandAmmo(q, ammo);
+    oneSalvo(w, q, t.id);
+    return t.maxHp - t.hp;
+  };
+  const ratio = dealt('presa', 'abissal') / dealt('ferro', 'abissal');
+  assert.ok(Math.abs(ratio - AMMO.presa.dmg / AMMO.ferro.dmg * AMMO.presa.beast!) < 0.05, `criatura: ${ratio}`);
+  const ship = dealt('presa', 'corsario') / dealt('ferro', 'corsario');
+  assert.ok(Math.abs(ship - AMMO.presa.dmg / AMMO.ferro.dmg) < 0.05, `navio: ${ship}`);
+});
+
+test('pólvora: gasta 1 por salva e aumenta o dano; placas: gastam 1 por golpe e seguram dano', () => {
+  const salvo = (powder: boolean, plates: boolean) => {
+    const { world } = setup();
+    const { a, b } = duel(world);
+    a.stock.polvora = 3; b.stock.placa = 3;
+    if (powder) world.commandPassive(a, 'polvora', true);
+    if (plates) world.commandPassive(b, 'placa', true);
+    b.ward = b.maxWard = 0;
+    oneSalvo(world, a, b.id);
+    return { dmg: b.maxHp - b.hp, powder: 3 - a.stock.polvora, plates: 3 - b.stock.placa };
+  };
+  const base = salvo(false, false), pw = salvo(true, false), pl = salvo(false, true);
+  assert.equal(base.powder, 0);
+  assert.equal(pw.powder, 1);
+  assert.ok(Math.abs(pw.dmg / base.dmg - (1 + PASSIVE.polvora.dmg)) < 0.02, `pólvora: ${pw.dmg / base.dmg}`);
+  assert.equal(pl.plates, 1);
+  assert.ok(Math.abs(pl.dmg / base.dmg - (1 - PASSIVE.placa.cut)) < 0.02, `placa: ${pl.dmg / base.dmg}`);
+});
+
+test('amuleto recarrega a Couraça; fumaça faz errar; gelo prende o alvo', () => {
+  const { world, notices, fx } = setup();
+  const { a, b } = duel(world);
+  // amuleto
+  b.ward = 0; b.stock.amuleto = 1;
+  world.commandUse(b, 'amuleto');
+  assert.equal(Math.round(b.ward), Math.round(b.maxWard * AMULET.ward));
+  assert.equal(b.itemCd.amuleto, USE_COOLDOWN.amuleto);
+  assert.equal(b.stock.amuleto, 0);
+  // fumaça: com a esquiva somada, rng 0,5 passa a errar (acerto ~0,85 − esquiva)
+  b.stock.fumaca = 1;
+  world.commandUse(b, 'fumaca');
+  assert.equal(b.smokeT, SMOKE.time);
+  assert.ok(world.combatOf(b).dodge >= SHIP_MODELS.sloop.dodge + SMOKE.dodge - 1e-9);
+  const hp = b.hp;
+  world.rng = () => 0.6;
+  oneSalvo(world, a, b.id);
+  assert.equal(b.hp, hp, 'a salva errou na fumaça');
+  assert.ok(fx.some((m) => m.type === 'fx' && m.kind === 'fumaca'));
+  // gelo: capitão fica preso pouco tempo
+  a.stock.gelo = 1;
+  world.commandTarget(a, b.id); world.commandAttack(a, false);
+  world.commandUse(a, 'gelo');
+  assert.equal(b.freezeT, FROST.player);
+  assert.match(notices.join('|'), /prendeu seu navio no gelo/);
+  world.commandMove(b, 600, 1200);
+  const y = b.y;
+  ticks(world, FROST.player - 0.2);
+  assert.equal(b.y, y, 'parado no gelo');
+  ticks(world, 1);
+  assert.ok(b.y < y, 'soltou e navegou');
+});
+
+test('gelo: longe demais não gasta, criatura fica presa mais tempo', () => {
+  const { world, notices } = setup();
+  const p = player(world, 'Gelado');
+  Object.assign(p, { x: 600, y: 1800 });
+  const m = world.spawnMonster('abissal', { x: 600 + FROST.range + 100, y: 1800 });
+  p.stock.gelo = 2;
+  world.commandTarget(p, m.id); world.commandAttack(p, false);
+  world.commandUse(p, 'gelo');
+  assert.match(notices.at(-1)!, /longe demais/);
+  assert.equal(p.stock.gelo, 2);
+  m.x = 900;
+  world.commandUse(p, 'gelo');
+  assert.equal(m.freezeT, FROST.npc);
+  assert.equal(p.stock.gelo, 1);
+});
+
+test('abordagem: marujos e sabres somam valor; o navio limita os marujos; caem homens na luta', () => {
+  assert.deepEqual(boardCrew(50, 50, SHIP_MODELS.sloop.crew), { crew: SHIP_MODELS.sloop.crew, sabres: SHIP_MODELS.sloop.crew });
+  assert.deepEqual(boardCrew(6, 20, 10), { crew: 6, sabres: 6 });
+  const weak = boardChance(boardPower(12, 0, 0), boardDefense(10));
+  const armed = boardChance(boardPower(12, 10, 10), boardDefense(10));
+  assert.ok(armed > weak + 0.2, `${weak} → ${armed}`);
+  assert.ok(armed <= BOARD.max);
+
+  const { world, notices } = setup();
+  const p = player(world, 'Abordador');
+  p.stock.marujo = 10; p.stock.sabre = 10;
+  assert.equal(world.boardPowerOf(p), boardPower(p.level, 10, 10));
+  Object.assign(p, { x: 600, y: 1800 });
+  const [c] = world.spawnFleet('corsario', { x: 700, y: 1800 }, 1);
+  c!.hp = c!.maxHp * 0.2; c!.wanderT = 1e9;
+  world.commandTarget(p, c!.id); world.commandAttack(p, false);
+  world.commandBoard(p);
+  ticks(world, BOARD.time + 0.2);
+  assert.ok(c!.dead);
+  assert.equal(p.stock.marujo, 10 - Math.ceil(10 * BOARD.winLoss));
+  assert.match(notices.join('|'), /Caíram 1 marujo e 1 sabre/);
+});

@@ -2,11 +2,11 @@
 // avisa o que aconteceu pelos callbacks de WorldEvents.
 import {
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
-  MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey,
+  MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey, AMULET, SMOKE, FROST, PASSIVE, type PassiveKey,
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
-  HARPOON, BOARD, boardChance, ADMIRAL, splitReward,
+  HARPOON, BOARD, boardChance, boardCrew, boardPower, boardDefense, ADMIRAL, splitReward,
   FORTS, FORT, type FortKey, type ClanRelation, LEAGUE, PEARL_RACE,
   bonusOf, priceWith, skillBlock, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
   type Bonus, type ModuleKey, type ModuleState, type SkillKey, type SkillState,
@@ -28,6 +28,10 @@ interface ShipBase {
   destX: number | null; destY: number | null;
   targetId: number | null;
   cooldown: number; slowT: number; burnT: number; burnBy: number | null;
+  /** veneno (peçonha): segundos, dano por segundo e quem envenenou */
+  poisonT: number; poisonDps: number; poisonBy: number | null;
+  /** preso no gelo (não navega) */
+  freezeT: number;
   dead: boolean; respawnT: number;
 }
 export interface PlayerShip extends ShipBase {
@@ -62,6 +66,10 @@ export interface PlayerShip extends ShipBase {
   itemCd: ItemCooldowns;
   /** segundos de escudo restantes */
   shieldT: number;
+  /** segundos de fumaça (mais esquiva) */
+  smokeT: number;
+  /** itens passivos ligados (pólvora, placas) */
+  passives: Set<PassiveKey>;
   /** Couraça: barra azul que segura parte do dano antes do casco */
   ward: number; maxWard: number;
   /** arpão automático contra criaturas, e segundos até o próximo */
@@ -90,8 +98,11 @@ const USE_NAME: Record<UseKey, { one: string; plural: string }> = {
   mina: { one: 'Mina', plural: 'minas' },
   foguete: { one: 'Foguete', plural: 'foguetes' },
   escudo: { one: 'Escudo', plural: 'escudos' },
+  amuleto: { one: 'Amuleto de coral', plural: 'amuletos de coral' },
+  fumaca: { one: 'Bomba de fumaça', plural: 'bombas de fumaça' },
+  gelo: { one: 'Corrente de gelo', plural: 'correntes de gelo' },
 };
-const SPECIAL_AMMO_NAME: Partial<Record<AmmoKey, string>> = { corrente: 'corrente', brasa: 'brasa' };
+const SPECIAL_AMMO_NAME: Record<Exclude<AmmoKey, 'ferro'>, string> = { corrente: 'balas de corrente', brasa: 'balas de brasa', peconha: 'balas de peçonha', sangria: 'balas sangradoras', presa: 'balas de presa' };
 export interface NpcShip extends ShipBase {
   kind: 'npc';
   type: MonsterKey;
@@ -116,6 +127,16 @@ const PASSAGE_REFUGE = 250;
 const STOCK_NAME: Record<StockKey, [string, string]> = {
   corrente: ['bala de corrente', 'balas de corrente'],
   brasa: ['bala de brasa', 'balas de brasa'],
+  peconha: ['bala de peçonha', 'balas de peçonha'],
+  sangria: ['bala sangradora', 'balas sangradoras'],
+  presa: ['bala de presa', 'balas de presa'],
+  amuleto: ['amuleto de coral', 'amuletos de coral'],
+  fumaca: ['bomba de fumaça', 'bombas de fumaça'],
+  gelo: ['corrente de gelo', 'correntes de gelo'],
+  polvora: ['saco de pólvora fina', 'sacos de pólvora fina'],
+  placa: ['placa de blindagem', 'placas de blindagem'],
+  marujo: ['marujo', 'marujos'],
+  sabre: ['sabre', 'sabres'],
   kit: ['kit de reparo', 'kits de reparo'],
   mina: ['mina', 'minas'],
   foguete: ['foguete', 'foguetes'],
@@ -266,7 +287,7 @@ export class World {
 
   private base(): Omit<ShipBase, 'id' | 'name' | 'model' | 'hp' | 'maxHp' | 'speed'> {
     return { x: 0, y: 0, angle: 0, vx: 0, vy: 0, destX: null, destY: null, targetId: null,
-             cooldown: 0, slowT: 0, burnT: 0, burnBy: null, dead: false, respawnT: 0 };
+             cooldown: 0, slowT: 0, burnT: 0, burnBy: null, poisonT: 0, poisonDps: 0, poisonBy: null, freezeT: 0, dead: false, respawnT: 0 };
   }
 
   addPlayer(p: PlayerInit): PlayerShip {
@@ -282,7 +303,7 @@ export class World {
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def, ward: st.maxWard, maxWard: st.maxWard,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
       harpoon: true, harpoonCd: 0, boarding: null, boardCd: 0, boardGoal: null,
-      stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, partyId: null,
+      stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
@@ -328,7 +349,7 @@ export class World {
     Object.assign(s, at ? { x: at.x, y: at.y } : this.harborSpawn());
     s.vx = s.vy = 0; s.destX = s.destY = null; s.targetId = null;
     s.attacking = s.chase = s.repairing = false;
-    s.dead = false; s.respawnT = 0; s.slowT = s.burnT = 0; s.burnBy = null;
+    s.dead = false; s.respawnT = 0; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.burnBy = s.poisonBy = null;
     if (s.hp <= 0) { s.hp = s.maxHp; s.ward = s.maxWard; }
     this.ships.set(s.id, s);
   }
@@ -448,7 +469,7 @@ export class World {
     }
     let winner: number | null = null, best = 0;
     for (const [c, d] of byClan) if (d > best) { best = d; winner = c; }
-    s.hp = s.maxHp; s.dmgBy.clear(); s.targetId = null; s.burnT = s.slowT = 0; s.cooldown = 3;
+    s.hp = s.maxHp; s.dmgBy.clear(); s.targetId = null; s.burnT = s.slowT = s.poisonT = s.freezeT = 0; s.cooldown = 3;
     for (const o of this.ships.values()) {
       if (o.targetId !== s.id) continue;
       o.targetId = null;
@@ -586,7 +607,17 @@ export class World {
   }
 
   /** Chance de tomar o navio: diferença de nível + habilidade Abordador. */
-  private boardOdds(s: PlayerShip, t: NpcShip) { return Math.min(BOARD.max, boardChance(s.level, t.def.level) + s.bonus.board); }
+  private boardOdds(s: PlayerShip, t: NpcShip) { return boardChance(this.boardPowerOf(s), boardDefense(t.def.level), s.bonus.board); }
+  /** Valor de abordagem agora: nível + marujos que cabem no navio + sabres. */
+  boardPowerOf(s: PlayerShip) { const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew); return boardPower(s.level, c.crew, c.sabres); }
+  /** Marujos (e sabres junto) que caem na luta. */
+  private boardLoss(s: PlayerShip, frac: number) {
+    const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew);
+    const men = Math.ceil(c.crew * frac), blades = Math.ceil(c.sabres * frac);
+    s.stock.marujo -= men; s.stock.sabre -= blades;
+    this.ev.progress(s);
+    return men ? ` Caíram ${men} marujo${men === 1 ? '' : 's'}${blades ? ` e ${blades} sabre${blades === 1 ? '' : 's'}` : ''}.` : '';
+  }
 
   /** Abordagem em andamento: segura os dois navios; no fim, toma o navio ou a tripulação é repelida. */
   private tickBoarding(s: PlayerShip) {
@@ -602,20 +633,20 @@ export class World {
     if (b.t > 0) return;
     s.boarding = null; s.boardCd = BOARD.cooldown;
     if (this.rng() < this.boardOdds(s, t)) {
-      this.ev.notify(s, `Você tomou o ${t.name}! O porão dele é seu.`, 'good');
+      this.ev.notify(s, `Você tomou o ${t.name}! O porão dele é seu.${this.boardLoss(s, BOARD.winLoss)}`, 'good');
       this.sink(t, s.id, true);
     } else {
       const lost = Math.round(s.maxHp * BOARD.failDmg);
       s.hp = Math.max(1, s.hp - lost);
       this.ev.near(s, { type: 'hit', id: s.id, dmg: lost, ammo: 'ferro' });
-      this.ev.notify(s, `Sua tripulação foi repelida do ${t.name} (-${lost} de casco).`, 'bad');
+      this.ev.notify(s, `Sua tripulação foi repelida do ${t.name} (-${lost} de casco).${this.boardLoss(s, BOARD.failLoss)}`, 'bad');
     }
   }
 
   commandAmmo(s: PlayerShip, ammo: AmmoKey) {
     if (s.dead) return;
     if (ammo !== 'ferro' && s.stock[ammo] <= 0) {
-      this.ev.notify(s, `Sem balas de ${SPECIAL_AMMO_NAME[ammo]}. Compre na loja do porto.`, 'bad');
+      this.ev.notify(s, `Sem ${SPECIAL_AMMO_NAME[ammo]}. Compre na loja do porto.`, 'bad');
       return;
     }
     s.ammo = ammo;
@@ -630,6 +661,15 @@ export class World {
     if (!(n >= 1 && n <= MAX_PACKS_PER_BUY)) return;
     const qty = Math.min(item.pack * n, MAX_STOCK - s.stock[key]);
     if (qty <= 0) { this.ev.notify(s, 'O porão está cheio desse item.', 'bad'); return; }
+    if (item.pearls) { // munição de elite: em pérolas, por pacote inteiro
+      const packs = Math.ceil(qty / item.pack), price = item.price * packs;
+      if (s.pearls < price) { this.ev.notify(s, `Pérolas insuficientes: custa ${price}.`, 'bad'); return; }
+      s.pearls -= price;
+      s.stock[key] += qty;
+      this.ev.notify(s, `Comprou ${qty}× ${item.name} por ${price} pérola${price === 1 ? '' : 's'}.`, 'good');
+      this.ev.progress(s);
+      return;
+    }
     const price = priceWith(Math.ceil(item.price * qty / item.pack), s.bonus);
     if (s.gold < price) { this.ev.notify(s, `Ouro insuficiente: custa ${price}.`, 'bad'); return; }
     s.gold -= price;
@@ -844,7 +884,8 @@ export class World {
     const name = USE_NAME[item];
     if (s.stock[item] <= 0) { this.ev.notify(s, `Sem ${name.plural}. Compre na loja do porto.`, 'bad'); return; }
     if (s.itemCd[item] > 0) { this.ev.notify(s, `${name.one} em recarga: ${Math.ceil(s.itemCd[item])}s.`, 'bad'); return; }
-    const ok = item === 'kit' ? this.useKit(s) : item === 'mina' ? this.useMine(s) : item === 'foguete' ? this.useRocket(s) : this.useShield(s);
+    const ok = item === 'kit' ? this.useKit(s) : item === 'mina' ? this.useMine(s) : item === 'foguete' ? this.useRocket(s)
+      : item === 'escudo' ? this.useShield(s) : item === 'amuleto' ? this.useAmulet(s) : item === 'fumaca' ? this.useSmoke(s) : this.useFrost(s);
     if (!ok) return;
     s.stock[item]--;
     s.itemCd[item] = USE_COOLDOWN[item];
@@ -884,6 +925,47 @@ export class World {
   private useShield(s: PlayerShip) {
     s.shieldT = SHIELD.time;
     return true;
+  }
+
+  /** Amuleto: recarrega parte da Couraça na hora. */
+  private useAmulet(s: PlayerShip) {
+    if (s.ward >= s.maxWard) { this.ev.notify(s, 'A Couraça já está cheia.'); return false; }
+    s.ward = Math.min(s.maxWard, s.ward + s.maxWard * AMULET.ward);
+    this.ev.near(s, { type: 'fx', kind: 'amuleto', id: s.id });
+    return true;
+  }
+  /** Fumaça: quem atira no navio erra muito mais por alguns segundos. */
+  private useSmoke(s: PlayerShip) {
+    s.smokeT = SMOKE.time;
+    this.ev.near(s, { type: 'fx', kind: 'fumaca', id: s.id });
+    return true;
+  }
+  /** Gelo: prende o alvo no lugar (menos tempo em capitães e chefões). */
+  private useFrost(s: PlayerShip) {
+    const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
+    if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para a corrente de gelo.', 'bad'); return false; }
+    if (this.inPort(t) || this.inPort(s)) { this.ev.notify(s, 'Não há combate no porto.', 'bad'); return false; }
+    if (this.fortOf(t)) { this.ev.notify(s, 'Fortes não se movem: o gelo não faz efeito.', 'bad'); return false; }
+    const why = t.kind === 'player' ? this.pvpWhy(s, t) : null;
+    if (why) { this.ev.notify(s, why, 'bad'); return false; }
+    const d = dist(s, t);
+    if (d > FROST.range) { this.ev.notify(s, `Alvo longe demais para o gelo (${Math.round(d)} de ${FROST.range}).`, 'bad'); return false; }
+    t.freezeT = Math.max(t.freezeT, t.kind === 'player' ? FROST.player : splitReward(t.def) ? FROST.boss : FROST.npc);
+    t.vx = t.vy = 0;
+    if (t.kind === 'player') { t.combatT = REPAIR.combatLock; this.ev.notify(t, `${s.name} prendeu seu navio no gelo!`, 'bad'); }
+    s.combatT = REPAIR.combatLock;
+    this.stopRepair(s, 'Reparo interrompido: você atacou.');
+    this.ev.near(t, { type: 'fx', kind: 'gelo', id: t.id, from: s.id });
+    return true;
+  }
+  /** Liga ou desliga pólvora e placas. */
+  commandPassive(s: PlayerShip, item: PassiveKey, on: boolean) {
+    if (on === s.passives.has(item)) return;
+    const name = item === 'polvora' ? 'Pólvora fina' : 'Placas de blindagem';
+    if (!on) { s.passives.delete(item); this.ev.notify(s, `${name}: desligada${item === 'placa' ? 's' : ''}.`); return; }
+    s.passives.add(item);
+    if (s.stock[item] <= 0) this.ev.notify(s, `${name} ligada${item === 'placa' ? 's' : ''}, mas não há no porão. Compre na loja do porto.`, 'bad');
+    else this.ev.notify(s, item === 'polvora' ? 'Pólvora fina ligada: gasta 1 por salva.' : 'Placas de blindagem ligadas: gastam 1 por golpe recebido.', 'good');
   }
 
   /** Minas: armam, envelhecem e explodem quando um navio de outro capitão chega perto. */
@@ -951,6 +1033,12 @@ export class World {
         this.damage(s, 2.5 * DT, s.burnBy, null);
         if (s.dead) continue;
       }
+      if (s.poisonT > 0) {
+        s.poisonT -= DT;
+        this.damage(s, s.poisonDps * DT, s.poisonBy, null);
+        if (s.dead) continue;
+      }
+      if (s.freezeT > 0) s.freezeT = Math.max(0, s.freezeT - DT);
       if (s.kind === 'npc') this.npcThink(s);
       else this.playerThink(s);
       this.move(s);
@@ -973,6 +1061,7 @@ export class World {
     if (s.harpoonCd > 0) s.harpoonCd = Math.max(0, s.harpoonCd - DT);
     if (s.boardCd > 0) s.boardCd = Math.max(0, s.boardCd - DT);
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
+    if (s.smokeT > 0) s.smokeT = Math.max(0, s.smokeT - DT);
     if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
     this.checkPassage(s);
     if (this.chests.length && !s.dead) this.pickChest(s);
@@ -1006,14 +1095,21 @@ export class World {
       if (s.ammo !== 'ferro') {
         // munição especial gasta estoque; acabou, volta para o ferro
         if (s.stock[s.ammo] <= 0) {
-          this.ev.notify(s, `Acabaram as balas de ${SPECIAL_AMMO_NAME[s.ammo]}. Voltando ao ferro.`, 'bad');
+          this.ev.notify(s, `Acabaram as ${SPECIAL_AMMO_NAME[s.ammo]}. Voltando ao ferro.`, 'bad');
           s.ammo = 'ferro';
           return;
         }
         s.stock[s.ammo]--;
         this.ev.progress(s);
       }
-      this.fire(s, t, s.ammo, a.dmg * s.dmgMul, a, WEAPONS[s.weapon].splash);
+      let dmg = a.dmg * s.dmgMul, powder = false;
+      if (a.beast && t.kind === 'npc' && !t.def.pirate && !t.def.fort) dmg *= a.beast; // presa: só em criaturas
+      if (s.passives.has('polvora') && s.stock.polvora > 0) {
+        s.stock.polvora--; powder = true; dmg *= 1 + PASSIVE.polvora.dmg;
+        if (s.stock.polvora === 0) this.ev.notify(s, 'Acabou a pólvora fina.', 'bad');
+        this.ev.progress(s);
+      }
+      this.fire(s, t, s.ammo, dmg, a, WEAPONS[s.weapon].splash, powder ? PASSIVE.polvora.acc : 0);
       s.cooldown = a.cooldown * (1 - s.bonus.cooldown);
       s.combatT = REPAIR.combatLock;
     }
@@ -1100,6 +1196,7 @@ export class World {
   }
 
   private move(s: Ship) {
+    if (s.freezeT > 0) { s.vx = s.vy = 0; return; } // preso no gelo
     if (s.destX == null || s.destY == null) { s.vx *= 0.9; s.vy *= 0.9; }
     else {
       const dx = s.destX - s.x, dy = s.destY - s.y, d = Math.hypot(dx, dy);
@@ -1125,10 +1222,10 @@ export class World {
     }
   }
 
-  private fire(shooter: Ship, target: Ship, ammo: AmmoKey, dmgOverride?: number, def: AmmoDef = AMMO[ammo], splash?: number) {
+  private fire(shooter: Ship, target: Ship, ammo: AmmoKey, dmgOverride?: number, def: AmmoDef = AMMO[ammo], splash?: number, accBonus = 0) {
     const d = dist(shooter, target), flight = d / def.speed;
     const at = splash ? { x: target.x, y: target.y } : undefined; // morteiro mira o ponto, não o navio
-    this.pending.push({ t: flight, shooterId: shooter.id, targetId: target.id, dmg: dmgOverride ?? def.dmg, ammo, at, splash, att: this.combatOf(shooter) });
+    this.pending.push({ t: flight, shooterId: shooter.id, targetId: target.id, dmg: dmgOverride ?? def.dmg, ammo, at, splash, att: accBonus ? { ...this.combatOf(shooter), acc: this.combatOf(shooter).acc + accBonus } : this.combatOf(shooter) });
     this.ev.near(shooter, { type: 'shot', from: shooter.id, to: target.id, x1: shooter.x, y1: shooter.y, x2: target.x, y2: target.y, flight, ammo,
       ...(splash ? { splash } : {}) });
   }
@@ -1147,7 +1244,10 @@ export class World {
 
   /** Atributos de combate do navio agora (arma, melhorias e modelo). */
   combatOf(s: Ship): CombatStats {
-    return s.kind === 'player' ? playerCombat(s.def, s.upgrades, s.weapon, s.bonus) : monsterCombat(s.def);
+    if (s.kind !== 'player') return monsterCombat(s.def);
+    const c = playerCombat(s.def, s.upgrades, s.weapon, s.bonus);
+    if (s.smokeT > 0) c.dodge += SMOKE.dodge;
+    return c;
   }
 
   /** Bala ou salva chegou: rola acerto e crítico contra a esquiva do alvo. */
@@ -1179,6 +1279,11 @@ export class World {
       fort.quietT = 0;
     }
     if (target.kind === 'player' && target.shieldT > 0) amount *= SHIELD.pass;
+    if (ammo && target.kind === 'player' && target.passives.has('placa') && target.stock.placa > 0) { // placa segura parte de cada golpe
+      amount *= 1 - PASSIVE.placa.cut;
+      if (--target.stock.placa === 0) this.ev.notify(target, 'Acabaram as placas de blindagem.', 'bad');
+      this.ev.progress(target);
+    }
     // redução de dano; nos capitães a Couraça segura parte do resto
     let warded = 0;
     if (target.kind === 'player') {
@@ -1198,6 +1303,12 @@ export class World {
       const a = isAmmoKey(ammo) ? AMMO[ammo] : null;
       if (a?.slow) target.slowT = a.slow;
       if (a?.burn) { target.burnT = a.burn; target.burnBy = shooterId; }
+      const shooter = shooterId != null ? this.ships.get(shooterId) : undefined;
+      if (a?.poison) {
+        target.poisonT = a.poison; target.poisonBy = shooterId;
+        target.poisonDps = (a.poisonDps ?? 0) * (shooter?.kind === 'player' ? shooter.dmgMul : 1);
+      }
+      if (a?.drain && shooter && !shooter.dead && !fort) shooter.hp = Math.min(shooter.maxHp, shooter.hp + (amount + warded) * a.drain);
       this.ev.near(target, { type: 'hit', id: target.id, dmg: Math.round(amount + warded), ammo, ...(crit ? { crit: 1 as const } : {}), ...(warded >= 1 ? { wd: Math.round(warded) } : {}) });
     }
     if (target.hp <= 0) this.sink(target, shooterId);
@@ -1223,7 +1334,8 @@ export class World {
       if (s.def.pirate && !s.def.admiral && this.map.persistent && ++this.pirateSunk >= ADMIRAL.quota && !this.admiralAlive()) this.spawnAdmiral();
     }
     else if (killer?.kind === 'player') this.rewardPvp(killer, s);
-    if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; s.shieldT = 0; this.ev.progress(s); }
+    if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; s.shieldT = s.smokeT = 0; this.ev.progress(s); }
+    s.poisonT = s.burnT = s.freezeT = 0;
     for (const o of this.ships.values()) {
       if (o.targetId !== s.id) continue;
       o.targetId = null;
@@ -1624,7 +1736,7 @@ export class World {
   }
 
   private respawn(s: Ship) {
-    s.dead = false; s.hp = s.maxHp; s.slowT = s.burnT = 0; s.vx = s.vy = 0;
+    s.dead = false; s.hp = s.maxHp; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.vx = s.vy = 0;
     if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; }
     else {
       // pirata volta para perto da frota (se ela ainda navega); os outros, num ponto livre
@@ -1647,6 +1759,7 @@ export class World {
       x: Math.round(s.x), y: Math.round(s.y), a: +s.angle.toFixed(2),
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
+      ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}),
       ...(s.kind === 'player' ? { c: s.color, lv: s.level, wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }

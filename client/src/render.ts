@@ -215,7 +215,28 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
     ctx.restore();
   }
   if (info.sh) drawShield(pos, size, now);
+  if (info.fz) drawFrost(pos, size, now);
+  if (info.sm && Math.random() < 0.7) // fumaça: nuvem cinza em volta do navio
+    emit({ type: 'smoke', x: pos.x + rnd(-55, 55), y: pos.y + rnd(-40, 40), z: rnd(10, 40), vz: rnd(4, 14), vx: rnd(-12, 12), vy: rnd(-12, 12), life: rnd(1.2, 2), size: rnd(12, 20), grow: 22 });
+  if (info.pz && Math.random() < 0.25) // veneno: bolhas verdes subindo
+    emit({ type: 'spark', x: pos.x + rnd(-30, 30), y: pos.y + rnd(-20, 20), z: 30, vz: rnd(20, 40), vx: 0, vy: 0, life: 0.8, size: 2.5, color: '#7dff6a' });
   drawPlate(s, pos, isMe, now);
+}
+
+/** Preso no gelo: placa de gelo azulada sob o navio, com cristais. */
+function drawFrost(pos: { x: number; y: number }, size: number, now: number) {
+  const w = toScreen(pos.x, pos.y), r = 62 * size;
+  ctx.save();
+  ctx.globalAlpha = 0.55 + Math.sin(now / 300) * 0.08;
+  const grd = ctx.createRadialGradient(w.x, w.y, 4, w.x, w.y, r);
+  grd.addColorStop(0, 'rgba(235,250,255,0.9)'); grd.addColorStop(0.7, 'rgba(150,210,255,0.55)'); grd.addColorStop(1, 'rgba(150,210,255,0)');
+  ctx.fillStyle = grd; ctx.beginPath(); ctx.ellipse(w.x, w.y, r, r * proj.K, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5;
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6, x = w.x + Math.cos(a) * r * 0.75, y = w.y + Math.sin(a) * r * 0.75 * proj.K;
+    ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** Placa com nome, nível e vida (acima do navio, da criatura ou do forte). */
@@ -251,6 +272,8 @@ function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, no
   let ix = x + w / 2 + 9; ctx.font = '13px system-ui';
   if (info.sl) { ctx.fillText('⛓', ix, y + 4); ix += 16; }
   if (info.br) { ctx.fillText('🔥', ix, y + 4); ix += 16; }
+  if (info.pz) { ctx.fillStyle = '#7dff6a'; ctx.beginPath(); ctx.arc(ix, y, 5, 0, TAU); ctx.fill(); ix += 16; }
+  if (info.fz) { ctx.fillStyle = '#bfe8ff'; ctx.fillText('❄', ix, y + 4); ix += 16; }
   if (info.sh) ctx.fillText('🛡️', ix, y + 4);
 }
 

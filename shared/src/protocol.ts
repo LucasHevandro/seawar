@@ -6,7 +6,7 @@ import type { MapKey, Passage } from './maps.ts';
 import type { RunSnap } from './bonus.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { MissionKey, MissionState } from './missions.ts';
-import type { AmmoDef, AmmoKey, Circle, WeaponKey, ItemCooldowns, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
+import type { AmmoDef, AmmoKey, Circle, WeaponKey, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
 // ---------- cliente -> servidor ----------
 export type ClientMsg =
@@ -18,7 +18,8 @@ export type ClientMsg =
   | { type: 'repair' }                            // começa a reparar (parado e fora de combate)
   | { type: 'buy'; item: StockKey; packs: number }   // loja (só no porto)
   | { type: 'upgrade'; key: UpgradeKey }             // loja (só no porto)
-  | { type: 'use'; item: UseKey }                    // consumível da barra (kit, mina, foguete, escudo)
+  | { type: 'use'; item: UseKey }                    // consumível da barra (kit, mina, foguete, escudo, amuleto, fumaça, gelo)
+  | { type: 'passive'; item: PassiveKey; on: boolean } // pólvora e placas: liga/desliga
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
@@ -64,6 +65,9 @@ export interface ShipSnap {
   lv?: number;     // nível (criatura ou capitão)
   b?: 1;           // chefão ou almirante
   sh?: 1;          // escudo ativo
+  fz?: 1;          // preso no gelo
+  sm?: 1;          // coberto de fumaça
+  pz?: 1;          // envenenado
   wd?: number; mwd?: number; // Couraça (só capitães)
   ci?: number; cl?: string;   // clã do capitão (ou dono do forte): id e sigla
   fo?: 1;                     // forte de clã
@@ -104,6 +108,8 @@ export interface MeSnap {
   sk: SkillState;        // árvore de habilidades
   mods: ModuleState;     // módulos possuídos e encaixados
   lp: number;            // pontos de liga na temporada
+  pv: PassiveKey[];      // itens passivos ligados
+  bp: number;            // valor de abordagem (nível + marujos + sabres)
 }
 
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }
@@ -131,6 +137,8 @@ export type ServerMsg =
       chests?: [number, number, number][] }
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey; splash?: number }
   /** dmg inclui o que a Couraça segurou (wd); miss = a salva toda errou */
+  /** efeito de item: amuleto e fumaça no próprio navio, gelo de `from` em `id` */
+  | { type: 'fx'; kind: 'amuleto' | 'fumaca' | 'gelo'; id: number; from?: number }
   | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' | 'arpao'; crit?: 1; miss?: 1; wd?: number }
   | { type: 'harpoon'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }

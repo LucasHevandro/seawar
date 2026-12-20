@@ -5,7 +5,7 @@ import { pearl } from './progress.ts';
 import {
   WEAPONS, WEAPON_KEYS, ammoFor, type WeaponKey,
   SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, hpForLevel, upgradeMax,
-  type ShipModelKey, type StockKey, type UpgradeKey,
+  type ShipModelKey, type ShopItem, type StockKey, type UpgradeKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
 import { WEAPON_ICON } from './hud.ts';
@@ -16,6 +16,16 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const ITEM_ICON: Record<StockKey, string> = {
   corrente: '<span class="ball ball-chain"></span>',
   brasa: '<span class="ball ball-fire"></span>',
+  peconha: '<span class="ball ball-poison"></span>',
+  sangria: '<span class="ball ball-blood"></span>',
+  presa: '<span class="ball ball-fang"></span>',
+  amuleto: '<span class="shop-emoji">🔷</span>',
+  fumaca: '<span class="shop-emoji">💨</span>',
+  gelo: '<span class="shop-emoji">❄️</span>',
+  polvora: '<span class="shop-emoji">⚫</span>',
+  placa: '<span class="shop-emoji">🔩</span>',
+  marujo: '<span class="shop-emoji">👥</span>',
+  sabre: '<span class="shop-emoji">🗡️</span>',
   kit: '<span class="shop-emoji">🧰</span>',
   mina: '<span class="shop-emoji">💣</span>',
   foguete: '<span class="shop-emoji">🚀</span>',
@@ -29,6 +39,8 @@ const BULK = 5;
 const ICON_SCALE = 0.4;
 
 const coin = (n: number) => `<span class="coin"></span> ${n}`;
+const GROUP_TITLE: Record<ShopItem['group'], string> = { municao: 'Munição', elite: 'Munição de elite', combate: 'Itens de combate', tripulacao: 'Tripulação de abordagem', outros: 'Expedições' };
+const cost = (it: ShopItem, packs: number) => it.pearls ? pearl(it.price * packs) : coin(it.price * packs);
 /** Preço com o desconto da Pechincha (mesma conta do servidor). */
 const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model)) : n; };
 
@@ -37,14 +49,13 @@ export function renderShop() {
   const body = $('shopBody');
   body.innerHTML = `
     <div id="shopStatus" class="shop-status"></div>
-    <h4>Suprimentos</h4>
-    ${SHOP_ITEMS.map((it) => `
+    ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas. Escolha pela bandeja Munições.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: nível + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
       <div class="shop-row" data-stock="${it.key}">
         <div class="shop-ico">${ITEM_ICON[it.key]}</div>
         <div class="shop-info"><b>${it.name}</b><small>${it.desc}</small><small class="have">No porão: <b data-have></b></small></div>
         <div class="shop-buy">
-          <button class="shop-btn" data-buy="1">+${it.pack}<span>${coin(it.price)}</span></button>
-          <button class="shop-btn" data-buy="${BULK}">+${it.pack * BULK}<span>${coin(it.price * BULK)}</span></button>
+          <button class="shop-btn" data-buy="1">+${it.pack}<span>${cost(it, 1)}</span></button>
+          <button class="shop-btn" data-buy="${BULK}">+${it.pack * BULK}<span>${cost(it, BULK)}</span></button>
         </div>
       </div>`).join('')}
     <h4>Melhorias do navio</h4>
@@ -133,12 +144,20 @@ export function updateShop() {
     const row = document.querySelector<HTMLElement>(`[data-stock="${it.key}"]`)!;
     row.querySelector('[data-have]')!.textContent = String(me.stock[it.key]);
     row.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
+      if (it.pearls) { // munição de elite: pérolas, sem desconto
+        const price = it.price * Number(b.dataset.buy);
+        b.disabled = !inPort || me.pearls < price;
+        b.title = !inPort ? 'Só dentro do porto' : me.pearls < price ? `Faltam ${price - me.pearls} pérolas` : '';
+        return;
+      }
       const price = disc(it.price * Number(b.dataset.buy));
       b.querySelector('span')!.innerHTML = coin(price);
       b.disabled = !inPort || me.gold < price;
       b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
     });
   }
+  const bp = document.querySelector<HTMLElement>('[data-bp]');
+  if (bp) { const cap = SHIP_MODELS[me.model].crew; bp.textContent = `Seu valor agora: ${me.bp} (o ${SHIP_MODELS[me.model].name} leva ${cap} marujos).`; }
   for (const k of UPGRADE_KEYS) {
     const row = document.querySelector<HTMLElement>(`[data-up="${k}"]`)!;
     const lvl = me.up[k], max = upgradeMax(k), base = UPGRADES[k].costs[lvl], price = base == null ? undefined : disc(base);

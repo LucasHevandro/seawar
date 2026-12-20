@@ -20,8 +20,12 @@ export const BOARD = {
   approach: 600,
   /** segundos de luta no convés */
   time: 3,
-  /** chance base de tomar o navio; cada nível acima do pirata soma `perLevel` */
-  base: 0.55, perLevel: 0.04, min: 0.2, max: 0.9,
+  /** limites da chance de tomar o navio */
+  min: 0.1, max: 0.92,
+  /** defesa do pirata: nível × perLevel + base */
+  defBase: 8, defPerLevel: 2,
+  /** fração dos marujos que cai ao vencer e ao ser repelido (e sabres perdidos junto) */
+  winLoss: 0.1, failLoss: 0.3,
   /** ouro e XP do navio tomado (o saque também é rolado duas vezes) */
   bonus: 1.6,
   /** tripulação repelida: o seu casco perde esta fração */
@@ -30,9 +34,18 @@ export const BOARD = {
   cooldown: 15,
 } as const;
 
-/** Chance de tomar o navio pirata, pela diferença de nível. */
-export const boardChance = (captainLevel: number, pirateLevel: number) =>
-  Math.max(BOARD.min, Math.min(BOARD.max, BOARD.base + (captainLevel - pirateLevel) * BOARD.perLevel));
+/** Marujos e sabres que entram na luta: o navio limita os marujos, e cada sabre arma um marujo. */
+export function boardCrew(marujos: number, sabres: number, crewCap: number) {
+  const crew = Math.max(0, Math.min(marujos, crewCap));
+  return { crew, sabres: Math.max(0, Math.min(sabres, crew)) };
+}
+/** Valor de abordagem: nível do capitão + marujos + sabres (marujo armado luta por dois). */
+export const boardPower = (captainLevel: number, crew: number, sabres: number) => captainLevel + crew + sabres;
+/** Defesa do convés pirata. */
+export const boardDefense = (pirateLevel: number) => BOARD.defBase + pirateLevel * BOARD.defPerLevel;
+/** Chance de tomar o navio: valor de abordagem contra a defesa (mais o bônus de habilidade). */
+export const boardChance = (power: number, defense: number, bonus = 0) =>
+  Math.max(BOARD.min, Math.min(BOARD.max, power / Math.max(1, power + defense) + bonus));
 
 /** Almirante: aparece depois de `quota` navios piratas afundados no mesmo mar, com escolta. */
 export const ADMIRAL = {

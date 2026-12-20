@@ -18,7 +18,7 @@ export const ISLANDS: readonly Circle[] = [
   { x: 3500, y: 2000, r: 170 }, { x: 1700, y: 2500, r: 110 },
 ];
 
-export type AmmoKey = 'ferro' | 'corrente' | 'brasa';
+export type AmmoKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa';
 
 export interface AmmoDef {
   dmg: number;
@@ -27,12 +27,23 @@ export interface AmmoDef {
   speed: number;    // unidades por segundo
   slow?: number;    // segundos de lentidão no alvo
   burn?: number;    // segundos de queimadura no alvo
+  /** munição de elite (comprada com pérolas) */
+  elite?: true;
+  /** peçonha: segundos de veneno e dano por segundo (× dano do navio); segue mesmo fora do alcance */
+  poison?: number; poisonDps?: number;
+  /** sangria: fração do dano causado que volta como casco para quem atirou */
+  drain?: number;
+  /** presa: multiplica o dano contra criaturas (não vale em navios nem fortes) */
+  beast?: number;
 }
 
 export const AMMO: Record<AmmoKey, AmmoDef> = {
   ferro:    { dmg: 12, range: 380, cooldown: 1.4, speed: 650 },
   corrente: { dmg: 6,  range: 300, cooldown: 1.8, speed: 550, slow: 2.5 },
   brasa:    { dmg: 8,  range: 340, cooldown: 1.6, speed: 600, burn: 3 },
+  peconha:  { dmg: 14, range: 380, cooldown: 1.4, speed: 650, elite: true, poison: 6, poisonDps: 3 },
+  sangria:  { dmg: 15, range: 380, cooldown: 1.4, speed: 650, elite: true, drain: 0.3 },
+  presa:    { dmg: 15, range: 380, cooldown: 1.4, speed: 650, elite: true, beast: 1.5 },
 };
 export const AMMO_KEYS = Object.keys(AMMO) as AmmoKey[];
 export const isAmmoKey = (k: unknown): k is AmmoKey => typeof k === 'string' && k in AMMO;
@@ -60,13 +71,15 @@ export interface ShipModelDef {
   price: number;
   /** tamanho visual relativo à chalupa (usado quando o navio não tem sprite próprio) */
   scale: number;
+  /** marujos que cabem no navio para a abordagem */
+  crew: number;
 }
 export const SHIP_MODELS: Record<ShipModelKey, ShipModelDef> = {
-  sloop: { name: 'Chalupa', desc: 'Navio inicial, equilibrado.', hp: 100, speed: 170, dmg: 1, cannons: 8, dodge: 0.08, dr: 0, ward: 0.3, level: 1, price: 0, scale: 1 },
-  escuna: { name: 'Escuna Ligeira', desc: 'Casco fino e rápida: boa para fugir e perseguir.', hp: 90, speed: 210, dmg: 0.95, cannons: 4, dodge: 0.14, dr: 0, ward: 0.25, level: 4, price: 600, scale: 0.92 },
-  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos e casco reforçado.', hp: 165, speed: 165, dmg: 1.15, cannons: 10, dodge: 0.07, dr: 0.04, ward: 0.35, level: 8, price: 1800, scale: 1.12 },
-  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 245, speed: 158, dmg: 1.3, cannons: 14, dodge: 0.05, dr: 0.07, ward: 0.4, level: 14, price: 4500, scale: 1.3 },
-  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 380, speed: 132, dmg: 1.5, cannons: 24, dodge: 0.03, dr: 0.1, ward: 0.45, level: 22, price: 12000, scale: 1.5 },
+  sloop: { name: 'Chalupa', desc: 'Navio inicial, equilibrado.', hp: 100, speed: 170, dmg: 1, cannons: 8, dodge: 0.08, dr: 0, ward: 0.3, level: 1, price: 0, scale: 1, crew: 10 },
+  escuna: { name: 'Escuna Ligeira', desc: 'Casco fino e rápida: boa para fugir e perseguir.', hp: 90, speed: 210, dmg: 0.95, cannons: 4, dodge: 0.14, dr: 0, ward: 0.25, level: 4, price: 600, scale: 0.92, crew: 8 },
+  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos e casco reforçado.', hp: 165, speed: 165, dmg: 1.15, cannons: 10, dodge: 0.07, dr: 0.04, ward: 0.35, level: 8, price: 1800, scale: 1.12, crew: 16 },
+  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 245, speed: 158, dmg: 1.3, cannons: 14, dodge: 0.05, dr: 0.07, ward: 0.4, level: 14, price: 4500, scale: 1.3, crew: 24 },
+  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 380, speed: 132, dmg: 1.5, cannons: 24, dodge: 0.03, dr: 0.1, ward: 0.45, level: 22, price: 12000, scale: 1.5, crew: 36 },
 };
 export const SHIP_KEYS = Object.keys(SHIP_MODELS) as ShipModelKey[];
 export const isShipKey = (k: unknown): k is ShipModelKey => typeof k === 'string' && k in SHIP_MODELS;
@@ -106,24 +119,38 @@ export const REPAIR = {
 
 // ---------- Loja do porto ----------
 /** Itens com estoque. O ferro é infinito e não entra aqui. */
-export type StockKey = 'corrente' | 'brasa' | 'kit' | 'mina' | 'foguete' | 'escudo' | 'bilhete' | 'arpao';
-export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'kit', 'mina', 'foguete', 'escudo', 'bilhete', 'arpao'];
+export type StockKey = 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'kit' | 'mina' | 'foguete' | 'escudo'
+  | 'amuleto' | 'fumaca' | 'gelo' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao';
+export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'peconha', 'sangria', 'presa', 'kit', 'mina', 'foguete', 'escudo',
+  'amuleto', 'fumaca', 'gelo', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 9999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
-export const START_STOCK: Stock = { corrente: 60, brasa: 40, kit: 2, mina: 3, foguete: 5, escudo: 1, bilhete: 0, arpao: 30 };
+export const START_STOCK: Stock = { corrente: 60, brasa: 40, peconha: 0, sangria: 0, presa: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
+  amuleto: 0, fumaca: 0, gelo: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
-export interface ShopItem { key: StockKey; name: string; desc: string; pack: number; price: number }
+/** `pearls`: o preço é em pérolas (munição de elite), sem desconto de Pechincha. */
+export interface ShopItem { key: StockKey; name: string; desc: string; pack: number; price: number; pearls?: true; group: 'municao' | 'elite' | 'combate' | 'tripulacao' | 'outros' }
 export const SHOP_ITEMS: ShopItem[] = [
-  { key: 'corrente', name: 'Balas de corrente', desc: 'Deixam o alvo lento.', pack: 50, price: 40 },
-  { key: 'brasa', name: 'Balas de brasa', desc: 'Incendeiam o alvo.', pack: 50, price: 60 },
-  { key: 'kit', name: 'Kit de reparo', desc: 'Recupera parte do casco na hora, mesmo em combate.', pack: 1, price: 35 },
-  { key: 'mina', name: 'Minas', desc: 'Ficam na água e explodem quando um inimigo passa.', pack: 5, price: 70 },
-  { key: 'foguete', name: 'Foguetes', desc: 'Tiro longo e forte no alvo, fora da recarga dos canhões.', pack: 10, price: 90 },
-  { key: 'escudo', name: 'Escudo', desc: 'Reduz o dano recebido pela metade por alguns segundos.', pack: 1, price: 55 },
-  { key: 'arpao', name: 'Arpões', desc: 'Disparados sozinhos contra criaturas, junto com os canhões (liga e desliga no botão Arpão). Não ferem navios.', pack: 25, price: 60 },
-  { key: 'bilhete', name: 'Bilhete das Brumas', desc: 'Abre o Mar das Brumas para você e seu grupo (pela bandeja Mapa bônus).', pack: 1, price: 150 },
+  { key: 'corrente', group: 'municao', name: 'Balas de corrente', desc: 'Deixam o alvo lento.', pack: 50, price: 40 },
+  { key: 'brasa', group: 'municao', name: 'Balas de brasa', desc: 'Incendeiam o alvo.', pack: 50, price: 60 },
+  { key: 'arpao', group: 'municao', name: 'Arpões', desc: 'Disparados sozinhos contra criaturas, junto com os canhões (liga e desliga no botão Arpão). Não ferem navios.', pack: 25, price: 60 },
+  { key: 'peconha', group: 'elite', name: 'Balas de peçonha', desc: 'Mais dano que o ferro e envenenam: o alvo segue perdendo casco mesmo fora do alcance.', pack: 50, price: 2, pearls: true },
+  { key: 'sangria', group: 'elite', name: 'Balas sangradoras', desc: 'Mais dano que o ferro, e parte do dano causado volta como casco para você.', pack: 50, price: 2, pearls: true },
+  { key: 'presa', group: 'elite', name: 'Balas de presa', desc: 'Serrilhadas para caça: 50% a mais de dano em criaturas (em navios valem como ferro reforçado).', pack: 50, price: 1, pearls: true },
+  { key: 'polvora', group: 'combate', name: 'Pólvora fina', desc: 'Item passivo: ligada na barra, gasta 1 por salva e dá mais dano e acerto aos canhões.', pack: 50, price: 120 },
+  { key: 'placa', group: 'combate', name: 'Placas de blindagem', desc: 'Item passivo: ligadas na barra, gastam 1 por golpe recebido e seguram parte do dano.', pack: 25, price: 140 },
+  { key: 'kit', group: 'combate', name: 'Kit de reparo', desc: 'Recupera parte do casco na hora, mesmo em combate.', pack: 1, price: 35 },
+  { key: 'amuleto', group: 'combate', name: 'Amuleto de coral', desc: 'Recarrega metade da Couraça na hora, mesmo em combate.', pack: 1, price: 60 },
+  { key: 'escudo', group: 'combate', name: 'Escudo', desc: 'Reduz o dano recebido pela metade por alguns segundos.', pack: 1, price: 55 },
+  { key: 'fumaca', group: 'combate', name: 'Bomba de fumaça', desc: 'Cobre o navio de fumaça: quem atira em você erra muito mais por alguns segundos.', pack: 1, price: 50 },
+  { key: 'gelo', group: 'combate', name: 'Corrente de gelo', desc: 'Prende o alvo no lugar por alguns segundos (menos em capitães e chefões).', pack: 1, price: 70 },
+  { key: 'mina', group: 'combate', name: 'Minas', desc: 'Ficam na água e explodem quando um inimigo passa.', pack: 5, price: 70 },
+  { key: 'foguete', group: 'combate', name: 'Foguetes', desc: 'Tiro longo e forte no alvo, fora da recarga dos canhões.', pack: 10, price: 90 },
+  { key: 'marujo', group: 'tripulacao', name: 'Marujos', desc: 'Tripulação de abordagem. Cada navio leva um limite; alguns caem em cada abordagem.', pack: 10, price: 80 },
+  { key: 'sabre', group: 'tripulacao', name: 'Sabres', desc: 'Armam os marujos: cada marujo com sabre luta por dois.', pack: 10, price: 150 },
+  { key: 'bilhete', group: 'outros', name: 'Bilhete das Brumas', desc: 'Abre o Mar das Brumas para você e seu grupo (pela bandeja Mapa bônus).', pack: 1, price: 150 },
 ];
 export const MAX_PACKS_PER_BUY = 10;
 
@@ -136,13 +163,13 @@ export const REPAIR_KIT = {
 
 // ---------- consumíveis de uso ----------
 /** Itens usados pela barra (tecla ou clique), cada um com recarga própria. */
-export type UseKey = 'kit' | 'mina' | 'foguete' | 'escudo';
-export const USE_KEYS: UseKey[] = ['kit', 'mina', 'foguete', 'escudo'];
+export type UseKey = 'kit' | 'mina' | 'foguete' | 'escudo' | 'amuleto' | 'fumaca' | 'gelo';
+export const USE_KEYS: UseKey[] = ['kit', 'mina', 'foguete', 'escudo', 'amuleto', 'fumaca', 'gelo'];
 export const isUseKey = (k: unknown): k is UseKey => typeof k === 'string' && (USE_KEYS as string[]).includes(k);
 /** Recarga de cada item, em segundos. */
-export const USE_COOLDOWN: Record<UseKey, number> = { kit: REPAIR_KIT.cooldown, mina: 4, foguete: 10, escudo: 45 };
+export const USE_COOLDOWN: Record<UseKey, number> = { kit: REPAIR_KIT.cooldown, mina: 4, foguete: 10, escudo: 45, amuleto: 30, fumaca: 40, gelo: 25 };
 export type ItemCooldowns = Record<UseKey, number>;
-export const NO_COOLDOWNS: ItemCooldowns = { kit: 0, mina: 0, foguete: 0, escudo: 0 };
+export const NO_COOLDOWNS: ItemCooldowns = { kit: 0, mina: 0, foguete: 0, escudo: 0, amuleto: 0, fumaca: 0, gelo: 0 };
 
 export const MINE = {
   /** dano no centro; cai até a metade na borda da explosão */
@@ -167,6 +194,21 @@ export const SHIELD = {
   /** fração do dano que passa pelo escudo */
   pass: 0.5,
 } as const;
+
+/** Amuleto de coral: fração da Couraça máxima recarregada na hora. */
+export const AMULET = { ward: 0.5 } as const;
+/** Bomba de fumaça: esquiva somada por alguns segundos. */
+export const SMOKE = { time: 6, dodge: 0.3 } as const;
+/** Corrente de gelo: prende o alvo (segundos) em criaturas e piratas, capitães e chefões. */
+export const FROST = { range: 450, npc: 3, player: 1.5, boss: 1.5 } as const;
+
+// ---------- itens passivos ----------
+/** Ligados na barra: gastam sozinhos enquanto houver no porão. */
+export type PassiveKey = 'polvora' | 'placa';
+export const PASSIVE_KEYS: PassiveKey[] = ['polvora', 'placa'];
+export const isPassiveKey = (k: unknown): k is PassiveKey => typeof k === 'string' && (PASSIVE_KEYS as string[]).includes(k);
+/** Pólvora: +dano e +acerto por salva. Placa: fração do dano de cada golpe que ela segura. */
+export const PASSIVE = { polvora: { dmg: 0.15, acc: 0.05 }, placa: { cut: 0.25 } } as const;
 
 export type UpgradeKey = 'casco' | 'canhoes' | 'velas' | 'mira' | 'couraca';
 export const UPGRADE_KEYS: UpgradeKey[] = ['casco', 'canhoes', 'velas', 'mira', 'couraca'];
