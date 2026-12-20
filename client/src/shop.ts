@@ -20,7 +20,7 @@ const ITEM_ICON: Record<StockKey, string> = {
   escudo: '<span class="shop-emoji">🛡️</span>',
   bilhete: '<span class="shop-emoji">🎫</span>',
 };
-const UPGRADE_ICON: Record<UpgradeKey, string> = { casco: '🛡️', canhoes: '💥', velas: '⛵' };
+const UPGRADE_ICON: Record<UpgradeKey, string> = { casco: '🛡️', canhoes: '💥', velas: '⛵', mira: '🔭', couraca: '🔷' };
 const BULK = 5;
 /** tamanho das miniaturas do estaleiro em relação ao sprite */
 const ICON_SCALE = 0.4;
@@ -74,7 +74,9 @@ export function renderShop() {
             <span title="Casco no nível ${d.level}">🛡️ ${hpForLevel(d.hp, d.level)}</span>
             <span title="Velocidade">⛵ ${d.speed}</span>
             <span title="Dano dos canhões">💥 ${Math.round(d.dmg * 100)}%</span>
-            <span title="Canhões">⚓ ${d.cannons}</span>
+            <span title="Canhões por salva">⚓ ${d.cannons}</span>
+            <span title="Esquiva">💨 ${Math.round(d.dodge * 100)}%</span>
+            <span title="Redução de dano">🔩 ${Math.round(d.dr * 100)}%</span>
           </div></div>
         <div class="shop-buy"><button class="shop-btn ship" data-shipbtn="${k}"></button></div>
       </div>`; }).join('')}`;

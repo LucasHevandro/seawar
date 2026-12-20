@@ -6,7 +6,7 @@ import {
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, type MapDef, BONUS, type RunSnap, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
-  levelForXp, shipStats, upgradeMax,
+  levelForXp, shipStats, upgradeMax, playerCombat, monsterCombat, rollSalvo, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
 } from '@seawar/shared';
@@ -58,6 +58,8 @@ export interface PlayerShip extends ShipBase {
   itemCd: ItemCooldowns;
   /** segundos de escudo restantes */
   shieldT: number;
+  /** Couraça: barra azul que segura parte do dano antes do casco */
+  ward: number; maxWard: number;
   gold: number; kills: number; deaths: number; xp: number; level: number;
 }
 
@@ -119,7 +121,11 @@ export const inHarbor = (s: Vec) => dist(s, HARBOR) < HARBOR.r;
 
 type HitSource = AmmoKey | 'foguete' | 'mina';
 interface PendingHit {
-  t: number; shooterId: number; targetId: number; dmg: number; ammo: AmmoKey | 'foguete';
+  t: number; shooterId: number; targetId: number;
+  /** dano médio da salva (antes de acerto, crítico e redução) */
+  dmg: number; ammo: AmmoKey | 'foguete';
+  /** atributos do atirador no momento do disparo; sem eles (foguete) o tiro sempre acerta */
+  att?: CombatStats;
   /** morteiro: cai neste ponto e atinge a área (o alvo pode ter saído de lá) */
   at?: Vec; splash?: number;
 }
@@ -146,6 +152,8 @@ export class World {
   get time() { return this.shared.time; }
   /** último abate recompensado de cada par atacante:vítima (contas), no relógio da simulação */
   private pvpRecent = new Map<string, number>();
+  /** sorteio das salvas (os testes trocam por um valor fixo) */
+  rng: () => number = Math.random;
   /** segundos até o chefão aparecer (Infinity = desligado, como nos testes) */
   bossT = Infinity;
 
@@ -208,7 +216,7 @@ export class World {
       ...this.base(), ...this.harborSpawn(), id: this.shared.nextId++, kind: 'player',
       accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet], weapons: [...p.weapons], weapon: p.weapon,
       missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
-      hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def,
+      hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def, ward: st.maxWard, maxWard: st.maxWard,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
@@ -224,6 +232,7 @@ export class World {
     const extra = st.maxHp - s.maxHp;
     s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
     if (!s.dead) s.hp = Math.min(s.maxHp, s.hp + Math.max(0, extra));
+    s.ward = Math.min(st.maxWard, s.ward + Math.max(0, st.maxWard - s.maxWard)); s.maxWard = st.maxWard;
   }
 
   /** Capitão desconectou: sai do mar e do grupo. */
@@ -254,7 +263,7 @@ export class World {
     s.vx = s.vy = 0; s.destX = s.destY = null; s.targetId = null;
     s.attacking = s.chase = s.repairing = false;
     s.dead = false; s.respawnT = 0; s.slowT = s.burnT = 0; s.burnBy = null;
-    if (s.hp <= 0) s.hp = s.maxHp;
+    if (s.hp <= 0) { s.hp = s.maxHp; s.ward = s.maxWard; }
     this.ships.set(s.id, s);
   }
 
@@ -455,6 +464,7 @@ export class World {
     const st = shipStats(def, s.level, s.upgrades);
     s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
     s.hp = Math.max(1, Math.round(st.maxHp * frac));
+    s.maxWard = st.maxWard; s.ward = Math.min(s.ward, s.maxWard);
     if (!quiet) this.ev.notify(s, `Agora você comanda: ${def.name}.`, 'good');
     this.ev.progress(s);
   }
@@ -585,7 +595,7 @@ export class World {
       this.pending.splice(i, 1);
       if (h.at && h.splash) { this.splash(h); continue; }
       const t = this.ships.get(h.targetId);
-      if (t && !t.dead) this.damage(t, h.dmg, h.shooterId, h.ammo);
+      if (t && !t.dead) this.hitWith(t, h, h.dmg);
     }
   }
 
@@ -594,6 +604,7 @@ export class World {
     for (const k of USE_KEYS) if (s.itemCd[k] > 0) s.itemCd[k] = Math.max(0, s.itemCd[k] - DT);
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
     if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
+    if (s.combatT <= 0 && s.ward < s.maxWard) s.ward = Math.min(s.maxWard, s.ward + s.maxWard * (this.inPort(s) ? WARD.regenPort : WARD.regen) * DT);
     if (s.repairing) {
       s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * DT);
       if (s.hp >= s.maxHp) { s.repairing = false; this.ev.notify(s, 'Reparo concluído.', 'good'); }
@@ -708,7 +719,7 @@ export class World {
   private fire(shooter: Ship, target: Ship, ammo: AmmoKey, dmgOverride?: number, def: AmmoDef = AMMO[ammo], splash?: number) {
     const d = dist(shooter, target), flight = d / def.speed;
     const at = splash ? { x: target.x, y: target.y } : undefined; // morteiro mira o ponto, não o navio
-    this.pending.push({ t: flight, shooterId: shooter.id, targetId: target.id, dmg: dmgOverride ?? def.dmg, ammo, at, splash });
+    this.pending.push({ t: flight, shooterId: shooter.id, targetId: target.id, dmg: dmgOverride ?? def.dmg, ammo, at, splash, att: this.combatOf(shooter) });
     this.ev.near(shooter, { type: 'shot', from: shooter.id, to: target.id, x1: shooter.x, y1: shooter.y, x2: target.x, y2: target.y, flight, ammo,
       ...(splash ? { splash } : {}) });
   }
@@ -721,17 +732,44 @@ export class World {
       if (o.id === h.shooterId || o.dead) continue;
       const d = dist(o, at);
       if (d > r) continue;
-      this.damage(o, h.dmg * (1 - 0.5 * d / r), h.shooterId, h.ammo, at);
+      this.hitWith(o, h, h.dmg * (1 - 0.5 * d / r), at);
     }
   }
 
-  private damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec) {
+  /** Atributos de combate do navio agora (arma, melhorias e modelo). */
+  combatOf(s: Ship): CombatStats {
+    return s.kind === 'player' ? playerCombat(s.def, s.upgrades, s.weapon) : monsterCombat(s.def);
+  }
+
+  /** Bala ou salva chegou: rola acerto e crítico contra a esquiva do alvo. */
+  private hitWith(target: Ship, h: PendingHit, total: number, from?: Vec) {
     if (target.dead || this.inPort(target)) return;
-    if (target.kind === 'player' && shooterId != null) {
-      const att = this.ships.get(shooterId);
-      if (att?.kind === 'player' && this.pvpWhy(att, target, from ?? att)) return; // regra de PvP vale até para tiros já no ar
+    if (!h.att) { this.damage(target, total, h.shooterId, h.ammo, from); return; }
+    const r = rollSalvo(total, h.att, this.combatOf(target).dodge, this.rng);
+    if (r.hits === 0) {
+      if (target.kind === 'player' && !this.pvpBlocked(target, h.shooterId, from)) target.combatT = REPAIR.combatLock;
+      this.ev.near(target, { type: 'hit', id: target.id, dmg: 0, ammo: h.ammo, miss: 1 });
+      return;
     }
+    this.damage(target, r.dmg, h.shooterId, h.ammo, from, r.crits > 0);
+  }
+
+  private pvpBlocked(target: PlayerShip, shooterId: number | null, from?: Vec) {
+    if (shooterId == null) return false;
+    const att = this.ships.get(shooterId);
+    return att?.kind === 'player' && !!this.pvpWhy(att, target, from ?? att);
+  }
+
+  private damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec, crit = false) {
+    if (target.dead || this.inPort(target)) return;
+    if (target.kind === 'player' && this.pvpBlocked(target, shooterId, from)) return; // regra de PvP vale até para tiros já no ar
     if (target.kind === 'player' && target.shieldT > 0) amount *= SHIELD.pass;
+    // redução de dano; nos capitães a Couraça segura parte do resto
+    let warded = 0;
+    if (target.kind === 'player') {
+      const a = absorb(amount, this.combatOf(target).dr, target.ward);
+      warded = a.ward; target.ward -= a.ward; amount = a.hp;
+    } else amount *= 1 - this.combatOf(target).dr;
     target.hp -= amount;
     if (target.kind === 'npc' && shooterId != null && this.ships.get(shooterId)?.kind === 'player') {
       target.dmgBy.set(shooterId, (target.dmgBy.get(shooterId) ?? 0) + Math.min(amount, target.hp + amount));
@@ -744,7 +782,7 @@ export class World {
       const a = isAmmoKey(ammo) ? AMMO[ammo] : null;
       if (a?.slow) target.slowT = a.slow;
       if (a?.burn) { target.burnT = a.burn; target.burnBy = shooterId; }
-      this.ev.near(target, { type: 'hit', id: target.id, dmg: Math.round(amount), ammo });
+      this.ev.near(target, { type: 'hit', id: target.id, dmg: Math.round(amount + warded), ammo, ...(crit ? { crit: 1 as const } : {}), ...(warded >= 1 ? { wd: Math.round(warded) } : {}) });
     }
     if (target.hp <= 0) this.sink(target, shooterId);
   }
@@ -1100,7 +1138,7 @@ export class World {
 
   private respawn(s: Ship) {
     s.dead = false; s.hp = s.maxHp; s.slowT = s.burnT = 0; s.vx = s.vy = 0;
-    if (s.kind === 'player') Object.assign(s, this.harborSpawn());
+    if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; }
     else { const p = this.freeSpot(s.def.zone); s.x = p.x; s.y = p.y; s.home = p; s.dmgBy.clear(); }
   }
 
@@ -1111,7 +1149,7 @@ export class World {
       x: Math.round(s.x), y: Math.round(s.y), a: +s.angle.toFixed(2),
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
-      ...(s.kind === 'player' ? { c: s.color, lv: s.level, ...(s.shieldT > 0 ? { sh: 1 as const } : {}) } : { lv: s.def.level, ...(s.def.boss ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, lv: s.level, wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}) } : { lv: s.def.level, ...(s.def.boss ? { b: 1 as const } : {}) }),
     };
   }
 

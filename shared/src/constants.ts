@@ -46,7 +46,14 @@ export interface ShipModelDef {
   speed: number;
   /** multiplicador de dano dos canhões */
   dmg: number;
+  /** canhões por salva: cada um rola acerto e crítico (o dano total da salva não muda com o número) */
   cannons: number;
+  /** chance base de esquivar de cada bala */
+  dodge: number;
+  /** fração de todo dano recebido que o casco ignora */
+  dr: number;
+  /** Couraça: fração do casco máximo que vira a barra azul */
+  ward: number;
   /** nível do capitão para comprar */
   level: number;
   price: number;
@@ -54,11 +61,11 @@ export interface ShipModelDef {
   scale: number;
 }
 export const SHIP_MODELS: Record<ShipModelKey, ShipModelDef> = {
-  sloop: { name: 'Chalupa', desc: 'Navio inicial, equilibrado.', hp: 100, speed: 170, dmg: 1, cannons: 8, level: 1, price: 0, scale: 1 },
-  escuna: { name: 'Escuna Ligeira', desc: 'Casco fino e rápida: boa para fugir e perseguir.', hp: 90, speed: 210, dmg: 0.95, cannons: 4, level: 4, price: 600, scale: 0.92 },
-  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos e casco reforçado.', hp: 165, speed: 165, dmg: 1.15, cannons: 10, level: 8, price: 1800, scale: 1.12 },
-  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 245, speed: 158, dmg: 1.3, cannons: 14, level: 14, price: 4500, scale: 1.3 },
-  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 380, speed: 132, dmg: 1.5, cannons: 24, level: 22, price: 12000, scale: 1.5 },
+  sloop: { name: 'Chalupa', desc: 'Navio inicial, equilibrado.', hp: 100, speed: 170, dmg: 1, cannons: 8, dodge: 0.08, dr: 0, ward: 0.3, level: 1, price: 0, scale: 1 },
+  escuna: { name: 'Escuna Ligeira', desc: 'Casco fino e rápida: boa para fugir e perseguir.', hp: 90, speed: 210, dmg: 0.95, cannons: 4, dodge: 0.14, dr: 0, ward: 0.25, level: 4, price: 600, scale: 0.92 },
+  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos e casco reforçado.', hp: 165, speed: 165, dmg: 1.15, cannons: 10, dodge: 0.07, dr: 0.04, ward: 0.35, level: 8, price: 1800, scale: 1.12 },
+  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 245, speed: 158, dmg: 1.3, cannons: 14, dodge: 0.05, dr: 0.07, ward: 0.4, level: 14, price: 4500, scale: 1.3 },
+  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 380, speed: 132, dmg: 1.5, cannons: 24, dodge: 0.03, dr: 0.1, ward: 0.45, level: 22, price: 12000, scale: 1.5 },
 };
 export const SHIP_KEYS = Object.keys(SHIP_MODELS) as ShipModelKey[];
 export const isShipKey = (k: unknown): k is ShipModelKey => typeof k === 'string' && k in SHIP_MODELS;
@@ -159,10 +166,10 @@ export const SHIELD = {
   pass: 0.5,
 } as const;
 
-export type UpgradeKey = 'casco' | 'canhoes' | 'velas';
-export const UPGRADE_KEYS: UpgradeKey[] = ['casco', 'canhoes', 'velas'];
+export type UpgradeKey = 'casco' | 'canhoes' | 'velas' | 'mira' | 'couraca';
+export const UPGRADE_KEYS: UpgradeKey[] = ['casco', 'canhoes', 'velas', 'mira', 'couraca'];
 export type Upgrades = Record<UpgradeKey, number>;
-export const NO_UPGRADES: Upgrades = { casco: 0, canhoes: 0, velas: 0 };
+export const NO_UPGRADES: Upgrades = { casco: 0, canhoes: 0, velas: 0, mira: 0, couraca: 0 };
 export const isUpgradeKey = (k: unknown): k is UpgradeKey => typeof k === 'string' && (UPGRADE_KEYS as string[]).includes(k);
 
 export interface UpgradeDef { name: string; desc: string; perLevel: number; costs: number[] }
@@ -171,6 +178,8 @@ export const UPGRADES: Record<UpgradeKey, UpgradeDef> = {
   casco:   { name: 'Casco reforçado', desc: '+8% de casco por nível.', perLevel: 0.08, costs: [80, 160, 300, 500, 800] },
   canhoes: { name: 'Canhões calibrados', desc: '+6% de dano por nível.', perLevel: 0.06, costs: [100, 200, 360, 600, 950] },
   velas:   { name: 'Velas de lona fina', desc: '+5% de velocidade por nível.', perLevel: 0.05, costs: [70, 140, 260, 450, 700] },
+  mira:    { name: 'Luneta de artilheiro', desc: '+2% de acerto e +1% de crítico por nível.', perLevel: 0.02, costs: [120, 240, 420, 680, 1050] },
+  couraca: { name: 'Couraça de cobre', desc: '+12% de Couraça e +1% de redução de dano por nível.', perLevel: 0.12, costs: [110, 220, 400, 650, 1000] },
 };
 export const upgradeMax = (k: UpgradeKey) => UPGRADES[k].costs.length;
 
@@ -180,6 +189,7 @@ export function shipStats(model: ShipModelDef, level: number, up: Upgrades) {
     maxHp: Math.round(hpForLevel(model.hp, level) * (1 + UPGRADES.casco.perLevel * up.casco)),
     speed: Math.round(model.speed * (1 + UPGRADES.velas.perLevel * up.velas)),
     dmgMul: model.dmg * (1 + UPGRADES.canhoes.perLevel * up.canhoes),
+    maxWard: Math.round(hpForLevel(model.hp, level) * model.ward * (1 + UPGRADES.couraca.perLevel * up.couraca)),
   };
 }
 
@@ -206,16 +216,18 @@ export interface WeaponDef {
   level: number;
   price: number;
   dmg: number; range: number; cooldown: number; speed: number;
+  /** somados à chance de acerto e de crítico */
+  acc: number; crit: number;
   /** morteiro: a bala cai no ponto mirado e atinge todos neste raio (dano cai até a metade na borda) */
   splash?: number;
 }
 export const WEAPONS: Record<WeaponKey, WeaponDef> = {
   bronze: { name: 'Canhões de bronze', desc: 'Equilibrados. Vêm com todo navio.', level: 1, price: 0,
-    dmg: 1, range: 1, cooldown: 1, speed: 1 },
+    dmg: 1, range: 1, cooldown: 1, speed: 1, acc: 0, crit: 0 },
   longo: { name: 'Canhão longo', desc: 'Alcance bem maior e bala mais rápida; dano um pouco menor e recarga mais lenta.', level: 6, price: 1200,
-    dmg: 0.85, range: 1.45, cooldown: 1.15, speed: 1.3 },
+    dmg: 0.85, range: 1.45, cooldown: 1.15, speed: 1.3, acc: 0.06, crit: 0.04 },
   morteiro: { name: 'Morteiro', desc: 'Bala em arco que cai onde o alvo estava e explode em área. Lento: alvo em movimento pode escapar.', level: 10, price: 2800,
-    dmg: 1.4, range: 1.15, cooldown: 2, speed: 0.55, splash: 110 },
+    dmg: 1.4, range: 1.15, cooldown: 2, speed: 0.55, acc: -0.08, crit: 0, splash: 110 },
 };
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
 export const isWeaponKey = (k: unknown): k is WeaponKey => typeof k === 'string' && k in WEAPONS;

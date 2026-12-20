@@ -1,6 +1,6 @@
 // Ponto de entrada do cliente: login → conexão → loop de render.
 // O cliente só desenha e envia intenções; quem decide tudo é o servidor.
-import type { ServerMsg } from '@seawar/shared';
+import { SHIP_MODELS, isShipKey, type ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
 import { blastFx, effects, emit, impact, muzzle, sinkFx } from './fx.ts';
@@ -63,6 +63,12 @@ function handle(m: ServerMsg) {
       }
       const npc = shooter?.info.k === 1;
       effects.push({ kind: 'ball', x1: sx, y1: sy, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000, ammo: m.ammo, npc, ...(m.splash ? { lob: m.splash } : {}) });
+      // salva: navios com mais canhões soltam mais balas (só visual; o servidor rola cada uma)
+      const guns = !npc && shooter && isShipKey(shooter.info.m) ? SHIP_MODELS[shooter.info.m].cannons : 1;
+      for (let i = 1; i < Math.min(4, Math.ceil(guns / 5)) && !m.splash; i++) {
+        const ox = rnd(-22, 22), oy = rnd(-22, 22), lag = rnd(40, 160);
+        effects.push({ kind: 'ball', x1: sx + ox * 0.4, y1: sy + oy * 0.4, x2: m.x2 + ox, y2: m.y2 + oy, t0: now + lag, dur: m.flight * 1000, ammo: m.ammo, npc });
+      }
       muzzle(sx, sy, Math.atan2(m.y2 - sy, m.x2 - sx), npc);
       break;
     }
@@ -70,7 +76,12 @@ function handle(m: ServerMsg) {
       const s = state.ships.get(m.id);
       if (!s) break;
       const color = m.ammo === 'brasa' || m.ammo === 'mina' ? '#ff8c42' : m.ammo === 'corrente' ? '#9ad1ff' : m.ammo === 'foguete' ? '#ffe36a' : '#ffd166';
-      effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: '-' + m.dmg, t0: now, dur: 1100, color });
+      if (m.miss) { // a salva toda caiu na água
+        effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: 'Errou', t0: now, dur: 900, color: '#c9d6e2', small: true });
+        break;
+      }
+      effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: '-' + m.dmg + (m.crit ? '!' : ''), t0: now, dur: m.crit ? 1400 : 1100,
+        color: m.crit ? '#ffef5a' : color, ...(m.crit ? { big: true } : {}) });
       if (m.ammo !== 'mina') impact(s.next.x + rnd(-10, 10), s.next.y + rnd(-8, 8), m.ammo === 'foguete' ? 'brasa' : m.ammo);
       if (m.id === state.myId) cam.shake = Math.min(10, cam.shake + 5);
       break;

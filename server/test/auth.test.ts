@@ -68,7 +68,7 @@ test('estoque e melhorias são salvos; dados estranhos no banco são corrigidos'
   assert.ok(reg.ok);
   if (!reg.ok) return;
   const p = (await repo.getProgress(reg.account.id))!;
-  assert.deepEqual(p.upgrades, { casco: 0, canhoes: 0, velas: 0 });
+  assert.deepEqual(p.upgrades, { casco: 0, canhoes: 0, velas: 0, mira: 0, couraca: 0 });
   assert.ok(p.stock.kit > 0);
   await repo.saveProgress({ ...p, stock: { ...p.stock, brasa: 7 }, upgrades: { ...p.upgrades, velas: 3 } });
   const q = (await repo.getProgress(reg.account.id))!;

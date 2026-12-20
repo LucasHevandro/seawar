@@ -243,7 +243,9 @@ export function updateDock() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
 
-  bar('dHp', mine.hp / mine.mhp); $('dHpText').textContent = `${mine.hp} / ${mine.mhp}`;
+  bar('dHp', mine.hp / mine.mhp);
+  $('dWard').style.width = `${mine.mwd ? Math.max(0, Math.min(1, (mine.wd ?? 0) / mine.mwd)) * 100 : 0}%`;
+  $('dHpText').textContent = `${mine.hp} / ${mine.mhp}` + (mine.mwd ? ` · 🔷 ${mine.wd ?? 0}` : '');
 
   const base = xpForLevel(me.lvl), next = xpForLevel(me.lvl + 1);
   bar('dXp', (me.xp - base) / (next - base));

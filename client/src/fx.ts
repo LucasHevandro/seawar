@@ -15,7 +15,7 @@ export type Effect =
   | { kind: 'ball'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number; ammo: AmmoKey; npc: boolean; lob?: number }
   | { kind: 'flash'; x: number; y: number; z: number; t0: number; dur: number }
   | { kind: 'boom'; x: number; y: number; z: number; t0: number; dur: number; ammo: AmmoKey }
-  | { kind: 'dmg'; x: number; y: number; z: number; t0: number; dur: number; text: string; color: string }
+  | { kind: 'dmg'; x: number; y: number; z: number; t0: number; dur: number; text: string; color: string; big?: boolean; small?: boolean }
   | { kind: 'sinkRing'; x: number; y: number; t0: number; dur: number }
   | { kind: 'marker'; x: number; y: number; t0: number; dur: number }
   | { kind: 'rocket'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
@@ -136,7 +136,7 @@ export function drawAirParticles() {
 export function drawGroundEffects(now: number) {
   for (const e of effects) {
     const p = (now - e.t0) / e.dur;
-    if (p >= 1) continue;
+    if (p >= 1 || p < 0) continue; // p < 0: bala da salva que ainda não saiu
     if (e.kind === 'sinkRing') {
       for (let r = 0; r < 4; r++) {
         const q = Math.min(1, p * 1.2 + r * 0.08);
@@ -169,6 +169,7 @@ export function drawAirEffects(now: number) {
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i]!, p = (now - e.t0) / e.dur;
     if (p >= 1) { effects.splice(i, 1); continue; }
+    if (p < 0) continue;
     if (e.kind === 'ball') {
       const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p, z = 16 + Math.sin(p * Math.PI) * (e.lob ? 260 : 45);
       const s = toScreen(x, y, z);
@@ -213,7 +214,7 @@ export function drawAirEffects(now: number) {
       const s = toScreen(e.x, e.y, e.z + p * 40), scale = p < 0.15 ? 1 + (0.15 - p) * 4 : 1;
       ctx.save(); ctx.translate(s.x, s.y); ctx.scale(scale, scale);
       ctx.globalAlpha = p > 0.6 ? (1 - p) / 0.4 : 1;
-      ctx.font = 'bold 19px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.font = `bold ${e.big ? 27 : e.small ? 15 : 19}px Georgia, serif`; ctx.textAlign = 'center';
       ctx.lineWidth = 4; ctx.strokeStyle = '#2a0a00'; ctx.strokeText(e.text, 0, 0);
       ctx.fillStyle = e.color; ctx.fillText(e.text, 0, 0);
       ctx.restore(); ctx.globalAlpha = 1;

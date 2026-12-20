@@ -39,6 +39,8 @@ export interface MonsterDef {
   aggro: number;
   /** mordida incendeia o alvo (usa o efeito da munição de brasa) */
   burns: boolean;
+  /** chance de esquivar e redução de dano (padrão: COMBAT.npcDodge e 0) */
+  dodge?: number; dr?: number;
   respawn: number;
   gold: [number, number];
   xp: [number, number];
@@ -58,7 +60,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   abissal: {
     name: 'Serpe Abissal', level: 5, zone: 'aberto', count: 9,
-    hp: 170, speed: 125, dmg: 11, cooldown: 1.9, range: 240, aggro: 360, burns: false, respawn: 25,
+    hp: 170, speed: 125, dmg: 11, cooldown: 1.9, range: 240, aggro: 360, burns: false, dodge: 0.1, respawn: 25,
     gold: [45, 80], xp: [55, 75],
     loot: [
       { item: 'corrente', chance: 0.3, min: 10, max: 20 },
@@ -71,7 +73,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   brasa: {
     name: 'Serpe de Brasa', level: 9, zone: 'bravo', count: 7,
-    hp: 320, speed: 130, dmg: 15, cooldown: 1.8, range: 250, aggro: 380, burns: true, respawn: 35,
+    hp: 320, speed: 130, dmg: 15, cooldown: 1.8, range: 250, aggro: 380, burns: true, dodge: 0.08, dr: 0.05, respawn: 35,
     gold: [90, 150], xp: [110, 150],
     loot: [
       { item: 'brasa', chance: 0.4, min: 15, max: 30 },
@@ -84,7 +86,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   leviata: {
     name: 'Leviatã Ancestral', level: 15, zone: 'bravo', count: 0, boss: true,
-    hp: 2200, speed: 95, dmg: 26, cooldown: 2.4, range: 300, aggro: 450, burns: true, respawn: 0,
+    hp: 2200, speed: 95, dmg: 26, cooldown: 2.4, range: 300, aggro: 450, burns: true, dodge: 0.02, dr: 0.15, respawn: 0,
     gold: [700, 1000], xp: [800, 800],
     loot: [
       { item: 'brasa', chance: 1, min: 40, max: 80 },
@@ -98,7 +100,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   // só aparece na última onda do Mar das Brumas
   guardiao: {
     name: 'Guardião das Brumas', level: 12, zone: 'bravo', count: 0,
-    hp: 900, speed: 115, dmg: 20, cooldown: 2, range: 280, aggro: 2000, burns: false, respawn: 0,
+    hp: 900, speed: 115, dmg: 20, cooldown: 2, range: 280, aggro: 2000, burns: false, dodge: 0.06, dr: 0.12, respawn: 0,
     gold: [250, 350], xp: [300, 300],
     loot: [{ item: 'bilhete', chance: 0.25, min: 1, max: 1 }],
     sprite: 'serpent', hue: 200, scale: 1.75,

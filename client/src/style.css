@@ -324,3 +324,6 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 #runPanel .run-pips i.done { background: #9ff08a; }
 #runPanel .run-pips i.on { background: #c9b8ff; animation: glow 1.2s ease-in-out infinite; }
 #miniwrap.in-run #missionTracker { display: none; }
+
+/* Couraça: faixa azul no pé da barra do casco */
+#dWard { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: linear-gradient(#9fd8ff, #3a8fd9); box-shadow: 0 0 4px #5fb8ff; transition: width .2s linear; pointer-events: none; }

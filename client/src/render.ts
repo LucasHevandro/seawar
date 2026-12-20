@@ -180,6 +180,9 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   const col = frac > 0.5 ? ['#9bf08a', '#3fae3a'] : frac > 0.25 ? ['#ffe27a', '#d8a10f'] : ['#ff8a8a', '#c4203a'];
   const grd = ctx.createLinearGradient(0, y + 4, 0, y + 8); grd.addColorStop(0, col[0]!); grd.addColorStop(1, col[1]!);
   ctx.fillStyle = grd; ctx.fillRect(x - bw / 2, y + 4, bw * frac, 4);
+  if (info.mwd) { // Couraça logo abaixo do casco
+    ctx.fillStyle = '#5fb8ff'; ctx.fillRect(x - bw / 2, y + 8, bw * Math.max(0, Math.min(1, (info.wd ?? 0) / info.mwd)), 2);
+  }
   let ix = x + w / 2 + 9; ctx.font = '13px system-ui';
   if (info.sl) { ctx.fillText('⛓', ix, y + 4); ix += 16; }
   if (info.br) { ctx.fillText('🔥', ix, y + 4); ix += 16; }

@@ -42,6 +42,7 @@ export interface ShipSnap {
   lv?: number;     // nível (criatura ou capitão)
   b?: 1;           // chefão
   sh?: 1;          // escudo ativo
+  wd?: number; mwd?: number; // Couraça (só capitães)
 }
 
 /** Mina na água: [id, x, y, 1 se é sua] */
@@ -93,7 +94,8 @@ export type ServerMsg =
       /** posição do chefão vivo (vem junto do minimapa; ausente = nenhum no mar) */
       boss?: [number, number] }
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey; splash?: number }
-  | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' }
+  /** dmg inclui o que a Couraça segurou (wd); miss = a salva toda errou */
+  | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina'; crit?: 1; miss?: 1; wd?: number }
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'blast'; x: number; y: number; r: number }                     // explosão de mina
   | { type: 'sunk'; id: number; by?: string }

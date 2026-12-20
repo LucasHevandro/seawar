@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
@@ -122,7 +122,8 @@ export function openWindow(name: string) {
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
-  const model = SHIP_MODELS[me.model], st = shipStats(model, me.lvl, me.up);
+  const model = SHIP_MODELS[me.model], st = shipStats(model, me.lvl, me.up), cb = playerCombat(model, me.up, me.wpn);
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
   const rows = (Object.keys(state.ammo) as AmmoKey[]).map((k) => {
     const a = ammoFor(k, me.wpn);
     return `<tr${k === me.ammo ? ' class="on"' : ''}><td><span class="ball mini ${AMMO_INFO[k].icon}"></span> ${AMMO_INFO[k].label}</td><td>${a.dmg}</td><td>${a.range}</td><td>${a.cooldown}s</td></tr>`;
@@ -130,12 +131,18 @@ function renderShipWindow() {
   $('shipBody').innerHTML = `
     <div class="ship-head"><span class="flag" style="background:${escapeHtml(mine.c ?? '#888')}"></span><div><b>${model.name}</b><br><small>${model.desc}</small></div></div>
     <div class="stat"><span>Casco</span><b>${mine.hp} / ${mine.mhp}</b></div>
+    <div class="stat" title="Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate"><span>🔷 Couraça</span><b>${mine.wd ?? 0} / ${mine.mwd ?? 0}</b></div>
     <div class="stat"><span>Velocidade</span><b>${st.speed} nós</b></div>
     <div class="stat"><span>Dano dos canhões</span><b>${Math.round(st.dmgMul * 100)}%</b></div>
     <div class="stat"><span>Arma</span><b>${WEAPONS[me.wpn].name}</b></div>
     <div class="stat"><span>Canhões</span><b>${model.cannons} (${model.cannons / 2} por bordo)</b></div>
+    <h4>Combate</h4>
+    <div class="stat" title="Chance de cada bala acertar, antes da esquiva do alvo"><span>🎯 Acerto</span><b>${pct(cb.acc)}</b></div>
+    <div class="stat" title="Chance de uma bala inimiga errar você"><span>💨 Esquiva</span><b>${pct(cb.dodge)}</b></div>
+    <div class="stat" title="Chance de cada bala que acerta ser crítica, e quanto ela multiplica"><span>✴️ Crítico</span><b>${pct(cb.crit)} · ×${cb.critMul}</b></div>
+    <div class="stat" title="Parte de todo dano recebido que o casco ignora"><span>🛡️ Redução de dano</span><b>${pct(cb.dr)}</b></div>
     <div class="stat"><span>Frota</span><b>${me.fleet.map((k) => SHIP_MODELS[k].name).join(', ')}</b></div>
-    <div class="stat"><span>Melhorias</span><b>casco ${me.up.casco} · canhões ${me.up.canhoes} · velas ${me.up.velas}</b></div>
+    <div class="stat"><span>Melhorias</span><b>casco ${me.up.casco} · canhões ${me.up.canhoes} · velas ${me.up.velas} · luneta ${me.up.mira} · couraça ${me.up.couraca}</b></div>
     <div class="stat"><span>Nível</span><b>${me.lvl} (${me.xp} XP)</b></div>
     <div class="stat"><span>Inimigos afundados</span><b>${me.kills}</b></div>
     <h4>Munições</h4>

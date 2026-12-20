@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
+  ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
@@ -18,6 +18,7 @@ function setup(populate = false) {
     exit: (s) => exits.push(s),
   };
   const world = new World(ev, populate);
+  world.rng = () => 0.5; // salvas previsíveis: todas as balas acertam, nenhuma é crítica
   /** um Mar das Brumas ligado a este mundo (mesmos ids e grupos) */
   const brumas = () => new World(ev, false, MAPS.brumas, world.shared);
   return { world, progressed, notices, announces, sent, exits, brumas };
@@ -245,6 +246,7 @@ test('canhões melhorados causam mais dano', () => {
   const { world } = setup();
   const { a, b } = duel(world);
   a.upgrades.canhoes = 5; a.dmgMul = 1 + UPGRADES.canhoes.perLevel * 5;
+  b.ward = b.maxWard = 0; // só o casco
   world.commandTarget(a, b.id); a.chase = false;
   ticks(world, 1.5); // um tiro
   assert.ok(b.maxHp - b.hp > AMMO.ferro.dmg, `dano ${b.maxHp - b.hp}`);
@@ -493,6 +495,7 @@ test('foguete: precisa de alvo no alcance e não usa a recarga dos canhões', ()
   assert.equal(a.stock.foguete, START_STOCK.foguete);
 
   world.commandTarget(a, b.id); a.chase = false; a.attacking = false;
+  b.ward = b.maxWard = 0; // só o casco
   world.commandUse(a, 'foguete');
   assert.equal(a.stock.foguete, START_STOCK.foguete - 1);
   ticks(world, 1);
@@ -508,11 +511,12 @@ test('foguete: precisa de alvo no alcance e não usa a recarga dos canhões', ()
 test('escudo: metade do dano enquanto dura', () => {
   const { world } = setup();
   const { a, b } = duel(world);
+  b.ward = b.maxWard = 0; // só o casco
   world.commandUse(b, 'escudo');
   assert.equal(b.stock.escudo, START_STOCK.escudo - 1);
   world.commandTarget(a, b.id); a.chase = false;
   ticks(world, 1);
-  assert.equal(b.hp, b.maxHp - AMMO.ferro.dmg * SHIELD.pass);
+  assert.ok(Math.abs(b.hp - (b.maxHp - AMMO.ferro.dmg / SALVO_REF * SHIELD.pass)) < 1e-6, `casco ${b.hp}`);
   world.commandUse(b, 'escudo'); // acabou o estoque
   ticks(world, SHIELD.time);
   assert.equal(b.shieldT, 0);
@@ -818,4 +822,75 @@ test('mudar de mar mantém o grupo e o painel marca quem está longe', () => {
   assert.equal(fromB.find((m) => m.id === b.id)!.o, undefined);
   inst.removeShip(a.id); // desconectou lá dentro
   assert.equal(b.partyId, null);
+});
+
+// ---------- combate tático ----------
+test('salva: acerto contra esquiva, crítico e média calibrada', () => {
+  const att = { acc: 0.85, crit: 0.06, critMul: COMBAT.critMul, guns: 8 };
+  const all = rollSalvo(100, att, 0.05, () => 0.5); // toda bala acerta, nenhuma crítica
+  assert.equal(all.hits, 8);
+  assert.equal(all.crits, 0);
+  assert.ok(Math.abs(all.dmg - 100 / SALVO_REF) < 1e-9);
+  assert.equal(rollSalvo(100, att, 0.05, () => 0.99).hits, 0); // tudo na água
+  const crit = rollSalvo(100, att, 0.05, () => 0.01);
+  assert.equal(crit.crits, 8);
+  assert.ok(Math.abs(crit.dmg - 100 / SALVO_REF * COMBAT.critMul) < 1e-9);
+  // limites da chance de acerto
+  assert.equal(hitChance(0.5, 0.9), COMBAT.minHit);
+  assert.equal(hitChance(2, 0), COMBAT.maxHit);
+  // a média de muitas salvas fica perto do dano de referência
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let sum = 0;
+  const ref = { acc: COMBAT.refHit + 0.05, crit: COMBAT.crit, critMul: COMBAT.critMul, guns: 8 };
+  for (let i = 0; i < 4000; i++) sum += rollSalvo(100, ref, 0.05, rnd).dmg;
+  assert.ok(Math.abs(sum / 4000 - 100) < 3, `média ${sum / 4000}`);
+});
+
+test('salva errada não fere, mas conta como combate', () => {
+  const { world } = setup();
+  const { a, b } = duel(world);
+  world.rng = () => 0.99;
+  world.commandTarget(a, b.id); a.chase = false; world.commandAttack(a, true);
+  ticks(world, 1);
+  assert.equal(b.hp, b.maxHp);
+  assert.equal(b.ward, b.maxWard);
+  assert.ok(b.combatT > 0);
+});
+
+test('couraça segura parte do dano e volta fora de combate', () => {
+  const { world } = setup();
+  const { a, b } = duel(world);
+  assert.ok(b.maxWard > 0);
+  assert.equal(b.ward, b.maxWard);
+  world.commandTarget(a, b.id); a.chase = false; world.commandAttack(a, true);
+  ticks(world, 1);
+  const total = AMMO.ferro.dmg / SALVO_REF; // salva cheia, sem crítico
+  assert.ok(Math.abs((b.maxWard - b.ward) - total * WARD.absorb) < 1e-6);
+  assert.ok(Math.abs((b.maxHp - b.hp) - total * (1 - WARD.absorb)) < 1e-6);
+  world.commandAttack(a, false);
+  ticks(world, REPAIR.combatLock + 1 / WARD.regen + 0.5);
+  assert.equal(b.ward, b.maxWard);
+});
+
+test('redução de dano, luneta e couraça de cobre', () => {
+  const { world } = setup();
+  const { a, b } = duel(world);
+  const before = world.combatOf(a);
+  world.commandUpgrade(a, 'mira'); // fora do porto: recusado
+  a.gold = 100_000; Object.assign(a, { x: HARBOR.x, y: HARBOR.y });
+  world.commandUpgrade(a, 'mira');
+  world.commandUpgrade(a, 'couraca');
+  const after = world.combatOf(a);
+  assert.ok(Math.abs(after.acc - before.acc - UPGRADES.mira.perLevel) < 1e-9);
+  assert.ok(after.dr > before.dr);
+  assert.ok(a.maxWard > b.maxWard);
+  // casco grosso: o galeão perde menos casco que a chalupa no mesmo tiro
+  const npc = world.spawnMonster('serpe', { x: 300, y: 300 });
+  assert.equal(world.combatOf(npc).guns, 1);
+  b.ward = b.maxWard = 0;
+  b.def = SHIP_MODELS.galeao;
+  const hp = b.hp;
+  (world as unknown as { damage: (t: PlayerShip, n: number, by: null, x: null) => void }).damage(b, 100, null, null);
+  assert.ok(Math.abs(hp - b.hp - 100 * (1 - SHIP_MODELS.galeao.dr)) < 1e-9);
 });
