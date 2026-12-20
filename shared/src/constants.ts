@@ -100,12 +100,12 @@ export const REPAIR = {
 
 // ---------- Loja do porto ----------
 /** Itens com estoque. O ferro é infinito e não entra aqui. */
-export type StockKey = 'corrente' | 'brasa' | 'kit';
-export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'kit'];
+export type StockKey = 'corrente' | 'brasa' | 'kit' | 'mina' | 'foguete' | 'escudo';
+export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'kit', 'mina', 'foguete', 'escudo'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 9999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
-export const START_STOCK: Stock = { corrente: 60, brasa: 40, kit: 2 };
+export const START_STOCK: Stock = { corrente: 60, brasa: 40, kit: 2, mina: 3, foguete: 5, escudo: 1 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
 export interface ShopItem { key: StockKey; name: string; desc: string; pack: number; price: number }
@@ -113,6 +113,9 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'corrente', name: 'Balas de corrente', desc: 'Deixam o alvo lento.', pack: 50, price: 40 },
   { key: 'brasa', name: 'Balas de brasa', desc: 'Incendeiam o alvo.', pack: 50, price: 60 },
   { key: 'kit', name: 'Kit de reparo', desc: 'Recupera parte do casco na hora, mesmo em combate.', pack: 1, price: 35 },
+  { key: 'mina', name: 'Minas', desc: 'Ficam na água e explodem quando um inimigo passa.', pack: 5, price: 70 },
+  { key: 'foguete', name: 'Foguetes', desc: 'Tiro longo e forte no alvo, fora da recarga dos canhões.', pack: 10, price: 90 },
+  { key: 'escudo', name: 'Escudo', desc: 'Reduz o dano recebido pela metade por alguns segundos.', pack: 1, price: 55 },
 ];
 export const MAX_PACKS_PER_BUY = 10;
 
@@ -121,6 +124,40 @@ export const REPAIR_KIT = {
   heal: 0.4,
   /** segundos entre um kit e outro */
   cooldown: 20,
+} as const;
+
+// ---------- consumíveis de uso ----------
+/** Itens usados pela barra (tecla ou clique), cada um com recarga própria. */
+export type UseKey = 'kit' | 'mina' | 'foguete' | 'escudo';
+export const USE_KEYS: UseKey[] = ['kit', 'mina', 'foguete', 'escudo'];
+export const isUseKey = (k: unknown): k is UseKey => typeof k === 'string' && (USE_KEYS as string[]).includes(k);
+/** Recarga de cada item, em segundos. */
+export const USE_COOLDOWN: Record<UseKey, number> = { kit: REPAIR_KIT.cooldown, mina: 4, foguete: 10, escudo: 45 };
+export type ItemCooldowns = Record<UseKey, number>;
+export const NO_COOLDOWNS: ItemCooldowns = { kit: 0, mina: 0, foguete: 0, escudo: 0 };
+
+export const MINE = {
+  /** dano no centro; cai até a metade na borda da explosão */
+  dmg: 55,
+  /** distância em que um inimigo detona a mina */
+  trigger: 48,
+  /** raio da explosão */
+  blast: 90,
+  /** segundos até armar depois de lançada */
+  arm: 1.2,
+  /** segundos boiando antes de afundar sozinha */
+  life: 90,
+  /** minas do mesmo capitão no mar ao mesmo tempo */
+  maxPerPlayer: 4,
+} as const;
+
+export const ROCKET = { dmg: 34, range: 560, speed: 900 } as const;
+
+export const SHIELD = {
+  /** segundos de duração */
+  time: 8,
+  /** fração do dano que passa pelo escudo */
+  pass: 0.5,
 } as const;
 
 export type UpgradeKey = 'casco' | 'canhoes' | 'velas';

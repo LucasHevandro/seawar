@@ -1,6 +1,6 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
-import { AMMO_KEYS, REPAIR, REPAIR_KIT, isStockKey, xpForLevel, type AmmoKey } from '@seawar/shared';
+import { AMMO_KEYS, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, type AmmoKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
@@ -50,9 +50,9 @@ const ITEMS: ItemDef[] = [
   { id: 'wpn:longo', name: 'Canhão longo', desc: 'Mais alcance. Em breve.', icon: emoji('🔭'), cat: 'weapon', locked: true },
   { id: 'wpn:morteiro', name: 'Morteiro', desc: 'Dano em área. Em breve.', icon: emoji('🌋'), cat: 'weapon', locked: true },
   { id: 'item:kit', name: 'Kit de reparo', desc: `Recupera ${Math.round(REPAIR_KIT.heal * 100)}% do casco na hora, mesmo em combate. Recarga de ${REPAIR_KIT.cooldown}s.`, icon: emoji('🧰'), cat: 'consumable', use: () => send({ type: 'use', item: 'kit' }) },
-  { id: 'item:mina', name: 'Mina', desc: 'Explode quando um inimigo passa. Em breve.', icon: emoji('💣'), cat: 'consumable', locked: true },
-  { id: 'item:foguete', name: 'Foguete', desc: 'Dano extra a distância. Em breve.', icon: emoji('🚀'), cat: 'consumable', locked: true },
-  { id: 'item:escudo', name: 'Escudo', desc: 'Reduz o dano recebido por um tempo. Em breve.', icon: emoji('🛡️'), cat: 'consumable', locked: true },
+  { id: 'item:mina', name: 'Mina', desc: `Cai na água atrás do navio e explode quando um inimigo passa (${MINE.dmg} de dano em área). Até ${MINE.maxPerPlayer} no mar. Recarga de ${USE_COOLDOWN.mina}s.`, icon: emoji('💣'), cat: 'consumable', use: () => send({ type: 'use', item: 'mina' }) },
+  { id: 'item:foguete', name: 'Foguete', desc: `Tiro de ${ROCKET.dmg} de dano no alvo, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), cat: 'consumable', use: () => send({ type: 'use', item: 'foguete' }) },
+  { id: 'item:escudo', name: 'Escudo', desc: `Reduz o dano recebido pela metade por ${SHIELD.time}s. Recarga de ${USE_COOLDOWN.escudo}s.`, icon: emoji('🛡️'), cat: 'consumable', use: () => send({ type: 'use', item: 'escudo' }) },
   { id: 'item:racao', name: 'Ração', desc: 'Tripulação mais rápida no reparo. Em breve.', icon: emoji('🍖'), cat: 'consumable', locked: true },
   { id: 'map:bonus', name: 'Mapa do tesouro', desc: 'Leva a um mar bônus. Em breve.', icon: ICON.map, cat: 'map', locked: true },
 ];
@@ -67,21 +67,32 @@ const CATEGORIES: { cat: Category; label: string; icon: string }[] = [
 
 // ---------- barra de atalhos ----------
 const SLOTS = 10;
-const DEFAULT_QUICK = ['ammo:ferro', 'ammo:corrente', 'ammo:brasa', 'act:repair', 'act:attack', 'act:stop', 'item:kit', null, null, null];
+const DEFAULT_QUICK = ['ammo:ferro', 'ammo:corrente', 'ammo:brasa', 'act:repair', 'act:attack', 'act:stop', 'item:kit', 'item:mina', 'item:foguete', 'item:escudo'];
 let quick: (string | null)[] = [...DEFAULT_QUICK];
 const quickKey = () => `seawar.quickbar.${state.myName.toLowerCase()}`;
+const saveQuick = () => localStorage.setItem(quickKey(), JSON.stringify(quick));
 
 function loadQuick() {
   try {
     const saved = JSON.parse(localStorage.getItem(quickKey()) ?? 'null') as unknown;
     if (Array.isArray(saved) && saved.length === SLOTS) {
       quick = saved.map((id) => (typeof id === 'string' && byId.has(id) && !byId.get(id)!.locked ? id : null));
+      // uma vez só: itens que acabaram de ser liberados vão para os espaços vazios da barra salva
+      const newsKey = quickKey() + '.novos';
+      if (!localStorage.getItem(newsKey)) {
+        for (const id of ['item:mina', 'item:foguete', 'item:escudo']) {
+          const free = quick.indexOf(null);
+          if (free < 0) break;
+          if (!quick.includes(id)) quick[free] = id;
+        }
+        localStorage.setItem(newsKey, '1');
+        saveQuick();
+      }
       return;
     }
   } catch { /* usa o padrão */ }
   quick = [...DEFAULT_QUICK];
 }
-const saveQuick = () => localStorage.setItem(quickKey(), JSON.stringify(quick));
 
 function useItem(it: ItemDef | undefined) {
   if (!it) return;
@@ -244,7 +255,9 @@ export function updateDock() {
   repBtn.dataset.wait = ` ${Math.ceil(me.combat)}s`;
   for (const k of AMMO_KEYS) setOn(`[data-item="ammo:${k}"]`, me.ammo === k);
   document.querySelectorAll<HTMLElement>('[data-item^="ammo:"] .cdmask').forEach((m) => { m.style.transform = `scaleY(${cdFrac})`; });
-  document.querySelectorAll<HTMLElement>('[data-item="item:kit"] .cdmask').forEach((m) => { m.style.transform = `scaleY(${me.kitCd / REPAIR_KIT.cooldown})`; });
+  for (const k of USE_KEYS) {
+    document.querySelectorAll<HTMLElement>(`[data-item="item:${k}"] .cdmask`).forEach((m) => { m.style.transform = `scaleY(${me.icd[k] / USE_COOLDOWN[k]})`; });
+  }
   // quantidades: ferro é infinito; o resto vem do estoque
   document.querySelectorAll<HTMLElement>('[data-item]').forEach((el) => {
     const q = el.querySelector<HTMLElement>('.qty');

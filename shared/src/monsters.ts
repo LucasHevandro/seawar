@@ -64,6 +64,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
       { item: 'corrente', chance: 0.3, min: 10, max: 20 },
       { item: 'brasa', chance: 0.2, min: 5, max: 12 },
       { item: 'kit', chance: 0.08, min: 1, max: 1 },
+      { item: 'foguete', chance: 0.15, min: 2, max: 4 },
     ],
     sprite: 'serpent', hue: 60, scale: 1.2,
   },
@@ -74,6 +75,8 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     loot: [
       { item: 'brasa', chance: 0.4, min: 15, max: 30 },
       { item: 'kit', chance: 0.15, min: 1, max: 2 },
+      { item: 'mina', chance: 0.2, min: 1, max: 3 },
+      { item: 'foguete', chance: 0.2, min: 3, max: 6 },
     ],
     sprite: 'serpent', hue: -150, scale: 1.35,
   },
@@ -84,6 +87,8 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     loot: [
       { item: 'brasa', chance: 1, min: 40, max: 80 },
       { item: 'kit', chance: 1, min: 2, max: 3 },
+      { item: 'escudo', chance: 0.6, min: 1, max: 2 },
+      { item: 'foguete', chance: 1, min: 8, max: 12 },
     ],
     sprite: 'serpent', hue: 110, scale: 2.1,
   },

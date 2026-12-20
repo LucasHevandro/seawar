@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, HARBOR, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
+  AMMO, HARBOR, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   ZONES, hpForLevel, levelForXp, xpForLevel, zoneAt,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip } from '../src/game/world.ts';
@@ -209,15 +209,15 @@ test('kit de reparo cura em combate e tem recarga', () => {
   const { a } = duel(world);
   a.hp = 20; a.combatT = REPAIR.combatLock;
   const kits = a.stock.kit;
-  world.commandUseKit(a);
+  world.commandUse(a, 'kit');
   assert.equal(a.hp, Math.min(a.maxHp, 20 + a.maxHp * REPAIR_KIT.heal));
   assert.equal(a.stock.kit, kits - 1);
   a.hp = 20;
-  world.commandUseKit(a);
+  world.commandUse(a, 'kit');
   assert.equal(a.hp, 20);
   assert.match(notices.at(-1)!, /recarga/);
   ticks(world, REPAIR_KIT.cooldown + 0.1);
-  world.commandUseKit(a);
+  world.commandUse(a, 'kit');
   assert.ok(a.hp > 20);
 });
 
@@ -398,4 +398,59 @@ test('missões: no máximo três ativas; dados do banco são corrigidos', () => 
   assert.deepEqual(normalizeMissions({ active: { mar_aberto: 99, nada: 3, contrato_brasas: -2 }, done: ['primeira_cacada', 'contrato_brasas', 'x'] }),
     { active: { mar_aberto: 2, contrato_brasas: 0 }, done: ['primeira_cacada'] });
   assert.deepEqual(normalizeMissions('lixo'), { active: {}, done: [] });
+});
+
+// ---------- consumíveis ----------
+test('mina: arma, explode perto de inimigo, poupa o dono e dá a recompensa', () => {
+  const { world } = setup();
+  const p = player(world);
+  Object.assign(p, { x: 600, y: 1800, angle: 0 });
+  world.commandUse(p, 'mina');
+  assert.equal(world.mines.length, 1);
+  assert.equal(p.stock.mina, START_STOCK.mina - 1);
+  world.commandUse(p, 'mina'); // recarga
+  assert.equal(world.mines.length, 1);
+  const mine = world.mines[0]!;
+  const npc = world.spawnMonster('serpe', { x: mine.x + 20, y: mine.y });
+  npc.hp = 1; npc.cooldown = 99; // não morde: assim só a mina pode ferir o dono
+  world.tick(); // ainda desarmada: o dono e a serpente estão perto, nada explode
+  assert.equal(world.mines.length, 1);
+  ticks(world, MINE.arm + 0.2);
+  assert.equal(world.mines.length, 0);
+  assert.equal(npc.dead, true);
+  assert.equal(p.hp, p.maxHp); // o dono não se fere
+  assert.ok(p.gold > 0);       // abate pela mina conta para o dono
+});
+
+test('foguete: precisa de alvo no alcance e não usa a recarga dos canhões', () => {
+  const { world, notices } = setup();
+  const { a, b } = duel(world);
+  world.commandUse(a, 'foguete');
+  assert.match(notices.at(-1)!, /Escolha um alvo/);
+  assert.equal(a.stock.foguete, START_STOCK.foguete);
+
+  world.commandTarget(a, b.id); a.chase = false; a.attacking = false;
+  world.commandUse(a, 'foguete');
+  assert.equal(a.stock.foguete, START_STOCK.foguete - 1);
+  ticks(world, 1);
+  assert.equal(b.hp, b.maxHp - ROCKET.dmg);
+
+  Object.assign(b, { x: a.x + ROCKET.range + 50 });
+  ticks(world, USE_COOLDOWN.foguete);
+  world.commandUse(a, 'foguete');
+  assert.match(notices.at(-1)!, /longe demais/);
+  assert.equal(a.stock.foguete, START_STOCK.foguete - 1);
+});
+
+test('escudo: metade do dano enquanto dura', () => {
+  const { world } = setup();
+  const { a, b } = duel(world);
+  world.commandUse(b, 'escudo');
+  assert.equal(b.stock.escudo, START_STOCK.escudo - 1);
+  world.commandTarget(a, b.id); a.chase = false;
+  ticks(world, 1);
+  assert.equal(b.hp, b.maxHp - AMMO.ferro.dmg * SHIELD.pass);
+  world.commandUse(b, 'escudo'); // acabou o estoque
+  ticks(world, SHIELD.time);
+  assert.equal(b.shieldT, 0);
 });

@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { MONSTERS, SHIP_MODELS, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, type MonsterDef } from '@seawar/shared';
+import { MONSTERS, SHIP_MODELS, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 
@@ -150,6 +150,7 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
     if (info.k === 1) drawSerpent(ctx, info, now, s.seed); else drawShipBody(ctx, info, now, s.seed);
     ctx.restore();
   }
+  if (info.sh) drawShield(pos, size, now);
   // placa com nome, nível e vida
   const { x, y } = toScreen(pos.x, pos.y, (info.k === 1 ? 92 : 150) * size);
   const label = info.lv ? `${info.n} · Nv ${info.lv}` : info.n;
@@ -166,7 +167,37 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   ctx.fillStyle = grd; ctx.fillRect(x - bw / 2, y + 4, bw * frac, 4);
   let ix = x + w / 2 + 9; ctx.font = '13px system-ui';
   if (info.sl) { ctx.fillText('⛓', ix, y + 4); ix += 16; }
-  if (info.br) ctx.fillText('🔥', ix, y + 4);
+  if (info.br) { ctx.fillText('🔥', ix, y + 4); ix += 16; }
+  if (info.sh) ctx.fillText('🛡️', ix, y + 4);
+}
+
+/** Mina boiando: esfera escura com pinos e luz piscando (verde = sua, vermelha = de outro capitão). */
+function drawMine([id, x, y, mine]: MineSnap, now: number) {
+  const bob = Math.sin(now / 420 + id) * 1.5, s = toScreen(x, y, 6 + bob), w = toScreen(x, y);
+  ctx.fillStyle = 'rgba(0,15,35,0.35)'; ctx.beginPath(); ctx.ellipse(w.x, w.y, 13, 13 * proj.K, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 2.5;
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6 + 0.3;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + Math.cos(a) * 12, s.y + Math.sin(a) * 9); ctx.stroke();
+  }
+  const grd = ctx.createRadialGradient(s.x - 3, s.y - 3, 1, s.x, s.y, 9);
+  grd.addColorStop(0, '#6a6a6a'); grd.addColorStop(1, '#141414');
+  ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, TAU); ctx.fill();
+  const on = Math.floor(now / 450 + id) % 2 === 0;
+  ctx.fillStyle = mine ? (on ? '#7dff8a' : '#2d6b33') : (on ? '#ff4a3a' : '#6b2018');
+  if (on) { ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 10; }
+  ctx.beginPath(); ctx.arc(s.x, s.y - 8, 2.6, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+}
+
+/** Escudo: bolha azulada em volta do navio, pulsando. */
+function drawShield(pos: { x: number; y: number }, size: number, now: number) {
+  const c = toScreen(pos.x, pos.y, 34 * size), r = 78 * size, pulse = 0.5 + Math.sin(now / 160) * 0.15;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const grd = ctx.createRadialGradient(c.x, c.y, r * 0.55, c.x, c.y, r);
+  grd.addColorStop(0, 'rgba(120,200,255,0)'); grd.addColorStop(0.85, `rgba(120,200,255,${0.18 * pulse})`); grd.addColorStop(1, `rgba(190,235,255,${0.55 * pulse})`);
+  ctx.fillStyle = grd; ctx.beginPath(); ctx.ellipse(c.x, c.y, r, r * 0.8, 0, 0, TAU); ctx.fill();
+  ctx.restore();
 }
 
 function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | null) {
@@ -259,6 +290,7 @@ export function frame() {
       const pos = renderPos(s, now);
       list.push({ y: pos.y, draw: () => drawShip(s, pos, id === state.myId, now) });
     }
+    for (const m of state.mines) if (near(m[1], m[2])) list.push({ y: m[2], draw: () => drawMine(m, now) });
     list.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
     // --- no ar ---
     drawAirParticles();

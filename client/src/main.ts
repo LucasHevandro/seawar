@@ -3,7 +3,7 @@
 import type { ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
-import { effects, impact, muzzle, sinkFx } from './fx.ts';
+import { blastFx, effects, emit, impact, muzzle, sinkFx } from './fx.ts';
 import { connect, disconnect, send } from './net.ts';
 import { BODY_LIFT, frame, prepareWorldArt, resize } from './render.ts';
 import { Sprites } from './sprites.ts';
@@ -11,6 +11,9 @@ import { cam, canvas, proj, renderPos, state, toScreen, toWorld } from './state.
 import { closeTray, handleDockKey, initDock, toast } from './hud.ts';
 import { chatLine, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
 import './style.css';
+
+const emitSmokeAt = (x: number, y: number) =>
+  emit({ type: 'smoke', x, y, z: 18, vz: rnd(8, 20), vx: rnd(-30, 30), vy: rnd(-30, 30), life: rnd(0.8, 1.3), size: rnd(5, 9), grow: 16 });
 
 const chatInput = document.getElementById('chatInput') as HTMLInputElement;
 
@@ -28,6 +31,7 @@ function handle(m: ServerMsg) {
       break;
     case 'snap': {
       state.me = m.me;
+      state.mines = m.mines;
       if (m.mini) { state.mini = m.mini; state.online = m.online ?? m.mini.length; state.boss = m.boss ?? null; }
       const seen = new Set<number>();
       for (const s of m.ships) {
@@ -56,10 +60,21 @@ function handle(m: ServerMsg) {
     case 'hit': {
       const s = state.ships.get(m.id);
       if (!s) break;
-      const color = m.ammo === 'brasa' ? '#ff8c42' : m.ammo === 'corrente' ? '#9ad1ff' : '#ffd166';
+      const color = m.ammo === 'brasa' || m.ammo === 'mina' ? '#ff8c42' : m.ammo === 'corrente' ? '#9ad1ff' : m.ammo === 'foguete' ? '#ffe36a' : '#ffd166';
       effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: '-' + m.dmg, t0: now, dur: 1100, color });
-      impact(s.next.x + rnd(-10, 10), s.next.y + rnd(-8, 8), m.ammo);
+      if (m.ammo !== 'mina') impact(s.next.x + rnd(-10, 10), s.next.y + rnd(-8, 8), m.ammo === 'foguete' ? 'brasa' : m.ammo);
       if (m.id === state.myId) cam.shake = Math.min(10, cam.shake + 5);
+      break;
+    }
+    case 'rocket': {
+      effects.push({ kind: 'rocket', x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 });
+      for (let i = 0; i < 8; i++) emitSmokeAt(m.x1, m.y1);
+      break;
+    }
+    case 'blast': {
+      blastFx(m.x, m.y, m.r);
+      const me = state.myId != null ? state.ships.get(state.myId) : undefined;
+      if (me && Math.hypot(me.next.x - m.x, me.next.y - m.y) < 400) cam.shake = Math.min(14, cam.shake + 9);
       break;
     }
     case 'sunk': {

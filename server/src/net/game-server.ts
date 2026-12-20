@@ -2,14 +2,17 @@
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
-  AMMO, CHAT_MAX, HARBOR, ISLANDS, VIEW_RADIUS, WORLD, isAmmoKey, isMissionKey, isShipKey, isStockKey, isUpgradeKey,
-  type ClientMsg, type MiniEntry, type ServerMsg,
+  AMMO, CHAT_MAX, HARBOR, ISLANDS, VIEW_RADIUS, WORLD, isAmmoKey, isMissionKey, isUseKey, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
+  type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
 import type { Repo } from '../db/repo.ts';
 import { World, inHarbor, type PlayerShip } from '../game/world.ts';
 
 interface Conn { ws: WebSocket; ship: PlayerShip | null; lastMsg: number; burst: number; lastChat: number }
+
+/** Recargas com uma casa decimal, para o snapshot ficar pequeno. */
+const cds = (c: ItemCooldowns) => Object.fromEntries(USE_KEYS.map((k) => [k, +c[k].toFixed(1)])) as ItemCooldowns;
 
 export class GameServer {
   readonly world: World;
@@ -119,7 +122,7 @@ export class GameServer {
       case 'repair': this.world.commandRepair(me); break;
       case 'buy': if (isStockKey(msg.item)) this.world.commandBuy(me, msg.item, Number(msg.packs)); break;
       case 'upgrade': if (isUpgradeKey(msg.key)) this.world.commandUpgrade(me, msg.key); break;
-      case 'use': if (msg.item === 'kit') this.world.commandUseKit(me); break;
+      case 'use': if (isUseKey(msg.item)) this.world.commandUse(me, msg.item); break;
         case 'buyShip': if (isShipKey(msg.model)) this.world.commandBuyShip(me, msg.model); break;
         case 'mission': if (isMissionKey(msg.id)) this.world.commandMission(me, msg.action, msg.id); break;
         case 'switchShip': if (isShipKey(msg.model)) this.world.commandSwitchShip(me, msg.model); break;
@@ -163,11 +166,13 @@ export class GameServer {
       const visible = ships.filter((s) => World.distance(me, s) < VIEW_RADIUS).map(World.pack);
       this.send(c.ws, {
         type: 'snap', t: Date.now(), ships: visible,
+        mines: this.world.mines.filter((m) => World.distance(me, m) < VIEW_RADIUS)
+          .map((m): MineSnap => [m.id, Math.round(m.x), Math.round(m.y), m.owner === me.id ? 1 : 0]),
         me: { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, target: me.targetId,
               cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
               xp: me.xp, lvl: me.level, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
-              kitCd: +me.kitCd.toFixed(1), port: inHarbor(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions },
+              icd: cds(me.itemCd), port: inHarbor(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions },
         ...(mini ? { mini, online: mini.length, ...(boss ? { boss } : {}) } : {}),
       });
     }

@@ -1,6 +1,6 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
 import type { MissionKey, MissionState } from './missions.ts';
-import type { AmmoDef, AmmoKey, Circle, ShipModelKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
+import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
 // ---------- cliente -> servidor ----------
 export type ClientMsg =
@@ -12,7 +12,7 @@ export type ClientMsg =
   | { type: 'repair' }                            // começa a reparar (parado e fora de combate)
   | { type: 'buy'; item: StockKey; packs: number }   // loja (só no porto)
   | { type: 'upgrade'; key: UpgradeKey }             // loja (só no porto)
-  | { type: 'use'; item: 'kit' }                     // consumível
+  | { type: 'use'; item: UseKey }                    // consumível da barra (kit, mina, foguete, escudo)
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
@@ -33,7 +33,11 @@ export interface ShipSnap {
   c?: string;      // cor do jogador
   lv?: number;     // nível da criatura (só NPC)
   b?: 1;           // chefão
+  sh?: 1;          // escudo ativo
 }
+
+/** Mina na água: [id, x, y, 1 se é sua] */
+export type MineSnap = [number, number, number, 0 | 1];
 
 export interface MeSnap {
   id: number;
@@ -50,7 +54,7 @@ export interface MeSnap {
   combat: number;  // segundos até poder reparar (0 = fora de combate)
   stock: Stock;    // munição especial e consumíveis
   up: Upgrades;    // melhorias compradas
-  kitCd: number;   // segundos até poder usar outro kit
+  icd: ItemCooldowns; // segundos até poder usar de novo cada item
   port: 0 | 1;     // dentro do porto (loja aberta)
   fleet: ShipModelKey[]; // navios comprados
   model: ShipModelKey;   // navio em uso
@@ -73,11 +77,13 @@ export type ServerMsg =
   | Welcome
   | { type: 'auth_error'; reason: string }
   | { type: 'kicked'; reason: string }
-  | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeSnap; mini?: MiniEntry[]; online?: number;
+  | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeSnap; mines: MineSnap[]; mini?: MiniEntry[]; online?: number;
       /** posição do chefão vivo (vem junto do minimapa; ausente = nenhum no mar) */
       boss?: [number, number] }
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey }
-  | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey }
+  | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' }
+  | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
+  | { type: 'blast'; x: number; y: number; r: number }                     // explosão de mina
   | { type: 'sunk'; id: number; by?: string }
   | { type: 'notice'; text: string; kind?: 'bad' | 'good' }   // aviso só para este jogador
   | { type: 'announce'; text: string; kind?: 'boss' | 'good' } // evento do mundo, para todos

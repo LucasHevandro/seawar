@@ -2,6 +2,8 @@
 // avisa o que aconteceu pelos callbacks de WorldEvents.
 import {
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
+  MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey,
+  type ItemCooldowns, type UseKey,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, XP_PVP, ZONES,
   levelForXp, shipStats, upgradeMax,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
@@ -44,7 +46,10 @@ export interface PlayerShip extends ShipBase {
   stock: Stock;
   upgrades: Upgrades;
   /** segundos até poder usar outro kit de reparo */
-  kitCd: number;
+  /** recarga de cada item da barra */
+  itemCd: ItemCooldowns;
+  /** segundos de escudo restantes */
+  shieldT: number;
   gold: number; kills: number; deaths: number; xp: number; level: number;
 }
 
@@ -54,6 +59,12 @@ export interface PlayerInit {
   stock: Stock; upgrades: Upgrades;
 }
 
+const USE_NAME: Record<UseKey, { one: string; plural: string }> = {
+  kit: { one: 'Kit de reparo', plural: 'kits de reparo' },
+  mina: { one: 'Mina', plural: 'minas' },
+  foguete: { one: 'Foguete', plural: 'foguetes' },
+  escudo: { one: 'Escudo', plural: 'escudos' },
+};
 const SPECIAL_AMMO_NAME: Partial<Record<AmmoKey, string>> = { corrente: 'corrente', brasa: 'brasa' };
 export interface NpcShip extends ShipBase {
   kind: 'npc';
@@ -72,6 +83,9 @@ const STOCK_NAME: Record<StockKey, [string, string]> = {
   corrente: ['bala de corrente', 'balas de corrente'],
   brasa: ['bala de brasa', 'balas de brasa'],
   kit: ['kit de reparo', 'kits de reparo'],
+  mina: ['mina', 'minas'],
+  foguete: ['foguete', 'foguetes'],
+  escudo: ['escudo', 'escudos'],
 };
 
 export interface WorldEvents {
@@ -90,12 +104,15 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 export const inHarbor = (s: Vec) => dist(s, HARBOR) < HARBOR.r;
 
-interface PendingHit { t: number; shooterId: number; targetId: number; dmg: number; ammo: AmmoKey }
+type HitSource = AmmoKey | 'foguete' | 'mina';
+interface PendingHit { t: number; shooterId: number; targetId: number; dmg: number; ammo: AmmoKey | 'foguete' }
+export interface Mine { id: number; owner: number; x: number; y: number; armT: number; life: number }
 
 export class World {
   readonly ships = new Map<number, Ship>();
   private pending: PendingHit[] = [];
   private nextId = 1;
+  readonly mines: Mine[] = [];
   /** segundos até o chefão aparecer (Infinity = desligado, como nos testes) */
   bossT = Infinity;
 
@@ -141,7 +158,7 @@ export class World {
       missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
-      stock: { ...p.stock }, upgrades: { ...p.upgrades }, kitCd: 0,
+      stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level,
     };
     this.ships.set(s.id, s);
@@ -158,6 +175,7 @@ export class World {
 
   removeShip(id: number) {
     this.ships.delete(id);
+    for (let i = this.mines.length - 1; i >= 0; i--) if (this.mines[i]!.owner === id) this.mines.splice(i, 1);
     for (const o of this.ships.values()) if (o.targetId === id) o.targetId = null;
   }
 
@@ -330,16 +348,74 @@ export class World {
     this.ev.progress(s);
   }
 
-  /** Kit de reparo: cura na hora, funciona em combate, tem recarga. */
-  commandUseKit(s: PlayerShip) {
+  // ---------- consumíveis da barra ----------
+  /** Usa um item do porão. Cada item tem recarga própria; a recarga só começa se o uso deu certo. */
+  commandUse(s: PlayerShip, item: UseKey) {
     if (s.dead) return;
-    if (s.stock.kit <= 0) { this.ev.notify(s, 'Sem kits de reparo. Compre na loja do porto.', 'bad'); return; }
-    if (s.kitCd > 0) { this.ev.notify(s, `Kit de reparo em recarga: ${Math.ceil(s.kitCd)}s.`, 'bad'); return; }
-    if (s.hp >= s.maxHp) { this.ev.notify(s, 'O casco já está inteiro.'); return; }
-    s.stock.kit--;
-    s.kitCd = REPAIR_KIT.cooldown;
-    s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR_KIT.heal);
+    const name = USE_NAME[item];
+    if (s.stock[item] <= 0) { this.ev.notify(s, `Sem ${name.plural}. Compre na loja do porto.`, 'bad'); return; }
+    if (s.itemCd[item] > 0) { this.ev.notify(s, `${name.one} em recarga: ${Math.ceil(s.itemCd[item])}s.`, 'bad'); return; }
+    const ok = item === 'kit' ? this.useKit(s) : item === 'mina' ? this.useMine(s) : item === 'foguete' ? this.useRocket(s) : this.useShield(s);
+    if (!ok) return;
+    s.stock[item]--;
+    s.itemCd[item] = USE_COOLDOWN[item];
     this.ev.progress(s);
+  }
+  /** Kit de reparo: cura na hora, funciona em combate. */
+  private useKit(s: PlayerShip) {
+    if (s.hp >= s.maxHp) { this.ev.notify(s, 'O casco já está inteiro.'); return false; }
+    s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR_KIT.heal);
+    return true;
+  }
+  /** Mina: cai na água atrás do navio e arma depois de um instante. */
+  private useMine(s: PlayerShip) {
+    if (inHarbor(s)) { this.ev.notify(s, 'Não dá para lançar minas no porto.', 'bad'); return false; }
+    const mine = this.mines.filter((m) => m.owner === s.id);
+    if (mine.length >= MINE.maxPerPlayer) this.mines.splice(this.mines.indexOf(mine[0]!), 1); // a mais antiga afunda
+    this.mines.push({ id: this.nextId++, owner: s.id, x: s.x - Math.cos(s.angle) * 45, y: s.y - Math.sin(s.angle) * 45, armT: MINE.arm, life: MINE.life });
+    return true;
+  }
+  /** Foguete: tiro longo no alvo atual, independente da recarga dos canhões. */
+  private useRocket(s: PlayerShip) {
+    const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
+    if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para o foguete.', 'bad'); return false; }
+    if (inHarbor(t)) { this.ev.notify(s, 'O alvo está protegido no porto.', 'bad'); return false; }
+    const d = dist(s, t);
+    if (d > ROCKET.range) { this.ev.notify(s, `Alvo longe demais para o foguete (${Math.round(d)} de ${ROCKET.range}).`, 'bad'); return false; }
+    const flight = d / ROCKET.speed;
+    this.pending.push({ t: flight, shooterId: s.id, targetId: t.id, dmg: ROCKET.dmg * s.dmgMul, ammo: 'foguete' });
+    this.ev.near(s, { type: 'rocket', from: s.id, to: t.id, x1: s.x, y1: s.y, x2: t.x, y2: t.y, flight });
+    s.combatT = REPAIR.combatLock;
+    this.stopRepair(s, 'Reparo interrompido: você disparou.');
+    return true;
+  }
+  /** Escudo: metade do dano por alguns segundos. */
+  private useShield(s: PlayerShip) {
+    s.shieldT = SHIELD.time;
+    return true;
+  }
+
+  /** Minas: armam, envelhecem e explodem quando um navio de outro capitão chega perto. */
+  private tickMines() {
+    for (let i = this.mines.length - 1; i >= 0; i--) {
+      const m = this.mines[i]!;
+      m.life -= DT;
+      if (m.life <= 0) { this.mines.splice(i, 1); continue; }
+      if (m.armT > 0) { m.armT -= DT; continue; }
+      let hit = false;
+      for (const o of this.ships.values()) {
+        if (o.id !== m.owner && !o.dead && !inHarbor(o) && dist(o, m) < MINE.trigger) { hit = true; break; }
+      }
+      if (!hit) continue;
+      this.mines.splice(i, 1);
+      this.ev.near(m, { type: 'blast', x: m.x, y: m.y, r: MINE.blast });
+      const owner = this.ships.get(m.owner), mul = owner?.kind === 'player' ? owner.dmgMul : 1;
+      for (const o of [...this.ships.values()]) {
+        const d = dist(o, m);
+        if (o.id === m.owner || o.dead || d > MINE.blast) continue;
+        this.damage(o, MINE.dmg * mul * (1 - 0.5 * d / MINE.blast), owner ? m.owner : null, 'mina');
+      }
+    }
   }
   /** Reparo em alto-mar: o navio para, larga o ataque e recupera o casco aos poucos. */
   commandRepair(s: PlayerShip) {
@@ -381,6 +457,7 @@ export class World {
       else this.playerThink(s);
       this.move(s);
     }
+    this.tickMines();
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const h = this.pending[i]!;
       h.t -= DT;
@@ -393,7 +470,8 @@ export class World {
 
   private playerThink(s: PlayerShip) {
     if (s.combatT > 0) s.combatT = Math.max(0, s.combatT - DT);
-    if (s.kitCd > 0) s.kitCd = Math.max(0, s.kitCd - DT);
+    for (const k of USE_KEYS) if (s.itemCd[k] > 0) s.itemCd[k] = Math.max(0, s.itemCd[k] - DT);
+    if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
     if (inHarbor(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
     if (s.repairing) {
       s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * DT);
@@ -491,8 +569,9 @@ export class World {
     this.ev.near(shooter, { type: 'shot', from: shooter.id, to: target.id, x1: shooter.x, y1: shooter.y, x2: target.x, y2: target.y, flight, ammo });
   }
 
-  private damage(target: Ship, amount: number, shooterId: number | null, ammo: AmmoKey | null) {
+  private damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null) {
     if (target.dead || inHarbor(target)) return;
+    if (target.kind === 'player' && target.shieldT > 0) amount *= SHIELD.pass;
     target.hp -= amount;
     if (target.kind === 'npc' && shooterId != null && this.ships.get(shooterId)?.kind === 'player') {
       target.dmgBy.set(shooterId, (target.dmgBy.get(shooterId) ?? 0) + Math.min(amount, target.hp + amount));
@@ -502,9 +581,9 @@ export class World {
       this.stopRepair(target, 'Reparo interrompido: seu navio foi atingido.');
     }
     if (ammo) {
-      const a = AMMO[ammo];
-      if (a.slow) target.slowT = a.slow;
-      if (a.burn) { target.burnT = a.burn; target.burnBy = shooterId; }
+      const a = isAmmoKey(ammo) ? AMMO[ammo] : null;
+      if (a?.slow) target.slowT = a.slow;
+      if (a?.burn) { target.burnT = a.burn; target.burnBy = shooterId; }
       this.ev.near(target, { type: 'hit', id: target.id, dmg: Math.round(amount), ammo });
     }
     if (target.hp <= 0) this.sink(target, shooterId);
@@ -520,7 +599,7 @@ export class World {
       this.gainXp(killer, XP_PVP);
       this.ev.progress(killer);
     }
-    if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; this.ev.progress(s); }
+    if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; s.shieldT = 0; this.ev.progress(s); }
     for (const o of this.ships.values()) {
       if (o.targetId !== s.id) continue;
       o.targetId = null;
@@ -602,7 +681,7 @@ export class World {
       x: Math.round(s.x), y: Math.round(s.y), a: +s.angle.toFixed(2),
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
-      ...(s.kind === 'player' ? { c: s.color } : { lv: s.def.level, ...(s.def.boss ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, ...(s.shieldT > 0 ? { sh: 1 as const } : {}) } : { lv: s.def.level, ...(s.def.boss ? { b: 1 as const } : {}) }),
     };
   }
 

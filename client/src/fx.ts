@@ -17,7 +17,9 @@ export type Effect =
   | { kind: 'boom'; x: number; y: number; z: number; t0: number; dur: number; ammo: AmmoKey }
   | { kind: 'dmg'; x: number; y: number; z: number; t0: number; dur: number; text: string; color: string }
   | { kind: 'sinkRing'; x: number; y: number; t0: number; dur: number }
-  | { kind: 'marker'; x: number; y: number; t0: number; dur: number };
+  | { kind: 'marker'; x: number; y: number; t0: number; dur: number }
+  | { kind: 'rocket'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
+  | { kind: 'blastRing'; x: number; y: number; r: number; t0: number; dur: number };
 
 const particles: Particle[] = [];
 export const effects: Effect[] = [];
@@ -51,6 +53,22 @@ export function impact(x: number, y: number, ammo: AmmoKey) {
   }
   for (let i = 0; i < 6; i++) emit({ type: 'smoke', x, y, z: 18, vz: rnd(10, 25), vx: rnd(-20, 20), vy: rnd(-20, 20), life: rnd(0.9, 1.5), size: rnd(6, 10), grow: 20, dark: true });
   for (let i = 0; i < 6; i++) emit({ type: 'foam', x: x + rnd(-12, 12), y: y + rnd(-8, 8), z: 2, vz: rnd(50, 110), vx: rnd(-15, 15), vy: rnd(-15, 15), life: 0.7, size: rnd(2, 4), air: true, grav: 260 });
+}
+
+/** Explosão de mina: coluna d'água, fogo e anel no mar do tamanho da área atingida. */
+export function blastFx(x: number, y: number, r: number) {
+  const now = performance.now();
+  effects.push({ kind: 'blastRing', x, y, r, t0: now, dur: 700 });
+  effects.push({ kind: 'boom', x, y, z: 10, t0: now, dur: 520, ammo: 'brasa' });
+  for (let i = 0; i < 40; i++) {
+    const a = rnd(0, TAU), v = rnd(20, 90);
+    emit({ type: 'foam', x: x + rnd(-10, 10), y: y + rnd(-10, 10), z: 2, vz: rnd(120, 260), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.8, 1.3), size: rnd(2.5, 5), air: true, grav: 320 });
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = rnd(0, TAU), v = rnd(80, 200);
+    emit({ type: 'spark', x, y, z: 14, vz: rnd(40, 140), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.7), size: rnd(2, 3.5), color: i % 2 ? '#ffb347' : '#ff5e1a', grav: 300 });
+  }
+  for (let i = 0; i < 10; i++) emit({ type: 'smoke', x, y, z: 12, vz: rnd(15, 35), vx: rnd(-30, 30), vy: rnd(-30, 30), life: rnd(1.2, 2), size: rnd(8, 14), grow: 26, dark: true });
 }
 
 export function sinkFx(x: number, y: number, npc: boolean) {
@@ -132,6 +150,9 @@ export function drawGroundEffects(now: number) {
       ctx.strokeStyle = `rgba(255,235,160,${1 - p})`; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(e.x, e.y, 10 + p * 26, 0, TAU); ctx.stroke();
       ctx.beginPath(); ctx.arc(e.x, e.y, 4 + p * 10, 0, TAU); ctx.stroke();
+    } else if (e.kind === 'blastRing') {
+      ctx.strokeStyle = `rgba(255,240,210,${(1 - p) * 0.9})`; ctx.lineWidth = 4 * (1 - p) + 1;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.3 + p * 0.7), 0, TAU); ctx.stroke();
     } else if (e.kind === 'ball') { // sombra da bala no mar
       const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p;
       ctx.fillStyle = 'rgba(0,15,35,0.35)'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, TAU); ctx.fill();
@@ -164,6 +185,15 @@ export function drawAirEffects(now: number) {
         grd.addColorStop(0, '#999'); grd.addColorStop(1, '#111');
         ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, TAU); ctx.fill();
       }
+    } else if (e.kind === 'rocket') { // foguete: sobe pouco, rápido, com rastro de fumaça e brilho
+      const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p, z = 22 + Math.sin(p * Math.PI) * 26;
+      const s = toScreen(x, y, z), back = toScreen(x - (e.x2 - e.x1) * 0.04, y - (e.y2 - e.y1) * 0.04, z);
+      ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(back.x, back.y); ctx.lineTo(s.x, s.y); ctx.stroke(); ctx.lineCap = 'butt';
+      ctx.fillStyle = '#fff3c4'; ctx.shadowColor = '#ff8c1a'; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(back.x, back.y, 3.2, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+      emit({ type: 'smoke', x, y, z, vz: rnd(4, 12), vx: rnd(-8, 8), vy: rnd(-8, 8), life: rnd(0.6, 1), size: rnd(3, 5), grow: 10 });
+      emit({ type: 'spark', x, y, z, vz: rnd(-10, 10), vx: rnd(-20, 20), vy: rnd(-20, 20), life: 0.25, size: 2, color: '#ffb347' });
     } else if (e.kind === 'flash') {
       const s = toScreen(e.x, e.y, e.z);
       const grd = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 22);
