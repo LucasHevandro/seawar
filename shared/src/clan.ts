@@ -121,6 +121,12 @@ export function towerFx(k: TowerKey | null, lvl = 1): { dmg: number; range: numb
 /** Preço para subir a torre do nível `lvl` ao seguinte (null no máximo). */
 export const towerUpCost = (k: FortKey, lvl: number) => lvl >= TOWER.maxLevel ? null : { gold: towerCost(k).gold * (lvl + 1), pearls: towerCost(k).pearls * (lvl + 1) };
 
+// ---------- benefícios de quem tem fortes ----------
+/** Para os membros do clã dono: brilhos rendem mais e às vezes em dobro no mar do forte,
+ *  munição especial às vezes não se gasta lá, e cada forte dá desconto na loja do porto. */
+export const FORT_PERKS = { glintGold: 0.1, glintExtra: 0.1, ammoSave: 0.1, pricePerFort: 0.01, priceMax: 0.1 } as const;
+export const fortDiscount = (forts: number) => Math.min(FORT_PERKS.priceMax, FORT_PERKS.pricePerFort * forts);
+
 // ---------- imposto ----------
 /** Parte do ouro de caça dos membros que vai ao cofre. O teto sobe 1 ponto por forte do clã. */
 export const TAX = { base: 3, perFort: 1, max: 10 } as const;
@@ -189,8 +195,15 @@ export function perkBonus(perks: ClanPerks): Partial<Bonus> {
   return b;
 }
 
+/** Tudo o que o clã dá a cada membro: benefícios comprados e o desconto dos fortes. */
+export function clanBonusOf(perks: ClanPerks, forts: number): Partial<Bonus> {
+  const b = perkBonus(perks);
+  if (forts > 0) b.price = (b.price ?? 0) + fortDiscount(forts);
+  return b;
+}
+
 // ---------- o que o cliente recebe ----------
-export interface ClanMemberSnap { id: number; name: string; rank: ClanRank; online: boolean; lvl?: number }
+export interface ClanMemberSnap { id: number; name: string; rank: ClanRank; online: boolean; lvl?: number; /** o que deu ao cofre */ cg: number; cp: number }
 export interface ClanSnap {
   id: number; name: string; tag: string; color: string;
   gold: number; pearls: number; motd: string;

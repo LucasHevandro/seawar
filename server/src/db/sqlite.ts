@@ -155,6 +155,9 @@ const MIGRATIONS: string[] = [
   // 20: imposto do clã e nível das torres
   `ALTER TABLE clans ADD COLUMN tax INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE forts ADD COLUMN tower_lvl INTEGER NOT NULL DEFAULT 1;`,
+  // 21: contribuição de cada membro ao cofre (depósitos e imposto)
+  `ALTER TABLE clan_members ADD COLUMN contrib_gold INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE clan_members ADD COLUMN contrib_pearls INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 type Row = Record<string, unknown>;
@@ -278,7 +281,8 @@ export class SqliteRepo implements Repo {
   }
   async listClanMembers(): Promise<ClanMemberRow[]> {
     return (this.db.prepare(`SELECT m.*, a.username FROM clan_members m JOIN accounts a ON a.id = m.account_id ORDER BY m.joined_at`).all() as Row[])
-      .map((r) => ({ accountId: Number(r.account_id), clanId: Number(r.clan_id), rank: isClanRank(r.rank) ? r.rank : 'membro', joinedAt: Number(r.joined_at), name: String(r.username) }));
+      .map((r) => ({ accountId: Number(r.account_id), clanId: Number(r.clan_id), rank: isClanRank(r.rank) ? r.rank : 'membro', joinedAt: Number(r.joined_at), name: String(r.username),
+        contribGold: Number(r.contrib_gold) || 0, contribPearls: Number(r.contrib_pearls) || 0 }));
   }
   async listClanRelations(): Promise<ClanRelationRow[]> {
     return (this.db.prepare('SELECT * FROM clan_relations').all() as Row[])
@@ -326,7 +330,15 @@ export class SqliteRepo implements Repo {
     });
   }
   async setClanMember(accountId: number, clanId: number, rank: ClanMemberRow['rank'], joinedAt: number) {
-    this.db.prepare('INSERT OR REPLACE INTO clan_members (account_id, clan_id, rank, joined_at) VALUES (?, ?, ?, ?)').run(accountId, clanId, rank, joinedAt);
+    // trocar de cargo mantém a contribuição; entrar em outro clã zera
+    this.db.prepare(`INSERT INTO clan_members (account_id, clan_id, rank, joined_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(account_id) DO UPDATE SET
+        contrib_gold = CASE WHEN clan_members.clan_id = excluded.clan_id THEN clan_members.contrib_gold ELSE 0 END,
+        contrib_pearls = CASE WHEN clan_members.clan_id = excluded.clan_id THEN clan_members.contrib_pearls ELSE 0 END,
+        clan_id = excluded.clan_id, rank = excluded.rank, joined_at = excluded.joined_at`).run(accountId, clanId, rank, joinedAt);
+  }
+  async addClanContrib(accountId: number, gold: number, pearls: number) {
+    this.db.prepare('UPDATE clan_members SET contrib_gold = contrib_gold + ?, contrib_pearls = contrib_pearls + ? WHERE account_id = ?').run(Math.floor(gold), Math.floor(pearls), accountId);
   }
   async removeClanMember(accountId: number) {
     this.db.prepare('DELETE FROM clan_members WHERE account_id = ?').run(accountId);

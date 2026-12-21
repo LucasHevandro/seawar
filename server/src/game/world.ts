@@ -13,7 +13,7 @@ import {
   HIRES, HIRE, isHireKey, hireBonus, addBonus, type Hires,
   DECK, DECKS, GEM, GEM_KEYS, PETS, PIECES, cloneWorkshop, gemId, gemName, isDeckKey, isGemKey, isPetKey, isPieceKey, newWorkshop, parseGem,
   pieceUpCost, slotUpCost, workshopBonus, type GemId, type GemKey, type Workshop,
-  FORTS, FORT, TOWERS, type FortKey, type TowerKey, type ClanRelation, LEAGUE, PEARL_RACE,
+  FORTS, FORT, FORT_PERKS, TOWERS, type FortKey, type TowerKey, type ClanRelation, LEAGUE, PEARL_RACE,
   bonusOf, priceWith, skillBlock, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
   type Bonus, type ModuleKey, type ModuleState, type ExtKey, type SkillKey, type SkillState,
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, WEAPON_FX, rollSalvo, hitChance, absorb, WARD, type CombatStats,
@@ -817,9 +817,16 @@ export class World {
     if (i < 0) return;
     this.glints.splice(i, 1);
     if (this.map.persistent) this.glintT.push(rand(GLINT.respawn[0], GLINT.respawn[1]));
+    const fort = this.holdsFortHere(s);
+    this.glintReward(s, fort);
+    // forte do clã neste mar: às vezes o brilho rende duas vezes
+    if (fort && Math.random() < FORT_PERKS.glintExtra) { this.ev.notify(s, '🏰 O forte do seu clã guarda este mar: o brilho rendeu em dobro.', 'good'); this.glintReward(s, fort); }
+    this.ev.progress(s);
+  }
+  private glintReward(s: PlayerShip, fort: boolean) {
     const open = PIECE_MAPS.filter((k) => s.level >= BONUS_MAPS[k].minLevel && s.pieces[k] < MAX_PIECES);
     if (!open.length) {
-      const g = Math.floor(rand(GLINT.gold[0], GLINT.gold[1] + 1));
+      const g = Math.floor(rand(GLINT.gold[0], GLINT.gold[1] + 1) * (fort ? 1 + FORT_PERKS.glintGold : 1));
       s.gold += g;
       const next = Math.min(...PIECE_MAPS.map((k) => BONUS_MAPS[k].minLevel));
       this.ev.notify(s, `O brilho era só um punhado de moedas: ${g} de ouro. Peças de mapa aparecem a partir do nível ${next}.`, 'good');
@@ -828,7 +835,6 @@ export class World {
       s.pieces[k]++;
       this.ev.notify(s, `Peça de mapa: ${BONUS_MAPS[k].name} (${s.pieces[k]}/${need}).${s.pieces[k] === need ? ' Mapa completo! Abra pela barra (Mapa bônus) quando estiver no porto.' : ''}`, 'good');
     }
-    this.ev.progress(s);
   }
   clearChests() { this.chests.length = 0; }
   private pickChest(s: PlayerShip) {
@@ -866,6 +872,8 @@ export class World {
     n.maxHp = Math.round(n.def.hp * (1 + towerFx(tower, f.towerLvl).hp));
     n.hp = Math.max(1, Math.round(n.maxHp * frac));
   }
+  /** O clã do capitão é dono de algum forte neste mar? (benefícios de brilho e munição) */
+  holdsFortHere(s: PlayerShip) { return s.clanId != null && [...this.forts.values()].some((f) => f.owner === s.clanId); }
   private fortOf(s: Ship): Fort | undefined {
     return s.kind === 'npc' && s.fortKey ? this.forts.get(s.fortKey) : undefined;
   }
@@ -1688,8 +1696,7 @@ export class World {
           s.ammo = 'ferro';
           return;
         }
-        s.stock[s.ammo]--;
-        this.ev.progress(s);
+        if (!(this.holdsFortHere(s) && Math.random() < FORT_PERKS.ammoSave)) { s.stock[s.ammo]--; this.ev.progress(s); } // forte do clã aqui: às vezes a bala sai de graça
       }
       let dmg = a.dmg * s.dmgMul, powder = false;
       if (a.beast && t.kind === 'npc' && !t.def.pirate && !t.def.fort) dmg *= a.beast; // presa: só em criaturas

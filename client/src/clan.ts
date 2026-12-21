@@ -3,7 +3,7 @@
 import {
   CLAN, CLAN_COLORS, FORTS, FORT_KEYS, FORT, MAPS, RANK_NAME, clanNameError, clanTagError, isOfficer,
   CLAN_XP, CLAN_MAX_LEVEL, PERKS, PERK_KEYS, PERK_MAX, TOWERS, TOWER_KEYS, clanLevel, clanNextXp, bonusText, towerCost,
-  MERC, PROPOSAL_NAME, TAX, TOWER, towerFx, towerUpCost,
+  MERC, PROPOSAL_NAME, TAX, TOWER, towerFx, towerUpCost, FORT_PERKS, fortDiscount,
   type PerkKey, type TowerKey,
   type ClanListEntry, type ClanRelation, type ClanSnap, type FortKey, type FortOwner,
 } from '@seawar/shared';
@@ -118,11 +118,11 @@ function membersHtml(c: ClanSnap) {
     if (!me && lead && m.rank === 'oficial') btn.push(`<button data-cl="demote" data-id="${m.id}" title="Voltar a marujo">▼</button>`);
     if (!me && lead) btn.push(`<button data-cl="lead" data-id="${m.id}" title="Passar a liderança">★</button>`);
     if (!me && off && (lead || m.rank === 'membro')) btn.push(`<button data-cl="kick" data-id="${m.id}" title="Expulsar">✕</button>`);
-    return `<tr class="${m.online ? '' : 'off'}"><td>${m.online ? '🟢' : '⚫'} ${esc(m.name)}${m.lvl ? ` <small>Nv ${m.lvl}</small>` : ''}</td><td>${RANK_NAME[m.rank]}</td><td class="cl-acts">${btn.join('')}</td></tr>`;
+    return `<tr class="${m.online ? '' : 'off'}"><td>${m.online ? '🟢' : '⚫'} ${esc(m.name)}${m.lvl ? ` <small>Nv ${m.lvl}</small>` : ''}</td><td>${RANK_NAME[m.rank]}</td><td class="cl-contrib" title="Depósitos e imposto que este capitão já deu ao cofre">${coin(m.cg ?? 0)}${m.cp ? ` ${pearl(m.cp)}` : ''}</td><td class="cl-acts">${btn.join('')}</td></tr>`;
   }).join('');
   return `
     ${off ? `<div class="cl-form"><input id="clInvite" maxlength="16" placeholder="Nome do capitão (online)"><button class="shop-btn" data-cl="invite">Convidar</button></div>` : ''}
-    <table><tr><th>Capitão</th><th>Cargo</th><th></th></tr>${rows}</table>
+    <table><tr><th>Capitão</th><th>Cargo</th><th>Contribuição</th><th></th></tr>${rows}</table>
     <div class="cl-bottom">${c.rank === 'lider' ? `<button class="shop-btn danger" data-cl="disband">Dissolver o clã</button>` : ''}
       ${c.rank !== 'lider' || c.members.length === 1 ? `<button class="shop-btn danger" data-cl="leave">Sair do clã</button>` : ''}</div>`;
 }
@@ -193,7 +193,11 @@ function fortsHtml(c: ClanSnap) {
       ${o ? `Dono: <span class="flag sm" style="background:${esc(o.color)}"></span> <b>[${esc(o.tag)}]</b> ${esc(o.name)}${left ? ` · trégua ${left} min` : ''}` : '<i>Sem dono</i>'}<br>
       <small>Rende ${coin(f.income.gold)} e ${pearl(f.income.pearls)} por hora ao cofre do dono${o?.tower === 'neutra' ? ` (+${Math.round(towerFx('neutra', o.lvl ?? 1).income * 100)}% com a Feitoria)` : ''}.</small>${build}</div>`;
   }).join('');
-  return `<p class="shop-note">Ataque o forte com capitães do seu clã: o clã que mais causar dano quando o casco cair vira dono. Depois de trocar de dono, o forte fica ${FORT.shield / 60} min em trégua.
+  const mine = FORT_KEYS.filter((k) => clanState.forts[k]?.clan === c.id);
+  const upAll = off && mine.some((k) => clanState.forts[k]?.tower && towerUpCost(k, clanState.forts[k]!.lvl ?? 1));
+  return `<p class="shop-note cl-perks">🏰 Cada forte do clã dá a todos os membros ${Math.round(FORT_PERKS.pricePerFort * 100)}% de desconto na loja do porto (até ${Math.round(FORT_PERKS.priceMax * 100)}%) e +1 ponto no teto do imposto. No mar de um forte do clã, os brilhos rendem ${Math.round(FORT_PERKS.glintGold * 100)}% mais ouro (às vezes em dobro) e ${Math.round(FORT_PERKS.ammoSave * 100)}% das balas especiais saem de graça.${mine.length ? ` Agora: ${mine.length} forte${mine.length === 1 ? '' : 's'}, ${Math.round(fortDiscount(mine.length) * 100)}% de desconto.` : ''}</p>
+    ${upAll ? '<p class="shop-note"><button class="shop-btn" data-cl="towerUpAll">⬆ Melhorar todas as torres</button> sobe um nível em cada torre, das mais baratas às mais caras, enquanto o cofre pagar.</p>' : ''}
+    <p class="shop-note">Ataque o forte com capitães do seu clã: o clã que mais causar dano quando o casco cair vira dono. Depois de trocar de dono, o forte fica ${FORT.shield / 60} min em trégua.
     O clã dono pode construir uma torre (com o cofre): canhões, muralha ou feitoria. Trocar custa de novo e volta ao nível 1. Cada nível (até ${TOWER.maxLevel}) soma metade do efeito. A torre cai se o forte for tomado.</p>${rows}`;
 }
 
@@ -259,6 +263,9 @@ export function initClan() {
       case 'peace': case 'unally': case 'unpact': send({ type: 'clan', action: a, tag: b.dataset.tag! }); break;
       case 'tax': send({ type: 'clan', action: 'tax', rate: Math.floor(Number(val('clTax')) || 0) }); break;
       case 'mercs': if (confirm(`Contratar a frota mercenária? Sai ${fmt(MERC.gold)} de ouro e ${MERC.pearls} pérolas do cofre e os navios zarpam ao seu lado agora.`)) send({ type: 'clan', action: 'mercs' }); break;
+      case 'towerUpAll':
+        if (confirm('Subir um nível em todas as torres que o cofre puder pagar?')) send({ type: 'clan', action: 'towerUpAll' });
+        break;
       case 'towerUp': {
         const k = b.dataset.fort as FortKey, o = clanState.forts[k], cost = o?.tower ? towerUpCost(k, o.lvl ?? 1) : null;
         if (cost && confirm(`Subir a torre do ${FORTS[k].name} para o nível ${(o!.lvl ?? 1) + 1}? Sai ${fmt(cost.gold)} de ouro e ${cost.pearls} pérolas do cofre.`)) send({ type: 'clan', action: 'towerUp', fort: k });

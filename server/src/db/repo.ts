@@ -58,7 +58,7 @@ export interface ClanRow { id: number; name: string; tag: string; color: string;
   xp: number; perks: ClanPerks;
   /** imposto (%) sobre o ouro de caça dos membros */
   tax: number }
-export interface ClanMemberRow { accountId: number; clanId: number; rank: ClanRank; joinedAt: number; name: string }
+export interface ClanMemberRow { accountId: number; clanId: number; rank: ClanRank; joinedAt: number; name: string; contribGold?: number; contribPearls?: number }
 export interface ClanRelationRow { a: number; b: number; kind: ClanBond; since: number }
 /** dono de um forte; since = quando trocou de dono, paidAt = último pagamento ao cofre (ms) */
 export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number; tower: TowerKey | null; towerLvl: number }
@@ -91,6 +91,8 @@ export interface Repo {
   deleteClan(id: number): Promise<void>;
   setClanMember(accountId: number, clanId: number, rank: ClanRank, joinedAt: number): Promise<void>;
   removeClanMember(accountId: number): Promise<void>;
+  /** Soma ao que o membro já deu ao cofre (depósitos e imposto). */
+  addClanContrib(accountId: number, gold: number, pearls: number): Promise<void>;
   /** kind null apaga a relação */
   setClanRelation(a: number, b: number, kind: ClanBond | null, since: number): Promise<void>;
   addClanLog(clanId: number, at: number, text: string, keep: number): Promise<void>;

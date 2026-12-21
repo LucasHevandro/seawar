@@ -88,6 +88,7 @@ export type ClientMsg =
   | { type: 'clan'; action: 'perk'; perk: PerkKey }                            // compra o próximo grau do benefício (cofre)
   | { type: 'clan'; action: 'tower'; fort: FortKey; tower: TowerKey }          // constrói a torre no forte do clã (cofre)
   | { type: 'clan'; action: 'towerUp'; fort: FortKey }                         // sobe a torre um nível (cofre)
+  | { type: 'clan'; action: 'towerUpAll' }                                     // sobe um nível em todas as torres que o cofre pagar
   | { type: 'clan'; action: 'tax'; rate: number }                              // imposto do clã (líder)
   | { type: 'clan'; action: 'mercs' }                                          // contrata a frota mercenária (cofre)
   | { type: 'league' }                                                        // pede a tabela da liga

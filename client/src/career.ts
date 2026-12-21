@@ -2,7 +2,7 @@
 // (oficiais contratados por tempo), e a reputação com as facções elementais.
 import {
   ELEMENTS, FACTIONS, FACTION_KEYS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, REP, missionDef, repTier,
-  ACHIEVEMENTS, ACH_KEYS, achDef, HIRE, HIRES, HIRE_KEYS, addBonus, bonusText, hireBonus, perkBonus, workshopBonus,
+  ACHIEVEMENTS, ACH_KEYS, achDef, HIRE, HIRES, HIRE_KEYS, addBonus, bonusText, hireBonus, perkBonus, clanBonusOf, workshopBonus,
   TROPHIES, TROPHY_KEYS, shelvesFor, trophyBonus, trophyUnlocked, trophyValue,
   CAPTAINS, CAPTAIN_KEYS, EXPEDITIONS, EXPEDITION_KEYS, CREW, tripHours,
   type TrophyKey, type CaptainKey, type ExpeditionKey,
@@ -22,7 +22,7 @@ const aboard = (h: Hires) => Object.fromEntries(Object.entries(h).filter(([, t])
 /** Bônus de fora do navio, para as contas mostradas: benefícios do clã e oficiais. */
 export function extraBonus(): Partial<Bonus> {
   const me = state.me;
-  return addBonus(addBonus(addBonus(perkBonus(clanState.clan?.perks ?? {}), hireBonus(me ? aboard(me.hi ?? {}) : {})), me?.ws ? workshopBonus(me.ws) : {}), trophyBonus(me?.tr ?? []));
+  return addBonus(addBonus(addBonus(clanBonusOf(clanState.clan?.perks ?? {}, clanState.clan?.forts.length ?? 0), hireBonus(me ? aboard(me.hi ?? {}) : {})), me?.ws ? workshopBonus(me.ws) : {}), trophyBonus(me?.tr ?? []));
 }
 
 type Tab = 'conquistas' | 'trofeus' | 'taverna' | 'liga' | 'faccoes';

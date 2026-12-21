@@ -362,6 +362,7 @@ export class GameServer {
       case 'perk': cl.buyPerk(me, msg.perk); break;
       case 'tower': cl.buildTower(me, msg.fort, msg.tower); break;
       case 'towerUp': cl.upgradeTower(me, msg.fort); break;
+      case 'towerUpAll': cl.upgradeAllTowers(me); break;
       case 'tax': cl.setTax(me, msg.rate); break;
       case 'mercs': cl.hireMercs(me); break;
     }
