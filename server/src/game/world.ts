@@ -11,6 +11,8 @@ import {
   HARPOON, BOARD, boardChance, boardCrew, boardPower, boardDefense, ADMIRAL, splitReward,
   ACHIEVEMENTS, ACH_KEYS, achDef, cloneAch, NO_ACH, isAchKey, type AchState, type AchStat, type AchMeasure,
   HIRES, HIRE, isHireKey, hireBonus, addBonus, type Hires,
+  DECK, DECKS, GEM, GEM_KEYS, PETS, PIECES, cloneWorkshop, gemId, gemName, isDeckKey, isGemKey, isPetKey, isPieceKey, newWorkshop, parseGem,
+  pieceUpCost, slotUpCost, workshopBonus, type GemId, type GemKey, type Workshop,
   FORTS, FORT, TOWERS, type FortKey, type TowerKey, type ClanRelation, LEAGUE, PEARL_RACE,
   bonusOf, priceWith, skillBlock, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
   type Bonus, type ModuleKey, type ModuleState, type ExtKey, type SkillKey, type SkillState,
@@ -91,6 +93,8 @@ export interface PlayerShip extends ShipBase {
   coins: Coins; pieces: Pieces;
   /** conquistas (contadores, feitas, título) e oficiais contratados (fim do contrato, ms) */
   ach: AchState; hires: Hires;
+  /** oficina: conveses, gemas e mascotes */
+  ws: Workshop;
   /** contagem para partir para um mapa bônus (no porto) ou sair dele */
   bonusCd: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number } | null;
   /** clã (o GameServer mantém em dia) */
@@ -104,7 +108,7 @@ export interface PlayerInit {
   pearls?: number; skills?: SkillState; modules?: ModuleState;
   crystals?: number; gear?: GearState;
   coins?: Coins; pieces?: Pieces;
-  ach?: AchState; hires?: Hires;
+  ach?: AchState; hires?: Hires; workshop?: Workshop;
   clanId?: number | null; clanTag?: string | null;
 }
 
@@ -323,7 +327,7 @@ export class World {
     const skills: SkillState = { ranks: { ...p.skills?.ranks }, respecs: p.skills?.respecs ?? 0 };
     const modules: ModuleState = { owned: { ...p.modules?.owned }, fit: Object.fromEntries(Object.entries(p.modules?.fit ?? {}).map(([k, v]) => [k, [...(v ?? [])]])) };
     const gear = cloneGear(p.gear ?? NO_GEAR);
-    const bonus = bonusOf(skills, modules, p.model, gear, p.weapon, addBonus(this.shared.clanBonus(p.clanId ?? null), hireBonus(p.hires ?? {})));
+    const bonus = bonusOf(skills, modules, p.model, gear, p.weapon, addBonus(addBonus(this.shared.clanBonus(p.clanId ?? null), hireBonus(p.hires ?? {})), workshopBonus(p.workshop ?? newWorkshop())));
     const level = playerLevel(p.xp, p.missions.done), st = shipStats(def, level, p.upgrades, bonus);
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.shared.nextId++, kind: 'player',
@@ -336,7 +340,7 @@ export class World {
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
       coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null,
-      ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
+      ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
     this.ships.set(s.id, s);
     this.shared.players.set(s.id, s);
@@ -356,7 +360,119 @@ export class World {
   /** O clã do capitão (ou os benefícios dele) mudou: recalcula os bônus. */
   clanChanged(s: PlayerShip) { this.refreshStats(s); }
   /** Bônus de fora do navio: benefícios do clã e oficiais contratados. */
-  extraBonus(s: PlayerShip) { return addBonus(this.shared.clanBonus(s.clanId), hireBonus(s.hires)); }
+  extraBonus(s: PlayerShip) { return addBonus(addBonus(this.shared.clanBonus(s.clanId), hireBonus(s.hires)), workshopBonus(s.ws)); }
+
+  // ---------- oficina: conveses, gemas e mascotes ----------
+  private addGem(p: PlayerShip, k: GemKey, lvl: number) {
+    const id = gemId(k, lvl), have = p.ws.bag[id] ?? 0;
+    if (have >= GEM.maxBag) return null;
+    p.ws.bag[id] = have + 1;
+    return `gema ${gemName(id)}`;
+  }
+  private randomGem(p: PlayerShip, lvl: number) { return this.addGem(p, GEM_KEYS[Math.floor(Math.random() * GEM_KEYS.length)]!, lvl); }
+  commandWorkshop(s: PlayerShip, msg: { action: string; deck?: unknown; slot?: unknown; piece?: unknown; gem?: unknown; id?: unknown; where?: unknown; pet?: unknown }) {
+    if (s.dead) return;
+    const w = s.ws, no = (t: string) => { this.ev.notify(s, t, 'bad'); };
+    const done = (t?: string) => { this.refreshStats(s); if (t) this.ev.notify(s, t, 'good'); this.ev.progress(s); };
+    // mascote sobe e desce em qualquer lugar
+    if (msg.action === 'petUse') {
+      if (!isPetKey(msg.pet) || !w.pets.includes(msg.pet)) return;
+      w.on = msg.pet; return done(`${PETS[msg.pet].name} a bordo.`);
+    }
+    if (msg.action === 'petOff') { w.on = null; return done(); }
+    if (!this.inPort(s)) return no('A oficina só atende no porto.');
+    const slot = Math.floor(Number(msg.slot));
+    switch (msg.action) {
+      case 'slotUp': {
+        if (!isDeckKey(msg.deck) || !(slot >= 0 && slot < DECK.slots)) return;
+        const cur = w.slots[msg.deck][slot]!, c = slotUpCost(cur);
+        if (!c) return no('Esse encaixe já está no nível máximo.');
+        if (s.level < c.level) return no(`O encaixe nível ${cur + 1} pede capitão nível ${c.level}.`);
+        if (s.gold < c.gold) return no(`Ouro insuficiente: custa ${c.gold}.`);
+        if (s.crystals < c.crystals) return no(`Cristais insuficientes: custa ${c.crystals}.`);
+        s.gold -= c.gold; s.crystals -= c.crystals; w.slots[msg.deck][slot] = cur + 1;
+        return done(`${DECKS[msg.deck].name}: encaixe ${slot + 1} ${cur ? `no nível ${cur + 1}` : 'aberto'}.`);
+      }
+      case 'pieceBuy': {
+        if (!isPieceKey(msg.piece)) return;
+        if (w.pieces[msg.piece]) return no('Você já tem essa peça. Suba o nível dela.');
+        const price = priceWith(DECK.pieceGold, s.bonus);
+        if (s.gold < price) return no(`Ouro insuficiente: custa ${price}.`);
+        s.gold -= price; w.pieces[msg.piece] = 1;
+        return done(`Peça comprada: ${PIECES[msg.piece].name}. Encaixe no ${DECKS[PIECES[msg.piece].deck].name}.`);
+      }
+      case 'pieceUp': {
+        if (!isPieceKey(msg.piece)) return;
+        const cur = w.pieces[msg.piece] ?? 0, c = pieceUpCost(cur);
+        if (!cur) return no('Compre a peça primeiro.');
+        if (!c) return no('Essa peça já está no nível máximo.');
+        if (s.gold < c.gold) return no(`Ouro insuficiente: custa ${c.gold}.`);
+        if (s.crystals < c.crystals) return no(`Cristais insuficientes: custa ${c.crystals}.`);
+        s.gold -= c.gold; s.crystals -= c.crystals; w.pieces[msg.piece] = cur + 1;
+        return done(`${PIECES[msg.piece].name} subiu para o nível ${cur + 1}.`);
+      }
+      case 'pieceFit': case 'pieceUnfit': {
+        if (!isDeckKey(msg.deck) || !(slot >= 0 && slot < DECK.slots)) return;
+        const d = msg.deck;
+        if (msg.action === 'pieceUnfit') { w.fit[d][slot] = null; return done(); }
+        if (!isPieceKey(msg.piece) || !w.pieces[msg.piece]) return;
+        if (PIECES[msg.piece].deck !== d) return no(`${PIECES[msg.piece].name} não encaixa no ${DECKS[d].name}.`);
+        if (!w.slots[d][slot]) return no('Abra o encaixe primeiro.');
+        const was = w.fit[d].indexOf(msg.piece);
+        if (was >= 0) w.fit[d][was] = null; // mudar de encaixe no mesmo convés
+        w.fit[d][slot] = msg.piece;
+        return done();
+      }
+      case 'gemBuy': {
+        if (!isGemKey(msg.gem)) return;
+        if (s.pearls < GEM.pearls) return no(`Uma gema custa ${GEM.pearls} pérolas.`);
+        const got = this.addGem(s, msg.gem, 1);
+        if (!got) return no('Você já tem gemas demais dessa.');
+        s.pearls -= GEM.pearls;
+        return done(`Você comprou: ${got}.`);
+      }
+      case 'gemFuse': {
+        const g = parseGem(msg.id);
+        if (!g) return;
+        const id = gemId(g.k, g.lvl);
+        if (g.lvl >= GEM.maxLevel) return no('Essa gema já está no nível máximo.');
+        if ((w.bag[id] ?? 0) < GEM.fuse) return no(`Fundir pede ${GEM.fuse} gemas iguais guardadas.`);
+        const price = GEM.fuseGold(g.lvl);
+        if (s.gold < price) return no(`Ouro insuficiente: fundir custa ${price}.`);
+        const next = gemId(g.k, g.lvl + 1);
+        if ((w.bag[next] ?? 0) >= GEM.maxBag) return no('Você já tem gemas demais do nível seguinte.');
+        s.gold -= price;
+        w.bag[id] = (w.bag[id] ?? 0) - GEM.fuse;
+        if (!w.bag[id]) delete w.bag[id];
+        w.bag[next] = (w.bag[next] ?? 0) + 1;
+        return done(`Fundiu ${GEM.fuse} gemas: ${gemName(next)}.`);
+      }
+      case 'gemFit': case 'gemUnfit': {
+        const arr = msg.where === 'pet' ? w.pet : msg.where === 'ship' ? w.ship : null;
+        if (!arr || !(slot >= 0 && slot < arr.length)) return;
+        const back = (id: GemId | null) => { if (id) w.bag[id] = (w.bag[id] ?? 0) + 1; };
+        if (msg.action === 'gemUnfit') { back(arr[slot]!); arr[slot] = null; return done(); }
+        const g = parseGem(msg.id);
+        if (!g) return;
+        const id = gemId(g.k, g.lvl);
+        if (!w.bag[id]) return no('Essa gema não está guardada.');
+        w.bag[id]! -= 1;
+        if (!w.bag[id]) delete w.bag[id];
+        back(arr[slot]!);
+        arr[slot] = id;
+        return done();
+      }
+      case 'petBuy': {
+        if (!isPetKey(msg.pet)) return;
+        const d = PETS[msg.pet];
+        if (w.pets.includes(msg.pet)) return no(`Você já tem: ${d.name}.`);
+        if (s.level < d.level) return no(`${d.name} pede capitão nível ${d.level}.`);
+        if (s.pearls < d.pearls) return no(`Faltam ${d.pearls - s.pearls} pérolas.`);
+        s.pearls -= d.pearls; w.pets.push(msg.pet); w.on ??= msg.pet;
+        return done(`${d.name} agora é seu${w.on === msg.pet ? ' e já está a bordo' : ''}.`);
+      }
+    }
+  }
 
   // ---------- conquistas ----------
   private achValue(s: PlayerShip, m: AchMeasure) { return m === 'pvp' ? s.pvpKills : m === 'nivel' ? s.level : s.ach.stats[m]; }
@@ -1767,6 +1883,7 @@ export class World {
       }
       parts.push(this.addPearls(p, Math.floor(rand(c.pearls[0], c.pearls[1] + 1))));
       parts.push(this.addCrystals(p, c.crystals));
+      for (let i = 0; i < 2; i++) { const gem = this.randomGem(p, i === 0 ? 2 : 1); if (gem) parts.push(gem); }
       if (c.coins) parts.push(this.addCoins(p, c.coins.key, Math.floor(rand(c.coins.n[0], c.coins.n[1] + 1))));
       this.ev.notify(p, `${def.win} Baú: ${parts.join(', ')}.`, 'good');
       this.ev.score?.(p, LEAGUE.brumas);
@@ -2026,6 +2143,11 @@ export class World {
       if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * (boarded ? 2 : 1))));
       if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
       else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.level))) parts.push(this.addCrystals(p, 1));
+      { // gemas: chefões e almirantes dão uma a cada um; o resto, às vezes, a quem saqueia
+        const gem = splitReward(def) ? this.randomGem(p, Math.random() < 0.3 ? 2 : 1)
+          : p === looter && !def.fort && Math.random() < (def.pirate ? GEM.pirate : GEM.creature(def.level)) ? this.randomGem(p, 1) : null;
+        if (gem) parts.push(gem);
+      }
       if (p === looter && def.pirate && !def.admiral) { // pirata comum: às vezes uma pérola ou um módulo
         if (Math.random() < PIRATE_PEARL * (boarded ? 2 : 1)) parts.push(this.addPearls(p, 1));
         if (Math.random() < PIRATE_MODULE * (boarded ? 2 : 1)) {
@@ -2092,7 +2214,7 @@ export class World {
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
       ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}),
-      ...(s.kind === 'player' ? { c: s.color, lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }
 

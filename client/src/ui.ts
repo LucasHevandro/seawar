@@ -2,6 +2,7 @@
 import { BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, piecesNeeded, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
 import { extraBonus, renderCareer } from './career.ts';
+import { renderOficina } from './oficina.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
 import { openLeague, renderLeague, updateEventBar } from './league.ts';
@@ -85,6 +86,7 @@ export function updateHud() {
   updateClanInviteButton(target);
   updateClanWindow();
   renderCareer();
+  renderOficina();
   renderParty();
   if (target) {
     $('tName').textContent = (target.cl && !target.fo ? `[${target.cl}] ` : '') + target.n;
@@ -158,6 +160,7 @@ export function openWindow(name: string) {
   if (name === 'liga') openLeague();
   if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
   if (name === 'carreira') renderCareer(true);
+  if (name === 'oficina') renderOficina(true);
 }
 
 /** Mapa-múndi: os mares em sequência, onde você está e o que falta para cada um. */

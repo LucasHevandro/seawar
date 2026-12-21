@@ -1,7 +1,7 @@
 // Janela Carreira: conquistas (progresso, pérolas, títulos) e a taverna do porto
 // (oficiais contratados por tempo).
 import {
-  ACHIEVEMENTS, ACH_KEYS, achDef, HIRE, HIRES, HIRE_KEYS, addBonus, bonusText, hireBonus, perkBonus,
+  ACHIEVEMENTS, ACH_KEYS, achDef, HIRE, HIRES, HIRE_KEYS, addBonus, bonusText, hireBonus, perkBonus, workshopBonus,
   type AchKey, type AchMeasure, type Bonus, type BonusKey, type HireKey, type Hires,
 } from '@seawar/shared';
 import { clanState } from './clan.ts';
@@ -18,7 +18,7 @@ const aboard = (h: Hires) => Object.fromEntries(Object.entries(h).filter(([, t])
 /** Bônus de fora do navio, para as contas mostradas: benefícios do clã e oficiais. */
 export function extraBonus(): Partial<Bonus> {
   const me = state.me;
-  return addBonus(perkBonus(clanState.clan?.perks ?? {}), hireBonus(me ? aboard(me.hi ?? {}) : {}));
+  return addBonus(addBonus(perkBonus(clanState.clan?.perks ?? {}), hireBonus(me ? aboard(me.hi ?? {}) : {})), me?.ws ? workshopBonus(me.ws) : {});
 }
 
 type Tab = 'conquistas' | 'taverna';

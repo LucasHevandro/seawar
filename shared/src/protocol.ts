@@ -7,6 +7,7 @@ import type { BonusMapKey, Pieces, RunSnap } from './bonus.ts';
 import type { Coins, RegionOfferKey } from './regions.ts';
 import type { AchKey, AchState } from './achievements.ts';
 import type { HireKey, Hires } from './hires.ts';
+import type { DeckKey, GemId, GemKey, PetKey, PieceKey, Workshop } from './workshop.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { ExtKey, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
@@ -42,6 +43,17 @@ export type ClientMsg =
   | { type: 'region'; offer: RegionOfferKey }
   | { type: 'title'; key: AchKey | null }
   | { type: 'hire'; key: HireKey; pay: 'gold' | 'pearls' }
+  // oficina (porto; o mascote sobe e desce em qualquer lugar)
+  | { type: 'oficina'; action: 'slotUp'; deck: DeckKey; slot: number }
+  | { type: 'oficina'; action: 'pieceBuy' | 'pieceUp'; piece: PieceKey }
+  | { type: 'oficina'; action: 'pieceFit'; deck: DeckKey; slot: number; piece: PieceKey }
+  | { type: 'oficina'; action: 'pieceUnfit'; deck: DeckKey; slot: number }
+  | { type: 'oficina'; action: 'gemBuy'; gem: GemKey }
+  | { type: 'oficina'; action: 'gemFuse'; id: GemId }
+  | { type: 'oficina'; action: 'gemFit'; where: 'ship' | 'pet'; slot: number; id: GemId }
+  | { type: 'oficina'; action: 'gemUnfit'; where: 'ship' | 'pet'; slot: number }
+  | { type: 'oficina'; action: 'petBuy' | 'petUse'; pet: PetKey }
+  | { type: 'oficina'; action: 'petOff' }
   | { type: 'harpoon'; on: boolean }               // liga/desliga o arpão automático
   | { type: 'board' }                              // lança os ganchos no navio pirata alvo
   | { type: 'skill'; action: 'learn'; key: SkillKey }   // gasta um ponto da árvore
@@ -79,6 +91,7 @@ export interface ShipSnap {
   c?: string;      // cor do jogador
   lv?: number;     // nível (criatura ou capitão)
   ti?: string;     // título do capitão
+  pe?: PetKey;     // mascote a bordo
   b?: 1;           // chefão ou almirante
   sh?: 1;          // escudo ativo
   fz?: 1;          // preso no gelo
@@ -123,6 +136,7 @@ export interface MeSnap {
   ach: AchState;         // conquistas
   hi: Hires;             // oficiais contratados (fim do contrato, ms)
   pk: number;            // capitães afundados (com recompensa)
+  ws: Workshop;          // oficina: conveses, gemas e mascotes
   hpn: 0 | 1;            // arpão automático ligado
   hcd: number;           // segundos até o próximo arpão
   bcd: number;           // segundos até poder abordar de novo
