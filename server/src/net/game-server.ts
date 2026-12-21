@@ -11,6 +11,7 @@ import type { Progress, Repo } from '../db/repo.ts';
 import { ClanService } from '../game/clans.ts';
 import { EventService } from '../game/events.ts';
 import { LeagueService } from '../game/league.ts';
+import { MarketService } from '../game/market.ts';
 import { World, newShared, type PlayerShip, type Ship, type WorldEvents } from '../game/world.ts';
 
 interface Conn { ws: WebSocket; ship: PlayerShip | null; lastMsg: number; burst: number; lastChat: number }
@@ -39,6 +40,7 @@ export class GameServer {
   readonly clans: ClanService;
   /** liga semanal */
   readonly league: LeagueService;
+  readonly market: MarketService;
   /** eventos agendados */
   readonly events: EventService;
 
@@ -61,6 +63,10 @@ export class GameServer {
     this.league = new LeagueService(repo, {
       online: (id) => this.shipOf(id), onlineAll,
       send: (p, msg) => this.sendTo(p, msg), broadcast: (msg) => this.broadcast(msg), changed: (p) => this.dirty.add(p),
+    });
+    this.market = new MarketService(repo, {
+      online: (id) => this.shipOf(id), send: (p, msg) => this.sendTo(p, msg), changed: (p) => this.dirty.add(p),
+      progress: (p) => this.progressOf(p), inPort: (p) => this.sea(p).inPort(p),
     });
     this.events = new EventService({ seas: () => [...this.seas.values()], home: () => this.world, broadcast: (msg) => this.broadcast(msg), shared: this.shared });
   }
@@ -143,6 +149,7 @@ export class GameServer {
       this.clans.tick();
       this.events.tick();
       this.league.tick().catch((e) => console.error('[liga]', e));
+      this.market.tick().catch((e) => console.error('[mercado]', e));
     }
     this.sendSnapshots();
   }
@@ -297,6 +304,15 @@ export class GameServer {
         break;
       }
       case 'clan': this.clanMsg(me, msg); break;
+      case 'market': {
+        const fail = (e: unknown) => console.error('[mercado]', e);
+        if (msg.action === 'list') this.market.sendSnap(me).catch(fail);
+        else if (msg.action === 'sell') this.market.sell(me, msg.item, Math.floor(Number(msg.qty)), Math.floor(Number(msg.price))).catch(fail);
+        else if (msg.action === 'buy') this.market.buy(me, Math.floor(Number(msg.id))).catch(fail);
+        else if (msg.action === 'cancel') this.market.cancel(me, Math.floor(Number(msg.id))).catch(fail);
+        else if (msg.action === 'collect') this.market.collect(me).catch(fail);
+        break;
+      }
       case 'league': this.league.snap(me).then((league) => this.sendTo(me, { type: 'league', league })).catch((e) => console.error('[liga]', e)); break;
       case 'party': {
         const id = 'id' in msg ? Number(msg.id) : 'from' in msg ? Number(msg.from) : NaN;

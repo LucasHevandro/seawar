@@ -11,6 +11,7 @@ import {
   type ShipModelKey, type ShopItem, type StockKey, type UpgradeKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
+import { openMarket } from './market.ts';
 import { WEAPON_ICON } from './hud.ts';
 import { state } from './state.ts';
 import { pearlOk } from './settings.ts';
@@ -61,9 +62,10 @@ export function renderShop() {
   const body = $('shopBody');
   body.innerHTML = `
     <div id="shopStatus" class="shop-status"></div>
+    <p class="shop-note"><button class="shop-btn" data-open="mercado">⚖ Mercado dos capitães</button> compre e venda com outros capitães.</p>
     <div id="regionShop">
       ${COIN_KEYS.map((c) => `<div class="region-block" data-coin="${c}">
-      <h4>${COINS[c].anyPort ? 'Loja da Fenda' : `Mercado ${MAPS[COINS[c].sea].name.replace(/^Mar /, '')}`}</h4>
+      <h4>${COINS[c].shop ? COINS[c].shop : `Mercado ${MAPS[COINS[c].sea].name.replace(/^Mar /, '')}`}</h4>
       <p class="shop-note">${COINS[c].desc}</p>
       ${REGION_OFFER_KEYS.filter((k) => REGION_SHOP[k].coin === c).map((k) => { const o = REGION_SHOP[k]; return `
         <div class="shop-row" data-region="${k}">
@@ -144,6 +146,7 @@ export function renderShop() {
       send({ type: 'buy', item: key, packs });
     };
   });
+  body.querySelector<HTMLButtonElement>('[data-open="mercado"]')!.onclick = () => { $('win-loja').hidden = true; $('win-mercado').hidden = false; openMarket(); };
   body.querySelectorAll<HTMLButtonElement>('[data-regionbuy]').forEach((b) => {
     b.onclick = () => send({ type: 'region', offer: b.dataset.regionbuy as RegionOfferKey });
   });

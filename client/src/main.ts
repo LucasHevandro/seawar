@@ -3,6 +3,7 @@
 import { SHIP_MODELS, isShipKey, seaName, type ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
+import { initMarket, setMarket } from './market.ts';
 import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
 import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx } from './fx.ts';
@@ -170,6 +171,7 @@ function handle(m: ServerMsg) {
     case 'clan': setClan(m.clan); updateHud(); break;
     case 'clans': setClanList(m.list, m.forts); break;
     case 'league': setLeague(m.league); break;
+    case 'market': setMarket(m.market); break;
     case 'events': setEvents(m.events); break;
     case 'clanInvite': showClanInvite(m.clan, m.tag, m.from); sys(`${m.from} convidou você para o clã [${m.tag}] ${m.clan}.`, 'good'); break;
     case 'partyInvite': showInvite(m.from, m.name); sys(`${m.name} convidou você para um grupo de caça.`, 'good'); break;
@@ -303,6 +305,7 @@ initUi(async () => { await logout(); disconnect(); });
 initParty();
 initClan();
 initCareer();
+initMarket();
 initOficina();
 initLayout();
 initOptions();

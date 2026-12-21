@@ -1,6 +1,6 @@
 // Liga semanal: soma pontos no banco, fecha a temporada e entrega os prêmios (na hora, ou no próximo login).
 import {
-  DIVISIONS, LEAGUE, MAX_PEARLS, divisionOf, seasonEnd, seasonKey, seasonPrize,
+  DIVISIONS, INSIGNIA_PER_PEARL, LEAGUE, MAX_COINS, MAX_PEARLS, coinName, divisionOf, seasonEnd, seasonKey, seasonPrize,
   type LeagueSnap, type ServerMsg,
 } from '@seawar/shared';
 import type { Repo } from '../db/repo.ts';
@@ -97,7 +97,9 @@ export class LeagueService {
     if (!list.length) return;
     for (const r of list) {
       p.pearls = Math.min(MAX_PEARLS, p.pearls + r.pearls);
-      this.hooks.send(p, { type: 'notice', text: `🏆 ${r.text}`, kind: 'good' });
+      const ins = r.pearls * INSIGNIA_PER_PEARL;
+      p.coins.insignia = Math.min(MAX_COINS, p.coins.insignia + ins);
+      this.hooks.send(p, { type: 'notice', text: `🏆 ${r.text} E mais ${coinName('insignia', ins)} para o Salão da Liga.`, kind: 'good' });
     }
     this.hooks.changed(p);
   }

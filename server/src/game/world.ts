@@ -19,7 +19,7 @@ import {
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, WEAPON_FX, rollSalvo, hitChance, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
-  seaName, RAID, ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
+  FESTA, seaName, RAID, ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -667,7 +667,7 @@ export class World {
     if (i < 0) return;
     const c = this.chests.splice(i, 1)[0]!;
     const got = this.addPearls(s, Math.floor(rand(PEARL_RACE.pearls[0], PEARL_RACE.pearls[1] + 1)));
-    this.ev.notify(s, `Baú das pérolas: ${got}!`, 'good');
+    this.ev.notify(s, `Baú das pérolas: ${got} e ${this.addCoins(s, 'ficha', FESTA.chest)}!`, 'good');
     this.ev.score?.(s, LEAGUE.chest);
     this.ev.progress(s);
   }
@@ -2250,6 +2250,9 @@ export class World {
       const coinMul = (boarded ? 2 : 1) * (prey ? 1 + REP.coin[repTier(p.rep[prey] ?? 0)] : 1);
       if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * coinMul)));
       if (prey) parts.push(this.addRep(p, prey, REP.perKill(def.level)));
+      // fichas de festa: o Kraken paga a todos; na Maré Dourada, às vezes, quem saqueia
+      if (def.event) parts.push(this.addCoins(p, 'ficha', Math.floor(rand(FESTA.kraken[0], FESTA.kraken[1] + 1))));
+      else if (this.shared.goldMul > 1 && p === looter && !def.fort && Math.random() < FESTA.tide) parts.push(this.addCoins(p, 'ficha', 1));
       if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
       else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.level))) parts.push(this.addCrystals(p, 1));
       { // gemas: chefões e almirantes dão uma a cada um; o resto, às vezes, a quem saqueia

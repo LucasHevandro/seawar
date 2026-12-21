@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep } from '@seawar/shared';
-import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type Progress, type Repo } from './repo.ts';
+import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, type StockKey } from '@seawar/shared';
+import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketRow, type Progress, type Repo } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** XP dos níveis 11 e 21: quem já tinha isso antes das provas ganha a prova (migração 8) */
@@ -133,6 +133,21 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE progress ADD COLUMN workshop TEXT NOT NULL DEFAULT '{}';`,
   // 17: reputação com as facções elementais
   `ALTER TABLE progress ADD COLUMN rep TEXT NOT NULL DEFAULT '{}';`,
+  // 18: mercado dos capitães
+  `CREATE TABLE market (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     seller      INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     seller_name TEXT NOT NULL,
+     item        TEXT NOT NULL,
+     qty         INTEGER NOT NULL,
+     price       INTEGER NOT NULL,
+     created_at  INTEGER NOT NULL,
+     state       TEXT NOT NULL DEFAULT 'open',
+     buyer       INTEGER,
+     done_at     INTEGER
+   );
+   CREATE INDEX market_open ON market(state, created_at);
+   CREATE INDEX market_seller ON market(seller, state);`,
 ];
 
 type Row = Record<string, unknown>;
@@ -361,6 +376,58 @@ export class SqliteRepo implements Repo {
       this.db.prepare('DELETE FROM league_rewards WHERE account_id = ?').run(accountId);
       return rows;
     });
+  }
+
+  // ---------- mercado ----------
+  private marketRow(r: Row): MarketRow {
+    return { id: Number(r.id), seller: Number(r.seller), sellerName: String(r.seller_name), item: r.item as StockKey, qty: Number(r.qty), price: Number(r.price),
+      createdAt: Number(r.created_at), state: r.state as MarketRow['state'], buyer: r.buyer == null ? null : Number(r.buyer) };
+  }
+  async marketOpen(limit: number) {
+    return (this.db.prepare("SELECT * FROM market WHERE state = 'open' ORDER BY created_at DESC, id DESC LIMIT ?").all(limit) as Row[]).map((r) => this.marketRow(r));
+  }
+  async marketCount(seller: number) {
+    return Number((this.db.prepare("SELECT COUNT(*) AS n FROM market WHERE seller = ? AND state = 'open'").get(seller) as Row).n);
+  }
+  async marketAdd(row: Omit<MarketRow, 'id' | 'state' | 'buyer'>, seller: Progress) {
+    return this.tx(() => {
+      const res = this.db.prepare('INSERT INTO market (seller, seller_name, item, qty, price, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(row.seller, row.sellerName, row.item, row.qty, row.price, row.createdAt);
+      void this.saveProgress(seller);
+      return Number(res.lastInsertRowid);
+    });
+  }
+  async marketBuy(id: number, buyer: Progress, at: number) {
+    return this.tx(() => {
+      const r = this.db.prepare("SELECT * FROM market WHERE id = ? AND state = 'open'").get(id) as Row | undefined;
+      if (!r) return null;
+      this.db.prepare("UPDATE market SET state = 'sold', buyer = ?, done_at = ? WHERE id = ?").run(buyer.accountId, at, id);
+      void this.saveProgress(buyer);
+      return this.marketRow(r);
+    });
+  }
+  async marketCancel(id: number, seller: number) {
+    return this.db.prepare("UPDATE market SET state = 'back' WHERE id = ? AND seller = ? AND state = 'open'").run(id, seller).changes > 0;
+  }
+  async marketExpire(before: number) {
+    return this.tx(() => {
+      const rows = this.db.prepare("SELECT DISTINCT seller FROM market WHERE state = 'open' AND created_at < ?").all(before) as Row[];
+      this.db.prepare("UPDATE market SET state = 'back' WHERE state = 'open' AND created_at < ?").run(before);
+      return rows.map((r) => Number(r.seller));
+    });
+  }
+  async marketPending(seller: number) {
+    return (this.db.prepare("SELECT * FROM market WHERE seller = ? AND state IN ('sold', 'back') ORDER BY id").all(seller) as Row[]).map((r) => this.marketRow(r));
+  }
+  async marketCollect(seller: number, ids: number[], progress: Progress) {
+    try {
+      return this.tx(() => {
+      const up = this.db.prepare("UPDATE market SET state = 'done' WHERE id = ? AND seller = ? AND state IN ('sold', 'back')");
+      for (const id of ids) if (up.run(id, seller).changes === 0) throw new Error('market_changed');
+      void this.saveProgress(progress);
+      return true;
+      });
+    } catch (e) { if ((e as Error).message === 'market_changed') return false; throw e; }
   }
 
   async close() { this.db.close(); }

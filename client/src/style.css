@@ -628,3 +628,11 @@ body:not(.playing) #quickbar2 { display: none; }
 .rep-tier.t1 { color: #cfe8c0; } .rep-tier.t2 { color: #9fe07a; } .rep-tier.t3 { color: #7ac8ff; } .rep-tier.t4 { color: #ffd36a; background: #5a3f0c88; }
 .m-info em.faccao { background: #3a2a5a; color: #e0d0ff; }
 .obsidian.coin-selo { background: linear-gradient(135deg, #ffb08a, #b8401a 50%, #3a0e04); filter: drop-shadow(0 0 3px #ff6a3a99); border-color: #ffb08a; }
+
+/* mercado dos capitães */
+.mk-sell { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.mk-sell select, .mk-sell input { background: #1a120a; color: #f3e6c8; border: 1px solid #6a5230; border-radius: 6px; padding: 4px 6px; }
+.mk-sell input { width: 90px; }
+.mk-sell small { flex-basis: 100%; color: #cdb98f; }
+.obsidian.coin-ficha { background: linear-gradient(135deg, #ffe0f0, #d0408a 50%, #4a0a2a); filter: drop-shadow(0 0 3px #ff7ac099); border-color: #ffc0e0; }
+.obsidian.coin-insignia { background: linear-gradient(135deg, #e0f4ff, #3a8ad0 50%, #0a2a4a); filter: drop-shadow(0 0 3px #7ac8ff99); border-color: #c0e4ff; }

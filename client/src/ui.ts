@@ -2,6 +2,7 @@
 import { ELEMENTS, elementMul, BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, COIN_KEYS, piecesNeeded, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
 import { extraBonus, renderCareer } from './career.ts';
+import { openMarket, renderMarket } from './market.ts';
 import { renderOficina } from './oficina.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
@@ -136,6 +137,7 @@ export function updateHud() {
   if (!$('win-navio').hidden) renderShipWindow();
   if (!$('win-ranking').hidden) renderRanking();
   updateShop();
+  renderMarketThrottled();
   $('shopBtn').classList.toggle('glow', me.port === 1);
 }
 
@@ -266,6 +268,7 @@ export function openWindow(name: string) {
   if (name === 'navio') renderShipWindow();
   if (name === 'ranking') renderRanking();
   if (name === 'loja') renderShop();
+  if (name === 'mercado') openMarket();
   if (name === 'missoes') renderMissions(true);
   if (name === 'mundo') renderWorldMap();
   if (name === 'progresso') openProgress();
@@ -389,4 +392,14 @@ export function initUi(onLogout: () => void) {
     };
   });
   $('logoutBtn').onclick = onLogout;
+}
+
+/** O mercado redesenha no máximo a cada segundo (os campos de venda não perdem o que foi digitado). */
+let marketAt = 0;
+function renderMarketThrottled() {
+  if (document.getElementById('win-mercado')!.hidden || Date.now() - marketAt < 1000) return;
+  const a = document.activeElement;
+  if (a && (a.id === 'mkQty' || a.id === 'mkPrice' || a.id === 'mkItem')) return;
+  marketAt = Date.now();
+  renderMarket();
 }

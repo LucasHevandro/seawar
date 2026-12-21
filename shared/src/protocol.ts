@@ -9,6 +9,7 @@ import type { AchKey, AchState } from './achievements.ts';
 import type { HireKey, Hires } from './hires.ts';
 import type { DeckKey, GemId, GemKey, PetKey, PieceKey, Workshop } from './workshop.ts';
 import type { Rep } from './factions.ts';
+import type { MarketSnap } from './market.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { ExtKey, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
@@ -76,7 +77,10 @@ export type ClientMsg =
   | { type: 'clan'; action: 'list' }                                           // pede a lista de clãs
   | { type: 'clan'; action: 'perk'; perk: PerkKey }                            // compra o próximo grau do benefício (cofre)
   | { type: 'clan'; action: 'tower'; fort: FortKey; tower: TowerKey }          // constrói a torre no forte do clã (cofre)
-  | { type: 'league' };                                                        // pede a tabela da liga
+  | { type: 'league' }                                                        // pede a tabela da liga
+  | { type: 'market'; action: 'list' | 'collect' }                            // mercado dos capitães
+  | { type: 'market'; action: 'sell'; item: StockKey; qty: number; price: number }
+  | { type: 'market'; action: 'buy' | 'cancel'; id: number };
 
 // ---------- servidor -> cliente ----------
 /** Navio/criatura visível (nomes curtos para economizar banda). */
@@ -203,6 +207,7 @@ export type ServerMsg =
   /** lista pública de clãs e donos dos fortes (ao entrar e quando muda) */
   | { type: 'clans'; list: ClanListEntry[]; forts: Record<FortKey, FortOwner | null> }
   | { type: 'league'; league: LeagueSnap }
+  | { type: 'market'; market: MarketSnap }
   | { type: 'events'; events: EventsSnap }
   | { type: 'partyInvite'; from: number; name: string }
   /** o navio passou para outro mar: o cliente troca o mapa */

@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep } from '@seawar/shared';
+import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -108,7 +108,31 @@ export interface Repo {
   /** Prêmios esperando o capitão (e apaga a fila). */
   takeLeagueRewards(accountId: number): Promise<{ pearls: number; text: string }[]>;
 
+  // ---------- mercado dos capitães ----------
+  /** anúncios abertos, os mais novos primeiro */
+  marketOpen(limit: number): Promise<MarketRow[]>;
+  /** quantos anúncios abertos o capitão tem */
+  marketCount(seller: number): Promise<number>;
+  /** Abre o anúncio e grava o vendedor (já sem os itens) na mesma transação. */
+  marketAdd(row: Omit<MarketRow, 'id' | 'state' | 'buyer'>, seller: Progress): Promise<number>;
+  /** Fecha a compra se o anúncio ainda está aberto e grava o comprador (já pago) junto. null = já não estava aberto. */
+  marketBuy(id: number, buyer: Progress, at: number): Promise<MarketRow | null>;
+  /** O vendedor tira o anúncio: os itens ficam esperando no balcão. */
+  marketCancel(id: number, seller: number): Promise<boolean>;
+  /** Anúncios abertos antes de `before` vencem (itens voltam ao balcão). Devolve os vendedores. */
+  marketExpire(before: number): Promise<number[]>;
+  /** vendas e itens devolvidos esperando o vendedor */
+  marketPending(seller: number): Promise<MarketRow[]>;
+  /** Dá baixa nestes anúncios do balcão e grava o vendedor (já com o ouro e os itens) junto. false = algo mudou. */
+  marketCollect(seller: number, ids: number[], progress: Progress): Promise<boolean>;
+
   close(): Promise<void>;
+}
+
+/** Anúncio: aberto, vendido (ouro esperando), devolvido (itens esperando) ou recolhido. */
+export interface MarketRow {
+  id: number; seller: number; sellerName: string; item: StockKey; qty: number; price: number;
+  createdAt: number; state: 'open' | 'sold' | 'back' | 'done'; buyer: number | null;
 }
 
 export class UsernameTakenError extends Error {

@@ -41,6 +41,18 @@ export const PODIUM_PEARLS = [15, 10, 5] as const;
 export const seasonPrize = (points: number, rank: number) =>
   (divisionOf(points) ? DIVISIONS[divisionOf(points)!].pearls : 0) + (rank >= 1 && rank <= 3 && points >= DIVISIONS.bronze.min ? PODIUM_PEARLS[rank - 1]! : 0);
 
+/** Insígnias da liga entregues junto com o prêmio, por pérola do prêmio. */
+export const INSIGNIA_PER_PEARL = 3;
+/** Fichas de festa dos eventos. */
+export const FESTA = {
+  /** cada capitão que divide o Kraken */
+  kraken: [5, 8] as [number, number],
+  /** cada baú da Corrida das Pérolas */
+  chest: 1,
+  /** chance de uma ficha a cada criatura afundada na Maré Dourada */
+  tide: 0.15,
+} as const;
+
 /** Pontos de liga por feito. */
 export const LEAGUE = {
   /** criatura comum: 1 + nível/3; piratas valem 50% a mais */
