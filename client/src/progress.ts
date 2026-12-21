@@ -7,6 +7,7 @@ import {
   type BonusKey, type ModuleKey, type SkillKey, type ExtKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
+import { extraBonus } from './career.ts';
 import { state } from './state.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -27,7 +28,7 @@ export function renderProgress(force = false) {
   lastKey = key;
   const sk = me.sk, pts = skillPoints(me.lvl, me.gear.forged), used = spentPoints(sk.ranks), free = pts - used, fcost = forgeCost(me.gear.forged);
   const cost = respecCost(sk.respecs);
-  const b = bonusOf(sk, me.mods, me.model, me.gear, me.wpn);
+  const b = bonusOf(sk, me.mods, me.model, me.gear, me.wpn, extraBonus());
   const total = (Object.keys(b) as BonusKey[]).filter((k) => b[k] > 0).map((k) => `<span>${bonusText(k, b[k])}</span>`).join('');
 
   const branches = BRANCH_KEYS.map((br) => {

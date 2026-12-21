@@ -4,6 +4,7 @@ import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, typ
   EXTENSIONS, EXT_KEYS, EXT_SLOTS, WEAPON_UP, weaponUpCost, type ExtKey,
   COINS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
 import { pearl } from './progress.ts';
+import { extraBonus } from './career.ts';
 import {
   WEAPONS, WEAPON_KEYS, ammoFor, type WeaponKey,
   SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, hpForLevel, upgradeMax,
@@ -44,7 +45,7 @@ const coin = (n: number) => `<span class="coin"></span> ${n}`;
 const GROUP_TITLE: Record<ShopItem['group'], string> = { municao: 'Munição', elite: 'Munição de elite', combate: 'Itens de combate', tripulacao: 'Tripulação de abordagem', outros: 'Expedições' };
 const cost = (it: ShopItem, packs: number) => it.pearls ? pearl(it.price * packs) : coin(it.price * packs);
 /** Preço com o desconto da Pechincha (mesma conta do servidor). */
-const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn)) : n; };
+const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn, extraBonus())) : n; };
 export const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
 export const regionCoin = (k: CoinKey, n: number) => `<span class="obsidian" title="${COINS[k].name[1]}"></span> ${n}`;
 /** Moeda do mercado regional do porto onde estou (null = este mar não tem). */

@@ -254,7 +254,7 @@ function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, no
   const boardable = !!mon?.pirate && !mon.admiral && info.hp > 0 && info.hp < info.mhp * BOARD.hpFrac;
   const tag = info.cl && !info.fo ? `[${info.cl}] ` : '';
   const owner = info.fo ? (info.cl ? ` · [${info.cl}]${info.tw ? ` ${TOWERS[info.tw].icon}` : ''}` : ' · sem dono') : '';
-  const label = info.lv ? `${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${tag}${info.n} · Nv ${info.lv}${owner}${boardable ? ' · abordar (B)' : ''}` : info.n;
+  const label = info.lv ? `${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${tag}${info.n}${info.ti ? ` «${info.ti}»` : ''} · Nv ${info.lv}${owner}${boardable ? ' · abordar (B)' : ''}` : info.n;
   ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'center';
   const w = Math.max(info.b ? 160 : 64, ctx.measureText(label).width + 16);
   ctx.fillStyle = info.b ? 'rgba(40,8,4,0.75)' : 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();

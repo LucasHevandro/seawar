@@ -1,6 +1,7 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
 import { BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, piecesNeeded, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
+import { extraBonus, renderCareer } from './career.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
 import { openLeague, renderLeague, updateEventBar } from './league.ts';
@@ -83,6 +84,7 @@ export function updateHud() {
   updateInviteButton(me.target, target?.k === 0);
   updateClanInviteButton(target);
   updateClanWindow();
+  renderCareer();
   renderParty();
   if (target) {
     $('tName').textContent = (target.cl && !target.fo ? `[${target.cl}] ` : '') + target.n;
@@ -155,6 +157,7 @@ export function openWindow(name: string) {
   if (name === 'progresso') openProgress();
   if (name === 'liga') openLeague();
   if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
+  if (name === 'carreira') renderCareer(true);
 }
 
 /** Mapa-múndi: os mares em sequência, onde você está e o que falta para cada um. */
@@ -192,7 +195,7 @@ function renderWorldMap() {
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
-  const model = SHIP_MODELS[me.model], b = bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn), st = shipStats(model, me.lvl, me.up, b), cb = playerCombat(model, me.up, me.wpn, b);
+  const model = SHIP_MODELS[me.model], b = bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn, extraBonus()), st = shipStats(model, me.lvl, me.up, b), cb = playerCombat(model, me.up, me.wpn, b);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const rows = (Object.keys(state.ammo) as AmmoKey[]).map((k) => {
     const a = ammoFor(k, me.wpn);

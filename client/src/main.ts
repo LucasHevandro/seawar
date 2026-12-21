@@ -2,6 +2,7 @@
 // O cliente só desenha e envia intenções; quem decide tudo é o servidor.
 import { SHIP_MODELS, isShipKey, type ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
+import { initCareer } from './career.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
 import { blastFx, effects, emit, impact, muzzle, sinkFx } from './fx.ts';
 import { connect, disconnect, send } from './net.ts';
@@ -234,6 +235,7 @@ addEventListener('resize', resize);
 initUi(async () => { await logout(); disconnect(); });
 initParty();
 initClan();
+initCareer();
 resize();
 requestAnimationFrame(frame);
 Sprites.load().then(() => {

@@ -13,3 +13,5 @@ export * from './gear.ts';
 export * from './clan.ts';
 export * from './league.ts';
 export * from './regions.ts';
+export * from './achievements.ts';
+export * from './hires.ts';

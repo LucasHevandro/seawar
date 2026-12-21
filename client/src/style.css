@@ -382,6 +382,9 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 .cl-towers .shop-btn { font-size: 11px; }
 .cl-towers .shop-btn.on { outline: 2px solid #ffd76a; }
 .cl-tw { font-size: 12px; color: #ffe29a; }
+.shop-row.done .shop-info > b { color: #ffe29a; }
+.shop-row.ach .cl-xp { max-width: 220px; }
+.shop-btn.on { outline: 2px solid #ffd76a; }
 .wm-grid { display: grid; gap: 12px; }
 .wm-coin { font-size: 12px; color: #ffc9a8; }
 .wm-h { margin: 14px 0 6px; }

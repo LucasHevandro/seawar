@@ -5,6 +5,8 @@ import type { EventsSnap, LeagueSnap } from './league.ts';
 import type { MapKey, Passage } from './maps.ts';
 import type { BonusMapKey, Pieces, RunSnap } from './bonus.ts';
 import type { Coins, RegionOfferKey } from './regions.ts';
+import type { AchKey, AchState } from './achievements.ts';
+import type { HireKey, Hires } from './hires.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { ExtKey, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
@@ -38,6 +40,8 @@ export type ClientMsg =
   | { type: 'bonus'; action: 'enter' | 'leave' | 'cancel'; key?: BonusMapKey }
   /** compra no mercado regional do porto (paga em moeda do mar) */
   | { type: 'region'; offer: RegionOfferKey }
+  | { type: 'title'; key: AchKey | null }
+  | { type: 'hire'; key: HireKey; pay: 'gold' | 'pearls' }
   | { type: 'harpoon'; on: boolean }               // liga/desliga o arpão automático
   | { type: 'board' }                              // lança os ganchos no navio pirata alvo
   | { type: 'skill'; action: 'learn'; key: SkillKey }   // gasta um ponto da árvore
@@ -74,6 +78,7 @@ export interface ShipSnap {
   br: 0 | 1;       // em chamas
   c?: string;      // cor do jogador
   lv?: number;     // nível (criatura ou capitão)
+  ti?: string;     // título do capitão
   b?: 1;           // chefão ou almirante
   sh?: 1;          // escudo ativo
   fz?: 1;          // preso no gelo
@@ -115,6 +120,9 @@ export interface MeSnap {
   bc?: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number }; // contagem para entrar ou sair de um mapa bônus
   co: Coins;             // moedas regionais
   pc: Pieces;            // peças de mapa
+  ach: AchState;         // conquistas
+  hi: Hires;             // oficiais contratados (fim do contrato, ms)
+  pk: number;            // capitães afundados (com recompensa)
   hpn: 0 | 1;            // arpão automático ligado
   hcd: number;           // segundos até o próximo arpão
   bcd: number;           // segundos até poder abordar de novo
