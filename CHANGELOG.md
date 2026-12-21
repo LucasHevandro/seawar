@@ -2,7 +2,7 @@
 
 ## 0.1.0 — primeira publicação
 
-Primeira versão aberta do jogo (nome provisório: Protótipo Naval).
+Primeira versão aberta do Seawar.
 
 ### Mundo e combate
 - Mar do Farol com porto seguro e mares ligados por passagens: Correntes (tropical), Tormenta (polar), Cinzas, Miragens e Eclipse, cada um com nível mínimo e Prova de capitão.

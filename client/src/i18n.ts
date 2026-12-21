@@ -5,7 +5,7 @@ import { settings } from './settings.ts';
 const EN: Record<string, string> = {
   // tela de entrada
   'Entrar': 'Sign in', 'Criar conta': 'Create account', 'ZARPAR': 'SET SAIL', 'Nome do capitão': 'Captain name', 'Senha': 'Password',
-  'Nome provisório — o mar ainda espera o nome deste jogo': 'Working title — the sea still awaits this game\'s name',
+  'Combate naval em tempo real': 'Real-time naval combat',
   // painel e barras
   'Nível': 'Level', 'NÍVEL': 'LEVEL', 'afundados': 'sunk', 'Casco': 'Hull', 'Experiência': 'Experience', 'Canhões': 'Cannons', 'Reparo': 'Repair',
   'Ouro': 'Gold', 'Pérolas: moeda rara': 'Pearls: rare currency', 'Peças de mapa bônus': 'Bonus map pieces',

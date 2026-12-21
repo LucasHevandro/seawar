@@ -1,4 +1,4 @@
-# Protótipo Naval (nome provisório)
+# Seawar
 
 MMO naval para navegador: combate em tempo real entre navios e criaturas marinhas, vista isométrica e progresso salvo por conta.
 
@@ -107,7 +107,7 @@ PORT=3000 DB_FILE=/caminho/seawar.db npm start
 3. **Backup do banco**: copie o arquivo `.db` com o servidor parado, ou use `sqlite3 seawar.db ".backup copia.db"` com ele rodando.
 4. **Uma instância só**: o mundo vive na memória de um processo. Não rode duas cópias apontando para o mesmo banco.
 5. A ferramenta de sprites (`/dev/save-asset`) fica desligada em produção e só aceita pedidos da própria máquina em desenvolvimento.
-6. Os sprites em `client/public/assets/` ainda são provisórios (veja Arte, abaixo), e o nome do jogo também.
+6. Os sprites em `client/public/assets/` ainda são provisórios (veja Arte, abaixo).
 
 ## Arte
 
