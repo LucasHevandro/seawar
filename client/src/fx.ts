@@ -22,7 +22,14 @@ export type Effect =
   | { kind: 'rocket'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
   /** arpão: ponta voando com a corda presa ao navio (que segue o navio enquanto dura) */
   | { kind: 'harpoon'; from: number; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
-  | { kind: 'blastRing'; x: number; y: number; r: number; t0: number; dur: number };
+  | { kind: 'blastRing'; x: number; y: number; r: number; t0: number; dur: number }
+  | { kind: 'ring'; x: number; y: number; r: number; color: string; t0: number; dur: number };
+
+/** Anéis brilhando na água em volta do navio: item ou buff ativado. */
+export function buffRings(x: number, y: number, color: string, r = 70) {
+  const now = performance.now();
+  for (let i = 0; i < 3; i++) effects.push({ kind: 'ring', x, y, r, color, t0: now + i * 160, dur: 900 });
+}
 
 const particles: Particle[] = [];
 export const effects: Effect[] = [];
@@ -32,6 +39,7 @@ export function emit(p: ParticleInit) {
 }
 
 export function muzzle(x: number, y: number, ang: number, npc: boolean) {
+  if (!settings.gfx.shots) return; // disparos e explosões desligados nas opções
   if (npc) {
     for (let i = 0; i < 8; i++) emit({ type: 'foam', x, y, z: 6, vz: rnd(20, 50), vx: Math.cos(ang) * rnd(40, 90), vy: Math.sin(ang) * rnd(40, 90), life: 0.6, size: rnd(2, 4), air: true });
     return;
@@ -47,6 +55,7 @@ export function muzzle(x: number, y: number, ang: number, npc: boolean) {
 export const ELITE_COLOR: Partial<Record<AmmoKey, [string, string]>> = { peconha: ['#c6ff9a', '#3fd14a'], sangria: ['#ff9aa8', '#d1203a'], presa: ['#fff6dc', '#e0c58a'] };
 
 export function impact(x: number, y: number, ammo: AmmoKey) {
+  if (!settings.gfx.shots) return;
   effects.push({ kind: 'boom', x, y, z: 18, t0: performance.now(), dur: 380, ammo });
   const col = ammo === 'brasa' ? ['#ffb347', '#ff5e1a'] : ammo === 'corrente' ? ['#dfefff', '#9ad1ff'] : ELITE_COLOR[ammo] ?? ['#ffe29a', '#ff9f1c'];
   for (let i = 0; i < 14; i++) {
@@ -65,6 +74,7 @@ export function impact(x: number, y: number, ammo: AmmoKey) {
 export function blastFx(x: number, y: number, r: number) {
   const now = performance.now();
   effects.push({ kind: 'blastRing', x, y, r, t0: now, dur: 700 });
+  if (!settings.gfx.shots) return;
   effects.push({ kind: 'boom', x, y, z: 10, t0: now, dur: 520, ammo: 'brasa' });
   for (let i = 0; i < 40; i++) {
     const a = rnd(0, TAU), v = rnd(20, 90);
@@ -156,6 +166,13 @@ export function drawGroundEffects(now: number) {
       ctx.strokeStyle = `rgba(255,235,160,${1 - p})`; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(e.x, e.y, 10 + p * 26, 0, TAU); ctx.stroke();
       ctx.beginPath(); ctx.arc(e.x, e.y, 4 + p * 10, 0, TAU); ctx.stroke();
+    } else if (e.kind === 'ring') {
+      const q = 1 - (1 - p) * (1 - p); // abre rápido e desacelera
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.9; ctx.strokeStyle = e.color; ctx.lineWidth = 3 * (1 - p) + 1;
+      ctx.shadowColor = e.color; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.35 + q * 0.65), 0, TAU); ctx.stroke();
+      ctx.restore();
     } else if (e.kind === 'blastRing') {
       ctx.strokeStyle = `rgba(255,240,210,${(1 - p) * 0.9})`; ctx.lineWidth = 4 * (1 - p) + 1;
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.3 + p * 0.7), 0, TAU); ctx.stroke();

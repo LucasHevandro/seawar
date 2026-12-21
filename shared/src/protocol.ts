@@ -101,6 +101,7 @@ export interface ShipSnap {
   ci?: number; cl?: string;   // clã do capitão (ou dono do forte): id e sigla
   fo?: 1;                     // forte de clã
   tw?: TowerKey;              // torre construída no forte
+  rp?: 1;                     // reparando em alto-mar
 }
 
 /** Mina na água: [id, x, y, 1 se é sua] */
@@ -179,7 +180,7 @@ export type ServerMsg =
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey; splash?: number }
   /** dmg inclui o que a Couraça segurou (wd); miss = a salva toda errou */
   /** efeito de item: amuleto e fumaça no próprio navio, gelo de `from` em `id` */
-  | { type: 'fx'; kind: 'amuleto' | 'fumaca' | 'gelo'; id: number; from?: number }
+  | { type: 'fx'; kind: 'amuleto' | 'fumaca' | 'gelo' | 'kit' | 'escudo'; id: number; from?: number }
   | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' | 'arpao'; crit?: 1; miss?: 1; wd?: number; dg?: 1 }
   | { type: 'harpoon'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }

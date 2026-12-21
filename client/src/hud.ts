@@ -109,17 +109,20 @@ const CATEGORIES: { cat: Category; label: string; icon: string }[] = [
 ];
 
 // ---------- barra de atalhos ----------
-const SLOTS = 10;
-const DEFAULT_QUICK = ['ammo:ferro', 'ammo:corrente', 'ammo:brasa', 'act:repair', 'act:attack', 'act:stop', 'item:kit', 'item:mina', 'item:foguete', 'item:escudo'];
-let quick: (string | null)[] = [...DEFAULT_QUICK];
+const SLOTS = 10, ALL_SLOTS = 20;
+const DEFAULT_QUICK = ['ammo:ferro', 'ammo:corrente', 'ammo:brasa', 'act:repair', 'act:attack', 'act:stop', 'item:kit', 'item:mina', 'item:foguete', 'item:escudo',
+  'act:arpao', 'act:board', 'item:amuleto', 'item:fumaca', 'item:gelo', null, null, null, null, null];
+let quick: (string | null)[] = DEFAULT_QUICK.map((id) => (id && byId.has(id) ? id : null));
 const quickKey = () => `seawar.quickbar.${state.myName.toLowerCase()}`;
 const saveQuick = () => localStorage.setItem(quickKey(), JSON.stringify(quick));
 
 function loadQuick() {
   try {
     const saved = JSON.parse(localStorage.getItem(quickKey()) ?? 'null') as unknown;
-    if (Array.isArray(saved) && saved.length === SLOTS) {
+    if (Array.isArray(saved) && (saved.length === SLOTS || saved.length === ALL_SLOTS)) {
       quick = saved.map((id) => (typeof id === 'string' && byId.has(id) && !byId.get(id)!.locked ? id : null));
+      // barra salva antes da segunda barra existir: a segunda começa com o padrão
+      if (quick.length === SLOTS) quick.push(...DEFAULT_QUICK.slice(SLOTS).map((id) => (id && byId.has(id) && !quick.includes(id) ? id : null)));
       // uma vez só: itens que acabaram de ser liberados vão para os espaços vazios da barra salva
       const newsKey = quickKey() + '.novos';
       if (!localStorage.getItem(newsKey)) {
@@ -134,7 +137,7 @@ function loadQuick() {
       return;
     }
   } catch { /* usa o padrão */ }
-  quick = [...DEFAULT_QUICK];
+  quick = DEFAULT_QUICK.map((id) => (id && byId.has(id) ? id : null));
 }
 
 function useItem(it: ItemDef | undefined) {
@@ -149,15 +152,22 @@ const tooltip = (it: ItemDef) => `${it.name}\n${withKeys(it.desc)}`;
 const slotIcon = (it: ItemDef) => `<span class="slot-ico">${it.icon}</span>`;
 
 function renderQuick() {
-  const bar = $('quickbar');
-  bar.innerHTML = '';
-  quick.forEach((id, i) => {
+  renderBar($('quickbar'), 0);
+  renderBar($('quickbar2'), SLOTS);
+  renderSets();
+}
+/** Desenha os 10 espaços de uma barra a partir do espaço `from`. */
+function renderBar(bar: HTMLElement, from: number) {
+  bar.querySelectorAll('.qslot').forEach((el) => el.remove());
+  quick.slice(from, from + SLOTS).forEach((id, j) => {
+    const i = from + j;
     const it = id ? byId.get(id) : undefined;
     const b = document.createElement('button');
     b.className = 'qslot' + (it ? '' : ' empty');
     b.dataset.slot = String(i);
     if (it) { b.dataset.item = it.id; b.title = tooltip(it); }
-    b.innerHTML = `<span class="key">${keyLabel(settings.keys[`slot${i + 1}` as KeyAction])}</span>${it ? slotIcon(it) : ''}<span class="qty"></span><span class="cdmask"></span>`;
+    const key = settings.keys[`slot${i + 1}` as KeyAction];
+    b.innerHTML = `<span class="key">${key ? keyLabel(key) : ''}</span>${it ? slotIcon(it) : ''}<span class="qty"></span><span class="cdmask"></span>`;
     b.draggable = !!it;
     b.onclick = () => useItem(it);
     b.oncontextmenu = (e) => { e.preventDefault(); if (it) { quick[i] = null; saveQuick(); renderQuick(); } };
@@ -182,6 +192,63 @@ function renderQuick() {
       saveQuick(); renderQuick();
     };
     bar.appendChild(b);
+  });
+}
+
+// ---------- conjuntos (munição, canhão e passivos salvos) ----------
+interface GearSet { ammo: AmmoKey; wpn: WeaponKey; pv: PassiveKey[] }
+const SETS = 4, ROMAN = ['I', 'II', 'III', 'IV'];
+let sets: (GearSet | null)[] = Array(SETS).fill(null);
+const setsKey = () => `seawar.conjuntos.${state.myName.toLowerCase()}`;
+function loadSets() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(setsKey()) ?? 'null') as unknown;
+    sets = Array.isArray(saved) && saved.length === SETS ? saved.map((x) => (x && typeof x === 'object' ? x as GearSet : null)) : Array(SETS).fill(null);
+  } catch { sets = Array(SETS).fill(null); }
+}
+const setText = (g: GearSet) => `${AMMO_LOOK[g.ammo].name} · ${WEAPONS[g.wpn].name}${g.pv.length ? ' · ' + g.pv.map((k) => PASSIVE_LOOK[k].name).join(', ') : ''}`;
+/** Guarda no conjunto o que está em uso agora. */
+export function saveSet(i: number) {
+  const me = state.me;
+  if (!me) return;
+  sets[i] = { ammo: me.ammo, wpn: me.wpn, pv: [...me.pv] };
+  localStorage.setItem(setsKey(), JSON.stringify(sets));
+  toast(`Conjunto ${ROMAN[i]} salvo: ${setText(sets[i]!)}.`, 'good');
+  renderSets();
+}
+/** Troca para a munição, o canhão e os passivos do conjunto. */
+export function applySet(i: number) {
+  const me = state.me, g = sets[i];
+  if (!me) return;
+  if (!g) { toast(`Conjunto ${ROMAN[i]} vazio: botão direito (ou Shift + clique) guarda o que você está usando.`); return; }
+  if (me.ammo !== g.ammo) send({ type: 'ammo', ammo: g.ammo });
+  if (me.wpn !== g.wpn) {
+    if (me.wp.includes(g.wpn)) send({ type: 'weapon', action: 'equip', key: g.wpn });
+    else toast(`${WEAPONS[g.wpn].name}: você não tem esse canhão.`, 'bad');
+  }
+  for (const k of PASSIVE_KEYS) if (me.pv.includes(k) !== g.pv.includes(k)) send({ type: 'passive', item: k, on: g.pv.includes(k) });
+  toast(`Conjunto ${ROMAN[i]}: ${setText(g)}.`);
+}
+function renderSets() {
+  const box = $('gearSets');
+  box.innerHTML = sets.map((g, i) => {
+    const key = settings.keys[`set${i + 1}` as KeyAction];
+    return `<button class="gset${g ? '' : ' empty'}" data-set="${i}" title="${g ? `Conjunto ${ROMAN[i]}: ${setText(g)}` : `Conjunto ${ROMAN[i]} vazio`}\nClique: usar · botão direito ou Shift + clique: guardar o atual${key ? ` · tecla ${keyLabel(key)}` : ''}">${ROMAN[i]}</button>`;
+  }).join('');
+  box.querySelectorAll<HTMLButtonElement>('[data-set]').forEach((b) => {
+    const i = Number(b.dataset.set);
+    b.onclick = (e) => (e.shiftKey ? saveSet(i) : applySet(i));
+    b.oncontextmenu = (e) => { e.preventDefault(); saveSet(i); };
+  });
+  markSet();
+}
+/** Destaca o conjunto igual ao que está em uso. */
+function markSet() {
+  const me = state.me;
+  if (!me) return;
+  document.querySelectorAll<HTMLElement>('#gearSets [data-set]').forEach((b) => {
+    const g = sets[Number(b.dataset.set)];
+    b.classList.toggle('on', !!g && g.ammo === me.ammo && g.wpn === me.wpn && PASSIVE_KEYS.every((k) => me.pv.includes(k) === g.pv.includes(k)));
   });
 }
 
@@ -269,6 +336,8 @@ let lastWeapons = '';
 export function updateDock() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
+  markSet();
+  $('quickbar2').hidden = !settings.ui.bar2;
 
   bar('dHp', mine.hp / mine.mhp);
   $('dWard').style.width = `${mine.mwd ? Math.max(0, Math.min(1, (mine.wd ?? 0) / mine.mwd)) * 100 : 0}%`;
@@ -361,6 +430,8 @@ export function dockAction(a: KeyAction) {
     case 'harpoon': send({ type: 'harpoon', on: !state.me?.hpn }); return true;
     case 'board': send({ type: 'board' }); return true;
   }
+  const set = /^set(\d)$/.exec(a);
+  if (set) { applySet(Number(set[1]) - 1); return true; }
   const slot = /^slot(\d+)$/.exec(a);
   if (slot) { const i = Number(slot[1]) - 1; useItem(quick[i] ? byId.get(quick[i]!) : undefined); return true; }
   return false;
@@ -371,6 +442,7 @@ export function refreshQuickKeys() { if (state.myId != null) renderQuick(); }
 /** Chamado a cada entrada no jogo (o nome do capitão define os atalhos salvos). */
 export function initDock() {
   loadQuick();
+  loadSets();
   renderQuick();
   renderMainbar();
   openCat = null; renderTray();

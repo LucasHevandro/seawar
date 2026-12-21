@@ -68,7 +68,7 @@
 
   /* --- minimapa --- */
   #miniwrap { position: fixed; top: 10px; right: 10px; padding: 8px; }
-  #missionTracker { margin-top: 6px; padding-top: 5px; border-top: 1px solid #ffffff22; font-size: 12px; cursor: pointer; }
+  #missionTracker { font-size: 12px; cursor: pointer; }
   #missionTracker .t-row { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; }
   #missionTracker .t-row b { color: var(--gold); font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #missionTracker .t-row span { white-space: nowrap; }
@@ -365,7 +365,7 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 #runPanel .run-pips i { flex: 1; height: 5px; border-radius: 3px; background: #ffffff22; }
 #runPanel .run-pips i.done { background: #9ff08a; }
 #runPanel .run-pips i.on { background: #c9b8ff; animation: glow 1.2s ease-in-out infinite; }
-#miniwrap.in-run #missionTracker { display: none; }
+body.in-run #missionPanel { display: none; }
 
 /* Couraça: faixa azul no pé da barra do casco */
 #dWard { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: linear-gradient(#9fd8ff, #3a8fd9); box-shadow: 0 0 4px #5fb8ff; transition: width .2s linear; pointer-events: none; }
@@ -560,4 +560,54 @@ body.hud-free .movable { outline: 1px dashed #e6b65c88; outline-offset: 2px; }
 .keycap.wait { color: #fff; border-color: #7dc8ff; animation: glow 1.2s ease-in-out infinite; }
 body:not(.hud-free) .movable .grip { display: none !important; }
 @media (max-width: 1060px) { #menu:not(.folded) { display: grid; grid-template-columns: 1fr 1fr; } }
-@media (max-width: 1060px) { #eventBar { top: 104px; } }
+@media (max-width: 1060px) { #eventBar { top: auto; bottom: 256px; } }
+
+/* ---------- painel do alvo completo ---------- */
+#targetFrame .t-tag { color: #fff; }
+#targetFrame .t-tag.ally { color: #7dff8a; }
+#targetFrame .t-tag.war { color: #ff5a4a; }
+#targetFrame .t-title { color: #f3cf7a; font-weight: normal; font-size: 12px; }
+#targetFrame .bar.ward { height: 11px; margin-top: 3px; }
+#targetFrame .bar.ward > div { background: linear-gradient(90deg, #2f7fd6, #7fc4ff); }
+#targetFrame .bar.ward span { font-size: 9px; line-height: 11px; }
+#tActs { display: flex; gap: 4px; margin-top: 6px; pointer-events: auto; }
+#tActs button, #tClan { flex: 1; font-family: inherit; font-size: 11px; cursor: pointer; border-radius: 4px; padding: 3px 4px; pointer-events: auto;
+  border: 1px solid #e6b65c66; background: #2a1a0ccc; color: var(--parch); }
+#tActs button:hover:not(:disabled), #tActs button.on { border-color: var(--gold); color: #fff; background: #4a2e12; }
+#tActs button:disabled { opacity: .45; cursor: default; }
+#tActs button[hidden] { display: none; }
+#tInfo { margin-top: 6px; padding: 5px 7px; border-radius: 5px; background: #0006; font-size: 11px; }
+#tInfo div { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
+#tInfo span { opacity: .7; }
+#tInfo b { color: #ffd76a; font-weight: normal; text-align: right; }
+
+/* ---------- segunda barra e conjuntos ---------- */
+#quickbar2 { position: fixed; right: 10px; bottom: 10px; display: grid; grid-template-columns: 40px 40px; gap: 3px; padding: 5px; }
+#quickbar2[hidden] { display: none; }
+#quickbar2 #gearSets { grid-column: 1 / -1; }
+#quickbar2 .qslot { width: 40px; height: 40px; }
+#quickbar2 .qslot .slot-ico { transform: scale(.85); }
+body:not(.playing) #quickbar2 { display: none; }
+#gearSets { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 3px; }
+.gset { font-family: Georgia, serif; font-size: 11px; font-weight: bold; padding: 2px 0; cursor: pointer; border-radius: 4px;
+  border: 1px solid #e6b65c77; background: #2a1a0ccc; color: #ffe08a; }
+.gset.empty { color: #ffffff55; border-style: dashed; }
+.gset:hover { border-color: var(--gold); background: #4a2e12; }
+.gset.on { border-color: #7dff8a; color: #b6ffb0; box-shadow: 0 0 6px #7dff8a88; }
+#quickbar2.folded > :not(#gearSets):not(.grip):not(.fold) { display: none; }
+
+/* ---------- rastreador de missões solto ---------- */
+#missionPanel { position: fixed; top: 300px; right: 10px; width: 216px; padding: 7px 9px; }
+#missionPanel .mp-head { font-size: 12px; color: var(--gold); letter-spacing: .5px; margin-bottom: 3px; }
+#missionPanel.folded #missionTracker { display: none; }
+@media (max-width: 1060px) { #missionPanel { top: 276px; } }
+
+/* ---------- avisos ---------- */
+#alertEdge { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; box-shadow: inset 0 0 80px 20px #ff2a1acc; }
+#alertEdge.on { animation: alertEdge 1.6s ease-out; }
+@keyframes alertEdge { 0%, 40% { opacity: 1; } 20%, 60% { opacity: .35; } 100% { opacity: 0; } }
+#chatLog .msg.mention { background: #e6b65c33; border-left: 3px solid #ffd76a; padding-left: 4px; }
+#chatTabs button.ping { color: #ffe08a; border-color: var(--gold); animation: glow 1.2s ease-in-out infinite; }
+.opt-quality { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; background: #0004; }
+.opt-quality .shop-btn.on { border-color: #7dff8a; color: #b6ffb0; }
+.opt-quality small { opacity: .7; }

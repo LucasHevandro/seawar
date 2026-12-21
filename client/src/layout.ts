@@ -13,6 +13,8 @@ const PANELS: { id: string; name: string; fold?: boolean }[] = [
   { id: 'targetFrame', name: 'Alvo' },
   { id: 'party', name: 'Grupo', fold: true },
   { id: 'eventBar', name: 'Evento' },
+  { id: 'missionPanel', name: 'Missões', fold: true },
+  { id: 'quickbar2', name: 'Barra 2 e conjuntos', fold: true },
 ];
 const STORE = 'seawar-hud';
 type Saved = Record<string, { x?: number; y?: number; folded?: boolean }>;

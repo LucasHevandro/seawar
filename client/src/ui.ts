@@ -10,7 +10,8 @@ import { EVENTS, HIRES, PERKS, PETS, bonusText, type HireKey, type PerkKey } fro
 import { settings } from './settings.ts';
 import { renderOptions } from './options.ts';
 import { DIVISIONS, divisionOf } from '@seawar/shared';
-import { canAttack } from './render.ts';
+import { canAttack, monsterOf } from './render.ts';
+import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { FORTS, FORT_KEYS, TOWERS } from '@seawar/shared';
 import { ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateBonusCountdown, updateDock } from './hud.ts';
@@ -97,15 +98,30 @@ export function updateHud() {
   renderOficina();
   renderParty();
   if (target) {
-    $('tName').textContent = (target.cl && !target.fo ? `[${target.cl}] ` : '') + target.n;
     const rel = clanRel(target.ci);
+    // sigla do clã na cor da diplomacia, como no mar
+    const tagCls = rel === 'mesmo' || rel === 'alianca' ? 'ally' : rel === 'guerra' ? 'war' : '';
+    const nameHtml = (target.cl && !target.fo ? `<span class="t-tag ${tagCls}">[${escapeHtml(target.cl)}]</span> ` : '') + escapeHtml(target.n) + (target.ti ? ` <span class="t-title">«${escapeHtml(target.ti)}»</span>` : '');
+    if ($('tName').innerHTML !== nameHtml) $('tName').innerHTML = nameHtml;
     $('tKind').textContent = target.fo
       ? `Forte de clã · Nível ${target.lv ?? 1} · ${target.cl ? `dono [${target.cl}]${rel === 'mesmo' ? ' (seu clã)' : rel === 'alianca' ? ' (aliado)' : rel === 'guerra' ? ' (em guerra)' : ''}` : 'sem dono'}${target.sh ? ' · em trégua' : ''}`
       : target.k === 1
       ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${state.mapKey !== 'principal' ? ` · ${state.mapName}` : isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}${me && monsterIgnores(MONSTERS[target.m], me.lvl) ? ' · só reage se atacada' : ''}` : ''}`
       : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : rel === 'mesmo' ? ' · do seu clã' : rel === 'alianca' ? ' · clã aliado' : `${rel === 'guerra' ? ' · clã em guerra' : ''}${pvpLabel(target)}`}`;
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
-    $('tFx').textContent = (target.sl ? '⛓ lento ' : '') + (target.br ? '🔥 em chamas' : '');
+    $('tWardBar').hidden = !target.mwd;
+    if (target.mwd) { bar($('tWard'), (target.wd ?? 0) / target.mwd); $('tWardText').textContent = `Couraça ${target.wd ?? 0} / ${target.mwd}`; }
+    $('tFx').textContent = [target.sh && '🛡️ escudo', target.sm && '🌫️ fumaça', target.rp && '🔨 reparando', target.sl && '⛓ lento', target.br && '🔥 em chamas',
+      target.pz && '☠ envenenado', target.fz && '❄ preso no gelo'].filter(Boolean).join(' · ');
+    const mon = monsterOf(target), friendly = isMate(target.id) || rel === 'mesmo' || rel === 'alianca';
+    $('tAttack').textContent = me.att ? '⏹ Parar' : '⚔ Atacar';
+    $('tAttack').hidden = friendly && !me.att;
+    $('tBoard').hidden = !(mon?.pirate && !mon.admiral);
+    ($('tBoard') as HTMLButtonElement).disabled = target.hp >= target.mhp * BOARD.hpFrac;
+    $('tBoard').title = target.hp >= target.mhp * BOARD.hpFrac ? `Só com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco` : 'Abordar o navio pirata';
+    if (!$('tInfo').hidden) renderInspect(target);
+  } else $('tInfo').hidden = true;
+  if (target) {
   }
   updateDock();
   $('dead').style.display = me.respawn ? 'flex' : 'none';
@@ -114,6 +130,32 @@ export function updateHud() {
   if (!$('win-ranking').hidden) renderRanking();
   updateShop();
   $('shopBtn').classList.toggle('glow', me.port === 1);
+}
+
+// ---------- inspecionar o alvo ----------
+function renderInspect(t: NonNullable<ReturnType<typeof state.ships.get>>['info']) {
+  const me = state.me, mine = me ? state.ships.get(me.id)?.info : undefined, sv = state.ships.get(t.id);
+  const dist = mine && sv ? Math.round(Math.hypot(sv.next.x - state.ships.get(me!.id)!.next.x, sv.next.y - state.ships.get(me!.id)!.next.y)) : null;
+  const rows: [string, string][] = [];
+  const mon = monsterOf(t);
+  if (t.fo) {
+    rows.push(['Torre', t.tw ? `${TOWERS[t.tw].icon} ${TOWERS[t.tw].name}` : 'nenhuma']);
+  } else if (mon) {
+    rows.push(['Tipo', mon.boss ? 'Chefão' : mon.pirate ? 'Navio pirata' : 'Criatura marinha']);
+    rows.push(['Mordida / salva', `${mon.dmg} a cada ${mon.cooldown}s · alcance ${mon.range}`]);
+    rows.push(['Ouro', `${mon.gold[0]}–${mon.gold[1]}`]);
+    rows.push(['XP', `${mon.xp[0]}–${mon.xp[1]}`]);
+    if (mon.burns) rows.push(['Cuidado', 'a mordida incendeia']);
+  } else {
+    const model = (SHIP_MODELS as Record<string, { name: string } | undefined>)[t.m];
+    rows.push(['Navio', model?.name ?? t.m]);
+    if (t.cl) rows.push(['Clã', `[${escapeHtml(t.cl)}]`]);
+    if (t.ti) rows.push(['Título', escapeHtml(t.ti)]);
+    if (t.pe) rows.push(['Mascote', `${PET_DEFS[t.pe].icon} ${PET_DEFS[t.pe].name}`]);
+  }
+  if (dist != null) rows.push(['Distância', String(dist)]);
+  const html = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  if ($('tInfo').innerHTML !== html) $('tInfo').innerHTML = html;
 }
 
 // ---------- buffs ativos ----------
@@ -162,7 +204,27 @@ export function chatLine(from: string, text: string, color?: string, ch?: 'grupo
   const d = document.createElement('div'); d.className = 'msg' + (ch === 'grupo' ? ' party' : ch === 'cla' ? ' clan' : ''); d.dataset.tab = ch ?? 'geral';
   const n = document.createElement('b'); n.textContent = (ch === 'grupo' ? '[Grupo] ' : ch === 'cla' ? '[Clã] ' : '') + from + ': '; n.style.color = color || '#ffd98a';
   d.append(n, document.createTextNode(text));
+  // alguém escreveu o seu nome: destaca a linha e avisa
+  const myName = state.myName.toLowerCase();
+  if (settings.prefs.alertMention && myName && from.toLowerCase() !== myName && text.toLowerCase().includes(myName)) {
+    d.classList.add('mention');
+    toast(`${from} citou você no chat.`);
+    const tab = document.querySelector<HTMLElement>(`#chatTabs [data-tab="${ch ?? 'geral'}"]`);
+    if (tab && !tab.classList.contains('on')) tab.classList.add('ping');
+  }
   chatAppend(d);
+}
+
+/** Aviso de ataque: borda vermelha pulsando quando o navio começa a levar tiros. */
+let lastAlert = 0;
+export function underAttack() {
+  const now = Date.now();
+  const fresh = now - lastAlert >= 10000; // avisa só no começo de cada combate
+  lastAlert = now;
+  if (!settings.prefs.alertAttack || !fresh) return;
+  const el = $('alertEdge');
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  toast('Você está sob ataque!', 'bad');
 }
 export function sys(text: string, kind?: 'bad' | 'good') {
   const d = document.createElement('div'); d.className = 'msg sys' + (kind ? ' ' + kind : ''); d.dataset.tab = 'sistema';
@@ -269,7 +331,7 @@ function renderShipWindow() {
 function updateRun() {
   const r = state.me?.run, el = $('runPanel');
   el.hidden = !r;
-  $('miniwrap').classList.toggle('in-run', !!r); // o placar toma o lugar das missões
+  document.body.classList.toggle('in-run', !!r); // o placar toma o lugar das missões
   if (!r) return;
   const mmss = `${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}`;
   const line = r.st === 'vitoria' ? `<b class="win">Vitória!</b> Voltando ao porto em ${r.next}s.`
@@ -303,12 +365,15 @@ function renderRanking() {
 
 export function initUi(onLogout: () => void) {
   $('missionTracker').onclick = () => openWindow('missoes');
+  $('tAttack').onclick = () => send({ type: 'attack', on: !state.me?.att });
+  $('tBoard').onclick = () => send({ type: 'board' });
+  $('tInspect').onclick = () => { $('tInfo').hidden = !$('tInfo').hidden; $('tInspect').classList.toggle('on', !$('tInfo').hidden); updateHud(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => { b.onclick = () => openWindow(b.dataset.open!); });
   document.querySelectorAll<HTMLElement>('.window .close').forEach((b) => { b.onclick = () => { b.closest<HTMLElement>('.window')!.hidden = true; }; });
   document.querySelectorAll<HTMLButtonElement>('#chatTabs button').forEach((b) => {
     b.onclick = () => {
       chatTab = b.dataset.tab!;
-      document.querySelectorAll('#chatTabs button').forEach((x) => x.classList.toggle('on', x === b));
+      document.querySelectorAll('#chatTabs button').forEach((x) => { x.classList.toggle('on', x === b); if (x === b) x.classList.remove('ping'); });
       for (const d of $('chatLog').children) applyFilter(d as HTMLElement);
       $('chatLog').scrollTop = $('chatLog').scrollHeight;
     };

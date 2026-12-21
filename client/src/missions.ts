@@ -69,7 +69,7 @@ export function updateMissionTracker() {
   const sig = JSON.stringify(me.ms.active);
   if (sig === lastTrack) return;
   lastTrack = sig;
-  el.hidden = keys.length === 0;
+  $('missionPanel').hidden = keys.length === 0;
   el.innerHTML = keys.map((k) => {
     const d = missionDef(k), p = me.ms.active[k]!, ok = p >= d.goal.count;
     return `<div class="t-row${ok ? ' ok' : ''}"><b>${d.name}</b><span>${ok ? '✔ receba no porto' : `${p}/${d.goal.count}`}</span></div>`;

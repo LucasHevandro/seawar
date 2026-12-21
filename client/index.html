@@ -64,7 +64,14 @@
 <div id="targetFrame" class="panel ui" hidden>
   <span class="t-kind" id="tKind"></span><span class="t-name" id="tName"></span>
   <div class="bar hp red"><div id="tHp"></div><span id="tHpText"></span></div>
+  <div class="bar ward" id="tWardBar" hidden><div id="tWard"></div><span id="tWardText"></span></div>
   <div id="tFx"></div>
+  <div id="tActs">
+    <button id="tAttack" title="Atacar ou parar">⚔ Atacar</button>
+    <button id="tBoard" title="Abordar o navio pirata">🪝 Abordar</button>
+    <button id="tInspect" title="Ver detalhes do alvo">🔍 Inspecionar</button>
+  </div>
+  <div id="tInfo" hidden></div>
   <button id="tInvite" hidden>⚓ Convidar para o grupo</button>
   <button id="tClan" hidden>🏴 Convidar ao clã</button>
 </div>
@@ -87,7 +94,6 @@
   <div id="camBtns"><button id="zoomInBtn" title="Aproximar (roda do mouse)">+</button><button id="zoomOutBtn" title="Afastar (roda do mouse)">−</button><button id="centerBtn" title="Voltar a câmera ao navio">⌖</button></div>
   <div class="title"><span>CARTA NÁUTICA</span><span id="zone"></span><span id="coords"></span></div>
   <div id="online"></div>
-  <div id="missionTracker" hidden title="Missões ativas (abre a janela Missões)"></div>
   <div id="runPanel" hidden></div>
 </div>
 
@@ -103,6 +109,17 @@
   <div id="chatLog"></div>
   <input id="chatInput" maxlength="140" placeholder="Enter para conversar…">
 </div>
+
+<div id="missionPanel" class="panel ui" hidden>
+  <div class="mp-head">📜 Missões ativas</div>
+  <div id="missionTracker" title="Missões ativas (abre a janela Missões)"></div>
+</div>
+
+<div id="quickbar2" class="panel ui" title="Segunda barra: arraste itens para cá · botão direito remove · teclas nas opções (Atalhos)">
+  <div id="gearSets" title="Conjuntos de munição, canhão e passivos"></div>
+</div>
+
+<div id="alertEdge"></div>
 
 <div id="dock" class="ui">
   <div id="toast" hidden></div>

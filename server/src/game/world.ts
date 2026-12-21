@@ -1239,6 +1239,7 @@ export class World {
   private useKit(s: PlayerShip) {
     if (s.hp >= s.maxHp) { this.ev.notify(s, 'O casco já está inteiro.'); return false; }
     s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR_KIT.heal);
+    this.ev.near(s, { type: 'fx', kind: 'kit', id: s.id });
     return true;
   }
   /** Mina: cai na água atrás do navio e arma depois de um instante. */
@@ -1268,6 +1269,7 @@ export class World {
   /** Escudo: metade do dano por alguns segundos. */
   private useShield(s: PlayerShip) {
     s.shieldT = SHIELD.time;
+    this.ev.near(s, { type: 'fx', kind: 'escudo', id: s.id });
     return true;
   }
 
@@ -2218,7 +2220,7 @@ export class World {
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
       ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}),
-      ...(s.kind === 'player' ? { c: s.color, lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }
 

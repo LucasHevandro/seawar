@@ -5,10 +5,10 @@ import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
 import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
-import { blastFx, effects, emit, impact, muzzle, sinkFx } from './fx.ts';
+import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx } from './fx.ts';
 import { connect, disconnect, send } from './net.ts';
 import { BODY_LIFT, frame, prepareWorldArt, resize, sinking } from './render.ts';
-import { combatLog } from './ui.ts';
+import { combatLog, underAttack } from './ui.ts';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, proj, renderPos, setZoom, state, toScreen, toWorld, unzoom } from './state.ts';
 import { ZOOM, settings } from './settings.ts';
@@ -111,6 +111,7 @@ function handle(m: ServerMsg) {
       if (hull > 0 || !m.wd) effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: '-' + hull + (m.crit ? '!' : ''), t0: now, dur: m.crit ? 1400 : 1100,
         color: m.crit ? '#ffef5a' : color, ...(m.crit ? { big: true } : {}) });
       if (m.wd) effects.push({ kind: 'dmg', x: s.next.x + rnd(18, 30), y: s.next.y, z: 100, text: '-' + m.wd, t0: now + 60, dur: 1000, color: '#7fb4ff', small: true });
+      if (mineHit) underAttack();
       if (mineHit) combatLog(`Você levou ${m.dmg} de dano${m.wd ? ` (${m.wd} na Couraça)` : ''}${m.crit ? ', crítico' : ''}.`, 'bad');
       else if (onTarget) combatLog(`${s.info.n} levou ${m.dmg} de dano${m.crit ? ' (crítico!)' : ''}.`);
       if (m.ammo !== 'mina') impact(s.next.x + rnd(-10, 10), s.next.y + rnd(-8, 8), m.ammo === 'foguete' ? 'brasa' : m.ammo === 'arpao' ? 'ferro' : m.ammo);
@@ -130,6 +131,9 @@ function handle(m: ServerMsg) {
       const s = state.ships.get(m.id);
       if (!s) break;
       const { x, y } = s.next;
+      buffRings(x, y, m.kind === 'kit' ? '#7dff8a' : m.kind === 'escudo' ? '#b58cff' : m.kind === 'amuleto' ? '#5fb8ff' : m.kind === 'fumaca' ? '#d8d8d8' : '#bfe8ff', m.kind === 'gelo' ? 50 : 75);
+      if (m.kind === 'kit') for (let i = 0; i < 18; i++)
+        emit({ type: 'spark', x: x + rnd(-30, 30), y: y + rnd(-20, 20), z: rnd(10, 40), vz: rnd(30, 70), vx: 0, vy: 0, life: rnd(0.6, 1), size: rnd(2, 3.5), color: i % 2 ? '#7dff8a' : '#e6ffd9' });
       if (m.kind === 'amuleto') for (let i = 0; i < 26; i++) {
         const a = rnd(0, Math.PI * 2), r = rnd(20, 60);
         emit({ type: 'spark', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.6, z: rnd(10, 60), vz: rnd(30, 70), vx: 0, vy: 0, life: rnd(0.6, 1.1), size: rnd(2, 3.5), color: i % 2 ? '#5fb8ff' : '#dff2ff' });

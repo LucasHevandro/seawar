@@ -262,12 +262,26 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
       emit({ type: 'spark', x: pos.x + rnd(-22, 22), y: pos.y + rnd(-16, 16), z: rnd(35, 60), vz: rnd(25, 55), vx: rnd(-10, 10), vy: rnd(-10, 10), life: rnd(0.4, 0.8), size: rnd(2.5, 4), color: Math.random() < 0.5 ? '#ffb347' : '#ff6a2a' });
   }
   if (info.sh) drawShield(pos, size, now);
+  if (info.rp) drawRepair(pos, size, now);
   if (info.fz) drawFrost(pos, size, now);
   if (info.sm && Math.random() < 0.7) // fumaça: nuvem cinza em volta do navio
     emit({ type: 'smoke', x: pos.x + rnd(-55, 55), y: pos.y + rnd(-40, 40), z: rnd(10, 40), vz: rnd(4, 14), vx: rnd(-12, 12), vy: rnd(-12, 12), life: rnd(1.2, 2), size: rnd(12, 20), grow: 22 });
   if (info.pz && Math.random() < 0.25) // veneno: bolhas verdes subindo
     emit({ type: 'spark', x: pos.x + rnd(-30, 30), y: pos.y + rnd(-20, 20), z: 30, vz: rnd(20, 40), vx: 0, vy: 0, life: 0.8, size: 2.5, color: '#7dff6a' });
   drawPlate(s, pos, isMe, now);
+}
+
+/** Reparo em alto-mar: faíscas de carpintaria no convés e um martelo batendo acima do navio. */
+function drawRepair(pos: { x: number; y: number }, size: number, now: number) {
+  if (settings.gfx.particles && Math.random() < 0.4)
+    emit({ type: 'spark', x: pos.x + rnd(-24, 24) * size, y: pos.y + rnd(-16, 16) * size, z: rnd(25, 50), vz: rnd(30, 70), vx: rnd(-25, 25), vy: rnd(-25, 25), life: rnd(0.3, 0.6), size: rnd(1.5, 2.5), color: Math.random() < 0.5 ? '#ffe29a' : '#ffffff', grav: 220 });
+  const p = toScreen(pos.x, pos.y, 120 * size + 26), swing = Math.sin(now / 110) * 0.6;
+  ctx.save();
+  ctx.translate(p.x, p.y); ctx.scale(1 / cam.zoom, 1 / cam.zoom);
+  ctx.fillStyle = 'rgba(20,40,20,0.7)'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.rotate(swing); ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🔨', 0, 1);
+  ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
 /** Casco afundando: inclina, desce e some sob a linha d'água. */

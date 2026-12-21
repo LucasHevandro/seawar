@@ -1,6 +1,6 @@
 // Configurações do jogador (gráficos, interface, atalhos, preferências), guardadas no navegador.
 
-/** Ações com tecla própria. As da barra de atalhos (1 a 0) são `slot1`..`slot10`. */
+/** Ações com tecla própria. Barra 1: `slot1`..`slot10`; barra 2: `slot11`..`slot20`; conjuntos: `set1`..`set4`. */
 export const KEY_ACTIONS = {
   attack: 'Atacar / parar',
   repair: 'Reparar em alto-mar',
@@ -20,6 +20,9 @@ export const KEY_ACTIONS = {
   hud: 'Travar / soltar o HUD',
   slot1: 'Atalho 1', slot2: 'Atalho 2', slot3: 'Atalho 3', slot4: 'Atalho 4', slot5: 'Atalho 5',
   slot6: 'Atalho 6', slot7: 'Atalho 7', slot8: 'Atalho 8', slot9: 'Atalho 9', slot10: 'Atalho 10',
+  slot11: 'Barra 2 · 1', slot12: 'Barra 2 · 2', slot13: 'Barra 2 · 3', slot14: 'Barra 2 · 4', slot15: 'Barra 2 · 5',
+  slot16: 'Barra 2 · 6', slot17: 'Barra 2 · 7', slot18: 'Barra 2 · 8', slot19: 'Barra 2 · 9', slot20: 'Barra 2 · 10',
+  set1: 'Conjunto I', set2: 'Conjunto II', set3: 'Conjunto III', set4: 'Conjunto IV',
 } as const;
 export type KeyAction = keyof typeof KEY_ACTIONS;
 export const KEY_ACTION_KEYS = Object.keys(KEY_ACTIONS) as KeyAction[];
@@ -27,19 +30,21 @@ const DEFAULT_KEYS: Record<KeyAction, string> = {
   attack: ' ', repair: 'r', kit: 'k', harpoon: 'h', board: 'b', target: 'Tab', center: 'c', zoomIn: '=', zoomOut: '-',
   shop: 'l', world: 'm', skills: 't', league: 'g', career: 'j', workshop: 'o', hud: 'u',
   slot1: '1', slot2: '2', slot3: '3', slot4: '4', slot5: '5', slot6: '6', slot7: '7', slot8: '8', slot9: '9', slot10: '0',
+  slot11: '', slot12: '', slot13: '', slot14: '', slot15: '', slot16: '', slot17: '', slot18: '', slot19: '', slot20: '',
+  set1: 'F1', set2: 'F2', set3: 'F3', set4: 'F4',
 };
 
 export interface Settings {
-  gfx: { water: boolean; particles: boolean; weather: boolean; glints: boolean; shake: boolean };
-  ui: { names: boolean; tags: boolean; titles: boolean; bars: boolean; myBar: boolean; numbers: boolean; scale: number; locked: boolean };
+  gfx: { water: boolean; particles: boolean; weather: boolean; glints: boolean; shake: boolean; shots: boolean };
+  ui: { names: boolean; tags: boolean; titles: boolean; bars: boolean; myBar: boolean; numbers: boolean; scale: number; locked: boolean; bar2: boolean };
   keys: Record<KeyAction, string>;
-  prefs: { confirmPearls: boolean; autoCenter: boolean; zoom: number; combatLog: boolean };
+  prefs: { confirmPearls: boolean; autoCenter: boolean; zoom: number; combatLog: boolean; alertAttack: boolean; alertMention: boolean };
 }
 const DEFAULTS: Settings = {
-  gfx: { water: true, particles: true, weather: true, glints: true, shake: true },
-  ui: { names: true, tags: true, titles: true, bars: true, myBar: true, numbers: true, scale: 1, locked: true },
+  gfx: { water: true, particles: true, weather: true, glints: true, shake: true, shots: true },
+  ui: { names: true, tags: true, titles: true, bars: true, myBar: true, numbers: true, scale: 1, locked: true, bar2: true },
   keys: { ...DEFAULT_KEYS },
-  prefs: { confirmPearls: true, autoCenter: true, zoom: 1, combatLog: true },
+  prefs: { confirmPearls: true, autoCenter: true, zoom: 1, combatLog: true, alertAttack: true, alertMention: true },
 };
 export const ZOOM = { min: 0.6, max: 1.5, step: 1.12 } as const;
 export const HUD_SCALE = { min: 0.75, max: 1.3 } as const;
@@ -77,3 +82,16 @@ export const normKey = (key: string) => key.length === 1 ? key.toLowerCase() : k
 
 /** Pergunta antes de gastar pérolas (se a preferência estiver ligada). */
 export const pearlOk = (n: number, what: string) => !settings.prefs.confirmPearls || n <= 0 || confirm(`Gastar ${n} pérolas em ${what}?`);
+
+/** Qualidade geral: cada nível liga um grupo de efeitos. */
+export const QUALITY = {
+  baixa: { water: false, particles: false, weather: false, glints: false, shake: false, shots: false },
+  media: { water: true, particles: false, weather: true, glints: false, shake: true, shots: true },
+  alta: { water: true, particles: true, weather: true, glints: true, shake: true, shots: true },
+} as const;
+export type Quality = keyof typeof QUALITY;
+/** Nível em que os efeitos estão agora (null = personalizado). */
+export function qualityOf(): Quality | null {
+  for (const q of Object.keys(QUALITY) as Quality[]) if (Object.entries(QUALITY[q]).every(([k, v]) => settings.gfx[k as keyof Settings['gfx']] === v)) return q;
+  return null;
+}

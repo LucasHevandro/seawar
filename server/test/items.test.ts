@@ -202,3 +202,13 @@ test('esquiva: salva perdida contra alvo na fumaça pode vir marcada como esquiv
   assert.ok(smoky.miss > calm.miss, 'a fumaça faz errar mais');
   assert.ok(smoky.dg > 0 && smoky.dg <= smoky.miss, JSON.stringify({ calm, smoky }));
 });
+
+test('kit e escudo avisam quem está perto, para os anéis na água', () => {
+  const { world, fx } = setup();
+  const p = player(world, 'Anel');
+  Object.assign(p, { x: 600, y: 1800 });
+  p.stock.kit = 1; p.stock.escudo = 1; p.hp = p.maxHp / 2;
+  world.commandUse(p, 'kit');
+  world.commandUse(p, 'escudo');
+  assert.deepEqual(fx.filter((m) => m.type === 'fx').map((m) => m.type === 'fx' && m.kind), ['kit', 'escudo']);
+});
