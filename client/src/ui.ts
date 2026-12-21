@@ -16,7 +16,7 @@ import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { FORTS, FORT_KEYS, TOWERS } from '@seawar/shared';
-import { ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { PATCH, ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateBonusCountdown, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
@@ -355,8 +355,9 @@ export function openWindow(name: string) {
 function renderWorldMap() {
   const me = state.me;
   if (!me) return;
-  const cols = Math.max(...SEA_KEYS.map((k) => MAPS[k].grid![0])) + 1;
-  const cards = SEA_KEYS.map((k) => {
+  const keys = SEA_KEYS.filter((k) => MAPS[k].grid); // a Baía do Motim (raide) não entra na carta
+  const cols = Math.max(...keys.map((k) => MAPS[k].grid![0])) + 1;
+  const cards = keys.map((k) => {
     const m = MAPS[k], here = k === state.mapKey, why = seaBlock(k, me.lvl, me.ms.done);
     const live = MONSTER_KEYS.filter((t) => (MONSTERS[t].sea ?? 'principal') === k);
     const fauna = live.filter((t) => MONSTERS[t].count > 0) // chefões e almirantes vêm por evento; o guardião só nas Brumas
@@ -368,9 +369,9 @@ function renderWorldMap() {
       return `<div class="wm-fort">🏰 ${FORTS[fk].name}: ${owner ? `<span class="flag sm" style="background:${escapeHtml(owner.color)}"></span> [${escapeHtml(owner.tag)}]${owner.tower ? ` ${TOWERS[owner.tower].icon}` : ''}` : 'sem dono'}</div>`;
     }).join('');
     const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: atravesse pelas passagens nas bordas</span>';
-    return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
+    return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};grid-row:${m.grid![1] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
       <h4>${m.name}</h4><div class="wm-lv">Nível ${m.minLevel}+${m.prova ? ` · ${escapeHtml(missionDef(m.prova).name)}` : ''}</div>
-      <div class="wm-fauna">${fauna}</div>${m.coin ? `<div class="wm-coin"><span class="obsidian coin-${m.coin}"></span> ${COINS[m.coin].name[1]}: moeda do Mercado do porto</div>` : ''}${fortLine}${status}</div>`;
+      <div class="wm-fauna">${fauna}</div>${m.patches?.length ? `<div class="wm-coin">${m.patches[0]!.kind === 'algas' ? '🌿' : '❄'} ${PATCH[m.patches[0]!.kind].name}: ${m.patches[0]!.kind === 'algas' ? 'prendem o casco (-40% de velocidade)' : 'empurram o navio (+35% de velocidade)'}</div>` : ''}${m.coin ? `<div class="wm-coin"><span class="obsidian coin-${m.coin}"></span> ${COINS[m.coin].name[1]}: moeda do Mercado do porto</div>` : ''}${fortLine}${status}</div>`;
   });
   $('worldBody').innerHTML = `<div class="wm-grid" style="grid-template-columns:repeat(${cols}, 1fr)">${cards.join('')}</div>
     <h4 class="wm-h">Mapas bônus</h4>

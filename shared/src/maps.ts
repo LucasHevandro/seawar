@@ -4,10 +4,19 @@ import { HARBOR, ISLANDS, WORLD, type Circle } from './constants.ts';
 import { missionDef, type MissionKey } from './missions.ts';
 import type { CoinKey } from './regions.ts';
 
-export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'cinzas' | 'miragens' | 'eclipse' | 'motim' | 'brumas' | 'naufragios' | 'fenda' | 'abismo';
+export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'sargaco' | 'degelo' | 'cinzas' | 'miragens' | 'eclipse' | 'motim' | 'brumas' | 'naufragios' | 'fenda' | 'abismo';
 
 /** Passagem na borda: entrar no círculo leva ao mar `to`, chegando em `arrive`. */
 export interface Passage { x: number; y: number; r: number; to: MapKey; arrive: { x: number; y: number } }
+
+/** Variante do mar: manchas que mudam a velocidade de quem passa (algas prendem o casco, o degelo empurra). */
+export interface SeaPatch { x: number; y: number; r: number; kind: 'algas' | 'degelo' }
+export const PATCH = { algas: { mul: 0.6, name: 'Bancos de sargaço' }, degelo: { mul: 1.35, name: 'Correntes de degelo' } } as const;
+/** Multiplicador de velocidade num ponto (1 = mar comum). */
+export function patchMul(m: MapDef, p: { x: number; y: number }) {
+  for (const z of m.patches ?? []) if (Math.hypot(p.x - z.x, p.y - z.y) < z.r) return PATCH[z.kind].mul;
+  return 1;
+}
 
 /** Bioma de um mar: muda as ilhas e os enfeites da água. */
 export type Biome = 'polar' | 'tropical' | 'vulcanico' | 'deserto' | 'ruinas';
@@ -41,6 +50,8 @@ export interface MapDef {
   raid?: true;
   /** bioma: muda as ilhas e os enfeites do mar (polar: gelo e neve; tropical: coral e água turquesa) */
   biome?: Biome;
+  /** manchas que mudam a velocidade (veja SeaPatch) */
+  patches?: readonly SeaPatch[];
   /** posição no mapa-múndi (coluna, linha); instâncias não aparecem */
   grid?: [number, number];
 }
@@ -60,6 +71,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     passages: [
       { x: 120, y: MID, r: 110, to: 'principal', arrive: { x: WORLD.w - 280, y: HARBOR.y } },
       { x: SEA_W - 120, y: MID, r: 110, to: 'tormenta', arrive: { x: 280, y: MID } },
+      { x: MID, y: SEA_H - 120, r: 110, to: 'sargaco', arrive: { x: MID, y: 280 } },
     ],
     // recifes e bancos de areia
     islands: [
@@ -74,6 +86,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     passages: [
       { x: 120, y: MID, r: 110, to: 'correntes', arrive: { x: SEA_W - 280, y: MID } },
       { x: SEA_W - 120, y: MID, r: 110, to: 'cinzas', arrive: { x: 280, y: MID } },
+      { x: MID, y: SEA_H - 120, r: 110, to: 'degelo', arrive: { x: MID, y: 280 } },
     ],
     // rochedos negros
     islands: [
@@ -81,6 +94,43 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 1500, y: 550, r: 70 }, { x: 1950, y: 2700, r: 60 }, { x: 1100, y: 1900, r: 55 }, { x: 2200, y: 1250, r: 60 },
     ],
     water: ['#22384c', '#1b3044', '#122334'], chart: ['#4f6c86', '#1a2a3c'], biome: 'polar',
+  },
+  // ---------- segunda fileira: mares ao sul da rota principal ----------
+  sargaco: {
+    key: 'sargaco', name: 'Mar do Sargaço', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    persistent: true, minLevel: 15, pvp: true, grid: [1, 1], biome: 'tropical',
+    passages: [
+      { x: MID, y: 120, r: 110, to: 'correntes', arrive: { x: MID, y: SEA_H - 280 } },
+      { x: SEA_W - 120, y: MID, r: 110, to: 'degelo', arrive: { x: 280, y: MID } },
+    ],
+    // atóis baixos no meio de um mar de algas
+    islands: [
+      { x: 650, y: 650, r: 85 }, { x: 2550, y: 620, r: 75 }, { x: 2500, y: 2550, r: 105 }, { x: 700, y: 2450, r: 90 },
+      { x: 1150, y: 2050, r: 55 }, { x: 2150, y: 1100, r: 60 }, { x: 600, y: 1550, r: 50 }, { x: 1700, y: 2750, r: 60 },
+    ],
+    patches: [
+      { x: 1000, y: 1000, r: 260, kind: 'algas' }, { x: 2250, y: 1800, r: 300, kind: 'algas' }, { x: 1500, y: 2400, r: 220, kind: 'algas' },
+      { x: 2650, y: 1250, r: 180, kind: 'algas' }, { x: 420, y: 2050, r: 200, kind: 'algas' },
+    ],
+    water: ['#1c6b5c', '#155a4d', '#0e483d'], chart: ['#4f8a3a', '#183a22'],
+  },
+  degelo: {
+    key: 'degelo', name: 'Mar do Degelo', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    persistent: true, minLevel: 25, pvp: true, grid: [2, 1], biome: 'polar',
+    passages: [
+      { x: MID, y: 120, r: 110, to: 'tormenta', arrive: { x: MID, y: SEA_H - 280 } },
+      { x: 120, y: MID, r: 110, to: 'sargaco', arrive: { x: SEA_W - 280, y: MID } },
+    ],
+    // geleiras partidas e icebergs
+    islands: [
+      { x: 700, y: 700, r: 115 }, { x: 2450, y: 650, r: 95 }, { x: 2550, y: 2450, r: 120 }, { x: 650, y: 2550, r: 100 },
+      { x: 1050, y: 1550, r: 60 }, { x: 2200, y: 1600, r: 65 }, { x: 1600, y: 2700, r: 70 }, { x: 1900, y: 650, r: 50 },
+    ],
+    patches: [
+      { x: 1000, y: 2050, r: 240, kind: 'degelo' }, { x: 2300, y: 1050, r: 250, kind: 'degelo' }, { x: 2700, y: 1900, r: 200, kind: 'degelo' },
+      { x: 1250, y: 900, r: 200, kind: 'degelo' },
+    ],
+    water: ['#2c5a78', '#234b66', '#183a52'], chart: ['#8ab4cc', '#284a62'],
   },
   cinzas: {
     key: 'cinzas', name: 'Mar das Cinzas', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },

@@ -39,7 +39,8 @@ export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
   | 'sombra' | 'leviata_eclipse' | 'espectral' | 'alm_eclipse' | 'forte_eclipse'
   | 'amotinado' | 'alm_motim' | 'rei_motim' | 'rainha_abismo'
   | 'mercenario'
-  | 'baleia_lanternas' | 'tartaruga_dourada' | 'polvo_festa' | 'galeao_afogado';
+  | 'baleia_lanternas' | 'tartaruga_dourada' | 'polvo_festa' | 'galeao_afogado'
+  | 'medusa' | 'couracada' | 'corsario_algas' | 'orca' | 'narval' | 'baleeiro';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -203,6 +204,74 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
       { item: 'bilhete', chance: 0.12, min: 1, max: 1 },
     ],
     sprite: 'serpent', hue: 280, scale: 1.9,
+  },
+  // ---------- Mar do Sargaço (nível 15+, ao sul das Correntes) ----------
+  medusa: {
+    name: 'Água-viva Gigante', level: 15, zone: 'bravo', sea: 'sargaco', count: 10,
+    hp: 680, speed: 115, dmg: 21, cooldown: 1.6, range: 230, aggro: 360, burns: false, dodge: 0.06, dr: 0.04, respawn: 30,
+    gold: [210, 300], xp: [260, 320],
+    loot: [
+      { item: 'corrente', chance: 0.3, min: 15, max: 25 },
+      { item: 'kit', chance: 0.06, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.05, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 300, scale: 1.1,
+  },
+  couracada: {
+    name: 'Tartaruga Couraçada', level: 18, zone: 'bravo', sea: 'sargaco', count: 5,
+    hp: 1300, speed: 95, dmg: 27, cooldown: 2.1, range: 270, aggro: 380, burns: false, dodge: 0.02, dr: 0.18, respawn: 45,
+    gold: [340, 460], xp: [400, 480],
+    loot: [
+      { item: 'escudo', chance: 0.12, min: 1, max: 1 },
+      { item: 'mina', chance: 0.2, min: 1, max: 2 },
+      { item: 'bilhete', chance: 0.07, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 95, scale: 1.5,
+  },
+  corsario_algas: {
+    name: 'Corsário das Algas', level: 17, zone: 'bravo', sea: 'sargaco', count: 2, pirate: { color: '#2f5a2a', fleet: [2, 3] },
+    hp: 700, speed: 145, dmg: 11, cooldown: 1.8, range: 360, aggro: 440, burns: false, dodge: 0.07, dr: 0.08, respawn: 50,
+    gold: [320, 430], xp: [360, 440],
+    loot: [
+      { item: 'foguete', chance: 0.25, min: 3, max: 5 },
+      { item: 'arpao', chance: 0.3, min: 10, max: 18 },
+      { item: 'bilhete', chance: 0.06, min: 1, max: 1 },
+    ],
+    sprite: 'fragata', hue: 0, scale: 1.35,
+  },
+  // ---------- Mar do Degelo (nível 25+, ao sul da Tormenta) ----------
+  orca: {
+    name: 'Orca Glacial', level: 25, zone: 'bravo', sea: 'degelo', count: 9,
+    hp: 1650, speed: 160, dmg: 35, cooldown: 1.7, range: 270, aggro: 430, burns: false, dodge: 0.13, respawn: 35,
+    gold: [520, 680], xp: [640, 760],
+    loot: [
+      { item: 'corrente', chance: 0.3, min: 20, max: 30 },
+      { item: 'kit', chance: 0.1, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.07, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 200, scale: 1.3,
+  },
+  narval: {
+    name: 'Narval Lanceiro', level: 28, zone: 'bravo', sea: 'degelo', count: 4,
+    hp: 2500, speed: 130, dmg: 46, cooldown: 2.2, range: 320, aggro: 460, burns: false, dodge: 0.06, dr: 0.14, respawn: 55,
+    gold: [800, 1050], xp: [940, 1080],
+    loot: [
+      { item: 'escudo', chance: 0.2, min: 1, max: 1 },
+      { item: 'foguete', chance: 0.3, min: 4, max: 6 },
+      { item: 'bilhete', chance: 0.12, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 175, scale: 1.75,
+  },
+  baleeiro: {
+    name: 'Baleeiro Renegado', level: 26, zone: 'bravo', sea: 'degelo', count: 2, pirate: { color: '#5a6a78', fleet: [2, 3] },
+    hp: 1100, speed: 140, dmg: 15, cooldown: 1.9, range: 370, aggro: 450, burns: false, dodge: 0.05, dr: 0.1, respawn: 55,
+    gold: [560, 740], xp: [660, 800],
+    loot: [
+      { item: 'arpao', chance: 0.4, min: 15, max: 25 },
+      { item: 'kit', chance: 0.12, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.08, min: 1, max: 1 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 1.55,
   },
   // ---------- Mar das Cinzas (nível 30+; soltam obsidiana) ----------
   cinzenta: {

@@ -116,6 +116,18 @@ export const MISSIONS = {
     goal: { kind: 'kill', monster: 'trovao', count: 5 },
     reward: { gold: 2600, xp: 2200, stock: { foguete: 6 } },
   },
+  contrato_sargaco: {
+    name: 'Contrato: rede no sargaço', level: 16, repeat: true,
+    desc: 'As Águas-vivas Gigantes prendem as redes dos pescadores do Sargaço. Limpe o caminho.',
+    goal: { kind: 'kill', monster: 'medusa', count: 7 },
+    reward: { gold: 1800, xp: 1500, stock: { corrente: 30 } },
+  },
+  contrato_degelo: {
+    name: 'Contrato: orcas no degelo', level: 26, repeat: true,
+    desc: 'Orcas Glaciais cercam os quebra-gelos do porto do Degelo. O almirantado paga por cada uma a menos.',
+    goal: { kind: 'kill', monster: 'orca', count: 6 },
+    reward: { gold: 3400, xp: 2800, stock: { escudo: 1 } },
+  },
   contrato_cinzas: {
     name: 'Contrato: vidro e fogo', level: 31, repeat: true,
     desc: 'Os vidreiros do porto das Cinzas pagam por cada Serpe de Cinza a menos no caminho dos barcos.',

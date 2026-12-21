@@ -13,7 +13,7 @@ import {
   HIRES, HIRE, isHireKey, hireBonus, addBonus, type Hires,
   DECK, DECKS, GEM, GEM_KEYS, PETS, PIECES, cloneWorkshop, gemId, gemName, isDeckKey, isGemKey, isPetKey, isPieceKey, newWorkshop, parseGem,
   pieceUpCost, slotUpCost, workshopBonus, type GemId, type GemKey, type Workshop,
-  FORTS, FORT, FORT_PERKS, TOWERS, REGATTA, MEDAL_ICON, regattaCourse, courseLength, regattaTimes, regattaMedal, fmtRace, seasonKey, type FortKey, type TowerKey, type ClanRelation, LEAGUE, PEARL_RACE,
+  FORTS, FORT, FORT_PERKS, TOWERS, patchMul, REGATTA, MEDAL_ICON, regattaCourse, courseLength, regattaTimes, regattaMedal, fmtRace, seasonKey, type FortKey, type TowerKey, type ClanRelation, LEAGUE, PEARL_RACE,
   bonusOf, priceWith, skillBlock, cloneSkills, NO_SKILLS, SKILL_SHEETS, cloneModules, NO_MODULES, PRESET_NAMES, PRESET_NAME_MAX, type EquipPreset, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
   type Bonus, type ModuleKey, type ModuleState, type ExtKey, type SkillKey, type SkillState,
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, WEAPON_FX, rollSalvo, hitChance, absorb, WARD, type CombatStats,
@@ -1987,7 +1987,7 @@ export class World {
         // reduz na chegada: sem isso o raio de curva fica maior que a distância
         // ao destino e o navio fica orbitando o ponto
         const arrive = clamp(d / 110, 0.15, 1);
-        const sp = s.speed * (s.slowT > 0 ? 0.45 : 1) * (Math.abs(diff) > 1.2 ? 0.4 : 1) * arrive;
+        const sp = s.speed * (s.slowT > 0 ? 0.45 : 1) * (Math.abs(diff) > 1.2 ? 0.4 : 1) * arrive * patchMul(this.map, s); // algas prendem, o degelo empurra
         s.vx = Math.cos(s.angle) * sp; s.vy = Math.sin(s.angle) * sp;
       }
     }

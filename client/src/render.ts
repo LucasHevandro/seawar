@@ -127,6 +127,46 @@ function drawDecor(now: number, near: (x: number, y: number) => boolean) {
   ctx.restore();
 }
 
+/** Variantes do mar: bancos de sargaço (frondes que balançam) e correntes de degelo (riscos de água clara correndo). */
+function drawPatches(now: number) {
+  const list = MAPS[state.mapKey].patches;
+  if (!list) return;
+  const vw = canvas.width / cam.zoom, vh = canvas.height / proj.K / cam.zoom;
+  groundBegin();
+  for (const z of list) {
+    if (Math.abs(z.x - cam.x) > vw / 2 + z.r || Math.abs(z.y - cam.y) > vh / 2 + z.r) continue;
+    let seed = Math.round(z.x * 7 + z.y * 13);
+    const rr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    if (z.kind === 'algas') {
+      const grd = ctx.createRadialGradient(z.x, z.y, z.r * 0.2, z.x, z.y, z.r);
+      grd.addColorStop(0, 'rgba(60,120,30,0.42)'); grd.addColorStop(0.8, 'rgba(70,130,40,0.28)'); grd.addColorStop(1, 'rgba(70,130,40,0)');
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,190,60,0.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (let i = 0; i < 26; i++) { // frondes
+        const a = rr() * TAU, d = Math.sqrt(rr()) * z.r * 0.85, x = z.x + Math.cos(a) * d, y = z.y + Math.sin(a) * d, L = 14 + rr() * 20, sw = Math.sin(now / 900 + i) * 6;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + sw, y - L / 2, x + sw * 1.6, y - L); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(200,170,60,0.6)';
+      for (let i = 0; i < 14; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * z.r * 0.8; ctx.beginPath(); ctx.arc(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d, 3, 0, TAU); ctx.fill(); }
+    } else {
+      const grd = ctx.createRadialGradient(z.x, z.y, z.r * 0.1, z.x, z.y, z.r);
+      grd.addColorStop(0, 'rgba(190,235,255,0.22)'); grd.addColorStop(1, 'rgba(190,235,255,0)');
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(235,250,255,0.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      const dir = rr() * TAU;
+      for (let i = 0; i < 22; i++) { // riscos correndo na direção da corrente
+        const off = (rr() - 0.5) * 2 * z.r * 0.8, ph = (now / 2600 + rr()) % 1, along = (ph - 0.5) * 2 * z.r * 0.8;
+        const x = z.x + Math.cos(dir) * along - Math.sin(dir) * off, y = z.y + Math.sin(dir) * along + Math.cos(dir) * off;
+        if (Math.hypot(x - z.x, y - z.y) > z.r * 0.9) continue;
+        ctx.globalAlpha = Math.sin(ph * Math.PI);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(dir) * 26, y + Math.sin(dir) * 26); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.restore();
+}
+
 // ---------- fallbacks procedurais das peças estáticas ----------
 let islandFallbacks: (StaticSprite & { i: number })[] = [];
 let harborFallback: StaticSprite | null = null;
@@ -732,6 +772,10 @@ function drawMinimap() {
   mctx.fillStyle = grd; mctx.fillRect(0, 0, W, W);
   mctx.strokeStyle = 'rgba(255,255,255,0.07)'; mctx.lineWidth = 1;
   for (let i = 1; i < 8; i++) { const p = i * W / 8; mctx.beginPath(); mctx.moveTo(p, 0); mctx.lineTo(p, W); mctx.moveTo(0, p); mctx.lineTo(W, p); mctx.stroke(); }
+  for (const z of MAPS[state.mapKey].patches ?? []) { // algas e correntes de degelo
+    mctx.fillStyle = z.kind === 'algas' ? 'rgba(70,140,50,0.55)' : 'rgba(200,240,255,0.35)';
+    mctx.beginPath(); mctx.arc(z.x * k, z.y * k, z.r * k, 0, TAU); mctx.fill();
+  }
   for (const is of state.islands) {
     mctx.fillStyle = '#e7d29b'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(3, is.r * k + 1.5), 0, TAU); mctx.fill();
     mctx.fillStyle = '#4f9a3e'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(2, is.r * k - 1), 0, TAU); mctx.fill();
@@ -844,6 +888,7 @@ export function frame() {
     const vw = canvas.width / 2 / cam.zoom + 500, vh = canvas.height / proj.K / 2 / cam.zoom + 500;
     const near = (x: number, y: number) => Math.abs(x - cam.x) < vw && Math.abs(y - cam.y) < vh;
     drawDecor(now, near);
+    drawPatches(now);
     const list: { y: number; draw: () => void }[] = [];
     for (const g of state.passages) if (near(g.x, g.y)) list.push({ y: g.y, draw: () => drawPassage(g, now) });
     if (harbor && near(harbor.x, harbor.y)) list.push({ y: harbor.y, draw: () => drawStatic('harbor', harbor.x, harbor.y, harborFallback) });
