@@ -92,6 +92,17 @@ docker run -d --name seawar -p 3000:3000 -v seawar-data:/data --restart unless-s
 - `GET /healthz` responde `{"ok":true}`; a imagem já tem `HEALTHCHECK`.
 - Ao receber SIGTERM (`docker stop`), o servidor salva o progresso de todos antes de sair.
 
+### No Railway
+
+O repositório já traz o `railway.json`: o build usa o `Dockerfile`, o health check é `/healthz`, o serviço reinicia sozinho se cair e roda **uma réplica só** (o mundo vive na memória de um processo).
+
+1. **New Project → Deploy from GitHub repo** e escolha este repositório (branch `main`). Cada push na `main` publica de novo.
+2. No serviço, **adicione um Volume** montado em `/data`. É onde fica o banco (`/data/seawar.db`); sem o volume, cada deploy apaga as contas.
+3. Em **Variables**, coloque `TRUST_PROXY=1`. Não defina `PORT` nem `DB_FILE`: o Railway define a porta e o banco já aponta para o volume.
+4. Em **Settings → Networking**, clique em **Generate Domain** (ou ligue um domínio seu). O HTTPS vem pronto e o jogo usa `wss://` sozinho.
+
+O volume é montado como root; a entrada do contêiner (`docker-entrypoint.sh`) passa a pasta para o usuário `node` e roda o servidor sem privilégios, então não é preciso `RAILWAY_RUN_UID`.
+
 ### Sem Docker
 
 ```bash
