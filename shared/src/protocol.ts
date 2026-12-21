@@ -1,6 +1,6 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
 import type { PartyMember } from './party.ts';
-import type { ClanListEntry, ClanSnap, FortKey, FortOwner } from './clan.ts';
+import type { ClanListEntry, ClanSnap, FortKey, FortOwner, PerkKey, TowerKey } from './clan.ts';
 import type { EventsSnap, LeagueSnap } from './league.ts';
 import type { MapKey, Passage } from './maps.ts';
 import type { BonusMapKey, Pieces, RunSnap } from './bonus.ts';
@@ -56,6 +56,8 @@ export type ClientMsg =
   | { type: 'clan'; action: 'ally' | 'war' | 'peace' | 'unally'; tag: string } // diplomacia com outro clã
   | { type: 'clan'; action: 'answer'; clan: number; accept: boolean }          // proposta de aliança ou paz
   | { type: 'clan'; action: 'list' }                                           // pede a lista de clãs
+  | { type: 'clan'; action: 'perk'; perk: PerkKey }                            // compra o próximo grau do benefício (cofre)
+  | { type: 'clan'; action: 'tower'; fort: FortKey; tower: TowerKey }          // constrói a torre no forte do clã (cofre)
   | { type: 'league' };                                                        // pede a tabela da liga
 
 // ---------- servidor -> cliente ----------
@@ -80,6 +82,7 @@ export interface ShipSnap {
   wd?: number; mwd?: number; // Couraça (só capitães)
   ci?: number; cl?: string;   // clã do capitão (ou dono do forte): id e sigla
   fo?: 1;                     // forte de clã
+  tw?: TowerKey;              // torre construída no forte
 }
 
 /** Mina na água: [id, x, y, 1 se é sua] */

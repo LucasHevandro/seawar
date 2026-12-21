@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { BOARD, FORTS, FORT_KEYS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { BOARD, FORTS, FORT_KEYS, TOWERS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -253,7 +253,7 @@ function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, no
   // pirata comum com pouco casco: dá para abordar
   const boardable = !!mon?.pirate && !mon.admiral && info.hp > 0 && info.hp < info.mhp * BOARD.hpFrac;
   const tag = info.cl && !info.fo ? `[${info.cl}] ` : '';
-  const owner = info.fo ? (info.cl ? ` · [${info.cl}]` : ' · sem dono') : '';
+  const owner = info.fo ? (info.cl ? ` · [${info.cl}]${info.tw ? ` ${TOWERS[info.tw].icon}` : ''}` : ' · sem dono') : '';
   const label = info.lv ? `${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${tag}${info.n} · Nv ${info.lv}${owner}${boardable ? ' · abordar (B)' : ''}` : info.n;
   ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'center';
   const w = Math.max(info.b ? 160 : 64, ctx.measureText(label).width + 16);

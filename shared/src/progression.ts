@@ -172,7 +172,8 @@ export function normalizeModules(raw: unknown): ModuleState {
 
 // ---------- soma ----------
 /** Bônus de habilidades + módulos encaixados no navio em uso + equipamento (nível da arma e extensões). */
-export function bonusOf(skills: SkillState, modules: ModuleState, ship: ShipModelKey, gear?: GearState, weapon?: WeaponKey): Bonus {
+/** Soma habilidades, módulos, equipamento e `extra` (benefícios do clã), com os tetos. */
+export function bonusOf(skills: SkillState, modules: ModuleState, ship: ShipModelKey, gear?: GearState, weapon?: WeaponKey, extra?: Partial<Bonus>): Bonus {
   const b = { ...NO_BONUS };
   for (const k of SKILL_KEYS) { const r = skills.ranks[k] ?? 0; if (r) b[SKILLS[k].stat] += SKILLS[k].per * r; }
   for (const k of modules.fit[ship] ?? []) {
@@ -180,6 +181,7 @@ export function bonusOf(skills: SkillState, modules: ModuleState, ship: ShipMode
     for (const [stat, v] of Object.entries(MODULES[k].bonus) as [BonusKey, number][]) b[stat] += v;
   }
   if (gear && weapon) for (const [stat, v] of Object.entries(gearBonus(gear, ship, weapon)) as [BonusKey, number][]) b[stat] += v;
+  if (extra) for (const [stat, v] of Object.entries(extra) as [BonusKey, number][]) b[stat] += v;
   for (const [k, cap] of Object.entries(BONUS_CAP) as [BonusKey, number][]) b[k] = Math.min(b[k], cap);
   return b;
 }

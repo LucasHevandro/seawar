@@ -52,9 +52,11 @@ export class GameServer {
       broadcast: (msg) => this.broadcast(msg),
       progress: (p) => this.progressOf(p),
       changed: (p) => this.dirty.add(p),
-      fortOwner: (key, clan, shieldT) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT),
+      fortOwner: (key, clan, shieldT, tower) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT, tower),
+      restat: (p) => this.sea(p).clanChanged(p),
     });
     this.shared.clanRel = this.clans.relation;
+    this.shared.clanBonus = this.clans.bonus;
     const onlineAll = () => [...this.conns].flatMap((c) => (c.ship ? [c.ship] : []));
     this.league = new LeagueService(repo, {
       online: (id) => this.shipOf(id), onlineAll,
@@ -81,6 +83,7 @@ export class GameServer {
       travel: (ship, to, at) => { const w = this.seas.get(to); if (w) this.moveTo(ship, w, at); },
       fortTaken: (key, clanId) => this.clans.fortTaken(key, clanId),
       score: (ship, points) => this.league.add(ship, points),
+      clanXp: (ship, xp) => this.clans.addXp(ship, xp),
     };
     return (ref.w = new World(ev, populate, map, this.shared));
   }
@@ -316,6 +319,8 @@ export class GameServer {
       case 'ally': case 'war': case 'peace': case 'unally': cl.diplomacy(me, msg.action, String(msg.tag ?? '')); break;
       case 'answer': if (Number.isInteger(msg.clan)) cl.answerProposal(me, msg.clan, msg.accept === true); break;
       case 'list': this.sendTo(me, cl.listMsg()); break;
+      case 'perk': cl.buyPerk(me, msg.perk); break;
+      case 'tower': cl.buildTower(me, msg.fort, msg.tower); break;
     }
   }
 

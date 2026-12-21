@@ -6,7 +6,7 @@ import { send } from './net.ts';
 import { openLeague, renderLeague, updateEventBar } from './league.ts';
 import { DIVISIONS, divisionOf } from '@seawar/shared';
 import { canAttack } from './render.ts';
-import { FORTS, FORT_KEYS } from '@seawar/shared';
+import { FORTS, FORT_KEYS, TOWERS } from '@seawar/shared';
 import { ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateBonusCountdown, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
@@ -169,8 +169,10 @@ function renderWorldMap() {
       .map((t) => `${MONSTERS[t].pirate ? '☠ ' : ''}${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level}</small>`)
       .concat(live.filter((t) => MONSTERS[t].admiral).map((t) => `<span class="wm-adm">⚑ ${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level} · após ${ADMIRAL.quota} piratas afundados</small></span>`))
       .join('<br>');
-    const fk = FORT_KEYS.find((f) => FORTS[f].sea === k), owner = fk ? clanState.forts[fk] : null;
-    const fortLine = fk ? `<div class="wm-fort">🏰 ${FORTS[fk].name}: ${owner ? `<span class="flag sm" style="background:${escapeHtml(owner.color)}"></span> [${escapeHtml(owner.tag)}]` : 'sem dono'}</div>` : '';
+    const fortLine = FORT_KEYS.filter((f) => FORTS[f].sea === k).map((fk) => {
+      const owner = clanState.forts[fk];
+      return `<div class="wm-fort">🏰 ${FORTS[fk].name}: ${owner ? `<span class="flag sm" style="background:${escapeHtml(owner.color)}"></span> [${escapeHtml(owner.tag)}]${owner.tower ? ` ${TOWERS[owner.tower].icon}` : ''}` : 'sem dono'}</div>`;
+    }).join('');
     const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: atravesse pelas passagens nas bordas</span>';
     return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
       <h4>${m.name}</h4><div class="wm-lv">Nível ${m.minLevel}+${m.prova ? ` · ${escapeHtml(missionDef(m.prova).name)}` : ''}</div>

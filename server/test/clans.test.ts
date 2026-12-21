@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, CLAN, FORT, FORTS, HARBOR, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, xpForLevel, type ServerMsg,
+  CLAN_XP, FORT_KEYS, ISLANDS, MAPS, MONSTERS, PERKS, TOWERS, clanLevel, towerCost,
 } from '@seawar/shared';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
@@ -20,6 +21,7 @@ async function setup(repo = new SqliteRepo(':memory:')) {
     near: () => {}, progress: () => {}, notify: (s, t) => note(s, t), to: () => {},
     broadcast: (m) => { if (m.type === 'announce') announces.push(m.text); },
     fortTaken: (k, c) => ref.clans!.fortTaken(k, c),
+    clanXp: (p, n) => ref.clans!.addXp(p, n),
   };
   const world = new World(ev, false);
   world.rng = () => 0.5;
@@ -32,9 +34,11 @@ async function setup(repo = new SqliteRepo(':memory:')) {
       shipModel: p.model, fleet: p.fleet, missions: p.missions, pvpKills: p.pvpKills, weapons: p.weapons, weapon: p.weapon, sea: 'principal',
       pearls: p.pearls, skills: p.skills, modules: p.modules }),
     changed: () => {},
-    fortOwner: (k, c, sh) => world.setFortOwner(k, c, sh),
+    fortOwner: (k, c, sh, tw) => world.setFortOwner(k, c, sh, tw),
+    restat: (p) => world.clanChanged(p),
   });
   world.shared.clanRel = clans.relation;
+  world.shared.clanBonus = clans.bonus;
   await clans.load();
   /** capitão com conta no banco, online e no mar */
   const captain = async (name: string, level = 12, gold = 0) => {
@@ -252,4 +256,115 @@ test('dono do forte volta ao ligar o servidor', async () => {
   assert.equal(again.clans.forts.get('correntes')?.clanId, ca);
   const list = again.clans.listMsg();
   assert.ok(list.type === 'clans' && list.forts.correntes?.tag === 'AAA' && list.forts.farol === null);
+});
+
+// ---------- clãs a fundo ----------
+type Gain = { gainXp: (p: PlayerShip, n: number) => void };
+const gainXp = (w: World, p: PlayerShip, n: number) => (w as unknown as Gain).gainXp(p, n);
+
+test('nível do clã: parte da experiência dos membros vai para o clã e fica salva', async () => {
+  const env = await setup();
+  const a = await env.captain('Aldo', 20), b = await env.captain('Breno', 20);
+  const ca = await clanWith(env, 'AAA', a, b);
+  const sem = await env.captain('Sozinho', 20);
+  gainXp(env.world, a, 1000);
+  gainXp(env.world, b, 500);
+  gainXp(env.world, sem, 5000); // sem clã, nada muda
+  assert.equal(env.snapOf(a)?.xp, Math.round(1500 * CLAN_XP.share));
+  const need = CLAN_XP.levels[1]! - env.snapOf(a)!.xp;
+  gainXp(env.world, a, need / CLAN_XP.share);
+  assert.equal(clanLevel(env.snapOf(a)!.xp), 2);
+  assert.match(env.last(b), /chegou ao nível 2/);
+  env.clans.tick(); // grava
+  const again = await setup(env.repo);
+  assert.equal(again.clans.listMsg().type === 'clans' && (again.clans.listMsg() as Extract<ServerMsg, { type: 'clans' }>).list.find((c) => c.id === ca)?.lvl, 2);
+});
+
+test('benefícios: só oficiais compram com o cofre, pedem nível do clã e valem para todos os membros', async () => {
+  const env = await setup();
+  const { clans, captain, last } = env;
+  const a = await captain('Aldo', 20, 0), b = await captain('Breno', 20, 0);
+  await clanWith(env, 'AAA', a, b);
+  clans.buyPerk(b, 'carpinteiros');
+  assert.match(last(b), /Só líder e oficiais/);
+  clans.buyPerk(a, 'carpinteiros');
+  assert.match(last(a), /O cofre não tem/);
+  a.gold = 1_000_000; a.pearls = 500;
+  clans.deposit(a, 1_000_000, 500);
+  clans.buyPerk(a, 'tesouro'); // grau 1 pede clã nível 2
+  assert.match(last(a), /pede clã nível 2/);
+  const rep0 = b.bonus.repair;
+  clans.buyPerk(a, 'carpinteiros');
+  assert.equal(env.snapOf(a)?.perks.carpinteiros, 1);
+  assert.equal(env.snapOf(a)?.gold, 1_000_000 - PERKS.carpinteiros.cost[0].gold);
+  assert.ok(Math.abs(b.bonus.repair - rep0 - PERKS.carpinteiros.per) < 1e-9, 'vale para o marujo também');
+  clans.buyPerk(a, 'carpinteiros'); // grau 2 pede nível 4
+  assert.match(last(a), /pede clã nível 4/);
+  // quem sai do clã perde o benefício
+  clans.leave(b);
+  assert.ok(Math.abs(b.bonus.repair - rep0) < 1e-9);
+  // o benefício volta ao ligar o servidor
+  const again = await setup(env.repo);
+  assert.deepEqual(again.clans.snap(a.accountId)?.perks, { carpinteiros: 1 });
+});
+
+test('torres: o clã dono constrói com o cofre; muralha, canhões e feitoria; perder o forte derruba a torre', async () => {
+  const env = await setup();
+  const { clans, captain, world, last } = env;
+  const fort = world.spawnFort('farol'), npc = fort.npc;
+  const a = await captain('Aldo', 20), b = await captain('Breno', 20);
+  const ca = await clanWith(env, 'AAA', a), cb = await clanWith(env, 'BBB', b);
+  clans.buildTower(a, 'farol', 'defensiva');
+  assert.match(last(a), /não é do seu clã/);
+  clans.fortTaken('farol', ca);
+  clans.buildTower(a, 'farol', 'defensiva');
+  assert.match(last(a), /O cofre não tem/);
+  const cost = towerCost('farol');
+  a.gold = cost.gold * 4; a.pearls = cost.pearls * 4;
+  clans.deposit(a, a.gold, a.pearls);
+  clans.buildTower(a, 'farol', 'defensiva');
+  assert.equal(fort.tower, 'defensiva');
+  assert.equal(npc.maxHp, Math.round(MONSTERS.forte_farol.hp * (1 + TOWERS.defensiva.hp!)));
+  const list = clans.listMsg() as Extract<ServerMsg, { type: 'clans' }>;
+  assert.equal(list.forts.farol?.tower, 'defensiva');
+  clans.buildTower(a, 'farol', 'defensiva');
+  assert.match(last(a), /já tem/);
+  // feitoria: renda maior
+  clans.buildTower(a, 'farol', 'neutra');
+  assert.equal(npc.maxHp, MONSTERS.forte_farol.hp);
+  const gold0 = env.snapOf(a)!.gold, t0 = Date.now();
+  clans.now = () => t0 + FORT.incomeEvery * 1000 + 5000;
+  clans.tick();
+  assert.equal(env.snapOf(a)!.gold - gold0, Math.round(FORTS.farol.income.gold * (1 + TOWERS.neutra.income!)));
+  // canhões: o forte bate mais forte
+  clans.now = Date.now;
+  clans.buildTower(a, 'farol', 'ofensiva');
+  clans.diplomacy(b, 'war', 'AAA');
+  Object.assign(b, { x: npc.x - 300, y: npc.y });
+  b.hp = b.maxHp = 1e6; b.ward = b.maxWard = 0;
+  ticks(world, 10);
+  const hitBig = 1e6 - b.hp;
+  assert.ok(hitBig > 0);
+  // a torre persiste ao religar e cai quando o forte troca de dono
+  const again = await setup(env.repo);
+  assert.equal(again.clans.forts.get('farol')?.tower, 'ofensiva');
+  clans.fortTaken('farol', cb);
+  assert.equal(fort.tower, null);
+  assert.equal(clans.forts.get('farol')?.tower, null);
+});
+
+test('fortes: dez no total, dois ou três por mar, na borda de uma ilha e longe do porto', () => {
+  assert.equal(FORT_KEYS.length, 10);
+  for (const sea of ['principal', 'correntes', 'tormenta', 'cinzas'] as const) {
+    const here = FORT_KEYS.filter((k) => FORTS[k].sea === sea);
+    assert.ok(here.length >= 2 && here.length <= 3, sea);
+    const m = MAPS[sea], islands = sea === 'principal' ? ISLANDS : m.islands, h = m.harbor!;
+    for (const k of here) {
+      const at = FORTS[k].at;
+      assert.ok(Math.hypot(at.x - h.x, at.y - h.y) > 900, `${k} perto do porto`);
+      const gap = Math.min(...islands.map((is) => Math.hypot(at.x - is.x, at.y - is.y) - is.r));
+      assert.ok(gap > 0 && gap < 120, `${k} longe da borda de uma ilha (${gap})`);
+      assert.equal(MONSTERS[FORTS[k].monster].sea ?? 'principal', sea);
+    }
+  }
 });

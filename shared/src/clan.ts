@@ -2,6 +2,7 @@
 // O servidor aplica as regras; o cliente usa as mesmas para mostrar botões e preços.
 import type { MapKey } from './maps.ts';
 import type { MonsterKey } from './monsters.ts';
+import type { Bonus, BonusKey } from './progression.ts';
 
 export const CLAN = {
   /** fundar um clã */
@@ -46,7 +47,7 @@ export const normalizeTag = (t: unknown) => String(t ?? '').trim().toUpperCase()
 export const normalizeClanName = (n: unknown) => String(n ?? '').replace(/\s+/g, ' ').trim();
 
 // ---------- fortes ----------
-export type FortKey = 'farol' | 'correntes' | 'tormenta' | 'cinzas';
+export type FortKey = 'farol' | 'recife' | 'sentinela' | 'correntes' | 'coral' | 'tormenta' | 'rochedo' | 'cinzas' | 'basalto' | 'caldeira';
 export interface FortDef {
   name: string;
   sea: MapKey;
@@ -59,9 +60,15 @@ export interface FortDef {
 }
 export const FORTS: Record<FortKey, FortDef> = {
   farol: { name: 'Forte do Farol', sea: 'principal', monster: 'forte_farol', at: { x: 3290, y: 2015 }, income: { gold: 400, pearls: 1 } },
+  recife: { name: 'Forte do Recife', sea: 'principal', monster: 'forte_farol', at: { x: 1095, y: 2505 }, income: { gold: 400, pearls: 1 } },
+  sentinela: { name: 'Forte da Sentinela', sea: 'principal', monster: 'forte_farol', at: { x: 2950, y: 2850 }, income: { gold: 400, pearls: 1 } },
   correntes: { name: 'Forte das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 2420, y: 790 }, income: { gold: 750, pearls: 2 } },
+  coral: { name: 'Forte do Coral', sea: 'correntes', monster: 'forte_correntes', at: { x: 900, y: 2400 }, income: { gold: 750, pearls: 2 } },
   tormenta: { name: 'Forte da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 2295, y: 2295 }, income: { gold: 1200, pearls: 3 } },
+  rochedo: { name: 'Forte do Rochedo Negro', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 740, y: 1040 }, income: { gold: 1200, pearls: 3 } },
   cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 2395, y: 2345 }, income: { gold: 1800, pearls: 4 } },
+  basalto: { name: 'Forte de Basalto', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 840, y: 940 }, income: { gold: 1800, pearls: 4 } },
+  caldeira: { name: 'Forte da Caldeira', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 2370, y: 830 }, income: { gold: 1800, pearls: 4 } },
 };
 export const FORT_KEYS = Object.keys(FORTS) as FortKey[];
 export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && v in FORTS;
@@ -77,14 +84,83 @@ export const FORT = {
   captureXp: 300,
 } as const;
 
+// ---------- torres ----------
+/** O clã dono constrói uma torre no forte (com o cofre). Trocar custa de novo; perder o forte derruba a torre. */
+export type TowerKey = 'ofensiva' | 'defensiva' | 'neutra';
+export interface TowerDef { name: string; icon: string; desc: string; dmg?: number; range?: number; hp?: number; regen?: number; income?: number }
+export const TOWERS: Record<TowerKey, TowerDef> = {
+  ofensiva: { name: 'Torre de canhões', icon: '🎯', desc: 'O forte bate 60% mais forte e alcança 20% mais longe.', dmg: 0.6, range: 0.2 },
+  defensiva: { name: 'Muralha', icon: '🧱', desc: 'O forte tem 60% mais casco e se reconstrói duas vezes mais rápido.', hp: 0.6, regen: 1 },
+  neutra: { name: 'Feitoria', icon: '⚖', desc: 'O forte rende 60% mais ouro e pérolas ao cofre.', income: 0.6 },
+};
+export const TOWER_KEYS = Object.keys(TOWERS) as TowerKey[];
+export const isTowerKey = (v: unknown): v is TowerKey => typeof v === 'string' && v in TOWERS;
+/** Preço de uma torre, pago do cofre: cresce com a renda do forte. */
+export const towerCost = (k: FortKey) => ({ gold: FORTS[k].income.gold * 25, pearls: FORTS[k].income.pearls * 5 });
+
 /** Dono de cada forte, como o cliente recebe (null = sem dono). */
-export interface FortOwner { clan: number; tag: string; name: string; color: string; shield: number }
+export interface FortOwner { clan: number; tag: string; name: string; color: string; shield: number; tower?: TowerKey }
+
+// ---------- nível e benefícios do clã ----------
+export const CLAN_XP = {
+  /** parte da experiência de cada membro que vai para o clã */
+  share: 0.1,
+  /** XP total do clã para chegar a cada nível (nível 1 = 0) */
+  levels: [0, 4000, 12000, 28000, 55000, 95000, 150000, 230000, 340000, 500000],
+} as const;
+export const CLAN_MAX_LEVEL = CLAN_XP.levels.length;
+export function clanLevel(xp: number) {
+  let l = 1;
+  while (l < CLAN_MAX_LEVEL && xp >= CLAN_XP.levels[l]!) l++;
+  return l;
+}
+/** XP que falta para o próximo nível (null = nível máximo). */
+export const clanNextXp = (xp: number) => { const l = clanLevel(xp); return l >= CLAN_MAX_LEVEL ? null : CLAN_XP.levels[l]!; };
+
+export type PerkKey = 'tesouro' | 'saber' | 'carpinteiros' | 'artilheiros' | 'saqueadores';
+export interface PerkDef {
+  name: string; icon: string; desc: string;
+  stat: BonusKey; per: number;
+  /** nível do clã pedido para cada grau (1, 2, 3) */
+  level: [number, number, number];
+  /** preço de cada grau, pago do cofre */
+  cost: [{ gold: number; pearls: number }, { gold: number; pearls: number }, { gold: number; pearls: number }];
+}
+export const PERK_MAX = 3;
+export const PERKS: Record<PerkKey, PerkDef> = {
+  tesouro: { name: 'Tesouro comum', icon: '💰', desc: 'Mais ouro nas caçadas para todos os membros.', stat: 'gold', per: 0.03,
+    level: [2, 5, 8], cost: [{ gold: 15000, pearls: 5 }, { gold: 45000, pearls: 15 }, { gold: 120000, pearls: 40 }] },
+  saber: { name: 'Diário de bordo', icon: '📘', desc: 'Mais experiência para todos os membros.', stat: 'xp', per: 0.03,
+    level: [2, 5, 8], cost: [{ gold: 15000, pearls: 5 }, { gold: 45000, pearls: 15 }, { gold: 120000, pearls: 40 }] },
+  carpinteiros: { name: 'Carpinteiros', icon: '🔨', desc: 'Reparo mais rápido para todos os membros.', stat: 'repair', per: 0.08,
+    level: [1, 4, 7], cost: [{ gold: 8000, pearls: 2 }, { gold: 30000, pearls: 10 }, { gold: 90000, pearls: 30 }] },
+  artilheiros: { name: 'Escola de artilheiros', icon: '🎯', desc: 'Mais acerto dos canhões para todos os membros.', stat: 'acc', per: 0.01,
+    level: [3, 6, 9], cost: [{ gold: 25000, pearls: 8 }, { gold: 70000, pearls: 25 }, { gold: 160000, pearls: 60 }] },
+  saqueadores: { name: 'Faro de saqueador', icon: '🧭', desc: 'Mais chance de saque para todos os membros.', stat: 'loot', per: 0.04,
+    level: [3, 6, 10], cost: [{ gold: 25000, pearls: 8 }, { gold: 70000, pearls: 25 }, { gold: 200000, pearls: 80 }] },
+};
+export const PERK_KEYS = Object.keys(PERKS) as PerkKey[];
+export const isPerkKey = (v: unknown): v is PerkKey => typeof v === 'string' && v in PERKS;
+export type ClanPerks = Partial<Record<PerkKey, number>>;
+export function normalizePerks(raw: unknown): ClanPerks {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out: ClanPerks = {};
+  for (const k of PERK_KEYS) { const n = Math.max(0, Math.min(PERK_MAX, Math.floor(Number(r[k]) || 0))); if (n) out[k] = n; }
+  return out;
+}
+/** Bônus que os benefícios do clã dão a cada membro. */
+export function perkBonus(perks: ClanPerks): Partial<Bonus> {
+  const b: Partial<Bonus> = {};
+  for (const k of PERK_KEYS) { const r = perks[k] ?? 0; if (r) b[PERKS[k].stat] = (b[PERKS[k].stat] ?? 0) + PERKS[k].per * r; }
+  return b;
+}
 
 // ---------- o que o cliente recebe ----------
 export interface ClanMemberSnap { id: number; name: string; rank: ClanRank; online: boolean; lvl?: number }
 export interface ClanSnap {
   id: number; name: string; tag: string; color: string;
   gold: number; pearls: number; motd: string;
+  /** experiência e benefícios do clã */
+  xp: number; perks: ClanPerks;
   /** cargo de quem recebe */
   rank: ClanRank;
   members: ClanMemberSnap[];
@@ -95,4 +171,4 @@ export interface ClanSnap {
   forts: FortKey[];
 }
 /** Entrada da lista pública de clãs. */
-export interface ClanListEntry { id: number; tag: string; name: string; color: string; members: number; forts: number }
+export interface ClanListEntry { id: number; tag: string; name: string; color: string; members: number; forts: number; lvl: number }

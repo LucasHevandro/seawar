@@ -2,6 +2,8 @@
 // e as relações usadas pelo desenho (aliado, inimigo de guerra).
 import {
   CLAN, CLAN_COLORS, FORTS, FORT_KEYS, FORT, MAPS, RANK_NAME, clanNameError, clanTagError, isOfficer,
+  CLAN_XP, CLAN_MAX_LEVEL, PERKS, PERK_KEYS, PERK_MAX, TOWERS, TOWER_KEYS, clanLevel, clanNextXp, bonusText, towerCost,
+  type PerkKey, type TowerKey,
   type ClanListEntry, type ClanRelation, type ClanSnap, type FortKey, type FortOwner,
 } from '@seawar/shared';
 import { send } from './net.ts';
@@ -27,7 +29,7 @@ export function clanRel(id: number | undefined): ClanRelation | null {
   return c.relations.find((r) => r.id === id)?.kind ?? null;
 }
 
-type Tab = 'membros' | 'cofre' | 'diplomacia' | 'fortes' | 'diario';
+type Tab = 'membros' | 'cofre' | 'beneficios' | 'diplomacia' | 'fortes' | 'diario';
 let tab: Tab = 'membros';
 let colorPick = 0;
 
@@ -86,21 +88,24 @@ function foundHtml() {
 
 function listHtml() {
   const rows = clanState.list.map((e) => `<tr><td><span class="flag sm" style="background:${esc(e.color)}"></span> <b>[${esc(e.tag)}]</b> ${esc(e.name)}</td>
-    <td>${e.members}</td><td>${e.forts ? `🏰 ${e.forts}` : ''}</td></tr>`).join('');
-  return `<h4>Clãs dos mares</h4>${rows ? `<table><tr><th>Clã</th><th>Capitães</th><th>Fortes</th></tr>${rows}</table>` : '<p class="shop-note">Nenhum clã fundado ainda.</p>'}`;
+    <td>${e.lvl}</td><td>${e.members}</td><td>${e.forts ? `🏰 ${e.forts}` : ''}</td></tr>`).join('');
+  return `<h4>Clãs dos mares</h4>${rows ? `<table><tr><th>Clã</th><th>Nível</th><th>Capitães</th><th>Fortes</th></tr>${rows}</table>` : '<p class="shop-note">Nenhum clã fundado ainda.</p>'}`;
 }
 
 // ---------- com clã ----------
 function clanHtml(c: ClanSnap) {
   const off = isOfficer(c.rank);
-  const tabs: [Tab, string][] = [['membros', 'Membros'], ['cofre', 'Cofre'], ['diplomacia', 'Diplomacia'], ['fortes', 'Fortes'], ['diario', 'Diário']];
+  const tabs: [Tab, string][] = [['membros', 'Membros'], ['cofre', 'Cofre'], ['beneficios', 'Benefícios'], ['diplomacia', 'Diplomacia'], ['fortes', 'Fortes'], ['diario', 'Diário']];
+  const lvl = clanLevel(c.xp), next = clanNextXp(c.xp), base = CLAN_XP.levels[lvl - 1]!;
+  const pct = next == null ? 100 : Math.round(((c.xp - base) / (next - base)) * 100);
   const pending = c.proposals.length;
   return `
     <div class="cl-head"><span class="flag" style="background:${esc(c.color)}"></span><div><b>[${esc(c.tag)}] ${esc(c.name)}</b><br>
-      <small>Você é ${RANK_NAME[c.rank]} · ${c.members.length}/${CLAN.maxMembers} capitães · ${c.members.filter((m) => m.online).length} no mar</small></div></div>
+      <small>Você é ${RANK_NAME[c.rank]} · ${c.members.length}/${CLAN.maxMembers} capitães · ${c.members.filter((m) => m.online).length} no mar</small></div>
+      <div class="cl-lvl" title="${next == null ? 'Nível máximo' : `${fmt(c.xp)} / ${fmt(next)} XP do clã`}"><b>Nível ${lvl}</b><div class="cl-xp"><i style="width:${pct}%"></i></div></div></div>
     ${c.motd || off ? `<div class="cl-motd">${off ? `<input id="clMotd" maxlength="${CLAN.motdMax}" placeholder="Recado do dia para o clã" value="${esc(c.motd)}"><button class="shop-btn" data-cl="motd">Salvar</button>` : `📜 ${esc(c.motd)}`}</div>` : ''}
     <div class="cl-tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${n}${k === 'diplomacia' && pending ? ` <b class="cl-dot">${pending}</b>` : ''}</button>`).join('')}</div>
-    <div class="cl-body">${tab === 'membros' ? membersHtml(c) : tab === 'cofre' ? bankHtml(c) : tab === 'diplomacia' ? diploHtml(c) : tab === 'fortes' ? fortsHtml() : logHtml(c)}</div>`;
+    <div class="cl-body">${tab === 'membros' ? membersHtml(c) : tab === 'cofre' ? bankHtml(c) : tab === 'beneficios' ? perksHtml(c) : tab === 'diplomacia' ? diploHtml(c) : tab === 'fortes' ? fortsHtml(c) : logHtml(c)}</div>`;
 }
 
 function membersHtml(c: ClanSnap) {
@@ -147,15 +152,39 @@ function diploHtml(c: ClanSnap) {
     ${listHtml()}`;
 }
 
-function fortsHtml() {
+function perksHtml(c: ClanSnap) {
+  const off = isOfficer(c.rank), lvl = clanLevel(c.xp);
+  const rows = PERK_KEYS.map((k: PerkKey) => {
+    const d = PERKS[k], cur = c.perks[k] ?? 0, max = cur >= PERK_MAX;
+    const need = max ? 0 : d.level[cur]!, cost = max ? null : d.cost[cur]!;
+    const can = !max && off && lvl >= need && c.gold >= cost!.gold && c.pearls >= cost!.pearls;
+    const why = max ? 'Grau máximo' : !off ? 'Só líder e oficiais compram' : lvl < need ? `Pede clã nível ${need}` : !can ? 'O cofre não tem o bastante' : '';
+    return `<div class="shop-row"><div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
+      <div class="shop-info"><b>${d.name}</b><small>${d.desc} ${cur ? `Agora: ${bonusText(d.stat, d.per * cur)}.` : ''} Cada grau: ${bonusText(d.stat, d.per)}.</small>
+        <div class="pips">${Array.from({ length: PERK_MAX }, (_, i) => `<i class="${i < cur ? 'on' : ''}"></i>`).join('')}</div></div>
+      <div class="shop-buy"><button class="shop-btn" data-cl="perk" data-perk="${k}" ${can ? '' : 'disabled'} title="${why}">${max ? 'Completo' : `Grau ${cur + 1}<span>${coin(cost!.gold)} ${pearl(cost!.pearls)}</span>`}</button>
+        ${!max && lvl < need ? `<small class="cl-need">clã nível ${need}</small>` : ''}</div></div>`;
+  }).join('');
+  return `<p class="shop-note">O clã ganha ${Math.round(CLAN_XP.share * 100)}% da experiência que cada membro ganha e sobe até o nível ${CLAN_MAX_LEVEL}. Os benefícios são comprados com o cofre e valem para todos os membros, em qualquer mar.</p>
+    <div class="cl-bank"><span>${coin(c.gold)}</span><span>${pearl(c.pearls)}</span></div>${rows}`;
+}
+
+function fortsHtml(c: ClanSnap) {
+  const off = isOfficer(c.rank);
   const rows = FORT_KEYS.map((k) => {
     const f = FORTS[k], o = clanState.forts[k], rel = o ? clanRel(o.clan) : null;
     const left = o && o.shield > Date.now() ? Math.ceil((o.shield - Date.now()) / 60000) : 0;
-    return `<div class="cl-fort${rel === 'mesmo' ? ' mine' : ''}"><b>🏰 ${f.name}</b> <small>${MAPS[f.sea].name}</small><br>
+    const tw = o?.tower ? TOWERS[o.tower] : null, cost = towerCost(k);
+    const build = rel === 'mesmo' && off ? `<div class="cl-towers">${TOWER_KEYS.map((t: TowerKey) => {
+      const on = o?.tower === t, can = !on && c.gold >= cost.gold && c.pearls >= cost.pearls;
+      return `<button class="shop-btn${on ? ' on' : ''}" data-cl="tower" data-fort="${k}" data-tower="${t}" ${can ? '' : 'disabled'} title="${esc(TOWERS[t].desc)}">${TOWERS[t].icon} ${TOWERS[t].name}${on ? '' : `<span>${coin(cost.gold)} ${pearl(cost.pearls)}</span>`}</button>`;
+    }).join('')}</div>` : '';
+    return `<div class="cl-fort${rel === 'mesmo' ? ' mine' : ''}"><b>🏰 ${f.name}</b> <small>${MAPS[f.sea].name}</small>${tw ? ` <span class="cl-tw" title="${esc(tw.desc)}">${tw.icon} ${tw.name}</span>` : ''}<br>
       ${o ? `Dono: <span class="flag sm" style="background:${esc(o.color)}"></span> <b>[${esc(o.tag)}]</b> ${esc(o.name)}${left ? ` · trégua ${left} min` : ''}` : '<i>Sem dono</i>'}<br>
-      <small>Rende ${coin(f.income.gold)} e ${pearl(f.income.pearls)} por hora ao cofre do dono.</small></div>`;
+      <small>Rende ${coin(f.income.gold)} e ${pearl(f.income.pearls)} por hora ao cofre do dono${o?.tower === 'neutra' ? ` (+${Math.round(TOWERS.neutra.income! * 100)}% com a Feitoria)` : ''}.</small>${build}</div>`;
   }).join('');
-  return `<p class="shop-note">Ataque o forte com capitães do seu clã: o clã que mais causar dano quando o casco cair vira dono. Depois de trocar de dono, o forte fica ${FORT.shield / 60} min em trégua.</p>${rows}`;
+  return `<p class="shop-note">Ataque o forte com capitães do seu clã: o clã que mais causar dano quando o casco cair vira dono. Depois de trocar de dono, o forte fica ${FORT.shield / 60} min em trégua.
+    O clã dono pode construir uma torre (com o cofre): canhões, muralha ou feitoria. Trocar custa de novo, e a torre cai se o forte for tomado.</p>${rows}`;
 }
 
 function logHtml(c: ClanSnap, only?: RegExp) {
@@ -219,6 +248,12 @@ export function initClan() {
       }
       case 'peace': case 'unally': send({ type: 'clan', action: a, tag: b.dataset.tag! }); break;
       case 'answer': send({ type: 'clan', action: 'answer', clan: id, accept: b.dataset.ok === '1' }); break;
+      case 'perk': send({ type: 'clan', action: 'perk', perk: b.dataset.perk as PerkKey }); break;
+      case 'tower': {
+        const k = b.dataset.fort as FortKey, t = b.dataset.tower as TowerKey;
+        if (confirm(`Construir ${TOWERS[t].name} no ${FORTS[k].name}? Sai do cofre do clã${clanState.forts[k]?.tower ? ' e substitui a torre atual' : ''}.`)) send({ type: 'clan', action: 'tower', fort: k, tower: t });
+        break;
+      }
     }
   });
   $('tClan').addEventListener('click', () => {

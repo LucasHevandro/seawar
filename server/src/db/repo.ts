@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces } from '@seawar/shared';
+import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -46,11 +46,13 @@ export interface Progress {
   pieces?: Pieces;
 }
 
-export interface ClanRow { id: number; name: string; tag: string; color: string; createdAt: number; gold: number; pearls: number; motd: string }
+export interface ClanRow { id: number; name: string; tag: string; color: string; createdAt: number; gold: number; pearls: number; motd: string;
+  /** experiência do clã e graus dos benefícios */
+  xp: number; perks: ClanPerks }
 export interface ClanMemberRow { accountId: number; clanId: number; rank: ClanRank; joinedAt: number; name: string }
 export interface ClanRelationRow { a: number; b: number; kind: 'alianca' | 'guerra'; since: number }
 /** dono de um forte; since = quando trocou de dono, paidAt = último pagamento ao cofre (ms) */
-export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number }
+export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number; tower: TowerKey | null }
 
 export interface LeagueRow { accountId: number; name: string; points: number }
 
