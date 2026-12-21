@@ -3,6 +3,7 @@
 import {
   DECK, DECKS, DECK_KEYS, GEM, GEMS, GEM_KEYS, PETS, PET_KEYS, PIECES, bonusText, gemName, parseGem, pieceEffective,
   pieceUpCost, piecesOf, slotUpCost,
+  DESIGNS, DESIGN_KEYS, type DesignKey,
   type DeckKey, type GemId, type GemKey, type PetKey, type PieceKey, type Workshop,
 } from '@seawar/shared';
 import { send } from './net.ts';
@@ -17,20 +18,20 @@ const crystal = (n: number) => `<span class="crystal"></span> ${fmt(n)}`;
 const gemDot = (id: GemId) => { const g = parseGem(id)!; return `<span class="gem" style="background:${GEMS[g.k].color}"><i>${g.lvl}</i></span>`; };
 const gemText = (id: GemId) => { const g = parseGem(id)!; return bonusText(GEMS[g.k].stat, GEMS[g.k].per * GEM.mul[g.lvl]!); };
 
-type Tab = 'conveses' | 'gemas' | 'mascotes';
+type Tab = 'conveses' | 'gemas' | 'mascotes' | 'designs';
 let tab: Tab = 'conveses';
 let lastKey = '';
 
 export function renderOficina(force = false) {
   const me = state.me;
   if (!me || $('win-oficina').hidden) return;
-  const key = JSON.stringify([tab, me.ws, me.gold, me.pearls, me.cr, me.port, me.lvl]);
+  const key = JSON.stringify([tab, me.ws, me.gold, me.pearls, me.cr, me.port, me.lvl, me.dsn]);
   if (!force && key === lastKey) return;
   lastKey = key;
-  const tabs: [Tab, string][] = [['conveses', 'Conveses'], ['gemas', 'Gemas'], ['mascotes', 'Mascotes']];
+  const tabs: [Tab, string][] = [['conveses', 'Conveses'], ['gemas', 'Gemas'], ['mascotes', 'Mascotes'], ['designs', 'Designs']];
   $('oficinaBody').innerHTML = `<div class="cl-tabs">${tabs.map(([k, n]) => `<button data-otab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="of-wallet">${coin(me.gold)} · ${pearl(me.pearls)} · ${crystal(me.cr)}${me.port ? '' : ' · <b>A oficina só atende no porto.</b>'}</div>
-    ${tab === 'conveses' ? decksHtml(me.ws) : tab === 'gemas' ? gemsHtml(me.ws) : petsHtml(me.ws)}`;
+    ${tab === 'conveses' ? decksHtml(me.ws) : tab === 'gemas' ? gemsHtml(me.ws) : tab === 'designs' ? designsHtml() : petsHtml(me.ws)}`;
 }
 
 function decksHtml(w: Workshop) {
@@ -76,6 +77,19 @@ function gemsHtml(w: Workshop) {
     <h4>Joalheiro</h4><div class="of-buy">${GEM_KEYS.map((k: GemKey) => `<button class="shop-btn" data-gembuy="${k}" ${me.port && me.pearls >= GEM.pearls ? '' : 'disabled'} title="${bonusText(GEMS[k].stat, GEMS[k].per)}">${gemDot(`${k}:1`)} ${GEMS[k].name}<span>${pearl(GEM.pearls)}</span></button>`).join('')}</div>`;
 }
 
+function designsHtml() {
+  const me = state.me!, dsn = me.dsn ?? { owned: [], on: null };
+  return `<p class="shop-note">Designs mudam só o visual do navio (todos os modelos). Saem de chefes, baús de mapas bônus e lojas de moeda; troque quando quiser, mesmo no mar.</p>
+  <div class="shop-row${dsn.on ? '' : ' done'}"><div class="shop-ico"><span class="shop-emoji">⛵</span></div><div class="shop-info"><b>Original</b><small>As cores do seu navio, sem design.</small></div>
+    <div class="shop-buy"><button class="shop-btn${dsn.on ? '' : ' on'}" data-design="">${dsn.on ? 'Usar' : 'Em uso'}</button></div></div>
+  ${DESIGN_KEYS.map((k: DesignKey) => {
+    const d = DESIGNS[k], has = dsn.owned.includes(k), on = dsn.on === k;
+    return `<div class="shop-row${on ? ' done' : ''}${has ? '' : ' locked'}"><div class="shop-ico"><span class="design-swatch" style="--dz:${d.tint};--dg:${d.glow}"></span></div>
+      <div class="shop-info"><b>${d.name}</b><small>${d.desc}</small><small class="have">${has ? 'Na coleção' : `Vem de: ${d.from}`}</small></div>
+      <div class="shop-buy">${has ? `<button class="shop-btn${on ? ' on' : ''}" data-design="${k}">${on ? 'Em uso' : 'Usar'}</button>` : '<small class="cl-need">não tem</small>'}</div></div>`;
+  }).join('')}`;
+}
+
 function petsHtml(w: Workshop) {
   const me = state.me!;
   return `<p class="shop-note">Um mascote a bordo dá o bônus dele e libera os ${GEM.petSlots} encaixes de gema do mascote. Trocar de mascote vale em qualquer lugar; comprar, só no porto.</p>
@@ -96,6 +110,7 @@ export function initOficina() {
     if (!b || b.disabled) return;
     const d = b.dataset, slot = Number(d.slot);
     if (d.otab) { tab = d.otab as Tab; renderOficina(true); return; }
+    if (d.design != null) { send({ type: 'design', key: (d.design || null) as DesignKey | null }); return; }
     if (d.slotup) send({ type: 'oficina', action: 'slotUp', deck: d.slotup as DeckKey, slot });
     else if (d.piecebuy) send({ type: 'oficina', action: 'pieceBuy', piece: d.piecebuy as PieceKey });
     else if (d.pieceup) send({ type: 'oficina', action: 'pieceUp', piece: d.pieceup as PieceKey });

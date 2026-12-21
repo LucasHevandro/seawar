@@ -18,3 +18,4 @@ export * from './hires.ts';
 export * from './workshop.ts';
 export * from './factions.ts';
 export * from './market.ts';
+export * from './trophies.ts';

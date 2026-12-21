@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { BOARD, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { BOARD, DESIGNS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -214,10 +214,16 @@ function drawHull(info: ShipSnap, pos: { x: number; y: number; a: number }, now:
   const own = Sprites.has(info.m);
   const model = own ? info.m : mon ? mon.sprite : 'sloop';
   // pirata sem arte própria: casco escurecido; criatura: outra cor
-  const filter = own ? undefined : mon?.pirate ? 'brightness(0.62) saturate(0.7) contrast(1.15)' : mon?.hue ? `hue-rotate(${mon.hue}deg) saturate(1.3)` : undefined;
+  const dz = info.dz ? DESIGNS[info.dz] : null;
+  const filter = dz ? dz.filter : own ? undefined : mon?.pirate ? 'brightness(0.62) saturate(0.7) contrast(1.15)' : mon?.hue ? `hue-rotate(${mon.hue}deg) saturate(1.3)` : undefined;
   // pirata: usa o sprite do modelo de navio, já no tamanho dele
   const scale = own || (mon?.pirate && Sprites.has(mon.sprite)) ? 1 : size;
-  if (Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: info.c, phase: seed % 1, scale, filter })) {
+  if (dz) { // design: um brilho suave na cor dele, embaixo do casco
+    const g = ctx.createRadialGradient(sc.x, sc.y, 6, sc.x, sc.y, 60);
+    g.addColorStop(0, dz.glow + '88'); g.addColorStop(1, dz.glow + '00');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(sc.x, sc.y, 64, 34, 0, 0, TAU); ctx.fill();
+  }
+  if (Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: dz ? dz.tint : info.c, phase: seed % 1, scale, filter })) {
     if (info.br) { // em chamas: brilho alaranjado tremulando
       const c = toScreen(pos.x, pos.y, 30), grd = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 55);
       grd.addColorStop(0, `rgba(255,120,30,${0.35 + Math.sin(now / 70) * 0.12})`); grd.addColorStop(1, 'rgba(255,80,0,0)');

@@ -10,6 +10,7 @@ import type { HireKey, Hires } from './hires.ts';
 import type { DeckKey, GemId, GemKey, PetKey, PieceKey, Workshop } from './workshop.ts';
 import type { Rep } from './factions.ts';
 import type { MarketSnap } from './market.ts';
+import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey, TrophyKey } from './trophies.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { ExtKey, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
@@ -46,6 +47,10 @@ export type ClientMsg =
   | { type: 'region'; offer: RegionOfferKey }
   | { type: 'title'; key: AchKey | null }
   | { type: 'hire'; key: HireKey; pay: 'gold' | 'pearls' }
+  | { type: 'trophy'; key: TrophyKey; on: boolean }                          // põe ou tira da estante
+  | { type: 'crew'; action: 'recruit' | 'collect'; key: CaptainKey }        // Liga de Capitães
+  | { type: 'crew'; action: 'send'; key: CaptainKey; exp: ExpeditionKey }
+  | { type: 'design'; key: DesignKey | null }                                // visual do navio
   // oficina (porto; o mascote sobe e desce em qualquer lugar)
   | { type: 'oficina'; action: 'slotUp'; deck: DeckKey; slot: number }
   | { type: 'oficina'; action: 'pieceBuy' | 'pieceUp'; piece: PieceKey }
@@ -95,6 +100,7 @@ export interface ShipSnap {
   sl: 0 | 1;       // lento
   br: 0 | 1;       // em chamas
   c?: string;      // cor do jogador
+  dz?: DesignKey;  // design do navio
   lv?: number;     // nível (criatura ou capitão)
   ti?: string;     // título do capitão
   pe?: PetKey;     // mascote a bordo
@@ -145,6 +151,9 @@ export interface MeSnap {
   ach: AchState;         // conquistas
   hi: Hires;             // oficiais contratados (fim do contrato, ms)
   fr: Rep;               // reputação com as facções elementais
+  tr: TrophyKey[];       // troféus nas estantes
+  cw: CrewState;         // capitães contratados e expedições
+  dsn: DesignState;      // designs do navio
   pk: number;            // capitães afundados (com recompensa)
   ws: Workshop;          // oficina: conveses, gemas e mascotes
   hpn: 0 | 1;            // arpão automático ligado

@@ -19,6 +19,9 @@ import {
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, WEAPON_FX, rollSalvo, hitChance, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
+  TROPHIES, CAPTAINS, EXPEDITIONS, CREW, DESIGNS, DESIGN_DROP, trophyBonus, trophyUnlocked, shelvesFor, tripHours, cloneCrew,
+  isTrophyKey, isCaptainKey, isExpeditionKey, isDesignKey,
+  type TrophyKey, type CaptainKey, type ExpeditionKey, type CrewState, type DesignKey, type DesignState,
   FESTA, seaName, RAID, ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
 } from '@seawar/shared';
 
@@ -98,6 +101,8 @@ export interface PlayerShip extends ShipBase {
   ach: AchState; hires: Hires;
   /** reputação com as facções elementais */
   rep: Rep;
+  /** troféus nas estantes, Liga de Capitães e designs */
+  trophies: TrophyKey[]; crew: CrewState; designs: DesignState;
   /** oficina: conveses, gemas e mascotes */
   ws: Workshop;
   /** contagem para partir para um mapa bônus (no porto) ou sair dele */
@@ -114,6 +119,7 @@ export interface PlayerInit {
   crystals?: number; gear?: GearState;
   coins?: Coins; pieces?: Pieces;
   ach?: AchState; hires?: Hires; workshop?: Workshop; rep?: Rep;
+  trophies?: TrophyKey[]; crew?: CrewState; designs?: DesignState;
   clanId?: number | null; clanTag?: string | null;
 }
 
@@ -338,7 +344,7 @@ export class World {
     const skills: SkillState = { ranks: { ...p.skills?.ranks }, respecs: p.skills?.respecs ?? 0 };
     const modules: ModuleState = { owned: { ...p.modules?.owned }, fit: Object.fromEntries(Object.entries(p.modules?.fit ?? {}).map(([k, v]) => [k, [...(v ?? [])]])) };
     const gear = cloneGear(p.gear ?? NO_GEAR);
-    const bonus = bonusOf(skills, modules, p.model, gear, p.weapon, addBonus(addBonus(this.shared.clanBonus(p.clanId ?? null), hireBonus(p.hires ?? {})), workshopBonus(p.workshop ?? newWorkshop())));
+    const bonus = bonusOf(skills, modules, p.model, gear, p.weapon, addBonus(addBonus(addBonus(this.shared.clanBonus(p.clanId ?? null), hireBonus(p.hires ?? {})), workshopBonus(p.workshop ?? newWorkshop())), trophyBonus(p.trophies ?? [])));
     const level = playerLevel(p.xp, p.missions.done), st = shipStats(def, level, p.upgrades, bonus);
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.shared.nextId++, kind: 'player',
@@ -351,7 +357,8 @@ export class World {
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
       coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null,
-      ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, rep: { ...p.rep }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
+      ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, rep: { ...p.rep }, trophies: [...(p.trophies ?? [])], crew: cloneCrew(p.crew ?? {}),
+      designs: { owned: [...(p.designs?.owned ?? [])], on: p.designs?.on ?? null }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
     this.ships.set(s.id, s);
     this.shared.players.set(s.id, s);
@@ -371,7 +378,7 @@ export class World {
   /** O clã do capitão (ou os benefícios dele) mudou: recalcula os bônus. */
   clanChanged(s: PlayerShip) { this.refreshStats(s); }
   /** Bônus de fora do navio: benefícios do clã e oficiais contratados. */
-  extraBonus(s: PlayerShip) { return addBonus(addBonus(this.shared.clanBonus(s.clanId), hireBonus(s.hires)), workshopBonus(s.ws)); }
+  extraBonus(s: PlayerShip) { return addBonus(addBonus(addBonus(this.shared.clanBonus(s.clanId), hireBonus(s.hires)), workshopBonus(s.ws)), trophyBonus(s.trophies)); }
 
   // ---------- oficina: conveses, gemas e mascotes ----------
   private addGem(p: PlayerShip, k: GemKey, lvl: number) {
@@ -536,6 +543,83 @@ export class World {
     this.ev.notify(s, `${d.name} a bordo${cur > now ? ' (contrato renovado)' : ''} por mais ${HIRE.hours} h.`, 'good');
     this.ev.progress(s);
   }
+  // ---------- troféus, Liga de Capitães e designs ----------
+  /** Design novo na coleção (null se já tinha). */
+  addDesign(p: PlayerShip, k: DesignKey) {
+    if (p.designs.owned.includes(k)) return null;
+    p.designs.owned.push(k);
+    this.ev.notify(p, `🎨 Design novo: ${DESIGNS[k].name}! Use na Oficina, aba Designs.`, 'good');
+    return `o design ${DESIGNS[k].name}`;
+  }
+  commandDesign(s: PlayerShip, key: unknown) {
+    if (key === null) { s.designs.on = null; this.ev.progress(s); return; }
+    if (!isDesignKey(key) || !s.designs.owned.includes(key)) return;
+    s.designs.on = key;
+    this.ev.notify(s, `Design em uso: ${DESIGNS[key].name}.`, 'good');
+    this.ev.progress(s);
+  }
+  /** Põe ou tira um troféu da estante. */
+  commandTrophy(s: PlayerShip, key: unknown, on: boolean) {
+    if (!isTrophyKey(key)) return;
+    const shelf = s.trophies, i = shelf.indexOf(key);
+    if (!on) { if (i >= 0) { shelf.splice(i, 1); this.refreshStats(s); this.ev.progress(s); } return; }
+    if (i >= 0) return;
+    if (!trophyUnlocked(key, { stats: s.ach.stats, pvp: s.pvpKills, level: s.level })) { this.ev.notify(s, `${TROPHIES[key].name}: ainda não liberado. ${TROPHIES[key].desc}`, 'bad'); return; }
+    if (shelf.length >= shelvesFor(s.level)) { this.ev.notify(s, `As estantes estão cheias (${shelvesFor(s.level)}). Tire um troféu antes.`, 'bad'); return; }
+    shelf.push(key);
+    this.refreshStats(s);
+    this.ev.notify(s, `${TROPHIES[key].icon} ${TROPHIES[key].name} na estante.`, 'good');
+    this.ev.progress(s);
+  }
+  /** Liga de Capitães: contratar, mandar em expedição e receber na volta (no porto). */
+  commandCrew(s: PlayerShip, action: unknown, key: unknown, exp?: unknown) {
+    if (!isCaptainKey(key) || s.dead) return;
+    const d = CAPTAINS[key], m = s.crew[key], no = (t: string) => this.ev.notify(s, t, 'bad');
+    if (!this.inPort(s)) { no('A Liga de Capitães se reúne no porto.'); return; }
+    if (action === 'recruit') {
+      if (m) return;
+      if (s.level < d.level) { no(`${d.name} só navega com capitães a partir do nível ${d.level}.`); return; }
+      if (d.gold && s.gold < d.gold) { no(`Faltam ${d.gold - s.gold} de ouro.`); return; }
+      if (d.pearls && s.pearls < d.pearls) { no(`Faltam ${d.pearls - s.pearls} pérolas.`); return; }
+      s.gold -= d.gold ?? 0; s.pearls -= d.pearls ?? 0;
+      s.crew[key] = { lvl: 1, xp: 0 };
+      this.ev.notify(s, `${d.icon} ${d.name} entrou para a sua Liga de Capitães.`, 'good');
+    } else if (action === 'send') {
+      if (!m || !isExpeditionKey(exp)) return;
+      const e = EXPEDITIONS[exp];
+      if (m.trip) { no(`${d.name} já está em viagem.`); return; }
+      if (s.level < e.level) { no(`${e.name} pede capitão de nível ${e.level}.`); return; }
+      if (m.lvl < e.capLevel) { no(`${e.name} pede ${d.name} no nível ${e.capLevel} (agora ${m.lvl}).`); return; }
+      m.trip = { exp, end: this.now() + tripHours(key, exp) * 3600e3 };
+      this.ev.notify(s, `${d.name} partiu: ${e.name}, volta em ${tripHours(key, exp)} h.`, 'good');
+    } else if (action === 'collect') {
+      if (!m?.trip) return;
+      if (m.trip.end > this.now()) { no(`${d.name} ainda está em viagem.`); return; }
+      const e = EXPEDITIONS[m.trip.exp], mul = 1 + CREW.perLevel * (m.lvl - 1);
+      const r = (a: [number, number], extra = 1) => Math.floor(rand(a[0], a[1] + 1) * mul * extra);
+      const gold = r(e.gold, d.perk === 'gold' ? 1.3 : 1), loot = d.perk === 'loot' ? 1.3 : 1;
+      s.gold += gold;
+      const parts = [`${gold} de ouro`];
+      if (e.pearls) parts.push(this.addPearls(s, r(e.pearls) + (d.perk === 'pearls' ? 2 : 0)));
+      if (e.crystals) parts.push(this.addCrystals(s, r(e.crystals, loot)));
+      if (e.coin) parts.push(this.addCoins(s, e.coin.key, r(e.coin.n, loot)));
+      for (const it of e.items ?? []) {
+        const q = Math.min(r([it.min, it.max], loot), MAX_STOCK - s.stock[it.item]);
+        if (q > 0) { s.stock[it.item] += q; parts.push(`${q} ${STOCK_NAME[it.item][q === 1 ? 0 : 1]}`); }
+      }
+      if (e.piece && Math.random() < e.piece.chance * loot && s.pieces[e.piece.map] < MAX_PIECES) { s.pieces[e.piece.map]++; parts.push(`1 peça ${bonusName(e.piece.map, 'do')}`); }
+      if (e.gem && Math.random() < e.gem * loot) { const g = this.randomGem(s, 2); if (g) parts.push(g); }
+      delete m.trip;
+      if (m.lvl < CREW.maxLevel) {
+        m.xp += e.xp;
+        while (m.xp >= CREW.xpPerLevel && m.lvl < CREW.maxLevel) { m.xp -= CREW.xpPerLevel; m.lvl++; parts.push(`${d.name} subiu para o nível ${m.lvl}`); }
+        if (m.lvl >= CREW.maxLevel) m.xp = 0;
+      }
+      this.ev.notify(s, `${d.icon} ${d.name} voltou de ${e.name}: ${parts.join(', ')}.`, 'good');
+    } else return;
+    this.ev.progress(s);
+  }
+
   /** Uma vez por segundo: contratos vencidos saem do navio; conquistas de nível e PvP. */
   private tickHires() {
     if ((this.hireCheckT -= DT) > 0) return;
@@ -1984,6 +2068,8 @@ export class World {
       parts.push(this.addCrystals(p, c.crystals));
       for (let i = 0; i < 2; i++) { const gem = this.randomGem(p, i === 0 ? 2 : 1); if (gem) parts.push(gem); }
       if (c.coins) parts.push(this.addCoins(p, c.coins.key, Math.floor(rand(c.coins.n[0], c.coins.n[1] + 1))));
+      const dz: DesignKey | null = def.key === 'abismo' ? 'abismo' : def.key === 'fenda' ? 'brasa' : null;
+      if (dz && Math.random() < DESIGN_DROP[dz as keyof typeof DESIGN_DROP]) { const got = this.addDesign(p, dz); if (got) parts.push(got); }
       this.ev.notify(p, `${def.win} Baú: ${parts.join(', ')}.`, 'good');
       this.ev.score?.(p, LEAGUE.brumas);
       this.bumpAch(p, 'expedicoes');
@@ -2015,7 +2101,9 @@ export class World {
     for (const [k, n] of Object.entries(g.pieces ?? {}) as [BonusMapKey, number][]) {
       if (s.pieces[k] + n > MAX_PIECES) { this.ev.notify(s, 'Você já tem peças demais desse mapa.', 'bad'); return; }
     }
+    if (g.design && s.designs.owned.includes(g.design)) { this.ev.notify(s, `Você já tem o design ${DESIGNS[g.design].name}.`, 'bad'); return; }
     s.coins[o.coin] -= o.price;
+    if (g.design) this.addDesign(s, g.design);
     for (const [k, n] of Object.entries(g.stock ?? {}) as [StockKey, number][]) s.stock[k] += n;
     for (const [k, n] of Object.entries(g.pieces ?? {}) as [BonusMapKey, number][]) s.pieces[k] += n;
     if (g.crystals) this.addCrystals(s, g.crystals);
@@ -2268,6 +2356,11 @@ export class World {
         }
       }
       if (def.admiral && Math.random() < RAID.medalDrop && p.stock.medalhao < MAX_STOCK) { p.stock.medalhao++; parts.push('1 Medalhão do Motim'); }
+      { // designs: o superchefe do raide (garantido para quem mais bateu) e os almirantes
+        const dz: DesignKey | null = s.type === 'rei_motim' ? 'motim' : def.admiral ? 'capitania' : null;
+        const best = [...shares].sort((a, b) => b[1] - a[1])[0]?.[0];
+        if (dz && (Math.random() < DESIGN_DROP[dz as keyof typeof DESIGN_DROP] || (dz === 'motim' && p === best))) { const got = this.addDesign(p, dz); if (got) parts.push(got); }
+      }
       if (p === top) {
         const rare = MODULE_KEYS.filter((k) => MODULES[k].rare), got = this.addModule(p, rare[Math.floor(Math.random() * rare.length)]!);
         if (got) parts.push(got);
@@ -2327,7 +2420,7 @@ export class World {
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
       ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}),
-      ...(s.kind === 'player' ? { c: s.color, lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.siegeT > 0 ? { sg: 1 as const } : {}), ...(s.rallyT > 0 ? { ry: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.siegeT > 0 ? { sg: 1 as const } : {}), ...(s.rallyT > 0 ? { ry: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }
 

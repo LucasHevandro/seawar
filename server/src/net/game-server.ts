@@ -1,7 +1,7 @@
 // Liga a simulação (World) aos jogadores conectados e ao banco.
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { cloneWorkshop,
+import { cloneWorkshop, cloneCrew,
   isWeaponKey, isSkillKey, isModuleKey, FORTS,
   AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
@@ -174,7 +174,7 @@ export class GameServer {
   private progressOf(s: PlayerShip, sea: MapKey = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
       stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, sea, pearls: s.pearls, skills: { ranks: { ...s.skills.ranks }, respecs: s.skills.respecs },
-      modules: { owned: { ...s.modules.owned }, fit: Object.fromEntries(Object.entries(s.modules.fit).map(([k, v]) => [k, [...(v ?? [])]])) }, crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
+      modules: { owned: { ...s.modules.owned }, fit: Object.fromEntries(Object.entries(s.modules.fit).map(([k, v]) => [k, [...(v ?? [])]])) }, crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, trophies: [...s.trophies], crew: cloneCrew(s.crew), designs: { owned: [...s.designs.owned], on: s.designs.on }, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
 
   // ---------- conexões ----------
@@ -235,7 +235,7 @@ export class GameServer {
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, weapons: progress.weapons, weapon: progress.weapon, missions: progress.missions, pvpKills: progress.pvpKills,
       gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
       stock: progress.stock, upgrades: progress.upgrades, pearls: progress.pearls, skills: progress.skills, modules: progress.modules,
-      crystals: progress.crystals, gear: progress.gear, coins: progress.coins, pieces: progress.pieces, ach: progress.ach, hires: progress.hires, workshop: progress.workshop, rep: progress.rep,
+      crystals: progress.crystals, gear: progress.gear, coins: progress.coins, pieces: progress.pieces, ach: progress.ach, hires: progress.hires, workshop: progress.workshop, rep: progress.rep, trophies: progress.trophies, crew: progress.crew, designs: progress.designs,
     });
     this.seaOf.set(c.ship, sea);
     this.clans.onLogin(c.ship);
@@ -270,6 +270,9 @@ export class GameServer {
         break;
       case 'title': world.commandTitle(me, msg.key); break;
       case 'hire': world.commandHire(me, msg.key, msg.pay); break;
+      case 'trophy': world.commandTrophy(me, msg.key, !!msg.on); break;
+      case 'crew': world.commandCrew(me, msg.action, msg.key, 'exp' in msg ? msg.exp : undefined); break;
+      case 'design': world.commandDesign(me, msg.key); break;
       case 'oficina': world.commandWorkshop(me, msg); break;
       case 'move': world.commandMove(me, Number(msg.x), Number(msg.y)); break;
       case 'target': world.commandTarget(me, typeof msg.id === 'number' ? msg.id : null); break;
@@ -399,7 +402,7 @@ export class GameServer {
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),
-              pearls: me.pearls, sk: me.skills, mods: me.modules, lp: this.league.points(me.accountId), pv: [...me.passives], ...(me.weapon === 'estandarte' ? { rl: Math.round(me.rally * 100) } : {}), ...(me.rallyT > 0 ? { ryt: Math.ceil(me.rallyT) } : {}), ...(me.siegeT > 0 ? { sgt: Math.ceil(me.siegeT) } : {}), cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, hi: me.hires, fr: me.rep, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), bp: world.boardPowerOf(me), hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
+              pearls: me.pearls, sk: me.skills, mods: me.modules, lp: this.league.points(me.accountId), pv: [...me.passives], ...(me.weapon === 'estandarte' ? { rl: Math.round(me.rally * 100) } : {}), ...(me.rallyT > 0 ? { ryt: Math.ceil(me.rallyT) } : {}), ...(me.siegeT > 0 ? { sgt: Math.ceil(me.siegeT) } : {}), cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, hi: me.hires, fr: me.rep, tr: me.trophies, cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), bp: world.boardPowerOf(me), hpn: me.harpoon ? 1 : 0, hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
         ...(mini ? { mini, online, ...(boss ? { boss } : {}) } : {}),
         ...(world.glints.length ? { glints: world.glints.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
         ...(world.chests.length ? { chests: world.chests.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),

@@ -3,6 +3,7 @@
 import type { Stock } from './constants.ts';
 import type { MapKey } from './maps.ts';
 import type { BonusMapKey } from './bonus.ts';
+import type { DesignKey } from './trophies.ts';
 
 export type CoinKey = 'obsidiana' | 'ambar' | 'estilha' | 'selo' | 'ficha' | 'insignia';
 export interface CoinDef { name: [string, string]; sea: MapKey; icon: string; desc: string; /** mercado em todos os portos, com este nome */ anyPort?: true; shop?: string }
@@ -33,12 +34,12 @@ export function normalizeCoins(raw: unknown): Coins {
 export const coinName = (k: CoinKey, n: number) => `${n} ${COINS[k].name[n === 1 ? 0 : 1]}`;
 
 // ---------- mercado regional ----------
-export interface RegionGive { stock?: Partial<Stock>; crystals?: number; pearls?: number; pieces?: Partial<Record<BonusMapKey, number>> }
+export interface RegionGive { stock?: Partial<Stock>; crystals?: number; pearls?: number; pieces?: Partial<Record<BonusMapKey, number>>; design?: DesignKey }
 export interface RegionOffer { name: string; desc: string; coin: CoinKey; price: number; give: RegionGive }
 export type RegionOfferKey = 'cristais' | 'perola' | 'kits' | 'escudos' | 'presas' | 'peca_fenda'
   | 'ambar_cristais' | 'ambar_perolas' | 'ambar_polvora' | 'ambar_amuletos' | 'estilha_cristais' | 'estilha_perolas' | 'estilha_elite' | 'estilha_placas'
   | 'selo_medalhao' | 'selo_cristais' | 'selo_peconha' | 'selo_abismo' | 'selo_perolas'
-  | 'ficha_bilhetes' | 'ficha_foguetes' | 'ficha_gemas' | 'ficha_perolas'
+  | 'ficha_bilhetes' | 'ficha_foguetes' | 'ficha_gemas' | 'ficha_perolas' | 'ficha_design' | 'insignia_design'
   | 'insignia_cristais' | 'insignia_sangria' | 'insignia_medalhoes' | 'insignia_perolas';
 export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
   cristais: { name: 'Saco de cristais', desc: '5 cristais para níveis de canhão e extensões.', coin: 'obsidiana', price: 25, give: { crystals: 5 } },
@@ -63,6 +64,8 @@ export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
   ficha_foguetes: { name: 'Fogos de festa', desc: '20 foguetes.', coin: 'ficha', price: 6, give: { stock: { foguete: 20 } } },
   ficha_gemas: { name: 'Peças de mapa', desc: '2 peças do Cemitério de Naufrágios.', coin: 'ficha', price: 10, give: { pieces: { naufragios: 2 } } },
   ficha_perolas: { name: 'Pérolas de festa', desc: '3 pérolas.', coin: 'ficha', price: 15, give: { pearls: 3 } },
+  ficha_design: { name: 'Design: Lanternas de Festa', desc: 'Visual do navio com lanternas coloridas (Oficina, aba Designs).', coin: 'ficha', price: 60, give: { design: 'festa' } },
+  insignia_design: { name: 'Design: Estandarte da Liga', desc: 'Visual do navio nas cores do Salão da Liga (Oficina, aba Designs).', coin: 'insignia', price: 80, give: { design: 'liga' } },
   insignia_cristais: { name: 'Baú de cristais', desc: '20 cristais.', coin: 'insignia', price: 30, give: { crystals: 20 } },
   insignia_sangria: { name: 'Barril sangrador', desc: '120 balas sangradoras (elite).', coin: 'insignia', price: 20, give: { stock: { sangria: 120 } } },
   insignia_medalhoes: { name: 'Medalhões do Motim', desc: '2 medalhões do Motim.', coin: 'insignia', price: 15, give: { stock: { medalhao: 2 } } },
