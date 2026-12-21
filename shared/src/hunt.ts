@@ -48,6 +48,14 @@ export const boardChance = (power: number, defense: number, bonus = 0) =>
   Math.max(BOARD.min, Math.min(BOARD.max, power / Math.max(1, power + defense) + bonus));
 
 /** Almirante: aparece depois de `quota` navios piratas afundados no mesmo mar, com escolta. */
+/** Baía do Motim: o Capitão Motineiro vem depois de RAID.quota amotinados; o superchefe, a cada bossEvery segundos. */
+export const RAID = {
+  quota: 100,
+  bossEvery: 6 * 3600,
+  /** almirantes soltam um medalhão para cada capitão que divide a recompensa, com esta chance */
+  medalDrop: 0.15,
+} as const;
+
 export const ADMIRAL = {
   quota: 25,
   /** navios piratas que vêm junto */

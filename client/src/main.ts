@@ -1,6 +1,6 @@
 // Ponto de entrada do cliente: login → conexão → loop de render.
 // O cliente só desenha e envia intenções; quem decide tudo é o servidor.
-import { SHIP_MODELS, isShipKey, type ServerMsg } from '@seawar/shared';
+import { SHIP_MODELS, isShipKey, seaName, type ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
 import { initOficina } from './oficina.ts';
@@ -46,7 +46,7 @@ function handle(m: ServerMsg) {
       state.ships.clear(); state.mines = []; state.mini = []; state.boss = null;
       effects.length = 0;
       prepareWorldArt();
-      sys(`Você está no ${m.name}.`, m.key === 'principal' ? 'good' : 'bad');
+      sys(`Você está ${seaName(m.key, 'no')}.`, m.key === 'principal' ? 'good' : 'bad');
       toast(m.name, m.key === 'principal' ? 'good' : 'bad');
       break;
     case 'snap': {

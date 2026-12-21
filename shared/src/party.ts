@@ -3,7 +3,7 @@
 
 export const PARTY = {
   /** capitães por grupo */
-  max: 4,
+  max: 5,
   /** distância da criatura afundada para um membro receber a parte dele */
   shareRange: 1600,
   /** bônus por companheiro presente: com 3 capitães cada um leva (1 + 2 × 0,15) / 3 do total */

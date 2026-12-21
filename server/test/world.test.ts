@@ -596,15 +596,16 @@ function party(world: World, sent: [PlayerShip, ServerMsg][], ...ships: PlayerSh
 
 test('grupo: convite, limite, saída e troca de líder', () => {
   const { world, sent, notices } = setup();
-  const [a, b, c, d, e] = ['A', 'B', 'C', 'D', 'E'].map((n) => player(world, n));
-  party(world, sent, a!, b!, c!, d!);
+  const [a, b, c, d, e, x] = ['A', 'B', 'C', 'D', 'E', 'X'].map((n) => player(world, n));
+  party(world, sent, a!, b!, c!, d!, x!);
   assert.equal(world.partyOf(a!).length, PARTY.max);
-  assert.ok(a!.partyId != null && [b, c, d].every((s) => s!.partyId === a!.partyId));
+  assert.ok(a!.partyId != null && [b, c, d, x].every((s) => s!.partyId === a!.partyId));
 
   world.commandPartyInvite(a!, e!.id);
-  assert.match(notices.at(-1)!, /já tem 4/);
+  assert.match(notices.at(-1)!, new RegExp(`já tem ${PARTY.max}`));
   world.commandPartyInvite(b!, e!.id); // não é líder
   assert.match(notices.at(-1)!, /Só o líder/);
+  world.commandPartyLeave(x!);
 
   // recusar e convite vencido
   world.commandPartyLeave(d!);

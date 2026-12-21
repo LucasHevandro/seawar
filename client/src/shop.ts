@@ -2,7 +2,7 @@
 // O servidor confere tudo (porto, ouro, limites); aqui só mostramos e enviamos o pedido.
 import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, type ModuleKey,
   EXTENSIONS, EXT_KEYS, EXT_SLOTS, WEAPON_UP, weaponUpCost, type ExtKey,
-  COINS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
+  COINS, COIN_KEYS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
 import { pearl } from './progress.ts';
 import { extraBonus } from './career.ts';
 import {
@@ -38,6 +38,7 @@ const ITEM_ICON: Record<StockKey, string> = {
   foguete: '<span class="shop-emoji">🚀</span>',
   escudo: '<span class="shop-emoji">🛡️</span>',
   bilhete: '<span class="shop-emoji">🎫</span>',
+  medalhao: '<span class="shop-emoji">🏅</span>',
   arpao: '<span class="shop-emoji">🔱</span>',
 };
 const UPGRADE_ICON: Record<UpgradeKey, string> = { casco: '🛡️', canhoes: '💥', velas: '⛵', mira: '🔭', couraca: '🔷' };
@@ -61,14 +62,15 @@ export function renderShop() {
   body.innerHTML = `
     <div id="shopStatus" class="shop-status"></div>
     <div id="regionShop">
-      <h4>Mercado das Cinzas</h4>
-      <p class="shop-note">${COINS.obsidiana.desc}</p>
-      ${REGION_OFFER_KEYS.map((k) => { const o = REGION_SHOP[k]; return `
+      ${COIN_KEYS.map((c) => `<div class="region-block" data-coin="${c}">
+      <h4>${COINS[c].anyPort ? 'Loja da Fenda' : `Mercado ${MAPS[COINS[c].sea].name.replace(/^Mar /, '')}`}</h4>
+      <p class="shop-note">${COINS[c].desc}</p>
+      ${REGION_OFFER_KEYS.filter((k) => REGION_SHOP[k].coin === c).map((k) => { const o = REGION_SHOP[k]; return `
         <div class="shop-row" data-region="${k}">
-          <div class="shop-ico"><span class="shop-emoji">${o.give.crystals ? '<span class="crystal big"></span>' : o.give.pearls ? '⚪' : o.give.pieces ? '🗺️' : o.give.stock?.presa ? '🦷' : o.give.stock?.kit ? '🧰' : '🛡️'}</span></div>
+          <div class="shop-ico"><span class="shop-emoji">${o.give.crystals ? '<span class="crystal big"></span>' : o.give.pearls ? '⚪' : o.give.pieces ? '🗺️' : o.give.stock?.medalhao ? '🏅' : o.give.stock?.peconha ? '🧪' : o.give.stock?.presa ? '🦷' : o.give.stock?.kit ? '🧰' : '🛡️'}</span></div>
           <div class="shop-info"><b>${o.name}</b><small>${o.desc}</small></div>
           <div class="shop-buy"><button class="shop-btn" data-regionbuy="${k}">Trocar<span>${regionCoin(o.coin, o.price)}</span></button></div>
-        </div>`; }).join('')}
+        </div>`; }).join('')}</div>`).join('')}
     </div>
     ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas. Escolha pela bandeja Munições.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: nível + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
       <div class="shop-row" data-stock="${it.key}">
@@ -186,8 +188,12 @@ export function updateShop() {
   $('shopStatus').innerHTML = (inPort ? '⚓ Você está no porto. A loja está aberta.' : '⛵ Volte ao porto para comprar.')
     + `<span class="gold">${coin(me.gold)} · ${pearl(me.pearls)} · ${crystal(me.cr)}${me.co.obsidiana || hereCoin() ? ` · ${regionCoin('obsidiana', me.co.obsidiana)}` : ''}</span>`;
   const rc = hereCoin();
-  $('regionShop').hidden = !rc;
-  if (rc) for (const k of REGION_OFFER_KEYS) {
+  // o mercado da moeda deste porto e a Loja da Fenda (em todos os portos)
+  const open = (c: CoinKey) => c === rc || (!!COINS[c].anyPort && !!MAPS[state.mapKey].harbor);
+  document.querySelectorAll<HTMLElement>('#regionShop .region-block').forEach((b) => { b.hidden = !open(b.dataset.coin as CoinKey); });
+  $('regionShop').hidden = !COIN_KEYS.some(open);
+  for (const k of REGION_OFFER_KEYS) {
+    if (!open(REGION_SHOP[k].coin)) continue;
     const o = REGION_SHOP[k], b = document.querySelector<HTMLButtonElement>(`[data-regionbuy="${k}"]`)!;
     b.disabled = !inPort || me.co[o.coin] < o.price;
     b.title = !inPort ? 'Só dentro do porto' : me.co[o.coin] < o.price ? `Faltam ${o.price - me.co[o.coin]} ${COINS[o.coin].name[1]}` : '';

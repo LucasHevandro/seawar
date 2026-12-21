@@ -1,6 +1,6 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
-import { AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piecesNeeded, isBonusKey, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey,
+import { MAPS, RAID, AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piecesNeeded, isBonusKey, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey,
   AMMO, AMULET, SMOKE, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
@@ -96,9 +96,12 @@ const ITEMS: ItemDef[] = [
   ...PIECE_MAPS.map((k): ItemDef => {
     const d = BONUS_MAPS[k];
     return { id: `map:${k}`, name: d.name, cat: 'map', icon: emoji(d.icon),
-      desc: `Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e do mercado regional). Com o mapa completo, abra no porto: ${d.waves.length} ondas e um baú no fim. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
+      desc: `${d.minCrew ? `Mapa de grupo: pede ${d.minCrew} capitães do grupo no porto. As criaturas miram quem mais as fere (a postura de cerco do Sentinela atrai), e o kit de reparo conserta também os companheiros perto. ` : ''}Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, abra no porto: ${d.waves.length} ondas e um baú no fim${d.waveCoin ? `, mais ${d.waveCoin.n} selos da Fenda por onda` : ''}. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
       use: () => send({ type: 'bonus', action: 'enter', key: k }) };
   }),
+  { id: 'map:motim', name: MAPS.motim.name, cat: 'map', icon: emoji('🏅'),
+    desc: `Raide aberto a todos os capitães (nível ${MAPS.motim.minLevel}+), com combate entre capitães. Use um Medalhão do Motim no porto para partir. A cada ${RAID.quota} amotinados afundados surge o Capitão Motineiro; a cada ${RAID.bossEvery / 3600} horas, o Rei das Marés Negras. Afundar lá dentro leva você ao Mar do Farol; para sair inteiro, use a passagem ao sul.`,
+    use: () => send({ type: 'raid' }) },
   { id: 'map:sair', name: 'Sair da expedição', cat: 'map', icon: emoji('⚓'),
     desc: `Volta ao porto depois de ${BONUS_RULES.countdown}s. A expedição continua para quem ficar.`, use: () => send({ type: 'bonus', action: 'leave' }) },
 ];
@@ -408,8 +411,11 @@ export function updateDock() {
       el.classList.toggle('out', me.pc[key] < need);
       return;
     }
-    if (!isStockKey(key)) { q.textContent = ''; return; }
-    q.textContent = String(me.stock[key]);
+    const sk = el.dataset.item === 'map:motim' ? 'medalhao' : key; // o raide mostra os medalhões
+    if (!isStockKey(sk)) { q.textContent = ''; return; }
+    q.textContent = String(me.stock[sk]);
+    el.classList.toggle('out', me.stock[sk] <= 0);
+    if (sk !== key) return;
     el.classList.toggle('out', me.stock[key] <= 0);
   });
 }

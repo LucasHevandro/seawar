@@ -627,3 +627,4 @@ body:not(.playing) #quickbar2 { display: none; }
 .rep-tier { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 8px; margin-left: 6px; background: #0004; color: #d8c8a8; }
 .rep-tier.t1 { color: #cfe8c0; } .rep-tier.t2 { color: #9fe07a; } .rep-tier.t3 { color: #7ac8ff; } .rep-tier.t4 { color: #ffd36a; background: #5a3f0c88; }
 .m-info em.faccao { background: #3a2a5a; color: #e0d0ff; }
+.obsidian.coin-selo { background: linear-gradient(135deg, #ffb08a, #b8401a 50%, #3a0e04); filter: drop-shadow(0 0 3px #ff6a3a99); border-color: #ffb08a; }

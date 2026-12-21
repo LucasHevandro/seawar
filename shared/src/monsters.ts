@@ -36,7 +36,8 @@ export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
   | 'cinzenta' | 'vulcanica' | 'tita' | 'incendiario' | 'alm_cinzas' | 'forte_cinzas'
   | 'afogado' | 'senhor_fenda'
   | 'miragem' | 'escaravelho' | 'espirito' | 'corsario_dunas' | 'alm_miragens' | 'forte_miragens'
-  | 'sombra' | 'leviata_eclipse' | 'espectral' | 'alm_eclipse' | 'forte_eclipse';
+  | 'sombra' | 'leviata_eclipse' | 'espectral' | 'alm_eclipse' | 'forte_eclipse'
+  | 'amotinado' | 'alm_motim' | 'rei_motim' | 'rainha_abismo';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -231,6 +232,44 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
       { item: 'bilhete', chance: 0.12, min: 1, max: 1 },
     ],
     sprite: 'serpent', hue: 300, scale: 2,
+  },
+  // ---------- Baía do Motim (raide, nível 26+) ----------
+  amotinado: {
+    name: 'Amotinado', level: 28, zone: 'bravo', sea: 'motim', count: 7, pirate: { color: '#6a4a1a', fleet: [2, 3] },
+    hp: 2300, speed: 150, dmg: 44, cooldown: 1.7, range: 300, aggro: 460, burns: false, dodge: 0.1, dr: 0.08, respawn: 30,
+    gold: [520, 700], xp: [520, 640],
+    loot: [
+      { item: 'marujo', chance: 0.3, min: 2, max: 4 },
+      { item: 'kit', chance: 0.1, min: 1, max: 1 },
+    ],
+    sprite: 'galeao', hue: 35, scale: 1,
+  },
+  alm_motim: {
+    name: 'Capitão Motineiro', level: 36, zone: 'bravo', sea: 'motim', count: 0, admiral: { escort: 'amotinado' }, pearls: [10, 16], pirate: { color: '#3a2508', fleet: [1, 1] },
+    hp: 26000, speed: 120, dmg: 95, cooldown: 1.8, range: 340, aggro: 560, burns: true, dodge: 0.05, dr: 0.2, respawn: 0,
+    gold: [6000, 8000], xp: [5000, 6500],
+    loot: [
+      { item: 'medalhao', chance: 0.5, min: 1, max: 1 },
+      { item: 'sabre', chance: 0.6, min: 4, max: 8 },
+    ],
+    sprite: 'galeao', hue: 30, scale: 1.45,
+  },
+  rei_motim: {
+    name: 'Rei das Marés Negras', level: 45, zone: 'bravo', sea: 'motim', count: 0, boss: true, pearls: [20, 30],
+    hp: 90000, speed: 90, dmg: 140, cooldown: 2, range: 380, aggro: 700, burns: true, dodge: 0.02, dr: 0.25, respawn: 0,
+    gold: [15000, 20000], xp: [12000, 15000],
+    loot: [
+      { item: 'medalhao', chance: 1, min: 1, max: 2 },
+      { item: 'escudo', chance: 1, min: 2, max: 3 },
+    ],
+    sprite: 'serpent', hue: 200, scale: 2.6,
+  },
+  rainha_abismo: {
+    name: 'Rainha do Abismo', level: 42, zone: 'bravo', element: 'gelo', count: 0,
+    hp: 30000, speed: 110, dmg: 150, cooldown: 2.1, range: 360, aggro: 900, burns: false, dodge: 0.03, dr: 0.2, respawn: 0,
+    gold: [3000, 4000], xp: [3000, 4000],
+    loot: [],
+    sprite: 'serpent', hue: 220, scale: 2.4,
   },
   // ---------- Mar das Miragens (nível 40+; soltam âmbar) ----------
   miragem: {

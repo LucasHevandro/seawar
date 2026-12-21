@@ -40,6 +40,7 @@ export type ClientMsg =
   | { type: 'weapon'; action: 'buy' | 'equip'; key: WeaponKey }
   /** abrir um mapa bônus a partir do porto (sem key = Mar das Brumas) ou sair dele; os dois com contagem */
   | { type: 'bonus'; action: 'enter' | 'leave' | 'cancel'; key?: BonusMapKey }
+  | { type: 'raid' }                                   // usa um Medalhão do Motim (no porto)
   /** compra no mercado regional do porto (paga em moeda do mar) */
   | { type: 'region'; offer: RegionOfferKey }
   | { type: 'title'; key: AchKey | null }

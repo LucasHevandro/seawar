@@ -6,7 +6,7 @@ import {
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS_RULES, BONUS_MAPS, isBonusKey, piecesNeeded, bonusName, PIECE_MAPS, GLINT, MAX_PIECES, NO_PIECES, type BonusDef, type BonusMapKey, type Pieces, type RunSnap,
-  MAX_COINS, NO_COINS, coinName, REGION_SHOP, isRegionOfferKey, type Coins, type CoinKey, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
+  COINS, MAX_COINS, NO_COINS, coinName, REGION_SHOP, isRegionOfferKey, type Coins, type CoinKey, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
   CRYSTAL, MAX_CRYSTALS, WEAPON_UP, weaponUpCost, EXTENSIONS, EXT_SLOTS, MAX_EXT, extFitted, forgeCost, FORGE, cloneGear, NO_GEAR, type GearState,
   HARPOON, BOARD, boardChance, boardCrew, boardPower, boardDefense, ADMIRAL, splitReward,
   ACHIEVEMENTS, ACH_KEYS, achDef, cloneAch, NO_ACH, isAchKey, type AchState, type AchStat, type AchMeasure,
@@ -19,7 +19,7 @@ import {
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, WEAPON_FX, rollSalvo, hitChance, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
-  ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
+  seaName, RAID, ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -173,6 +173,7 @@ const STOCK_NAME: Record<StockKey, [string, string]> = {
   escudo: ['escudo', 'escudos'],
   bilhete: ['Bilhete das Brumas', 'Bilhetes das Brumas'],
   arpao: ['arpão', 'arpões'],
+  medalhao: ['Medalhão do Motim', 'Medalhões do Motim'],
 };
 
 export interface WorldEvents {
@@ -266,6 +267,7 @@ export class World {
 
   /** `populate = false` cria um mar vazio (testes). */
   constructor(private ev: WorldEvents, populate = true, readonly map: MapDef = MAPS.principal, readonly shared: SharedState = newShared()) {
+    if (map.raid) this.bossT = RAID.bossEvery; // o superchefe do raide
     if (!populate || !map.persistent) return;
     for (const k of Object.keys(FORTS) as FortKey[]) if (FORTS[k].sea === map.key) this.spawnFort(k);
     for (const k of MONSTER_KEYS) {
@@ -600,7 +602,7 @@ export class World {
   /** Criatura de evento (Kraken): nasce na zona dela e avisa todos os mares. */
   spawnEventMonster(type: MonsterKey, at?: Vec): NpcShip {
     const m = this.spawnMonster(type, at);
-    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${m.name} subiu no ${ZONES[m.def.zone].name} do ${this.map.name}! Siga a ☠ na carta náutica.` });
+    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${m.name} subiu no ${ZONES[m.def.zone].name} ${seaName(this.map.key, 'do')}! Siga a ☠ na carta náutica.` });
     return m;
   }
   eventMonsterAlive() { return [...this.ships.values()].some((o) => o.kind === 'npc' && o.def.event && !o.dead); }
@@ -806,7 +808,7 @@ export class World {
       e.fleet = boss!.fleet; e.temp = true;
     }
     this.pirateSunk = 0;
-    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${def.name} chegou ao ${this.map.name} com sua escolta! Os piratas querem vingança.` });
+    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${def.name} chegou ${seaName(this.map.key, 'ao')} com sua escolta! Os piratas querem vingança.` });
     return boss!;
   }
 
@@ -816,8 +818,9 @@ export class World {
   }
 
   private spawnBoss() {
-    const boss = this.spawnMonster('leviata');
-    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${boss.name} emergiu no ${ZONES[boss.def.zone].name}! Siga a ☠ na carta náutica e junte a frota.` });
+    const boss = this.spawnMonster(this.map.raid ? 'rei_motim' : 'leviata');
+    const where = this.map.key === 'principal' ? `no ${ZONES[boss.def.zone].name}` : seaName(this.map.key, 'no');
+    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${boss.name} emergiu ${where}! Siga a ☠ na carta náutica e junte a frota.` });
   }
 
   // ---------- comandos dos jogadores ----------
@@ -1265,9 +1268,16 @@ export class World {
   }
   /** Kit de reparo: cura na hora, funciona em combate. */
   private useKit(s: PlayerShip) {
-    if (s.hp >= s.maxHp) { this.ev.notify(s, 'O casco já está inteiro.'); return false; }
+    // mapa de grupo: o kit também conserta os companheiros por perto (quem cura)
+    const mates = this.bonusDef?.minCrew ? this.partyOf(s).filter((m) => m !== s && this.ships.get(m.id) === m && !m.dead && m.hp < m.maxHp && dist(m, s) <= BONUS_RULES.kitRange) : [];
+    if (s.hp >= s.maxHp && !mates.length) { this.ev.notify(s, 'O casco já está inteiro.'); return false; }
     s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR_KIT.heal);
     this.ev.near(s, { type: 'fx', kind: 'kit', id: s.id });
+    for (const m of mates) {
+      m.hp = Math.min(m.maxHp, m.hp + m.maxHp * REPAIR_KIT.heal * BONUS_RULES.kitShare);
+      this.ev.near(m, { type: 'fx', kind: 'kit', id: m.id });
+      this.ev.notify(m, `${s.name} consertou o seu casco.`, 'good');
+    }
     return true;
   }
   /** Mina: cai na água atrás do navio e arma depois de um instante. */
@@ -1387,7 +1397,7 @@ export class World {
     if (this.glintT.length) this.tickGlints();
     if (this.bossT !== Infinity && !this.bossAlive()) {
       this.bossT -= DT;
-      if (this.bossT <= 0) { this.spawnBoss(); this.bossT = rand(BOSS_RESPAWN.min, BOSS_RESPAWN.max); }
+      if (this.bossT <= 0) { this.spawnBoss(); this.bossT = this.map.raid ? RAID.bossEvery : rand(BOSS_RESPAWN.min, BOSS_RESPAWN.max); }
     }
     for (const s of this.ships.values()) {
       if (s.dead) {
@@ -1399,6 +1409,11 @@ export class World {
           s.respawnT = Infinity; // um aviso só, mesmo se a troca de mar demorar
           this.ev.notify(s, 'Seu navio afundou nas Brumas. A corrente levou você de volta ao porto.', 'bad');
           this.ev.exit?.(s);
+        } else if (s.kind === 'player' && this.map.raid) {
+          // afundou no raide: volta ao Mar do Farol e precisa de outro medalhão
+          s.respawnT = Infinity;
+          this.ev.notify(s, `Seu navio afundou ${seaName(this.map.key, 'no')}. Para voltar, use outro Medalhão do Motim.`, 'bad');
+          this.ev.travel?.(s, 'principal', MAPS.principal.harbor!);
         } else this.respawn(s);
         continue;
       }
@@ -1740,7 +1755,7 @@ export class World {
     if (killer?.kind === 'player') killer.kills++;
     if (s.kind === 'npc') {
       this.rewardMonster(s, killer?.kind === 'player' ? killer : undefined, boarded);
-      if (s.def.pirate && !s.def.admiral && this.map.persistent && ++this.pirateSunk >= ADMIRAL.quota && !this.admiralAlive()) this.spawnAdmiral();
+      if (s.def.pirate && !s.def.admiral && this.map.persistent && ++this.pirateSunk >= (this.map.raid ? RAID.quota : ADMIRAL.quota) && !this.admiralAlive()) this.spawnAdmiral();
     }
     else if (killer?.kind === 'player') this.rewardPvp(killer, s);
     if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; s.shieldT = s.smokeT = s.siegeT = s.rallyT = s.rally = 0; this.ev.progress(s); }
@@ -1795,6 +1810,10 @@ export class World {
     const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
     if (party && party.leader !== s.id) return `Só o líder do grupo abre ${bonusName(key)}.`;
     if (s.level < def.minLevel) return `${cap(bonusName(key))} é para capitães a partir do nível ${def.minLevel}.`;
+    if (def.minCrew) {
+      const here = this.partyOf(s).filter((m) => m === s || (this.ships.get(m.id) === m && !m.dead && this.inPort(m) && m.level >= def.minLevel)).length;
+      if (here < def.minCrew) return `${cap(bonusName(key))} é um mapa de grupo: pede ${def.minCrew} capitães do grupo no porto, nível ${def.minLevel}+ (agora: ${here}).`;
+    }
     if ('ticket' in def.cost) {
       if (s.stock.bilhete <= 0) return 'Você precisa de um Bilhete das Brumas (loja do porto).';
     } else if (s.pieces[key] < def.cost.pieces) {
@@ -1816,6 +1835,20 @@ export class World {
     else s.pieces[key] -= def.cost.pieces;
     this.ev.progress(s);
     return crew;
+  }
+
+  /** Usa um Medalhão do Motim no porto de um mar permanente e leva o capitão à Baía do Motim. */
+  commandRaid(s: PlayerShip) {
+    const m = MAPS.motim;
+    if (s.dead || !this.map.persistent || this.map.raid) { this.ev.notify(s, 'O medalhão só vale no porto de um mar aberto.', 'bad'); return; }
+    if (!this.inPort(s)) { this.ev.notify(s, `Use o medalhão dentro do porto para partir para ${seaName('motim', 'o')}.`, 'bad'); return; }
+    if (s.level < m.minLevel) { this.ev.notify(s, `${seaName('motim', 'O')} é para capitães a partir do nível ${m.minLevel}.`, 'bad'); return; }
+    if (s.stock.medalhao <= 0) { this.ev.notify(s, 'Você precisa de um Medalhão do Motim (loja do porto, Loja da Fenda ou almirantes).', 'bad'); return; }
+    if (!this.ev.travel) return;
+    s.stock.medalhao--;
+    this.ev.notify(s, `Medalhão aceito: rumo ${seaName('motim', 'ao')}. A cada ${RAID.quota} amotinados afundados o Capitão Motineiro aparece.`, 'good');
+    this.ev.progress(s);
+    this.ev.travel(s, 'motim', m.harbor!);
   }
 
   /** Pedido de entrar (no porto), sair (na expedição) ou cancelar a contagem. */
@@ -1898,7 +1931,12 @@ export class World {
     } else if (![...this.ships.values()].some((o) => o.kind === 'npc' && !o.dead)) {
       if (r.wave >= def.waves.length) { this.endRun(true); return; }
       r.st = 'pausa'; r.next = BONUS_RULES.pause;
-      for (const p of crew) this.ev.notify(p, `Onda ${r.wave} vencida! A próxima vem em ${BONUS_RULES.pause}s.`, 'good');
+      const wc = def.waveCoin;
+      for (const p of crew) {
+        const got = wc && !p.dead ? ` +${this.addCoins(p, wc.key, wc.n)}.` : '';
+        this.ev.notify(p, `Onda ${r.wave} vencida!${got} A próxima vem em ${BONUS_RULES.pause}s.`, 'good');
+        if (got) this.ev.progress(p);
+      }
     }
   }
 
@@ -1968,7 +2006,7 @@ export class World {
   commandRegion(s: PlayerShip, offer: unknown) {
     if (!isRegionOfferKey(offer)) return;
     const o = REGION_SHOP[offer];
-    if (!this.inPort(s) || this.map.coin !== o.coin) { this.ev.notify(s, 'Esse mercado fica no porto do Mar das Cinzas.', 'bad'); return; }
+    if (!this.inPort(s) || (this.map.coin !== o.coin && !COINS[o.coin].anyPort)) { this.ev.notify(s, `Esse mercado fica no porto do ${MAPS[COINS[o.coin].sea].name}.`, 'bad'); return; }
     if (s.coins[o.coin] < o.price) { this.ev.notify(s, `Faltam ${coinName(o.coin, o.price - s.coins[o.coin])}.`, 'bad'); return; }
     const g = o.give;
     for (const [k, n] of Object.entries(g.stock ?? {}) as [StockKey, number][]) {
@@ -1988,12 +2026,19 @@ export class World {
 
   /** Criaturas das Brumas: caçam o capitão mais próximo, sem coleira nem medo. */
   private arenaThink(s: NpcShip) {
-    let target: PlayerShip | undefined, best = Infinity;
+    let target: PlayerShip | undefined, best = Infinity, threat = 0;
+    // ameaça: mira quem mais a feriu (a postura de cerco atrai); ninguém feriu ainda, o mais perto
     for (const o of this.ships.values()) {
+      if (o.kind !== 'player' || o.dead) continue;
+      const t = (s.dmgBy.get(o.id) ?? 0) * (o.siegeT > 0 ? BONUS_RULES.siegeThreat : 1);
+      if (t > threat) { threat = t; target = o; }
+    }
+    if (!target) for (const o of this.ships.values()) {
       if (o.kind !== 'player' || o.dead) continue;
       const d = dist(s, o);
       if (d < best) { best = d; target = o; }
     }
+    if (target) best = dist(s, target);
     s.targetId = target?.id ?? null;
     if (!target) { s.destX = s.destY = null; return; }
     if (best > s.def.range * 0.8) { s.destX = target.x; s.destY = target.y; } else s.destX = s.destY = null;
@@ -2219,6 +2264,7 @@ export class World {
           if (got) parts.push(got);
         }
       }
+      if (def.admiral && Math.random() < RAID.medalDrop && p.stock.medalhao < MAX_STOCK) { p.stock.medalhao++; parts.push('1 Medalhão do Motim'); }
       if (p === top) {
         const rare = MODULE_KEYS.filter((k) => MODULES[k].rare), got = this.addModule(p, rare[Math.floor(Math.random() * rare.length)]!);
         if (got) parts.push(got);

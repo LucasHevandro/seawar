@@ -252,6 +252,9 @@ export class GameServer {
         if (msg.action === 'unfit') world.commandModule(me, 'unfit', undefined, msg.slot);
         else if ((msg.action === 'buy' || msg.action === 'fit') && isModuleKey(msg.key)) world.commandModule(me, msg.action, msg.key, msg.action === 'fit' ? msg.slot : undefined);
         break;
+      case 'raid':
+        world.commandRaid(me);
+        break;
       case 'bonus':
         if (msg.action === 'enter' || msg.action === 'leave' || msg.action === 'cancel') world.commandBonus(me, msg.action, isBonusKey(msg.key) ? msg.key : 'brumas');
         break;

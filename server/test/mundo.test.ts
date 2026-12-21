@@ -212,12 +212,12 @@ test('moedas e peças ficam salvas; quem já passou do nível 30 não perde nív
   assert.ok(reg.ok);
   if (!reg.ok) return;
   const p = (await repo.getProgress(reg.account.id))!;
-  assert.deepEqual(p.coins, { obsidiana: 0, ambar: 0, estilha: 0 });
+  assert.deepEqual(p.coins, { obsidiana: 0, ambar: 0, estilha: 0, selo: 0 });
   assert.equal(p.pieces?.naufragios, 0);
-  await repo.saveProgress({ ...p, coins: { obsidiana: 42, ambar: 3, estilha: 0 }, pieces: { brumas: 0, naufragios: 5, fenda: 2 } });
+  await repo.saveProgress({ ...p, coins: { obsidiana: 42, ambar: 3, estilha: 0, selo: 7 }, pieces: { brumas: 0, naufragios: 5, fenda: 2, abismo: 1 } });
   const q = (await repo.getProgress(reg.account.id))!;
   assert.equal(q.coins?.obsidiana, 42);
-  assert.deepEqual(q.pieces, { brumas: 0, naufragios: 5, fenda: 2 });
+  assert.deepEqual(q.pieces, { brumas: 0, naufragios: 5, fenda: 2, abismo: 1 });
   await repo.saveProgress({ ...q, coins: { obsidiana: -3 } as never, pieces: { naufragios: 1e9 } as never });
   const r = (await repo.getProgress(reg.account.id))!;
   assert.equal(r.coins?.obsidiana, 0);

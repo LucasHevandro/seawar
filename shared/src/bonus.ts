@@ -7,7 +7,7 @@ import type { CoinKey } from './regions.ts';
 
 export interface BonusWave { name: string; monsters: [MonsterKey, number][] }
 
-export type BonusMapKey = 'brumas' | 'naufragios' | 'fenda';
+export type BonusMapKey = 'brumas' | 'naufragios' | 'fenda' | 'abismo';
 
 export interface BonusChest {
   gold: [number, number];
@@ -35,10 +35,18 @@ export interface BonusDef {
   chest: BonusChest;
   /** frase do baú na vitória */
   win: string;
+  /** mapa de grupo: só abre com pelo menos tantos capitães do grupo no porto */
+  minCrew?: number;
+  /** moeda para cada capitão a cada onda vencida */
+  waveCoin?: { key: CoinKey; n: number };
 }
 
 /** Regras comuns a todos os mapas bônus. */
 export const BONUS_RULES = {
+  /** mapa de grupo: um kit de reparo também conserta os companheiros perto, nesta fração e distância */
+  kitShare: 0.5, kitRange: 600,
+  /** ameaça: em instância as criaturas miram quem mais as feriu; a postura de cerco multiplica a ameaça */
+  siegeThreat: 3,
   /** segundos de folga entre uma onda e a próxima */
   pause: 8,
   /** segundos no mar depois do fim, antes de voltar ao porto */
@@ -96,7 +104,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
   },
   fenda: {
     key: 'fenda', name: 'Fenda Vulcânica', g: 'f', icon: '🌋', minLevel: 30, cost: { pieces: 6 }, timeLimit: 10 * 60,
-    win: 'A Fenda esfria!',
+    win: 'A Fenda esfria!', waveCoin: { key: 'selo', n: 3 },
     waves: [
       { name: 'Fumaça no horizonte', monsters: [['trovao', 4]] },
       { name: 'Cinzas que respiram', monsters: [['cinzenta', 3]] },
@@ -105,12 +113,32 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Senhor da Fenda', monsters: [['tita', 1], ['senhor_fenda', 1]] },
     ],
     chest: {
-      gold: [2000, 2800], xp: [2000, 2500], pearls: [4, 6], crystals: 9, coins: { key: 'obsidiana', n: [12, 18] },
+      gold: [2000, 2800], xp: [2000, 2500], pearls: [4, 6], crystals: 9, coins: { key: 'selo', n: [15, 25] },
       items: [
         { item: 'kit', chance: 1, min: 2, max: 3 },
         { item: 'escudo', chance: 1, min: 1, max: 2 },
         { item: 'presa', chance: 0.5, min: 20, max: 40 },
         { item: 'amuleto', chance: 0.5, min: 2, max: 4 },
+      ],
+    },
+  },
+  abismo: {
+    key: 'abismo', name: 'Garganta Abissal', g: 'f', icon: '🌀', minLevel: 35, cost: { pieces: 8 }, timeLimit: 12 * 60,
+    win: 'A Garganta se fecha!', minCrew: 3, waveCoin: { key: 'selo', n: 4 },
+    waves: [
+      { name: 'Olhos no escuro', monsters: [['cinzenta', 4], ['devoradora', 2]] },
+      { name: 'A maré sobe', monsters: [['vulcanica', 3], ['colosso', 2]] },
+      { name: 'Guarda da rainha', monsters: [['tita', 2], ['vulcanica', 2], ['cinzenta', 2]] },
+      { name: 'Paredes que mordem', monsters: [['tita', 3], ['colosso', 2]] },
+      { name: 'A Rainha do Abismo', monsters: [['rainha_abismo', 1], ['cinzenta', 3]] },
+    ],
+    chest: {
+      gold: [4000, 5200], xp: [4000, 5000], pearls: [7, 10], crystals: 14, coins: { key: 'selo', n: [25, 35] },
+      items: [
+        { item: 'kit', chance: 1, min: 3, max: 4 },
+        { item: 'escudo', chance: 1, min: 2, max: 3 },
+        { item: 'medalhao', chance: 0.5, min: 1, max: 1 },
+        { item: 'placa', chance: 0.5, min: 20, max: 40 },
       ],
     },
   },
@@ -130,7 +158,7 @@ export const BONUS = { ...BONUS_RULES, ...BONUS_MAPS.brumas };
 // ---------- peças de mapa ----------
 export type Pieces = Record<BonusMapKey, number>;
 export const MAX_PIECES = 99;
-export const NO_PIECES: Pieces = { brumas: 0, naufragios: 0, fenda: 0 };
+export const NO_PIECES: Pieces = { brumas: 0, naufragios: 0, fenda: 0, abismo: 0 };
 export function normalizePieces(raw: unknown): Pieces {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...NO_PIECES };
   for (const k of PIECE_MAPS) out[k] = Math.max(0, Math.min(MAX_PIECES, Math.floor(Number(r[k]) || 0)));

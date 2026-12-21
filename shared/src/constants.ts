@@ -127,14 +127,14 @@ export const REPAIR = {
 // ---------- Loja do porto ----------
 /** Itens com estoque. O ferro é infinito e não entra aqui. */
 export type StockKey = 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
-  | 'amuleto' | 'fumaca' | 'gelo' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao';
+  | 'amuleto' | 'fumaca' | 'gelo' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'medalhao';
 export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'peconha', 'sangria', 'presa', 'geada', 'centelha', 'lastro', 'kit', 'mina', 'foguete', 'escudo',
-  'amuleto', 'fumaca', 'gelo', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao'];
+  'amuleto', 'fumaca', 'gelo', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao', 'medalhao'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 9999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
 export const START_STOCK: Stock = { corrente: 60, brasa: 40, peconha: 0, sangria: 0, presa: 0, geada: 0, centelha: 0, lastro: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
-  amuleto: 0, fumaca: 0, gelo: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30 };
+  amuleto: 0, fumaca: 0, gelo: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30, medalhao: 0 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
 /** `pearls`: o preço é em pérolas (munição de elite), sem desconto de Pechincha. */
@@ -160,6 +160,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'foguete', group: 'combate', name: 'Foguetes', desc: 'Tiro longo e forte no alvo, fora da recarga dos canhões.', pack: 10, price: 90 },
   { key: 'marujo', group: 'tripulacao', name: 'Marujos', desc: 'Tripulação de abordagem. Cada navio leva um limite; alguns caem em cada abordagem.', pack: 10, price: 80 },
   { key: 'sabre', group: 'tripulacao', name: 'Sabres', desc: 'Armam os marujos: cada marujo com sabre luta por dois.', pack: 10, price: 150 },
+  { key: 'medalhao', group: 'outros', name: 'Medalhão do Motim', desc: 'Abre a Baía do Motim (raide, nível 26+) pela bandeja Mapa bônus, no porto. Afundar lá dentro leva você de volta ao Mar do Farol.', pack: 1, price: 5, pearls: true },
   { key: 'bilhete', group: 'outros', name: 'Bilhete das Brumas', desc: 'Abre o Mar das Brumas para você e seu grupo (pela bandeja Mapa bônus).', pack: 1, price: 150 },
 ];
 export const MAX_PACKS_PER_BUY = 10;

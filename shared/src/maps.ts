@@ -4,7 +4,7 @@ import { HARBOR, ISLANDS, WORLD, type Circle } from './constants.ts';
 import { missionDef, type MissionKey } from './missions.ts';
 import type { CoinKey } from './regions.ts';
 
-export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'cinzas' | 'miragens' | 'eclipse' | 'brumas' | 'naufragios' | 'fenda';
+export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'cinzas' | 'miragens' | 'eclipse' | 'motim' | 'brumas' | 'naufragios' | 'fenda' | 'abismo';
 
 /** Passagem na borda: entrar no círculo leva ao mar `to`, chegando em `arrive`. */
 export interface Passage { x: number; y: number; r: number; to: MapKey; arrive: { x: number; y: number } }
@@ -32,6 +32,10 @@ export interface MapDef {
   chart: [string, string];
   /** moeda regional aceita no mercado do porto (veja regions.ts) */
   coin?: CoinKey;
+  /** nome feminino ("a Baía", "na Garganta") */
+  g?: 'f';
+  /** raide: só se entra com um Medalhão do Motim, e quem afunda lá volta ao Mar do Farol */
+  raid?: true;
   /** posição no mapa-múndi (coluna, linha); instâncias não aparecem */
   grid?: [number, number];
 }
@@ -112,6 +116,17 @@ export const MAPS: Record<MapKey, MapDef> = {
     ],
     water: ['#1d1830', '#171327', '#0f0c1c'], chart: ['#5a4a8a', '#1c1530'],
   },
+  motim: {
+    key: 'motim', name: 'Baía do Motim', w: 3000, h: 3000, harbor: { x: 1500, y: 2650, r: 200 }, spawn: { x: 1500, y: 2650 },
+    persistent: true, raid: true, g: 'f', minLevel: 26, pvp: true,
+    passages: [{ x: 1500, y: 2880, r: 100, to: 'principal', arrive: { x: HARBOR.x + 330, y: HARBOR.y + 330 } }],
+    // recifes de uma baía fechada, com a saída ao sul
+    islands: [
+      { x: 600, y: 600, r: 120 }, { x: 2400, y: 600, r: 120 }, { x: 1500, y: 1300, r: 140 }, { x: 600, y: 1900, r: 100 },
+      { x: 2400, y: 1900, r: 100 }, { x: 1000, y: 300, r: 60 }, { x: 2000, y: 300, r: 60 }, { x: 260, y: 1250, r: 70 }, { x: 2740, y: 1250, r: 70 },
+    ],
+    water: ['#203a36', '#19302c', '#112421'], chart: ['#6a5a3a', '#2a2014'],
+  },
   brumas: {
     key: 'brumas', name: 'Mar das Brumas', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
     persistent: false, minLevel: 5, pvp: false, passages: [],
@@ -142,15 +157,27 @@ export const MAPS: Record<MapKey, MapDef> = {
     ],
     water: ['#2b1c18', '#231512', '#190e0b'], chart: ['#7a3b22', '#2e140b'],
   },
+  abismo: {
+    key: 'abismo', name: 'Garganta Abissal', g: 'f', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
+    persistent: false, minLevel: 35, pvp: false, passages: [],
+    // paredões de uma fossa: pouco abrigo, a frota precisa se proteger junto
+    islands: [
+      { x: 520, y: 520, r: 80 }, { x: 1880, y: 520, r: 80 }, { x: 1880, y: 1880, r: 80 }, { x: 520, y: 1880, r: 80 },
+    ],
+    water: ['#0a1a2e', '#071324', '#040c18'], chart: ['#2a4a7a', '#0c1a30'],
+  },
 };
 export const MAP_KEYS = Object.keys(MAPS) as MapKey[];
 export const SEA_KEYS = MAP_KEYS.filter((k) => MAPS[k].persistent);
 export const isMapKey = (k: unknown): k is MapKey => typeof k === 'string' && k in MAPS;
+const SEA_ART = { m: { o: 'o', O: 'O', do: 'do', no: 'no', ao: 'ao' }, f: { o: 'a', O: 'A', do: 'da', no: 'na', ao: 'à' } } as const;
+/** "no Mar das Cinzas", "na Baía do Motim"… */
+export const seaName = (k: MapKey, prep: 'o' | 'O' | 'do' | 'no' | 'ao') => `${SEA_ART[MAPS[k].g ?? 'm'][prep]} ${MAPS[k].name}`;
 /** Por que o capitão não pode entrar no mar (null = pode). */
 export function seaBlock(k: MapKey, level: number, done: readonly MissionKey[]): string | null {
   const m = MAPS[k];
-  if (level < m.minLevel) return `O ${m.name} é para capitães a partir do nível ${m.minLevel}.`;
-  if (m.prova && !done.includes(m.prova)) return `Para entrar no ${m.name} complete a ${missionDef(m.prova).name} (quadro de missões do porto).`;
+  if (level < m.minLevel) return `${seaName(k, 'O')} é para capitães a partir do nível ${m.minLevel}.`;
+  if (m.prova && !done.includes(m.prova)) return `Para entrar ${seaName(k, 'no')} complete a ${missionDef(m.prova).name} (quadro de missões do porto).`;
   return null;
 }
 /** Mar onde um capitão pode ficar salvo: permanente e liberado para ele; senão, o mar inicial. */
