@@ -1,5 +1,7 @@
 // Tela de entrada: login e criação de conta. O token fica no localStorage.
 import { PASSWORD_MIN, type AuthResponse } from '@seawar/shared';
+import { applyLang, t } from './i18n.ts';
+import { saveSettings, settings } from './settings.ts';
 
 const TOKEN_KEY = 'seawar.token';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -20,10 +22,10 @@ function setMode(m: Mode) {
   mode = m;
   $('tabLogin').classList.toggle('on', m === 'login');
   $('tabRegister').classList.toggle('on', m === 'register');
-  $<HTMLButtonElement>('authSubmit').textContent = m === 'login' ? 'ZARPAR' : 'CRIAR CONTA E ZARPAR';
+  $<HTMLButtonElement>('authSubmit').textContent = t(m === 'login' ? 'ZARPAR' : 'CRIAR CONTA E ZARPAR');
   $<HTMLInputElement>('password').autocomplete = m === 'login' ? 'current-password' : 'new-password';
   $('authHint').textContent = m === 'register'
-    ? `Nome: 3 a 16 letras, números ou _. Senha: pelo menos ${PASSWORD_MIN} caracteres.`
+    ? (settings.lang === 'en' ? `Name: 3 to 16 letters, digits or _. Password: at least ${PASSWORD_MIN} characters.` : `Nome: 3 a 16 letras, números ou _. Senha: pelo menos ${PASSWORD_MIN} caracteres.`)
     : '';
   showError('');
 }
@@ -40,6 +42,11 @@ export function showLogin(message = ''): Promise<string> {
   return new Promise((resolve) => {
     $('tabLogin').onclick = () => setMode('login');
     $('tabRegister').onclick = () => setMode('register');
+    // idioma direto na tela de entrada
+    const langBtns = document.querySelectorAll<HTMLButtonElement>('[data-loginlang]');
+    const markLang = () => langBtns.forEach((b) => b.classList.toggle('on', b.dataset.loginlang === settings.lang));
+    langBtns.forEach((b) => { b.onclick = () => { settings.lang = b.dataset.loginlang === 'en' ? 'en' : 'pt'; saveSettings(); applyLang(); setMode(mode); markLang(); }; });
+    markLang();
     $<HTMLFormElement>('loginForm').onsubmit = async (e) => {
       e.preventDefault();
       const btn = $<HTMLButtonElement>('authSubmit');

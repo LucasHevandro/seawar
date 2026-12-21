@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Seawar">
+  <defs>
+    <linearGradient id="ouro" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/><stop offset=".45" stop-color="#e6b65c"/><stop offset="1" stop-color="#8a5a18"/>
+    </linearGradient>
+    <radialGradient id="mar" cx=".5" cy=".3" r=".75">
+      <stop offset="0" stop-color="#ffcf8a"/><stop offset=".38" stop-color="#e07a4a"/><stop offset=".55" stop-color="#1d6f94"/><stop offset="1" stop-color="#062a44"/>
+    </radialGradient>
+    <linearGradient id="vela" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff8e6"/><stop offset="1" stop-color="#d9c59a"/>
+    </linearGradient>
+    <clipPath id="dentro"><circle cx="64" cy="64" r="47"/></clipPath>
+  </defs>
+  <!-- aro de ouro com corda -->
+  <circle cx="64" cy="64" r="62" fill="#2b190b"/>
+  <circle cx="64" cy="64" r="59" fill="url(#ouro)"/>
+  <circle cx="64" cy="64" r="53" fill="#3a2210"/>
+  <circle cx="64" cy="64" r="56" fill="none" stroke="#5a3a0a" stroke-width="3.4" stroke-dasharray="4.2 2.2"/>
+  <circle cx="64" cy="64" r="56" fill="none" stroke="#f3d48c" stroke-width="1.2" stroke-dasharray="4.2 2.2" stroke-dashoffset="-1"/>
+  <!-- quatro rebites nos pontos cardeais -->
+  <g fill="url(#ouro)" stroke="#2b190b" stroke-width="1">
+    <circle cx="64" cy="5.5" r="3.2"/><circle cx="64" cy="122.5" r="3.2"/><circle cx="5.5" cy="64" r="3.2"/><circle cx="122.5" cy="64" r="3.2"/>
+  </g>
+  <circle cx="64" cy="64" r="49" fill="url(#ouro)"/>
+  <g clip-path="url(#dentro)">
+    <rect x="0" y="0" width="128" height="128" fill="url(#mar)"/>
+    <!-- sol baixo no horizonte -->
+    <circle cx="64" cy="66" r="13" fill="#ffe2a8" opacity=".85"/>
+    <!-- navio -->
+    <g>
+      <path d="M58 30 L58 76 M71 36 L71 76 M46 44 L46 76" stroke="#2b190b" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M58 33 Q70 40 58 50 Z M58 52 Q73 60 58 70 Z" fill="url(#vela)" stroke="#7a5a2a" stroke-width=".8"/>
+      <path d="M71 39 Q81 45 71 53 Z M71 55 Q83 62 71 70 Z" fill="url(#vela)" stroke="#7a5a2a" stroke-width=".8"/>
+      <path d="M46 47 Q55 53 46 60 Z M46 62 Q56 67 46 72 Z" fill="url(#vela)" stroke="#7a5a2a" stroke-width=".8"/>
+      <path d="M58 30 L66 32 L58 34 Z" fill="#c0392b"/>
+      <path d="M33 74 L95 74 Q92 80 86 86 L42 86 Q36 80 33 74 Z" fill="#4a2c16" stroke="#1a0b05" stroke-width="1.4"/>
+      <path d="M36 77 L92 77" stroke="#e6b65c" stroke-width="1.4"/>
+      <g fill="#1a0b05"><circle cx="48" cy="81" r="1.4"/><circle cx="57" cy="81" r="1.4"/><circle cx="66" cy="81" r="1.4"/><circle cx="75" cy="81" r="1.4"/></g>
+      <path d="M95 74 L104 69" stroke="#2b190b" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <!-- ondas na frente -->
+    <path d="M0 88 Q10 82 20 88 T40 88 T60 88 T80 88 T100 88 T120 88 T140 88 V128 H0 Z" fill="#0b4a6a"/>
+    <path d="M0 96 Q12 90 24 96 T48 96 T72 96 T96 96 T120 96 T144 96 V128 H0 Z" fill="#073453"/>
+    <path d="M4 88 Q10 84 16 88 M44 88 Q50 84 56 88 M84 88 Q90 84 96 88" stroke="#bfe8ff" stroke-width="1.2" fill="none" opacity=".7"/>
+  </g>
+  <circle cx="64" cy="64" r="47" fill="none" stroke="#2b190b" stroke-width="1.5"/>
+</svg>

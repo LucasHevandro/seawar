@@ -1,0 +1,15 @@
+{
+  "name": "Seawar",
+  "short_name": "Seawar",
+  "description": "Combate naval em tempo real no navegador.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#041a2a",
+  "theme_color": "#2b190b",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/brand/emblema.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

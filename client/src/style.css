@@ -24,14 +24,8 @@
   .hp.red > div { background: linear-gradient(180deg, #ff9a8a, #d0342c 55%, #8f1c17); }
 
   /* --- entrada --- */
-  #login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50;
-    background: radial-gradient(ellipse at 50% 40%, #1f86b0 0%, #0c4f74 45%, #041a2a 100%); }
-  #login::before { content: ''; position: absolute; inset: 0; opacity: .35;
-    background: repeating-radial-gradient(circle at 50% 120%, transparent 0 18px, rgba(255,255,255,.08) 19px 21px, transparent 22px 40px); }
-  #login form { position: relative; padding: 34px 40px 30px; text-align: center; width: 360px; }
-  #login .crest { font-size: 54px; line-height: 1; filter: drop-shadow(0 3px 2px #000a); }
-  #login h1 { margin: 8px 0 2px; font-size: 30px; color: var(--gold); letter-spacing: 2px; text-shadow: 0 2px 0 #000, 0 0 12px #e6b65c55; }
-  #login p { margin: 0 0 20px; opacity: .8; font-size: 13px; font-style: italic; }
+  #login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50; overflow: hidden; background: #041a2a; }
+  #login form { position: relative; padding: 22px 34px 24px; text-align: center; width: 360px; }
   #login input { width: 100%; padding: 11px 12px; font-size: 16px; font-family: inherit; border-radius: 6px; border: 2px solid var(--gold-2); background: var(--parch); color: var(--ink); outline: none; box-shadow: inset 0 2px 4px #0004; }
   .btn-gold { margin-top: 14px; width: 100%; padding: 12px; font-size: 17px; font-family: inherit; font-weight: bold; letter-spacing: 1px; border: 2px solid #5a3a0a; border-radius: 6px; cursor: pointer; color: #2b1a05;
     background: linear-gradient(180deg, #ffe39a, #e6b65c 50%, #b9852e); box-shadow: inset 0 1px 0 #fff8, 0 3px 0 #5a3a0a; }
@@ -689,3 +683,62 @@ body:not(.playing) #quickbar2 { display: none; }
 
 .ignore-list { margin-top: 8px; } .ignore-list .chip { display: inline-block; padding: 1px 6px; margin: 2px; border-radius: 8px; background: #ffffff14; }
 .ignore-list .chip button { background: none; border: 0; color: #ff9a9a; cursor: pointer; }
+
+/* ---- tela de entrada: cenário e marca ---- */
+.lg-scene { position: absolute; inset: 0; pointer-events: none; --lh: min(34vh, 300px); --sun-x: 76%; }
+.lg-sky { position: absolute; inset: 0 0 38% 0;
+  background: linear-gradient(180deg, #0b1630 0%, #2a2350 30%, #8a3f5a 58%, #e07a4a 82%, #ffc27a 100%); }
+.lg-stars { position: absolute; inset: 0 0 60% 0; opacity: .7;
+  background-image: radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 28% 8%, #fff, transparent), radial-gradient(1.5px 1.5px at 46% 22%, #fff, transparent),
+    radial-gradient(1px 1px at 64% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 82% 26%, #fff, transparent), radial-gradient(1px 1px at 92% 6%, #fff, transparent),
+    radial-gradient(1px 1px at 6% 34%, #fff, transparent), radial-gradient(1px 1px at 74% 36%, #fff, transparent);
+  animation: lgTwinkle 4s ease-in-out infinite alternate; }
+@keyframes lgTwinkle { from { opacity: .35 } to { opacity: .8 } }
+.lg-sun { position: absolute; left: var(--sun-x); bottom: 38%; width: 30vmin; height: 30vmin; transform: translate(-50%, 50%); border-radius: 50%;
+  background: radial-gradient(circle, #fff1c4 0%, #ffc27a 35%, #ff8a4a88 60%, transparent 72%); }
+.lg-sea { position: absolute; inset: 62% 0 0 0; background: linear-gradient(180deg, #a45a4a 0%, #1d5f80 14%, #0c4060 45%, #041a2a 100%); overflow: hidden; }
+.lg-sea::before { content: ''; position: absolute; left: var(--sun-x); top: 0; width: 22vmin; height: 70%; transform: translateX(-50%);
+  background: repeating-linear-gradient(180deg, #ffd9a0 0 2px, transparent 2px 9px);
+  -webkit-mask: radial-gradient(ellipse 50% 100% at 50% 0, #000 20%, transparent 75%); mask: radial-gradient(ellipse 50% 100% at 50% 0, #000 20%, transparent 75%);
+  opacity: .45; animation: lgShimmer 2.6s ease-in-out infinite alternate; } /* reflexo do sol */
+@keyframes lgShimmer { to { opacity: .25; transform: translateX(-50%) scaleX(1.15) } }
+.lg-wave { position: absolute; left: -50%; width: 200%; height: 60px; background-repeat: repeat-x; background-size: 240px 60px; }
+.lg-wave.w1 { top: 6%; opacity: .45; animation: lgWave 22s linear infinite;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 60'%3E%3Cpath d='M0 30 Q30 18 60 30 T120 30 T180 30 T240 30 V60 H0Z' fill='%23175675'/%3E%3C/svg%3E"); }
+.lg-wave.w2 { top: 32%; opacity: .7; animation: lgWave 15s linear infinite reverse;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 60'%3E%3Cpath d='M0 30 Q30 16 60 30 T120 30 T180 30 T240 30 V60 H0Z' fill='%230e4766'/%3E%3Cpath d='M10 28 Q30 20 50 28' stroke='%23cfefff' stroke-width='2' fill='none' opacity='.5'/%3E%3C/svg%3E"); }
+.lg-wave.w3 { top: 62%; animation: lgWave 10s linear infinite;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 60'%3E%3Cpath d='M0 30 Q30 14 60 30 T120 30 T180 30 T240 30 V60 H0Z' fill='%23072f48'/%3E%3Cpath d='M70 28 Q90 18 110 28' stroke='%23e6f7ff' stroke-width='2' fill='none' opacity='.55'/%3E%3C/svg%3E"); }
+@keyframes lgWave { to { transform: translateX(240px) } }
+.lg-ship { position: absolute; bottom: 36.6%; width: 7vmin; min-width: 48px; left: -12%; opacity: .9; animation: lgSail 80s linear -52s infinite, lgBob 3.4s ease-in-out infinite; }
+@keyframes lgSail { to { left: 112% } }
+@keyframes lgBob { 50% { transform: translateY(3px) rotate(1.5deg) } }
+.lg-lighthouse { position: absolute; left: 3%; bottom: 0; height: var(--lh); }
+/* o facho sai da lanterna: x = 3% + metade da largura do farol (largura = altura × 160/260), y = 74/260 da altura a partir do topo */
+.lg-beam { position: absolute; left: calc(3% + var(--lh) * 0.3077); bottom: calc(var(--lh) * 0.715 - 7vh); width: 120vw; height: 14vh; transform-origin: 0 50%;
+  background: linear-gradient(90deg, #fff6d0aa, #fff6d022 55%, transparent 80%); clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%);
+  animation: lgBeam 9s ease-in-out infinite; mix-blend-mode: screen; }
+@keyframes lgBeam { 0%, 100% { transform: rotate(-14deg); opacity: .25 } 50% { transform: rotate(6deg); opacity: .7 } }
+
+.lg-card { position: relative; display: flex; flex-direction: column; align-items: center; animation: lgIn .7s ease-out both; }
+@keyframes lgIn { from { opacity: 0; transform: translateY(14px) } }
+.lg-emblem { width: 132px; height: 132px; margin-bottom: -6px; filter: drop-shadow(0 6px 10px #000c); animation: lgFloat 5s ease-in-out infinite; }
+@keyframes lgFloat { 50% { transform: translateY(-5px) rotate(-1.5deg) } }
+.lg-wordmark { margin: 0; font-size: 64px; line-height: 1; letter-spacing: 6px; font-weight: 900; font-family: Georgia, 'Times New Roman', serif;
+  background: linear-gradient(180deg, #fff4c8 0%, #f1c86a 45%, #b07a24 55%, #e6b65c 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1.5px #2b190b; filter: drop-shadow(0 3px 0 #2b190b) drop-shadow(0 6px 10px #000a); }
+.lg-wordmark .w { background: linear-gradient(180deg, #ffd0b0 0%, #e0703a 45%, #8a2a14 55%, #d0502a 100%); -webkit-background-clip: text; background-clip: text; }
+.lg-tagline { margin: 6px 0 14px; color: #ffe8c2; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; font-style: normal;
+  text-shadow: 0 2px 4px #000c; display: flex; align-items: center; gap: 10px; }
+.lg-tagline::before, .lg-tagline::after { content: ''; width: 36px; height: 1px; background: linear-gradient(90deg, transparent, #e6b65c); }
+.lg-tagline::after { transform: scaleX(-1); }
+.lg-lang { margin-top: 10px; font-size: 12px; color: #ffe8c2aa; display: flex; gap: 6px; }
+.lg-lang button { background: none; border: 0; color: #ffe8c2aa; cursor: pointer; font: inherit; padding: 2px 4px; }
+.lg-lang button.on { color: var(--gold); text-decoration: underline; }
+.lg-foot { position: absolute; right: 14px; bottom: 10px; font-size: 11px; color: #ffffff66; letter-spacing: 1px; }
+@media (max-height: 640px) { .lg-emblem { width: 88px; height: 88px; } .lg-wordmark { font-size: 44px; } .lg-tagline { margin-bottom: 8px; } }
+@media (max-width: 480px) { #login form { width: 92vw; padding: 18px; } .lg-wordmark { font-size: 46px; letter-spacing: 3px; } .lg-scene { --lh: 22vh; } }
+@media (prefers-reduced-motion: reduce) { .lg-scene *, .lg-emblem, .lg-card { animation: none !important; } }
+.lg-lighthouse-glow { position: absolute; left: calc(3% + var(--lh) * 0.3077); bottom: calc(var(--lh) * 0.715); width: 70px; height: 70px; transform: translate(-50%, 50%); border-radius: 50%;
+  background: radial-gradient(circle, #fff6d0 0%, #ffd16688 30%, transparent 70%); animation: lgTwinkle 2s ease-in-out infinite alternate; }
+.opt-brand { margin: 10px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: #e6b65caa; letter-spacing: 1px; }
