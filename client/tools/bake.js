@@ -20,14 +20,14 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.localClippingEnabled = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 0.95; // luz de mar fechado: menos estourada
 
 const WATER = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)]; // corta tudo abaixo da linha d'água
 
 function makeScene(shadowExtent) {
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xdff1ff, 0x2a5566, 1.3));
-  const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
+  scene.add(new THREE.HemisphereLight(0xc9ccc4, 0x2a3330, 1.15)); // céu nublado, reflexo do mar escuro
+  const sun = new THREE.DirectionalLight(0xeedcbc, 2.3);
   sun.position.set(-260, 420, -200);          // sol vindo do alto, à esquerda e ao fundo
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -68,21 +68,29 @@ const planks = (base, dark, rows) => canvasTex(512, 128, (g, w, h) => {
       g.fillRect(Math.random() * w, r * rh + Math.random() * rh, 20 + Math.random() * 80, 1);
     }
     g.fillStyle = dark; g.fillRect(0, r * rh, w, 1.5);
+    for (let i = 0; i < 6; i++) { // manchas de sal, limo e piche: madeira gasta
+      const x = Math.random() * w, y = r * rh + Math.random() * rh, rad = 6 + Math.random() * 22;
+      const grd = g.createRadialGradient(x, y, 0, x, y, rad), tone = Math.random() < 0.5 ? '20,14,8' : Math.random() < 0.5 ? '200,196,180' : '60,72,40';
+      grd.addColorStop(0, `rgba(${tone},${0.08 + Math.random() * 0.12})`); grd.addColorStop(1, `rgba(${tone},0)`);
+      g.fillStyle = grd; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
     const off = (r * 137) % 160;
     for (let x = off; x < w; x += 160) g.fillRect(x, r * rh, 1.5, rh);
   }
 });
 const TEX = {
-  hull: planks('#6d4325', 'rgba(25,12,4,0.85)', 9),
-  deck: planks('#c79a62', 'rgba(70,40,15,0.6)', 10),
-  light: planks('#e9e4da', 'rgba(0,0,0,0.12)', 4),
+  hull: planks('#4a3424', 'rgba(15,9,4,0.9)', 9),
+  deck: planks('#8f7656', 'rgba(40,26,12,0.65)', 10),
+  light: planks('#dcd6c8', 'rgba(0,0,0,0.16)', 4),
   canvas: canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#f3ead3'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(120,95,60,0.25)'; g.lineWidth = 1;
+    g.fillStyle = '#d6ccb2'; g.fillRect(0, 0, w, h); // lona crua, encardida
+    g.strokeStyle = 'rgba(90,70,45,0.35)'; g.lineWidth = 1;
     for (let x = 0; x < w; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for (let i = 0; i < 14; i++) { const x = Math.random() * w, y = Math.random() * h, r = 4 + Math.random() * 14; g.fillStyle = `rgba(80,62,40,${0.06 + Math.random() * 0.1})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(70,55,35,0.25)'; g.fillRect(w * 0.6, h * 0.55, 18, 14); // remendo
   }),
   stripes: canvasTex(64, 256, (g, w, h) => {
-    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f2efe8' : '#c3332b'; g.fillRect(0, i * h / 8, w, h / 8); }
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#d6d0c2' : '#7e2e24'; g.fillRect(0, i * h / 8, w, h / 8); }
   }),
 };
 
@@ -216,7 +224,7 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
   castle.position.set(cx, 7 + cH / 2, 0); top.add(castle);
   const castleTop = mesh(new THREE.BoxGeometry(cLen + 1, 1, 25.5 * W), std({ map: TEX.deck }));
   castleTop.position.set(cx, 7 + cH + 0.3, 0); top.add(castleTop);
-  const glow = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb347, emissiveIntensity: 1.2, clippingPlanes: WATER });
+  const glow = new THREE.MeshStandardMaterial({ color: 0xb89a62, emissive: 0x9a6a2a, emissiveIntensity: 0.6, clippingPlanes: WATER }); // lampião fraco
   const winRows = C > 1.3 ? [0.45, 0.8] : [0.55];
   for (const r of winRows) for (const z of [-7, 0, 7]) {
     const w = mesh(new THREE.BoxGeometry(0.6, 3, 3.5), glow, false); w.position.set(stern + 0.8, 7 + cH * r, z * W); top.add(w);
@@ -228,8 +236,8 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
     c.position.set(x * L, 8.3 - row * 5.5, side * (18.2 * W - row * 0.6)); top.add(c);
   }
   // mastros, vergas e velas
-  const wood = std({ color: 0x5a3a1f, roughness: 0.8 });
-  const sailMat = [std({ map: TEX.canvas, side: THREE.DoubleSide, roughness: 0.95, emissive: 0x4a4434, emissiveIntensity: 0.9 }), paintable({ side: THREE.DoubleSide, roughness: 0.95, emissive: 0x3a3a3a, emissiveIntensity: 0.9 })];
+  const wood = std({ color: 0x3e2c1e, roughness: 0.9 });
+  const sailMat = [std({ map: TEX.canvas, side: THREE.DoubleSide, roughness: 0.95, emissive: 0x3a3428, emissiveIntensity: 0.55 }), paintable({ side: THREE.DoubleSide, roughness: 0.95, emissive: 0x2e2e2e, emissiveIntensity: 0.55 })];
   const billow = 1 + Math.sin(P) * 0.08;
   const masts = [...spec.masts].sort((a, b) => a.x - b.x);
   for (const m of masts) {
@@ -276,9 +284,9 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
 // ===== Serpente (cabeça em +X) =====
 function buildSerpent(phase) {
   const P = phase * TAU, root = new THREE.Group();
-  const skin = std({ color: 0x2bb39a, roughness: 0.35, metalness: 0.15 });
-  const belly = std({ color: 0x9be3c9, roughness: 0.5 });
-  const fin = std({ color: 0x147563, roughness: 0.5, side: THREE.DoubleSide });
+  const skin = std({ color: 0x3f5f54, roughness: 0.6, metalness: 0.05 }); // couro escuro e áspero
+  const belly = std({ color: 0x8e9884, roughness: 0.7 });
+  const fin = std({ color: 0x2a3e36, roughness: 0.7, side: THREE.DoubleSide });
   const N = 14;
   for (let i = 0; i < N; i++) {
     const x = 34 - i * 6.2, z = Math.sin(P - i * 0.6) * (1.5 + i * 0.9);
@@ -293,7 +301,7 @@ function buildSerpent(phase) {
   const hy = Math.sin(P) * 7 + 9, hz = Math.sin(P) * 1.5;
   const head = mesh(new THREE.SphereGeometry(11, 20, 14), skin); head.scale.set(1.55, 0.85, 1); head.position.set(44, hy, hz); root.add(head);
   const jaw = mesh(new THREE.SphereGeometry(8, 16, 10), belly); jaw.scale.set(1.6, 0.6, 0.9); jaw.position.set(46, hy - 5, hz); root.add(jaw);
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xfff36b, emissive: 0xffe14a, emissiveIntensity: 2, clippingPlanes: WATER });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xd8c070, emissive: 0xb89a30, emissiveIntensity: 0.9, clippingPlanes: WATER });
   for (const s of [-1, 1]) {
     const eye = mesh(new THREE.SphereGeometry(2.4, 10, 8), eyeMat, false); eye.position.set(52, hy + 4, hz + s * 6.5); root.add(eye);
     const horn = mesh(new THREE.ConeGeometry(2, 11, 6), fin); horn.position.set(38, hy + 9, hz + s * 5); horn.rotation.set(s * 0.4, 0, 1.0); root.add(horn);
@@ -314,7 +322,7 @@ function buildIsland(is) {
   const coast = (a) => 1 + 0.13 * Math.sin(a * 3 + k[0]) + 0.07 * Math.sin(a * 5 + k[1]) + 0.04 * Math.sin(a * 9 + k[2]);
   const peak = Math.min(70, is.r * 0.28);
   const NA = 120, NR = 30, pos = [], col = [], idx = [];
-  const sand = new THREE.Color('#e9d39a'), wet = new THREE.Color('#bfa36b'), grassA = new THREE.Color('#6fb84f'), grassB = new THREE.Color('#2f7a2c'), rock = new THREE.Color('#8b8576');
+  const sand = new THREE.Color('#b8a684'), wet = new THREE.Color('#7e6e52'), grassA = new THREE.Color('#5e6e3e'), grassB = new THREE.Color('#34442a'), rock = new THREE.Color('#6e6a60');
   pos.push(0, peak, 0); col.push(grassB.r, grassB.g, grassB.b);
   for (let ir = 1; ir <= NR; ir++) {
     const t = ir / NR * 1.18;
@@ -343,7 +351,7 @@ function buildIsland(is) {
   // água rasa turquesa e espuma
   const shallow = canvasTex(256, 256, (c, w, h) => {
     const grd = c.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w / 2);
-    grd.addColorStop(0, 'rgba(110,235,220,0.85)'); grd.addColorStop(0.75, 'rgba(60,200,210,0.45)'); grd.addColorStop(1, 'rgba(40,150,190,0)');
+    grd.addColorStop(0, 'rgba(110,140,125,0.7)'); grd.addColorStop(0.75, 'rgba(80,110,100,0.38)'); grd.addColorStop(1, 'rgba(60,85,80,0)'); // água rasa barrenta
     c.fillStyle = grd; c.fillRect(0, 0, w, h);
   });
   shallow.wrapS = shallow.wrapT = THREE.ClampToEdgeWrapping;
@@ -352,12 +360,12 @@ function buildIsland(is) {
   const foamPts = [];
   for (let ia = 0; ia <= NA; ia++) { const a = ia / NA * TAU, rr = is.r * coast(a) * 1.02; foamPts.push(new THREE.Vector3(Math.cos(a) * rr, 0.4, Math.sin(a) * rr)); }
   const foam = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(foamPts, true), 200, 1.6, 4, true),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
+    new THREE.MeshBasicMaterial({ color: 0xd8d6cc, transparent: true, opacity: 0.5 }));
   foam.scale.y = 0.2; root.add(foam);
   // terreno: altura num ponto (para apoiar palmeiras e pedras)
   const heightAt = (a, t) => t < 0.86 ? peak * Math.pow(1 - t * t, 1.4) : 2;
   // palmeiras
-  const trunkMat = std({ color: 0x7a5530, roughness: 0.9 }), leafMat = std({ color: 0x3f9a3a, roughness: 0.8, side: THREE.DoubleSide });
+  const trunkMat = std({ color: 0x4e3e2c, roughness: 0.95 }), leafMat = std({ color: 0x3e5230, roughness: 0.9, side: THREE.DoubleSide });
   const nPalms = Math.round(is.r / 11);
   for (let i = 0; i < nPalms; i++) {
     const a = r() * TAU, t = 0.2 + r() * 0.65, rad = is.r * coast(a) * t, s = 0.8 + r() * 0.6;
@@ -375,7 +383,7 @@ function buildIsland(is) {
     }
   }
   // pedras na praia
-  const rockMat = std({ color: 0x8f8a7d, roughness: 1, flatShading: true });
+  const rockMat = std({ color: 0x5e5a52, roughness: 1, flatShading: true });
   for (let i = 0; i < 7; i++) {
     const a = r() * TAU, rad = is.r * coast(a) * (0.93 + r() * 0.1), s = 3 + r() * 5;
     const rk = mesh(new THREE.DodecahedronGeometry(s, 0), rockMat); rk.scale.y = 0.6;
@@ -400,16 +408,16 @@ function buildHarbor(h) {
   // farol
   const tower = cyl(10, 15, 64, std({ map: TEX.stripes, roughness: 0.6 }), 24); tower.position.set(0, 6 + 32, 0); root.add(tower);
   const balcony = cyl(14, 14, 2, std({ color: 0x333333, metalness: 0.5 }), 24); balcony.position.set(0, 71, 0); root.add(balcony);
-  const lamp = cyl(7, 7, 9, new THREE.MeshStandardMaterial({ color: 0xffe6a0, emissive: 0xffc94a, emissiveIntensity: 2.2, clippingPlanes: WATER }), 16);
+  const lamp = cyl(7, 7, 9, new THREE.MeshStandardMaterial({ color: 0xd8c48a, emissive: 0xc0902a, emissiveIntensity: 1.1, clippingPlanes: WATER }), 16);
   lamp.position.set(0, 76.5, 0); root.add(lamp);
-  const cap = mesh(new THREE.ConeGeometry(10, 10, 16), std({ color: 0xb3261e })); cap.position.set(0, 86, 0); root.add(cap);
+  const cap = mesh(new THREE.ConeGeometry(10, 10, 16), std({ color: 0x6e2a20 })); cap.position.set(0, 86, 0); root.add(cap);
   // caixotes e barris
   const crate = std({ map: TEX.hull, color: 0xc89a60 }), barrel = std({ color: 0x7b4a22 });
   [[22, 20], [26, 14], [-24, 22], [20, -24]].forEach(([x, z], i) => { const c = mesh(new THREE.BoxGeometry(7, 7, 7), crate); c.position.set(x, 9.5, z); c.rotation.y = i; root.add(c); });
   [[-22, -20], [-26, -14], [-18, -26], [96, 4], [-100, -4]].forEach(([x, z]) => { const b = cyl(3.2, 3.2, 8, barrel, 12); b.position.set(x, 10, z); root.add(b); });
   // boias
   for (let i = 0; i < 16; i++) {
-    const a = i / 16 * TAU, b = mesh(new THREE.SphereGeometry(6, 14, 10), std({ color: i % 2 ? 0xe94f37 : 0xf6f7eb, roughness: 0.4 }));
+    const a = i / 16 * TAU, b = mesh(new THREE.SphereGeometry(6, 14, 10), std({ color: i % 2 ? 0x8a3a2a : 0xcac4b4, roughness: 0.7 }));
     b.position.set(Math.cos(a) * h.r, 1.5, Math.sin(a) * h.r); outer.add(b);
   }
   return outer;

@@ -90,8 +90,8 @@ export function impact(x: number, y: number, ammo: AmmoKey) {
   play('hit', x, y);
   if (!settings.gfx.shots) return;
   effects.push({ kind: 'boom', x, y, z: 18, t0: performance.now(), dur: 380, ammo });
-  const col = ammo === 'brasa' ? ['#ffb347', '#ff5e1a'] : ammo === 'corrente' ? ['#dfefff', '#9ad1ff'] : ELITE_COLOR[ammo] ?? ['#ffe29a', '#ff9f1c'];
-  for (let i = 0; i < 14; i++) {
+  const col = ammo === 'brasa' ? ['#d08a4a', '#a0441e'] : ammo === 'corrente' ? ['#b8c0c4', '#7e8a92'] : ELITE_COLOR[ammo] ?? ['#d0a868', '#a0602a'];
+  for (let i = 0; i < 7; i++) {
     const a = rnd(0, TAU), v = rnd(60, 180);
     emit({ type: 'spark', x, y, z: 18, vz: rnd(30, 120), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.6), size: rnd(1.5, 3), color: col[i % 2], grav: 300 });
   }
@@ -99,7 +99,7 @@ export function impact(x: number, y: number, ammo: AmmoKey) {
     const a = rnd(0, TAU), v = rnd(30, 80);
     emit({ type: 'debris', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(1.5, 2.5), size: rnd(3, 6), rot: rnd(0, TAU), vr: rnd(-6, 6) });
   }
-  for (let i = 0; i < 6; i++) emit({ type: 'smoke', x, y, z: 18, vz: rnd(10, 25), vx: rnd(-20, 20), vy: rnd(-20, 20), life: rnd(0.9, 1.5), size: rnd(6, 10), grow: 20, dark: true });
+  for (let i = 0; i < 8; i++) emit({ type: 'smoke', x, y, z: 18, vz: rnd(8, 20), vx: rnd(-18, 18), vy: rnd(-18, 18), life: rnd(1.2, 2), size: rnd(7, 11), grow: 22, dark: true });
   for (let i = 0; i < 6; i++) emit({ type: 'foam', x: x + rnd(-12, 12), y: y + rnd(-8, 8), z: 2, vz: rnd(50, 110), vx: rnd(-15, 15), vy: rnd(-15, 15), life: 0.7, size: rnd(2, 4), air: true, grav: 260 });
 }
 
@@ -114,9 +114,9 @@ export function blastFx(x: number, y: number, r: number) {
     const a = rnd(0, TAU), v = rnd(20, 90);
     emit({ type: 'foam', x: x + rnd(-10, 10), y: y + rnd(-10, 10), z: 2, vz: rnd(120, 260), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.8, 1.3), size: rnd(2.5, 5), air: true, grav: 320 });
   }
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 8; i++) {
     const a = rnd(0, TAU), v = rnd(80, 200);
-    emit({ type: 'spark', x, y, z: 14, vz: rnd(40, 140), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.7), size: rnd(2, 3.5), color: i % 2 ? '#ffb347' : '#ff5e1a', grav: 300 });
+    emit({ type: 'spark', x, y, z: 14, vz: rnd(40, 140), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.3, 0.7), size: rnd(2, 3.5), color: i % 2 ? '#d08a4a' : '#a0441e', grav: 300 });
   }
   for (let i = 0; i < 10; i++) emit({ type: 'smoke', x, y, z: 12, vz: rnd(15, 35), vx: rnd(-30, 30), vy: rnd(-30, 30), life: rnd(1.2, 2), size: rnd(8, 14), grow: 26, dark: true });
 }
@@ -205,7 +205,7 @@ export function drawGroundEffects(now: number) {
       const q = 1 - (1 - p) * (1 - p); // abre rápido e desacelera
       ctx.save();
       ctx.globalAlpha = (1 - p) * 0.9; ctx.strokeStyle = e.color; ctx.lineWidth = 3 * (1 - p) + 1;
-      ctx.shadowColor = e.color; ctx.shadowBlur = 10;
+      ctx.shadowColor = e.color; ctx.shadowBlur = 4;
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.35 + q * 0.65), 0, TAU); ctx.stroke();
       ctx.restore();
     } else if (e.kind === 'blastRing') {
@@ -230,11 +230,11 @@ export function drawAirEffects(now: number) {
     if (p < 0) continue;
     if (e.kind === 'ward') {
       const c = toScreen(e.x, e.y, 40), a = Math.sin(p * Math.PI), rx = e.r * (0.9 + p * 0.15);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.save();
       const grd = ctx.createRadialGradient(c.x, c.y, rx * 0.4, c.x, c.y, rx);
-      grd.addColorStop(0, 'rgba(120,90,255,0)'); grd.addColorStop(0.75, `rgba(120,150,255,${0.22 * a})`); grd.addColorStop(1, `rgba(190,150,255,${0.55 * a})`);
+      grd.addColorStop(0, 'rgba(120,130,140,0)'); grd.addColorStop(0.75, `rgba(140,150,160,${0.16 * a})`); grd.addColorStop(1, `rgba(170,175,180,${0.4 * a})`);
       ctx.fillStyle = grd; ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, rx * 0.62, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = `rgba(210,190,255,${0.7 * a})`; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = `rgba(190,190,185,${0.55 * a})`; ctx.lineWidth = 2; ctx.stroke();
       ctx.restore();
       continue;
     }
@@ -242,9 +242,9 @@ export function drawAirEffects(now: number) {
       const base = toScreen(e.x, e.y), top = toScreen(e.x, e.y, 520), a = p < 0.2 ? p / 0.2 : 1 - (p - 0.2) / 0.8, w = 34 * (1 - p * 0.5);
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       const grd = ctx.createLinearGradient(0, base.y, 0, top.y);
-      grd.addColorStop(0, `rgba(190,245,255,${0.75 * a})`); grd.addColorStop(0.6, `rgba(140,210,255,${0.35 * a})`); grd.addColorStop(1, 'rgba(140,210,255,0)');
+      grd.addColorStop(0, `rgba(180,200,200,${0.5 * a})`); grd.addColorStop(0.6, `rgba(150,170,175,${0.22 * a})`); grd.addColorStop(1, 'rgba(150,170,175,0)');
       ctx.fillStyle = grd; ctx.fillRect(base.x - w / 2, top.y, w, base.y - top.y);
-      ctx.fillStyle = `rgba(255,255,255,${0.6 * a})`; ctx.fillRect(base.x - w / 6, top.y, w / 3, base.y - top.y);
+      ctx.fillStyle = `rgba(220,220,210,${0.3 * a})`; ctx.fillRect(base.x - w / 6, top.y, w / 3, base.y - top.y);
       ctx.restore();
       if (settings.gfx.particles && Math.random() < 0.6) emit({ type: 'spark', x: e.x + rnd(-14, 14), y: e.y + rnd(-10, 10), z: rnd(0, 60), vz: rnd(120, 260), vx: 0, vy: 0, life: rnd(0.6, 1.1), size: rnd(1.5, 2.5), color: '#dffbff' });
       continue;
@@ -256,7 +256,7 @@ export function drawAirEffects(now: number) {
         ctx.fillStyle = 'rgba(200,250,255,0.9)'; ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, TAU); ctx.fill();
         emit({ type: 'foam', x, y, z, vx: 0, vy: 0, life: 0.3, size: 2, air: true });
       } else if (e.ammo === 'brasa') {
-        ctx.fillStyle = '#ffb347'; ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 14;
+        ctx.fillStyle = '#ffb347'; ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 6;
         ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
         emit({ type: 'spark', x, y, z, vz: rnd(-10, 10), vx: rnd(-15, 15), vy: rnd(-15, 15), life: 0.3, size: 2, color: '#ff8c42' });
       } else if (e.ammo === 'corrente') {
@@ -266,7 +266,7 @@ export function drawAirEffects(now: number) {
         ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.arc(a1.x, a1.y, 3.2, 0, TAU); ctx.arc(a2.x, a2.y, 3.2, 0, TAU); ctx.fill();
       } else if (e.ammo && ELITE_COLOR[e.ammo]) { // elite: bala com aura colorida e rastro
         const [core, aura] = ELITE_COLOR[e.ammo]!;
-        ctx.fillStyle = core; ctx.shadowColor = aura; ctx.shadowBlur = 16;
+        ctx.fillStyle = core; ctx.shadowColor = aura; ctx.shadowBlur = 6;
         ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
         emit({ type: 'spark', x, y, z, vz: rnd(-8, 8), vx: rnd(-12, 12), vy: rnd(-12, 12), life: 0.35, size: 2, color: aura });
       } else {
@@ -290,20 +290,20 @@ export function drawAirEffects(now: number) {
       const s = toScreen(x, y, z), back = toScreen(x - (e.x2 - e.x1) * 0.04, y - (e.y2 - e.y1) * 0.04, z);
       ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(back.x, back.y); ctx.lineTo(s.x, s.y); ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = '#fff3c4'; ctx.shadowColor = '#ff8c1a'; ctx.shadowBlur = 16;
+      ctx.fillStyle = '#fff3c4'; ctx.shadowColor = '#ff8c1a'; ctx.shadowBlur = 6;
       ctx.beginPath(); ctx.arc(back.x, back.y, 3.2, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
       emit({ type: 'smoke', x, y, z, vz: rnd(4, 12), vx: rnd(-8, 8), vy: rnd(-8, 8), life: rnd(0.6, 1), size: rnd(3, 5), grow: 10 });
       emit({ type: 'spark', x, y, z, vz: rnd(-10, 10), vx: rnd(-20, 20), vy: rnd(-20, 20), life: 0.25, size: 2, color: '#ffb347' });
     } else if (e.kind === 'flash') {
       const s = toScreen(e.x, e.y, e.z);
-      const grd = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 22);
-      grd.addColorStop(0, `rgba(255,255,225,${1 - p})`); grd.addColorStop(0.4, `rgba(255,190,60,${(1 - p) * 0.9})`); grd.addColorStop(1, 'rgba(255,120,0,0)');
-      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, 22, 0, TAU); ctx.fill();
+      const grd = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 16);
+      grd.addColorStop(0, `rgba(240,215,160,${(1 - p) * 0.85})`); grd.addColorStop(0.4, `rgba(200,120,50,${(1 - p) * 0.65})`); grd.addColorStop(1, 'rgba(160,80,30,0)');
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, 16, 0, TAU); ctx.fill();
     } else if (e.kind === 'boom') {
       const s = toScreen(e.x, e.y, e.z), r = 8 + p * 30;
-      const c = e.ammo === 'corrente' ? '200,230,255' : '255,200,90';
+      const c = e.ammo === 'corrente' ? '170,180,185' : '200,120,55';
       const grd = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
-      grd.addColorStop(0, `rgba(255,255,230,${1 - p})`); grd.addColorStop(0.45, `rgba(${c},${(1 - p) * 0.85})`); grd.addColorStop(1, `rgba(${c},0)`);
+      grd.addColorStop(0, `rgba(235,205,150,${(1 - p) * 0.8})`); grd.addColorStop(0.45, `rgba(${c},${(1 - p) * 0.6})`); grd.addColorStop(1, `rgba(${c},0)`);
       ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.fill();
     } else if (e.kind === 'dmg') {
       if (!settings.ui.numbers) continue;

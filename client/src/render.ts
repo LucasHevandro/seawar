@@ -33,7 +33,7 @@ function makeWaterTile(size: number, seed: number, light: boolean) {
     for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
       const grd = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
       const a = light ? 0.04 + r() * 0.05 : 0.1 + r() * 0.1;
-      grd.addColorStop(0, light ? `rgba(170,225,255,${a})` : `rgba(0,15,40,${a})`);
+      grd.addColorStop(0, light ? `rgba(160,180,170,${a})` : `rgba(5,12,12,${a * 1.2})`); // reflexo cinza de céu fechado
       grd.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grd; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
     }
@@ -42,7 +42,7 @@ function makeWaterTile(size: number, seed: number, light: boolean) {
     g.lineCap = 'round';
     for (let i = 0; i < 40; i++) {
       const x = r() * size, y = r() * size, w = 8 + r() * 26;
-      g.strokeStyle = `rgba(210,240,255,${0.1 + r() * 0.18})`; g.lineWidth = 1 + r() * 2;
+      g.strokeStyle = `rgba(190,200,190,${0.08 + r() * 0.14})`; g.lineWidth = 1 + r() * 2.4; // cristas de onda, sem brilho
       for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
         g.beginPath(); g.moveTo(x + ox - w, y + oy); g.quadraticCurveTo(x + ox, y + oy - 6, x + ox + w, y + oy); g.stroke();
       }
@@ -59,10 +59,10 @@ let vignette = offscreen(1, 1);
 function makeVignette() {
   const c = offscreen(canvas.width, canvas.height), g = ctx2d(c);
   const grd = g.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.3, c.width / 2, c.height / 2, Math.max(c.width, c.height) * 0.75);
-  grd.addColorStop(0, 'rgba(0,8,20,0)'); grd.addColorStop(1, 'rgba(0,8,20,0.6)');
+  grd.addColorStop(0, 'rgba(5,8,8,0)'); grd.addColorStop(1, 'rgba(5,8,8,0.72)');
   g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
   const fog = g.createLinearGradient(0, 0, 0, c.height * 0.35); // névoa no topo reforça a perspectiva
-  fog.addColorStop(0, 'rgba(140,190,215,0.22)'); fog.addColorStop(1, 'rgba(140,190,215,0)');
+  fog.addColorStop(0, 'rgba(150,160,150,0.28)'); fog.addColorStop(1, 'rgba(150,160,150,0)'); // bruma
   g.fillStyle = fog; g.fillRect(0, 0, c.width, c.height * 0.35);
   return c;
 }
@@ -117,9 +117,9 @@ function drawDecor(now: number, near: (x: number, y: number) => boolean) {
       ctx.strokeStyle = '#7a7466'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.45 + 4 + Math.sin(now / 800 + d.k * 9) * 2, 0, TAU); ctx.stroke();
     } else { // recife de coral sob a água: manchas coloridas que tremem com a luz
-      const cols = ['255,122,138', '255,163,107', '224,107,208', '255,211,107'], c = cols[Math.floor(d.k * 4)]!;
+      const cols = ['150,100,90', '150,120,85', '120,100,110', '140,130,90'], c = cols[Math.floor(d.k * 4)]!; // coral apagado
       const a = 0.22 + Math.sin(now / 1300 + d.k * 20) * 0.06;
-      ctx.fillStyle = `rgba(90,230,215,${0.18})`; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * 1.6, d.r * 1.2, d.a, 0, TAU); ctx.fill();
+      ctx.fillStyle = `rgba(90,120,105,${0.16})`; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * 1.6, d.r * 1.2, d.a, 0, TAU); ctx.fill();
       ctx.fillStyle = `rgba(${c},${a})`;
       for (let i = 0; i < 6; i++) { const t = d.a + i * 1.1; ctx.beginPath(); ctx.arc(d.x + Math.cos(t) * d.r * 0.6, d.y + Math.sin(t) * d.r * 0.45, d.r * (0.22 + ((i * 0.13 + d.k) % 0.2)), 0, TAU); ctx.fill(); }
     }
@@ -209,7 +209,7 @@ function drawWater(now: number) {
     const a = Math.max(0, Math.sin(t * 2.2 * g.s + g.p));
     if (a < 0.6) continue;
     const sx = ((g.x * 1600 - cam.x * 0.98) % 1600 + 1600) % 1600 - 200, sy = ((g.y * 1100 - cam.y * K * 0.98) % 1100 + 1100) % 1100 - 100;
-    ctx.fillStyle = `rgba(255,250,225,${(a - 0.6) * 1.6})`;
+    ctx.fillStyle = `rgba(220,215,195,${(a - 0.6) * 0.7})`; // reflexo fraco: o sol está atrás das nuvens
     ctx.fillRect(sx, sy, 3 * g.s, 1.2);
   }
 }
@@ -316,7 +316,7 @@ function drawHull(info: ShipSnap, pos: { x: number; y: number; a: number }, now:
   const model = own ? info.m : mon ? mon.sprite : 'sloop';
   // pirata sem arte própria: casco escurecido; criatura: outra cor
   const dz = info.dz ? DESIGNS[info.dz] : null;
-  const filter = dz ? dz.filter : own ? undefined : mon?.pirate ? 'brightness(0.62) saturate(0.7) contrast(1.15)' : mon?.hue ? `hue-rotate(${mon.hue}deg) saturate(1.3)` : undefined;
+  const filter = dz ? dz.filter : own ? undefined : mon?.pirate ? 'brightness(0.75) saturate(0.65) contrast(1.12)' : mon?.hue ? `hue-rotate(${mon.hue}deg) saturate(0.75) brightness(0.92)` : undefined;
   // pirata: usa o sprite do modelo de navio, já no tamanho dele
   const scale = own || (mon?.pirate && Sprites.has(mon.sprite)) ? 1 : size;
   if (dz) { // design: um brilho suave na cor dele, embaixo do casco
@@ -439,12 +439,12 @@ function drawPet(s: ShipView, pos: { x: number; y: number; a: number }, now: num
 /** Reparo em alto-mar: faíscas de carpintaria no convés e um martelo batendo acima do navio. */
 function drawRepair(pos: { x: number; y: number }, size: number, now: number) {
   if (settings.gfx.particles && Math.random() < 0.4)
-    emit({ type: 'spark', x: pos.x + rnd(-24, 24) * size, y: pos.y + rnd(-16, 16) * size, z: rnd(25, 50), vz: rnd(30, 70), vx: rnd(-25, 25), vy: rnd(-25, 25), life: rnd(0.3, 0.6), size: rnd(1.5, 2.5), color: Math.random() < 0.5 ? '#ffe29a' : '#ffffff', grav: 220 });
+    emit({ type: 'spark', x: pos.x + rnd(-24, 24) * size, y: pos.y + rnd(-16, 16) * size, z: rnd(25, 50), vz: rnd(30, 70), vx: rnd(-25, 25), vy: rnd(-25, 25), life: rnd(0.3, 0.6), size: rnd(1.5, 2.5), color: Math.random() < 0.5 ? '#d2bb88' : '#ece4d0', grav: 220 });
   const p = toScreen(pos.x, pos.y, 120 * size + 26), swing = Math.sin(now / 110) * 0.6;
   ctx.save();
   ctx.translate(p.x, p.y); ctx.scale(1 / cam.zoom, 1 / cam.zoom);
   ctx.fillStyle = 'rgba(20,40,20,0.7)'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = '#8fb07a'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.rotate(swing); ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🔨', 0, 1);
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
@@ -517,9 +517,9 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
   // pirata comum com pouco casco: dá para abordar
   const boardable = !!mon?.pirate && !mon.admiral && info.hp > 0 && info.hp < info.mhp * BOARD.hpFrac;
   const owner = info.fo ? (info.cl ? ` · [${info.cl}]${info.tw ? ` ${TOWERS[info.tw].icon}` : ''}` : ' · sem dono') : '';
-  const main = isMe ? '#ffe08a' : mate ? '#9ff08a' : enemy ? '#ff5a4a' : info.b ? '#ffd76a' : hostile ? '#ff8a7a' : info.k === 0 ? '#ffffff' : info.lv ? levelColor(info.lv) : '#ffffff';
+  const main = isMe ? '#d8c08c' : mate ? '#a3b98a' : enemy ? '#ff5a4a' : info.b ? '#c9a866' : hostile ? '#b8806e' : info.k === 0 ? '#ece4d0' : info.lv ? levelColor(info.lv) : '#ece4d0';
   // tag do clã na cor da diplomacia: verde (seu clã e aliados), vermelha (guerra), branca (neutros)
-  const tagColor = rel === 'mesmo' || rel === 'alianca' ? '#7dff8a' : rel === 'guerra' ? '#ff5a4a' : '#ffffff';
+  const tagColor = rel === 'mesmo' || rel === 'alianca' ? '#8fb07a' : rel === 'guerra' ? '#ff5a4a' : '#ece4d0';
   const parts: [string, string][] = [];
   if (ui.names || info.k === 1) {
     if (info.lv) {
@@ -536,7 +536,7 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
   const tw = ctx.measureText(label).width, w = Math.max(info.b ? 160 : 64, tw + 16);
   if (label) {
     ctx.fillStyle = info.b ? 'rgba(40,8,4,0.75)' : 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();
-    if (info.b) { ctx.strokeStyle = '#e6b65c'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    if (info.b) { ctx.strokeStyle = '#b8955a'; ctx.lineWidth = 1.5; ctx.stroke(); }
     let px = x - tw / 2;
     for (const [t, c] of parts) {
       if (!t) continue;
@@ -549,12 +549,12 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
   if (!showBar) return;
   const bw = w - 10, frac = Math.max(0, info.hp / info.mhp);
   ctx.fillStyle = '#1a0d0d'; ctx.fillRect(x - bw / 2, y + 4, bw, 4);
-  const col = frac > 0.5 ? ['#9bf08a', '#3fae3a'] : frac > 0.25 ? ['#ffe27a', '#d8a10f'] : ['#ff8a8a', '#c4203a'];
+  const col = frac > 0.5 ? ['#93a876', '#4e6636'] : frac > 0.25 ? ['#c2a466', '#7e6230'] : ['#b07a68', '#6a2a20'];
   const grd = ctx.createLinearGradient(0, y + 4, 0, y + 8); grd.addColorStop(0, col[0]!); grd.addColorStop(1, col[1]!);
   ctx.fillStyle = grd; ctx.fillRect(x - bw / 2, y + 4, bw * frac, 4);
   if (info.mwd) { // Couraça logo abaixo do casco
     ctx.fillStyle = '#0a1a2a'; ctx.fillRect(x - bw / 2, y + 8, bw, 3);
-    ctx.fillStyle = '#5fb8ff'; ctx.fillRect(x - bw / 2, y + 8, bw * Math.max(0, Math.min(1, (info.wd ?? 0) / info.mwd)), 3);
+    ctx.fillStyle = '#7f98a6'; ctx.fillRect(x - bw / 2, y + 8, bw * Math.max(0, Math.min(1, (info.wd ?? 0) / info.mwd)), 3);
   }
   let ix = x + w / 2 + 9; ctx.font = '13px system-ui';
   if (info.sl) { ctx.fillText('⛓', ix, y + 4); ix += 16; }
@@ -573,7 +573,7 @@ function drawChest([id, x, y]: [number, number, number], now: number) {
   ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(s.x, s.y, 34, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#7a4a1e'; ctx.fillRect(s.x - 12, s.y - 6, 24, 14);
   ctx.fillStyle = '#9b6230'; ctx.beginPath(); ctx.ellipse(s.x, s.y - 6, 12, 6, 0, Math.PI, TAU); ctx.fill();
-  ctx.strokeStyle = '#e6b65c'; ctx.lineWidth = 2; ctx.strokeRect(s.x - 12, s.y - 6, 24, 14);
+  ctx.strokeStyle = '#b8955a'; ctx.lineWidth = 2; ctx.strokeRect(s.x - 12, s.y - 6, 24, 14);
   ctx.beginPath(); ctx.moveTo(s.x, s.y - 12); ctx.lineTo(s.x, s.y + 8); ctx.stroke();
   ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(s.x + 6, s.y - 9, 3, 0, TAU); ctx.fill();
 }
@@ -595,9 +595,9 @@ function drawBuoy(x: number, y: number, i: number, next: boolean, now: number) {
   for (let k = 0; k < 3; k++) { ctx.fillStyle = k % 2 ? '#f4f4f4' : '#d8322a'; ctx.fillRect(-8, -18 + k * 7, 16, 7); }
   ctx.fillStyle = '#d8322a'; ctx.beginPath(); ctx.ellipse(0, 3, 10, 5, 0, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, -40); ctx.stroke();
-  ctx.fillStyle = next ? '#ffd86a' : '#ffffff'; ctx.beginPath(); ctx.moveTo(0, -40); ctx.lineTo(16 + Math.sin(now / 150) * 2, -35); ctx.lineTo(0, -30); ctx.fill();
+  ctx.fillStyle = next ? '#c9a866' : '#ece4d0'; ctx.beginPath(); ctx.moveTo(0, -40); ctx.lineTo(16 + Math.sin(now / 150) * 2, -35); ctx.lineTo(0, -30); ctx.fill();
   ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000a';
-  ctx.strokeText(String(i + 1), 0, -46); ctx.fillStyle = next ? '#ffe08a' : '#fff'; ctx.fillText(String(i + 1), 0, -46);
+  ctx.strokeText(String(i + 1), 0, -46); ctx.fillStyle = next ? '#d8c08c' : '#fff'; ctx.fillText(String(i + 1), 0, -46);
   ctx.restore();
 }
 function drawWreck([id, x, y]: [number, number, number], now: number) {
@@ -649,7 +649,7 @@ function drawMine([id, x, y, mine]: MineSnap, now: number) {
   grd.addColorStop(0, '#6a6a6a'); grd.addColorStop(1, '#141414');
   ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, TAU); ctx.fill();
   const on = Math.floor(now / 450 + id) % 2 === 0;
-  ctx.fillStyle = mine ? (on ? '#7dff8a' : '#2d6b33') : (on ? '#ff4a3a' : '#6b2018');
+  ctx.fillStyle = mine ? (on ? '#8fb07a' : '#2d6b33') : (on ? '#ff4a3a' : '#6b2018');
   if (on) { ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 10; }
   ctx.beginPath(); ctx.arc(s.x, s.y - 8, 2.6, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
 }
@@ -695,7 +695,7 @@ function drawPassage(g: Passage, now: number) {
   ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center';
   const w = ctx.measureText(label).width + 18;
   ctx.fillStyle = 'rgba(8,16,24,0.7)'; ctx.beginPath(); ctx.roundRect(p.x - w / 2, p.y - 15, w, 22, 5); ctx.fill();
-  ctx.fillStyle = open ? '#9ff5d6' : '#c4c4cf'; ctx.fillText(label, p.x, p.y);
+  ctx.fillStyle = open ? '#9ab8a8' : '#c4c4cf'; ctx.fillText(label, p.x, p.y);
 }
 
 /** Mar da Tormenta: céu escuro e, de tempos em tempos, um relâmpago. */
@@ -773,12 +773,12 @@ function drawMinimap() {
   mctx.strokeStyle = 'rgba(255,255,255,0.07)'; mctx.lineWidth = 1;
   for (let i = 1; i < 8; i++) { const p = i * W / 8; mctx.beginPath(); mctx.moveTo(p, 0); mctx.lineTo(p, W); mctx.moveTo(0, p); mctx.lineTo(W, p); mctx.stroke(); }
   for (const z of MAPS[state.mapKey].patches ?? []) { // algas e correntes de degelo
-    mctx.fillStyle = z.kind === 'algas' ? 'rgba(70,140,50,0.55)' : 'rgba(200,240,255,0.35)';
+    mctx.fillStyle = z.kind === 'algas' ? 'rgba(80,105,60,0.5)' : 'rgba(190,205,205,0.3)';
     mctx.beginPath(); mctx.arc(z.x * k, z.y * k, z.r * k, 0, TAU); mctx.fill();
   }
   for (const is of state.islands) {
-    mctx.fillStyle = '#e7d29b'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(3, is.r * k + 1.5), 0, TAU); mctx.fill();
-    mctx.fillStyle = '#4f9a3e'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(2, is.r * k - 1), 0, TAU); mctx.fill();
+    mctx.fillStyle = '#b0a080'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(3, is.r * k + 1.5), 0, TAU); mctx.fill();
+    mctx.fillStyle = '#56663e'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(2, is.r * k - 1), 0, TAU); mctx.fill();
   }
   // anéis das zonas (a cor marca onde o mar começa a ficar perigoso)
   mctx.lineWidth = 2; mctx.setLineDash([5, 3]);
@@ -811,20 +811,20 @@ function drawMinimap() {
   // companheiros de grupo: verdes e maiores, sempre atualizados (vêm em todo snapshot)
   for (const m of state.me?.pt ?? []) {
     if (m.id === state.myId || m.d) continue;
-    mctx.fillStyle = '#7dff8a'; mctx.strokeStyle = '#0b2a10'; mctx.lineWidth = 1.5;
+    mctx.fillStyle = '#8fb07a'; mctx.strokeStyle = '#0b2a10'; mctx.lineWidth = 1.5;
     mctx.beginPath(); mctx.arc(m.x * k, m.y * k, 3.6, 0, TAU); mctx.fill(); mctx.stroke();
   }
   const rg = state.me?.rg; // regata: linha até a próxima boia e as que faltam
   if (rg) {
-    mctx.strokeStyle = '#ffd86a'; mctx.lineWidth = 1; mctx.setLineDash([3, 3]); mctx.beginPath();
+    mctx.strokeStyle = '#c9a866'; mctx.lineWidth = 1; mctx.setLineDash([3, 3]); mctx.beginPath();
     rg.pts.slice(rg.i).forEach((b, j) => (j ? mctx.lineTo(b.x * k, b.y * k) : mctx.moveTo(b.x * k, b.y * k))); mctx.stroke(); mctx.setLineDash([]);
-    rg.pts.forEach((b, i) => { if (i < rg.i) return; mctx.fillStyle = i === rg.i ? '#ffd86a' : '#ff6b5a'; mctx.beginPath(); mctx.arc(b.x * k, b.y * k, i === rg.i ? 3.5 : 2.5, 0, TAU); mctx.fill(); });
+    rg.pts.forEach((b, i) => { if (i < rg.i) return; mctx.fillStyle = i === rg.i ? '#c9a866' : '#ff6b5a'; mctx.beginPath(); mctx.arc(b.x * k, b.y * k, i === rg.i ? 3.5 : 2.5, 0, TAU); mctx.fill(); });
   }
   for (const [, x, y] of state.wrecks) { // destroços por perto
     mctx.fillStyle = '#c08a4a'; mctx.fillRect(x * k - 1.5, y * k - 1.5, 3, 3);
   }
   for (const [, x, y] of state.glints) { // brilhos por perto
-    mctx.fillStyle = '#ffd86a'; mctx.beginPath(); mctx.arc(x * k, y * k, 2, 0, TAU); mctx.fill();
+    mctx.fillStyle = '#c9a866'; mctx.beginPath(); mctx.arc(x * k, y * k, 2, 0, TAU); mctx.fill();
   }
   for (const [, x, y] of leagueState.chests) { // baús por perto
     mctx.fillStyle = '#fffaf0'; mctx.beginPath(); mctx.arc(x * k, y * k, 2.2, 0, TAU); mctx.fill();

@@ -58,7 +58,15 @@ function drawPalm(g: Ctx, x: number, y: number, s: number, r: () => number) {
   g.restore();
 }
 /** Ilha de um bioma: rochedo nevado com plataforma de gelo (polar) ou atol com coral (tropical). */
-export function makeIslandSprite(is: Circle, biome?: Biome): StaticSprite {
+/** Tom rústico: tira a saturação, escurece e puxa para o terroso (ilhas, porto e enfeites procedurais). */
+export const WEATHER = 'saturate(0.5) brightness(0.82) sepia(0.18) contrast(1.05)';
+export function weathered(sp: StaticSprite): StaticSprite {
+  const c = offscreen(sp.canvas.width, sp.canvas.height), g = ctx2d(c);
+  g.filter = WEATHER; g.drawImage(sp.canvas, 0, 0);
+  return { canvas: c, ox: sp.ox, oy: sp.oy };
+}
+export function makeIslandSprite(is: Circle, biome?: Biome): StaticSprite { return weathered(makeIslandRaw(is, biome)); }
+function makeIslandRaw(is: Circle, biome?: Biome): StaticSprite {
   if (biome === 'polar') return makePolarIsland(is);
   if (biome === 'vulcanico') return makeVolcanicIsland(is);
   if (biome === 'deserto') return makeDesertIsland(is);
@@ -183,7 +191,7 @@ function makePolarIsland(is: Circle): StaticSprite {
   g.fillStyle = grd; pathPts(g, rock, cx, cy); g.fill();
   // neve no topo
   grd = g.createRadialGradient(cx - is.r * 0.25, cy - is.r * 0.3, 6, cx, cy, is.r * 0.95);
-  grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.7, '#e6f2fb'); grd.addColorStop(1, '#bcd6ea');
+  grd.addColorStop(0, '#ece4d0'); grd.addColorStop(0.7, '#e6f2fb'); grd.addColorStop(1, '#bcd6ea');
   g.fillStyle = grd; pathPts(g, snow, cx, cy); g.fill();
   // pinheiros nevados
   for (let i = 0; i < Math.round(is.r / 22); i++) {
@@ -232,7 +240,8 @@ function makePalmIsland(is: Circle): StaticSprite {
   return { canvas: c, ox: cx, oy: cy };
 }
 
-export function makeHarborSprite(h: Circle): StaticSprite {
+export function makeHarborSprite(h: Circle): StaticSprite { return weathered(makeHarborRaw(h)); }
+function makeHarborRaw(h: Circle): StaticSprite {
   const size = h.r * 2 + 120, c = offscreen(size, size), g = ctx2d(c), cx = size / 2, cy = size / 2;
   // água calma
   let grd = g.createRadialGradient(cx, cy, 0, cx, cy, h.r + 40);
@@ -334,7 +343,7 @@ export function drawShipBody(g: Ctx, info: { c?: string }, now: number, seed: nu
   g.fillStyle = grd;
   g.beginPath(); g.roundRect(-30, -10, 13, 20, 3); g.fill();
   g.strokeStyle = '#2e1b0c'; g.lineWidth = 1; g.stroke();
-  g.fillStyle = '#ffd77a'; g.fillRect(-28, -6, 2, 3); g.fillRect(-28, 3, 2, 3); // janelinhas
+  g.fillStyle = '#c9a866'; g.fillRect(-28, -6, 2, 3); g.fillRect(-28, 3, 2, 3); // janelinhas
   // gurupés
   g.strokeStyle = '#4a2f18'; g.lineWidth = 2.5; g.lineCap = 'round';
   g.beginPath(); g.moveTo(34, 0); g.lineTo(50, 0); g.stroke();

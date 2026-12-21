@@ -63,7 +63,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     key: 'principal', name: 'Mar do Farol', w: WORLD.w, h: WORLD.h, islands: ISLANDS, harbor: HARBOR, spawn: { x: HARBOR.x, y: HARBOR.y },
     persistent: true, minLevel: 1, pvp: true, grid: [0, 0],
     passages: [{ x: WORLD.w - 120, y: HARBOR.y, r: 110, to: 'correntes', arrive: { x: 280, y: MID } }],
-    water: ['#0d4f73', '#0a4265', '#073453'], chart: ['#1d6f94', '#0b3f5c'],
+    water: ['#2b4446', '#213739', '#172a2b'], chart: ['#4e6a66', '#1e2e2e'],
   },
   correntes: {
     key: 'correntes', name: 'Mar das Correntes', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
@@ -78,7 +78,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 700, y: 700, r: 90 }, { x: 2500, y: 650, r: 110 }, { x: 2600, y: 2500, r: 85 }, { x: 750, y: 2550, r: 120 },
       { x: 1600, y: 600, r: 60 }, { x: 1600, y: 2650, r: 70 }, { x: 1050, y: 1250, r: 55 }, { x: 2150, y: 1950, r: 65 },
     ],
-    water: ['#0f7a86', '#0b6672', '#075260'], chart: ['#1f9a96', '#0b4a52'], biome: 'tropical',
+    water: ['#2c4f4c', '#23423f', '#193331'], chart: ['#557a6e', '#1d3430'], biome: 'tropical',
   },
   tormenta: {
     key: 'tormenta', name: 'Mar da Tormenta', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
@@ -93,7 +93,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 600, y: 900, r: 100 }, { x: 2550, y: 800, r: 80 }, { x: 2450, y: 2450, r: 120 }, { x: 800, y: 2400, r: 90 },
       { x: 1500, y: 550, r: 70 }, { x: 1950, y: 2700, r: 60 }, { x: 1100, y: 1900, r: 55 }, { x: 2200, y: 1250, r: 60 },
     ],
-    water: ['#22384c', '#1b3044', '#122334'], chart: ['#4f6c86', '#1a2a3c'], biome: 'polar',
+    water: ['#2a3640', '#222d36', '#18212a'], chart: ['#56646e', '#1e262e'], biome: 'polar',
   },
   // ---------- segunda fileira: mares ao sul da rota principal ----------
   sargaco: {
@@ -112,7 +112,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 1000, y: 1000, r: 260, kind: 'algas' }, { x: 2250, y: 1800, r: 300, kind: 'algas' }, { x: 1500, y: 2400, r: 220, kind: 'algas' },
       { x: 2650, y: 1250, r: 180, kind: 'algas' }, { x: 420, y: 2050, r: 200, kind: 'algas' },
     ],
-    water: ['#1c6b5c', '#155a4d', '#0e483d'], chart: ['#4f8a3a', '#183a22'],
+    water: ['#2e4a3a', '#253e31', '#1a2f25'], chart: ['#5e7048', '#1e2c1c'],
   },
   degelo: {
     key: 'degelo', name: 'Mar do Degelo', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
@@ -130,7 +130,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 1000, y: 2050, r: 240, kind: 'degelo' }, { x: 2300, y: 1050, r: 250, kind: 'degelo' }, { x: 2700, y: 1900, r: 200, kind: 'degelo' },
       { x: 1250, y: 900, r: 200, kind: 'degelo' },
     ],
-    water: ['#2c5a78', '#234b66', '#183a52'], chart: ['#8ab4cc', '#284a62'],
+    water: ['#34464e', '#2a3a42', '#1e2c33'], chart: ['#7a8a90', '#26343a'],
   },
   cinzas: {
     key: 'cinzas', name: 'Mar das Cinzas', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
@@ -144,7 +144,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 700, y: 800, r: 110 }, { x: 2500, y: 700, r: 90 }, { x: 2550, y: 2500, r: 100 }, { x: 750, y: 2450, r: 120 },
       { x: 1600, y: 520, r: 65 }, { x: 1600, y: 2720, r: 60 }, { x: 1120, y: 1500, r: 55 }, { x: 2120, y: 1720, r: 70 },
     ],
-    water: ['#2a2321', '#231b19', '#181110'], chart: ['#6a4632', '#2a1710'], biome: 'vulcanico',
+    water: ['#2a2523', '#221d1b', '#171312'], chart: ['#5e4636', '#261a14'], biome: 'vulcanico',
   },
   miragens: {
     key: 'miragens', name: 'Mar das Miragens', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
@@ -158,7 +158,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 650, y: 750, r: 115 }, { x: 2550, y: 700, r: 95 }, { x: 2500, y: 2450, r: 110 }, { x: 800, y: 2500, r: 100 },
       { x: 1600, y: 500, r: 70 }, { x: 1550, y: 2750, r: 65 }, { x: 1050, y: 1650, r: 60 }, { x: 2200, y: 1500, r: 55 },
     ],
-    water: ['#1f6f78', '#185e68', '#104a55'], chart: ['#b08a48', '#4a3618'], biome: 'deserto',
+    water: ['#33483f', '#2a3c35', '#1f2e29'], chart: ['#8a7a52', '#3a301e'], biome: 'deserto',
   },
   eclipse: {
     key: 'eclipse', name: 'Mar do Eclipse', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
@@ -169,7 +169,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 750, y: 700, r: 105 }, { x: 2450, y: 750, r: 120 }, { x: 2600, y: 2400, r: 90 }, { x: 700, y: 2450, r: 115 },
       { x: 1600, y: 550, r: 60 }, { x: 1650, y: 2700, r: 70 }, { x: 1150, y: 1350, r: 50 }, { x: 2100, y: 1900, r: 60 },
     ],
-    water: ['#1d1830', '#171327', '#0f0c1c'], chart: ['#5a4a8a', '#1c1530'], biome: 'ruinas',
+    water: ['#24222c', '#1c1a24', '#13121a'], chart: ['#55506a', '#1c1a26'], biome: 'ruinas',
   },
   motim: {
     key: 'motim', name: 'Baía do Motim', w: 3000, h: 3000, harbor: { x: 1500, y: 2650, r: 200 }, spawn: { x: 1500, y: 2650 },
@@ -180,7 +180,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 600, y: 600, r: 120 }, { x: 2400, y: 600, r: 120 }, { x: 1500, y: 1300, r: 140 }, { x: 600, y: 1900, r: 100 },
       { x: 2400, y: 1900, r: 100 }, { x: 1000, y: 300, r: 60 }, { x: 2000, y: 300, r: 60 }, { x: 260, y: 1250, r: 70 }, { x: 2740, y: 1250, r: 70 },
     ],
-    water: ['#203a36', '#19302c', '#112421'], chart: ['#6a5a3a', '#2a2014'],
+    water: ['#283632', '#202d2a', '#16211f'], chart: ['#625a42', '#262014'],
   },
   brumas: {
     key: 'brumas', name: 'Mar das Brumas', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
@@ -190,7 +190,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 690, y: 640, r: 90 }, { x: 1760, y: 610, r: 70 }, { x: 1790, y: 1760, r: 110 }, { x: 610, y: 1790, r: 80 },
       { x: 1250, y: 330, r: 55 }, { x: 320, y: 1160, r: 60 }, { x: 2080, y: 1220, r: 65 }, { x: 1180, y: 2060, r: 50 },
     ],
-    water: ['#0d4f73', '#0a4265', '#073453'], chart: ['#4b4a6e', '#24223b'],
+    water: ['#2b4446', '#213739', '#172a2b'], chart: ['#4e4c5e', '#22212c'],
   },
   naufragios: {
     key: 'naufragios', name: 'Cemitério de Naufrágios', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
@@ -200,7 +200,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 600, y: 700, r: 75 }, { x: 1800, y: 560, r: 85 }, { x: 1850, y: 1800, r: 70 }, { x: 560, y: 1700, r: 95 },
       { x: 1200, y: 380, r: 50 }, { x: 330, y: 1250, r: 55 }, { x: 2060, y: 1150, r: 60 }, { x: 1250, y: 2050, r: 65 },
     ],
-    water: ['#13404a', '#0f343d', '#0a272f'], chart: ['#2f5a58', '#132a2b'],
+    water: ['#26393a', '#1e2f30', '#152223'], chart: ['#46605a', '#162424'],
   },
   fenda: {
     key: 'fenda', name: 'Fenda Vulcânica', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
@@ -210,7 +210,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 650, y: 620, r: 95 }, { x: 1750, y: 650, r: 75 }, { x: 1780, y: 1780, r: 100 }, { x: 640, y: 1760, r: 85 },
       { x: 1200, y: 340, r: 55 }, { x: 340, y: 1200, r: 60 }, { x: 2060, y: 1200, r: 55 }, { x: 1200, y: 2060, r: 60 },
     ],
-    water: ['#2b1c18', '#231512', '#190e0b'], chart: ['#7a3b22', '#2e140b'], biome: 'vulcanico',
+    water: ['#2a201c', '#221915', '#18110e'], chart: ['#64402c', '#281810'], biome: 'vulcanico',
   },
   abismo: {
     key: 'abismo', name: 'Garganta Abissal', g: 'f', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
@@ -219,7 +219,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     islands: [
       { x: 520, y: 520, r: 80 }, { x: 1880, y: 520, r: 80 }, { x: 1880, y: 1880, r: 80 }, { x: 520, y: 1880, r: 80 },
     ],
-    water: ['#0a1a2e', '#071324', '#040c18'], chart: ['#2a4a7a', '#0c1a30'],
+    water: ['#1a2228', '#141b20', '#0d1216'], chart: ['#3e5260', '#141c22'],
   },
 };
 export const MAP_KEYS = Object.keys(MAPS) as MapKey[];
