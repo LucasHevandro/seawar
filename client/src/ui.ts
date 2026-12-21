@@ -5,7 +5,10 @@ import { extraBonus, renderCareer } from './career.ts';
 import { renderOficina } from './oficina.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
-import { openLeague, renderLeague, updateEventBar } from './league.ts';
+import { leagueState, openLeague, renderLeague, updateEventBar } from './league.ts';
+import { EVENTS, HIRES, PERKS, PETS, bonusText, type HireKey, type PerkKey } from '@seawar/shared';
+import { settings } from './settings.ts';
+import { renderOptions } from './options.ts';
 import { DIVISIONS, divisionOf } from '@seawar/shared';
 import { canAttack } from './render.ts';
 import { FORTS, FORT_KEYS, TOWERS } from '@seawar/shared';
@@ -62,15 +65,20 @@ export function updateHud() {
   if (!me || !mine) return;
   $('capName').textContent = clanState.clan ? `[${clanState.clan.tag}] ${mine.n}` : mine.n;
   $('capFlag').style.background = mine.c ?? '#888';
-  $('gold').textContent = String(me.gold); $('kills').textContent = String(me.kills);
-  $('pearls').textContent = String(me.pearls);
-  $('crystals').textContent = String(me.cr);
+  const fmt = (n: number) => n.toLocaleString('pt-BR');
+  $('gold').textContent = fmt(me.gold); $('kills').textContent = String(me.kills);
+  $('pearls').textContent = fmt(me.pearls);
+  $('crystals').textContent = fmt(me.cr);
+  $('resCoins').innerHTML = me.co.obsidiana ? `<span title="${COINS.obsidiana.name[1]}"><span class="obsidian"></span> <b>${fmt(me.co.obsidiana)}</b></span>` : '';
+  const pcs = Object.values(me.pc).reduce((a, b) => a + b, 0);
+  $('resPieces').innerHTML = pcs ? `🗺️ <b>${pcs}</b>` : '';
+  updateBuffs(mine);
   const freePts = skillPoints(me.lvl, me.gear.forged) - spentPoints(me.sk.ranks);
   $('skPts').textContent = freePts > 0 ? `📖 ${freePts}` : '';
   $('skillBtn').classList.toggle('glow', freePts > 0);
   renderProgress();
   const div = divisionOf(me.lp);
-  $('lgPts').textContent = me.lp ? `${div ? DIVISIONS[div].icon : '🏅'} ${me.lp}` : '';
+  $('lgPts').innerHTML = me.lp ? `${div ? DIVISIONS[div].icon : '🏅'} <b>${me.lp}</b>` : '';
   updateEventBar();
   if (performance.now() - lastLeagueDraw > 1000) { lastLeagueDraw = performance.now(); renderLeague(); }
   $('coords').textContent = `${Math.round(cam.x / 10)} : ${Math.round(cam.y / 10)}`;
@@ -108,9 +116,33 @@ export function updateHud() {
   $('shopBtn').classList.toggle('glow', me.port === 1);
 }
 
+// ---------- buffs ativos ----------
+let lastBuffs = '';
+const leftTxt = (ms: number) => { const m = Math.max(0, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m}min`; };
+/** Fileira acima do painel do navio: oficiais (com tempo), mascote, passivos, clã, evento, escudo e males. */
+function updateBuffs(mine: { sh?: 1; sm?: 1; sl: 0 | 1; br: 0 | 1; pz?: 1; fz?: 1 }) {
+  const me = state.me!, now = Date.now(), out: { i: string; t: string; c?: string; bad?: boolean }[] = [];
+  for (const [k, end] of Object.entries(me.hi) as [HireKey, number][]) if (end > now) out.push({ i: HIRES[k].icon, t: HIRES[k].name, c: leftTxt(end - now) });
+  if (me.ws.on) out.push({ i: PETS[me.ws.on].icon, t: `${PETS[me.ws.on].name} a bordo` });
+  for (const k of me.pv) out.push({ i: k === 'polvora' ? '⚫' : '🔩', t: k === 'polvora' ? 'Pólvora fina ligada' : 'Placas de blindagem ligadas', c: String(me.stock[k]) });
+  const perks = clanState.clan ? (Object.entries(clanState.clan.perks) as [PerkKey, number][]).filter(([, n]) => n > 0) : [];
+  if (perks.length) out.push({ i: '🏴', t: 'Benefícios do clã: ' + perks.map(([k, n]) => `${PERKS[k].name} (${bonusText(PERKS[k].stat, PERKS[k].per * n)})`).join(', ') });
+  const ev = leagueState.events.active;
+  if (ev) out.push({ i: EVENTS[ev.key].icon, t: EVENTS[ev.key].name, c: leftTxt(ev.end - now) });
+  if (mine.sh) out.push({ i: '🛡️', t: 'Escudo' });
+  if (mine.sm) out.push({ i: '🌫️', t: 'Fumaça: mais esquiva' });
+  if (mine.sl) out.push({ i: '⛓', t: 'Velas rasgadas: lento', bad: true });
+  if (mine.br) out.push({ i: '🔥', t: 'Em chamas', bad: true });
+  if (mine.pz) out.push({ i: '☠', t: 'Envenenado', bad: true });
+  if (mine.fz) out.push({ i: '❄', t: 'Preso no gelo', bad: true });
+  const html = out.map((b) => `<span class="buff${b.bad ? ' bad' : ''}" title="${escapeHtml(b.t)}">${b.i}${b.c ? `<small>${b.c}</small>` : ''}</span>`).join('');
+  if (html !== lastBuffs) { $('buffs').innerHTML = html; lastBuffs = html; }
+}
+
 // ---------- chat ----------
 let chatTab = 'todos';
-const applyFilter = (d: HTMLElement) => { d.hidden = chatTab !== 'todos' && d.dataset.tab !== chatTab; };
+/** A aba Todos não mostra o log de combate (só a aba Combate). */
+const applyFilter = (d: HTMLElement) => { d.hidden = chatTab === 'todos' ? d.dataset.tab === 'combate' : d.dataset.tab !== chatTab; };
 function chatAppend(node: HTMLElement) {
   const log = $('chatLog'), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
   applyFilter(node);
@@ -138,6 +170,14 @@ export function sys(text: string, kind?: 'bad' | 'good') {
   chatAppend(d);
 }
 export function clearChat() { $('chatLog').innerHTML = ''; }
+/** Linha no log de combate (aba Combate): danos, esquivas, saques e afundamentos. */
+export function combatLog(text: string, kind?: 'bad' | 'good') {
+  if (!settings.prefs.combatLog) return;
+  const d = document.createElement('div'); d.className = 'msg cb' + (kind ? ' ' + kind : ''); d.dataset.tab = 'combate';
+  const t = new Date();
+  d.textContent = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}:${String(t.getSeconds()).padStart(2, '0')} ${text}`;
+  chatAppend(d);
+}
 
 // ---------- janelas ----------
 export function closeTopWindow() {
@@ -161,6 +201,7 @@ export function openWindow(name: string) {
   if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
   if (name === 'carreira') renderCareer(true);
   if (name === 'oficina') renderOficina(true);
+  if (name === 'opcoes') renderOptions();
 }
 
 /** Mapa-múndi: os mares em sequência, onde você está e o que falta para cada um. */

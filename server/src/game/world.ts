@@ -16,7 +16,7 @@ import {
   FORTS, FORT, TOWERS, type FortKey, type TowerKey, type ClanRelation, LEAGUE, PEARL_RACE,
   bonusOf, priceWith, skillBlock, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
   type Bonus, type ModuleKey, type ModuleState, type ExtKey, type SkillKey, type SkillState,
-  levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, rollSalvo, absorb, WARD, type CombatStats,
+  levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, rollSalvo, hitChance, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
 } from '@seawar/shared';
@@ -1602,10 +1602,14 @@ export class World {
   private hitWith(target: Ship, h: PendingHit, total: number, from?: Vec) {
     if (target.dead || this.inPort(target)) return;
     if (!h.att) { this.damage(target, total, h.shooterId, h.ammo, from); return; }
-    const r = rollSalvo(total, h.att, this.combatOf(target).dodge, this.rng);
+    const dodge = this.combatOf(target).dodge, r = rollSalvo(total, h.att, dodge, this.rng);
     if (r.hits === 0) {
       if (target.kind === 'player' && !this.pvpBlocked(target, h.shooterId, from)) target.combatT = REPAIR.combatLock;
-      this.ev.near(target, { type: 'hit', id: target.id, dmg: 0, ammo: h.ammo, miss: 1 });
+      // a parte da falha que vem da esquiva do alvo aparece como "Esquivou"
+      // (a salva toda erra só se cada canhão errar)
+      const guns = Math.max(1, h.att.guns), missNo = (1 - hitChance(h.att.acc, 0)) ** guns, missDodge = (1 - hitChance(h.att.acc, dodge)) ** guns;
+      const dodged = dodge > 0 && missDodge > 0 && this.rng() < (missDodge - missNo) / missDodge;
+      this.ev.near(target, { type: 'hit', id: target.id, dmg: 0, ammo: h.ammo, miss: 1, ...(dodged ? { dg: 1 as const } : {}) });
       return;
     }
     this.damage(target, r.dmg, h.shooterId, h.ammo, from, r.crits > 0);

@@ -7,10 +7,15 @@ import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
 import { blastFx, effects, emit, impact, muzzle, sinkFx } from './fx.ts';
 import { connect, disconnect, send } from './net.ts';
-import { BODY_LIFT, frame, prepareWorldArt, resize } from './render.ts';
+import { BODY_LIFT, frame, prepareWorldArt, resize, sinking } from './render.ts';
+import { combatLog } from './ui.ts';
 import { Sprites } from './sprites.ts';
-import { cam, canvas, proj, renderPos, state, toScreen, toWorld } from './state.ts';
-import { closeTray, handleDockKey, initDock, toast } from './hud.ts';
+import { cam, canvas, proj, renderPos, setZoom, state, toScreen, toWorld, unzoom } from './state.ts';
+import { ZOOM, settings } from './settings.ts';
+import { closeTray, dockAction, initDock, refreshQuickKeys, toast } from './hud.ts';
+import { initLayout, toggleHudLock } from './layout.ts';
+import { initOptions, isCapturingKey, renderOptions } from './options.ts';
+import { actionOf, onSettings, type KeyAction } from './settings.ts';
 import { chatLine, chatTarget, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
 import { initParty, showInvite } from './party.ts';
 import { initClan, setClan, setClanList, showClanInvite } from './clan.ts';
@@ -21,6 +26,8 @@ const emitSmokeAt = (x: number, y: number) =>
   emit({ type: 'smoke', x, y, z: 18, vz: rnd(8, 20), vx: rnd(-30, 30), vy: rnd(-30, 30), life: rnd(0.8, 1.3), size: rnd(5, 9), grow: 16 });
 
 const chatInput = document.getElementById('chatInput') as HTMLInputElement;
+/** reparo acumulado por navio, para mostrar um número só a cada instante */
+const heals = new Map<number, { n: number; t: number }>();
 
 // ---------- mensagens do servidor ----------
 function handle(m: ServerMsg) {
@@ -53,7 +60,18 @@ function handle(m: ServerMsg) {
         seen.add(s.id);
         const cur = state.ships.get(s.id), snap = { x: s.x, y: s.y, a: s.a, t: now };
         if (!cur) state.ships.set(s.id, { prev: snap, next: snap, info: s, wakeT: 0, seed: Math.random() * 10 });
-        else { cur.prev = cur.next; cur.next = snap; cur.info = s; }
+        else {
+          // casco subindo (reparo, kit, sangradora): número verde, somado a cada ~0,8 s
+          if (!s.d && !cur.info.d && s.mhp === cur.info.mhp && s.hp > cur.info.hp) {
+            const h = heals.get(s.id) ?? { n: 0, t: now };
+            h.n += s.hp - cur.info.hp; heals.set(s.id, h);
+            if (now - h.t > 800 && h.n >= 1) {
+              effects.push({ kind: 'dmg', x: s.x + rnd(-10, 10), y: s.y, z: 110, text: '+' + Math.round(h.n), t0: now, dur: 1000, color: '#7dff8a', small: true });
+              heals.set(s.id, { n: 0, t: now });
+            }
+          }
+          cur.prev = cur.next; cur.next = snap; cur.info = s;
+        }
       }
       for (const id of state.ships.keys()) if (!seen.has(id)) state.ships.delete(id);
       updateHud();
@@ -82,12 +100,19 @@ function handle(m: ServerMsg) {
       const s = state.ships.get(m.id);
       if (!s) break;
       const color = m.ammo === 'brasa' || m.ammo === 'mina' ? '#ff8c42' : m.ammo === 'corrente' ? '#9ad1ff' : m.ammo === 'foguete' ? '#ffe36a' : m.ammo === 'arpao' ? '#e9eef2' : '#ffd166';
-      if (m.miss) { // a salva toda caiu na água
-        effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: 'Errou', t0: now, dur: 900, color: '#c9d6e2', small: true });
+      const mineHit = m.id === state.myId, onTarget = m.id === state.me?.target;
+      if (m.miss) { // a salva toda caiu na água (ou o alvo desviou)
+        effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: m.dg ? 'Esquivou' : 'Errou', t0: now, dur: 900, color: m.dg ? '#9fe8ff' : '#c9d6e2', small: true });
+        if (mineHit && m.dg) combatLog('Você esquivou de uma salva.', 'good');
+        else if (onTarget) combatLog(`Sua salva ${m.dg ? 'foi esquivada por' : 'errou'} ${s.info.n}.`);
         break;
       }
-      effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: '-' + m.dmg + (m.crit ? '!' : ''), t0: now, dur: m.crit ? 1400 : 1100,
+      const hull = m.dmg - (m.wd ?? 0);
+      if (hull > 0 || !m.wd) effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: '-' + hull + (m.crit ? '!' : ''), t0: now, dur: m.crit ? 1400 : 1100,
         color: m.crit ? '#ffef5a' : color, ...(m.crit ? { big: true } : {}) });
+      if (m.wd) effects.push({ kind: 'dmg', x: s.next.x + rnd(18, 30), y: s.next.y, z: 100, text: '-' + m.wd, t0: now + 60, dur: 1000, color: '#7fb4ff', small: true });
+      if (mineHit) combatLog(`Você levou ${m.dmg} de dano${m.wd ? ` (${m.wd} na Couraça)` : ''}${m.crit ? ', crítico' : ''}.`, 'bad');
+      else if (onTarget) combatLog(`${s.info.n} levou ${m.dmg} de dano${m.crit ? ' (crítico!)' : ''}.`);
       if (m.ammo !== 'mina') impact(s.next.x + rnd(-10, 10), s.next.y + rnd(-8, 8), m.ammo === 'foguete' ? 'brasa' : m.ammo === 'arpao' ? 'ferro' : m.ammo);
       if (m.id === state.myId) cam.shake = Math.min(10, cam.shake + 5);
       break;
@@ -128,7 +153,11 @@ function handle(m: ServerMsg) {
     }
     case 'sunk': {
       const s = state.ships.get(m.id);
-      if (s) sinkFx(s.next.x, s.next.y, s.info.k === 1);
+      if (s) {
+        sinkFx(s.next.x, s.next.y, s.info.k === 1);
+        sinking.push({ info: { ...s.info, br: 0, sh: undefined }, x: s.next.x, y: s.next.y, a: s.next.a, t0: now, seed: s.seed });
+        if (m.id === state.me?.target || m.by === state.myName) combatLog(`${s.info.n} afundou${m.by ? ` (por ${m.by})` : ''}.`, 'good');
+      }
       if (m.id === state.myId) sys(`Seu navio afundou${m.by ? ' (por ' + m.by + ')' : ''}.`, 'bad');
       else if (m.by && s) sys(`${s.info.n} afundou por ${m.by}.`);
       break;
@@ -140,7 +169,10 @@ function handle(m: ServerMsg) {
     case 'events': setEvents(m.events); break;
     case 'clanInvite': showClanInvite(m.clan, m.tag, m.from); sys(`${m.from} convidou você para o clã [${m.tag}] ${m.clan}.`, 'good'); break;
     case 'partyInvite': showInvite(m.from, m.name); sys(`${m.name} convidou você para um grupo de caça.`, 'good'); break;
-    case 'notice': sys(m.text, m.kind); toast(m.text, m.kind); break;
+    case 'notice':
+      sys(m.text, m.kind); toast(m.text, m.kind);
+      if (/^(Saque|Porão tomado|Parte do grupo)|Baú:|Conquista/.test(m.text)) combatLog(m.text, 'good');
+      break;
     case 'announce': sys(m.text, m.kind === 'boss' ? 'bad' : 'good'); toast(m.text, m.kind === 'boss' ? 'bad' : 'good'); break;
     case 'auth_error': clearToken(); kickedReason = m.reason; break;
     case 'kicked': kickedReason = m.reason; break;
@@ -169,8 +201,9 @@ async function start(message = '') {
 }
 
 // ---------- entrada ----------
-function pickShip(sx: number, sy: number) {
-  let best: number | null = null, bestD = 60;
+function pickShip(mx: number, my: number) {
+  const { x: sx, y: sy } = unzoom(mx, my);
+  let best: number | null = null, bestD = 60 / cam.zoom;
   for (const [id, s] of state.ships) {
     if (id === state.myId || s.info.d) continue;
     const pos = renderPos(s, performance.now()), sc = toScreen(pos.x, pos.y, BODY_LIFT);
@@ -192,6 +225,7 @@ canvas.addEventListener('mousedown', (e) => {
   else {
     const p = toWorld(e.clientX, e.clientY);
     send({ type: 'move', x: p.x, y: p.y });
+    if (settings.prefs.autoCenter) cam.look = null;
     effects.push({ kind: 'marker', x: p.x, y: p.y, t0: performance.now(), dur: 700 });
   }
 });
@@ -206,16 +240,25 @@ addEventListener('keydown', (e) => {
     if (e.key === 'Escape') chatInput.blur();
     return;
   }
+  if (isCapturingKey()) return;
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
-  if (e.repeat) return;
-  if (handleDockKey(e)) { e.preventDefault(); return; }
-  if (e.key === 'l' || e.key === 'L') { openWindow('loja'); return; }
-  if (e.key === 'm' || e.key === 'M') { openWindow('mundo'); return; }
-  if (e.key === 't' || e.key === 'T') { openWindow('progresso'); return; }
-  if (e.key === 'l' || e.key === 'L') { openWindow('liga'); return; }
-  if (e.key === 'Escape' && !closeTray() && !closeTopWindow()) send({ type: 'target', id: null });
-  if (e.key === 'Tab') { e.preventDefault(); targetNearest(); }
+  if (e.key === 'Escape') { if (!closeTray() && !closeTopWindow()) send({ type: 'target', id: null }); return; }
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  const act = actionOf(e.key);
+  if (act) { e.preventDefault(); runAction(act); }
 });
+
+/** Ação de uma tecla (as teclas ficam nas opções, aba Atalhos). */
+function runAction(a: KeyAction) {
+  if (dockAction(a)) return;
+  const windows: Partial<Record<KeyAction, string>> = { shop: 'loja', world: 'mundo', skills: 'progresso', league: 'liga', career: 'carreira', workshop: 'oficina' };
+  if (windows[a]) { openWindow(windows[a]!); return; }
+  if (a === 'target') targetNearest();
+  if (a === 'center') centerCamera();
+  if (a === 'zoomIn') setZoom(cam.zoom * ZOOM.step);
+  if (a === 'zoomOut') setZoom(cam.zoom / ZOOM.step);
+  if (a === 'hud') toggleHudLock();
+}
 
 /** Tab: seleciona a criatura mais próxima; apertar de novo passa para a seguinte. */
 function targetNearest() {
@@ -231,6 +274,25 @@ function targetNearest() {
   send({ type: 'target', id: list[(i + 1) % list.length]!.id });
 }
 addEventListener('resize', resize);
+canvas.addEventListener('wheel', (e) => {
+  if (state.myId == null) return;
+  e.preventDefault();
+  setZoom(cam.zoom * (e.deltaY < 0 ? ZOOM.step : 1 / ZOOM.step));
+}, { passive: false });
+// carta náutica: clicar olha aquele ponto do mar; o botão ⌖ (ou a tecla de centralizar) volta ao navio
+const mini = document.getElementById('mini') as HTMLCanvasElement;
+mini.addEventListener('mousedown', (e) => {
+  const w = state.world;
+  if (!w || e.button !== 0) return;
+  const r = mini.getBoundingClientRect(), k = w.w / r.width;
+  cam.look = { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * (w.h / r.height) };
+  document.body.classList.add('cam-free');
+});
+export function centerCamera() { cam.look = null; document.body.classList.remove('cam-free'); }
+document.getElementById('centerBtn')?.addEventListener('click', centerCamera);
+document.getElementById('zoomInBtn')?.addEventListener('click', () => setZoom(cam.zoom * ZOOM.step));
+document.getElementById('zoomOutBtn')?.addEventListener('click', () => setZoom(cam.zoom / ZOOM.step));
+onSettings(() => { refreshQuickKeys(); renderOptions(); });
 
 // ---------- início ----------
 initUi(async () => { await logout(); disconnect(); });
@@ -238,6 +300,8 @@ initParty();
 initClan();
 initCareer();
 initOficina();
+initLayout();
+initOptions();
 resize();
 requestAnimationFrame(frame);
 Sprites.load().then(() => {

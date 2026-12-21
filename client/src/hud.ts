@@ -4,6 +4,7 @@ import { AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piece
   AMMO, AMULET, SMOKE, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
+import { keyLabel, settings, type KeyAction } from './settings.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -55,13 +56,13 @@ function weaponSub(k: WeaponKey) {
 }
 
 const ITEMS: ItemDef[] = [
-  { id: 'act:attack', name: 'Atacar', desc: 'Dispara no alvo selecionado (Espaço).', icon: ICON.attack, cat: 'action', use: () => send({ type: 'attack', on: true }) },
-  { id: 'act:stop', name: 'Parar', desc: 'Para de disparar, mantendo o alvo (Espaço).', icon: ICON.stop, cat: 'action', use: () => send({ type: 'attack', on: false }) },
-  { id: 'act:arpao', name: 'Arpão', desc: `Liga ou desliga o arpão (H). Ligado, dispara sozinho contra criaturas junto com os canhões: ${HARPOON.dmg} de dano base, alcance ${HARPOON.range}, a cada ${HARPOON.cooldown}s. Gasta 1 arpão por tiro e não fere navios.`,
+  { id: 'act:attack', name: 'Atacar', desc: 'Dispara no alvo selecionado ({attack}).', icon: ICON.attack, cat: 'action', use: () => send({ type: 'attack', on: true }) },
+  { id: 'act:stop', name: 'Parar', desc: 'Para de disparar, mantendo o alvo ({attack}).', icon: ICON.stop, cat: 'action', use: () => send({ type: 'attack', on: false }) },
+  { id: 'act:arpao', name: 'Arpão', desc: `Liga ou desliga o arpão ({harpoon}). Ligado, dispara sozinho contra criaturas junto com os canhões: ${HARPOON.dmg} de dano base, alcance ${HARPOON.range}, a cada ${HARPOON.cooldown}s. Gasta 1 arpão por tiro e não fere navios.`,
     icon: emoji('🔱'), cat: 'action', use: () => send({ type: 'harpoon', on: !state.me?.hpn }) },
-  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo (B). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco; pedindo a até ${BOARD.approach} de distância, o navio encosta sozinho. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (nível + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
+  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco; pedindo a até ${BOARD.approach} de distância, o navio encosta sozinho. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (nível + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
     icon: emoji('🏴‍☠️'), cat: 'action', use: () => send({ type: 'board' }) },
-  { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate (R).`, icon: ICON.repair, cat: 'action', use: () => send({ type: 'repair' }) },
+  { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate ({repair}).`, icon: ICON.repair, cat: 'action', use: () => send({ type: 'repair' }) },
   ...AMMO_KEYS.map((k): ItemDef => ({
     id: `ammo:${k}`, name: AMMO_LOOK[k].name, desc: AMMO_LOOK[k].desc, cat: 'ammo',
     icon: `<span class="ball ${AMMO_LOOK[k].ball}"></span>`, use: () => send({ type: 'ammo', ammo: k }),
@@ -142,7 +143,9 @@ function useItem(it: ItemDef | undefined) {
   it.use?.();
 }
 
-const tooltip = (it: ItemDef) => `${it.name}\n${it.desc}`;
+/** Troca {ação} pela tecla configurada. */
+const withKeys = (t: string) => t.replace(/\{(\w+)\}/g, (_, a: string) => a in settings.keys ? keyLabel(settings.keys[a as KeyAction]) : a);
+const tooltip = (it: ItemDef) => `${it.name}\n${withKeys(it.desc)}`;
 const slotIcon = (it: ItemDef) => `<span class="slot-ico">${it.icon}</span>`;
 
 function renderQuick() {
@@ -154,7 +157,7 @@ function renderQuick() {
     b.className = 'qslot' + (it ? '' : ' empty');
     b.dataset.slot = String(i);
     if (it) { b.dataset.item = it.id; b.title = tooltip(it); }
-    b.innerHTML = `<span class="key">${(i + 1) % 10}</span>${it ? slotIcon(it) : ''}<span class="qty"></span><span class="cdmask"></span>`;
+    b.innerHTML = `<span class="key">${keyLabel(settings.keys[`slot${i + 1}` as KeyAction])}</span>${it ? slotIcon(it) : ''}<span class="qty"></span><span class="cdmask"></span>`;
     b.draggable = !!it;
     b.onclick = () => useItem(it);
     b.oncontextmenu = (e) => { e.preventDefault(); if (it) { quick[i] = null; saveQuick(); renderQuick(); } };
@@ -295,7 +298,7 @@ export function updateDock() {
   rep.classList.toggle('locked', !me.rep && me.combat > 0);
   if (me.rep) { bar('dRep', mine.hp / mine.mhp); $('dRepText').textContent = `Reparando ${Math.floor(mine.hp / mine.mhp * 100)}%`; }
   else if (me.combat > 0) { bar('dRep', 1 - me.combat / REPAIR.combatLock); $('dRepText').textContent = `Em combate ${Math.ceil(me.combat)}s`; }
-  else { bar('dRep', 1); $('dRepText').textContent = full ? 'Casco inteiro' : 'Disponível (R)'; }
+  else { bar('dRep', 1); $('dRepText').textContent = full ? 'Casco inteiro' : `Disponível (${keyLabel(settings.keys.repair)})`; }
 
   // estados dos botões e slots
   const setOn = (sel: string, on: boolean) => document.querySelectorAll(sel).forEach((el) => el.classList.toggle('on', on));
@@ -316,7 +319,7 @@ export function updateDock() {
   repBtn.dataset.wait = ` ${Math.ceil(me.combat)}s`;
   for (const k of AMMO_KEYS) setOn(`[data-item="ammo:${k}"]`, me.ammo === k);
   for (const k of PASSIVE_KEYS) setOn(`[data-item="pas:${k}"]`, me.pv.includes(k));
-  if (brdBtn) brdBtn.title = `Abordar (B) · valor de abordagem ${me.bp}: nível ${me.lvl} + ${Math.min(me.stock.marujo, SHIP_MODELS[me.model].crew)} marujos (de ${SHIP_MODELS[me.model].crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, SHIP_MODELS[me.model].crew)} sabres`;
+  if (brdBtn) brdBtn.title = `Abordar (${keyLabel(settings.keys.board)}) · valor de abordagem ${me.bp}: nível ${me.lvl} + ${Math.min(me.stock.marujo, SHIP_MODELS[me.model].crew)} marujos (de ${SHIP_MODELS[me.model].crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, SHIP_MODELS[me.model].crew)} sabres`;
   document.querySelectorAll<HTMLElement>('[data-item^="ammo:"] .cdmask').forEach((m) => { m.style.transform = `scaleY(${cdFrac})`; });
   for (const k of USE_KEYS) {
     document.querySelectorAll<HTMLElement>(`[data-item="item:${k}"] .cdmask`).forEach((m) => { m.style.transform = `scaleY(${me.icd[k] / USE_COOLDOWN[k]})`; });
@@ -349,20 +352,21 @@ export function updateBonusCountdown() {
   if (el.dataset.text !== text) { el.dataset.text = text; el.innerHTML = `<span>${text}</span><button id="bonusCdX" title="Cancelar">✕</button>`; }
 }
 
-/** Teclas da barra. Devolve true se a tecla foi usada. */
-export function handleDockKey(e: KeyboardEvent) {
-  if (e.key === ' ') { send({ type: 'attack', on: !state.me?.att }); return true; }
-  if (e.key === 'r' || e.key === 'R') { send({ type: 'repair' }); return true; }
-  if (e.key === 'k' || e.key === 'K') { send({ type: 'use', item: 'kit' }); return true; }
-  if (e.key === 'h' || e.key === 'H') { send({ type: 'harpoon', on: !state.me?.hpn }); return true; }
-  if (e.key === 'b' || e.key === 'B') { send({ type: 'board' }); return true; }
-  if (/^[0-9]$/.test(e.key)) {
-    const i = e.key === '0' ? 9 : Number(e.key) - 1;
-    useItem(quick[i] ? byId.get(quick[i]!) : undefined);
-    return true;
+/** Ações de combate da barra (pelas teclas configuradas nas opções). */
+export function dockAction(a: KeyAction) {
+  switch (a) {
+    case 'attack': send({ type: 'attack', on: !state.me?.att }); return true;
+    case 'repair': send({ type: 'repair' }); return true;
+    case 'kit': send({ type: 'use', item: 'kit' }); return true;
+    case 'harpoon': send({ type: 'harpoon', on: !state.me?.hpn }); return true;
+    case 'board': send({ type: 'board' }); return true;
   }
+  const slot = /^slot(\d+)$/.exec(a);
+  if (slot) { const i = Number(slot[1]) - 1; useItem(quick[i] ? byId.get(quick[i]!) : undefined); return true; }
   return false;
 }
+/** Redesenha a barra de atalhos (as teclas mudaram nas opções). */
+export function refreshQuickKeys() { if (state.myId != null) renderQuick(); }
 
 /** Chamado a cada entrada no jogo (o nome do capitão define os atalhos salvos). */
 export function initDock() {

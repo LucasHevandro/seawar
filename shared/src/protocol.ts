@@ -180,7 +180,7 @@ export type ServerMsg =
   /** dmg inclui o que a Couraça segurou (wd); miss = a salva toda errou */
   /** efeito de item: amuleto e fumaça no próprio navio, gelo de `from` em `id` */
   | { type: 'fx'; kind: 'amuleto' | 'fumaca' | 'gelo'; id: number; from?: number }
-  | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' | 'arpao'; crit?: 1; miss?: 1; wd?: number }
+  | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' | 'arpao'; crit?: 1; miss?: 1; wd?: number; dg?: 1 }
   | { type: 'harpoon'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'blast'; x: number; y: number; r: number }                     // explosão de mina

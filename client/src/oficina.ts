@@ -7,6 +7,7 @@ import {
 } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
+import { pearlOk } from './settings.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const fmt = (n: number) => n.toLocaleString('pt-BR');
@@ -98,14 +99,14 @@ export function initOficina() {
     if (d.slotup) send({ type: 'oficina', action: 'slotUp', deck: d.slotup as DeckKey, slot });
     else if (d.piecebuy) send({ type: 'oficina', action: 'pieceBuy', piece: d.piecebuy as PieceKey });
     else if (d.pieceup) send({ type: 'oficina', action: 'pieceUp', piece: d.pieceup as PieceKey });
-    else if (d.gembuy) send({ type: 'oficina', action: 'gemBuy', gem: d.gembuy as GemKey });
+    else if (d.gembuy) { if (pearlOk(GEM.pearls, `uma gema (${GEMS[d.gembuy as GemKey].name})`)) send({ type: 'oficina', action: 'gemBuy', gem: d.gembuy as GemKey }); }
     else if (d.gemfuse) send({ type: 'oficina', action: 'gemFuse', id: d.gemfuse as GemId });
     else if (d.gemunfit) send({ type: 'oficina', action: 'gemUnfit', where: d.gemunfit as 'ship' | 'pet', slot });
     else if (d.gemfit) {
       const where = d.gemfit as 'ship' | 'pet', arr = state.me!.ws[where], i = arr.findIndex((x) => !x);
       if (i >= 0) send({ type: 'oficina', action: 'gemFit', where, slot: i, id: d.id as GemId });
     }
-    else if (d.petbuy) send({ type: 'oficina', action: 'petBuy', pet: d.petbuy as PetKey });
+    else if (d.petbuy) { if (pearlOk(PETS[d.petbuy as PetKey].pearls, PETS[d.petbuy as PetKey].name)) send({ type: 'oficina', action: 'petBuy', pet: d.petbuy as PetKey }); }
     else if (d.petuse) send({ type: 'oficina', action: 'petUse', pet: d.petuse as PetKey });
     else if (d.petoff) send({ type: 'oficina', action: 'petOff' });
   });

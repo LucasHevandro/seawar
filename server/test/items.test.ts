@@ -185,3 +185,20 @@ test('abordagem: marujos e sabres somam valor; o navio limita os marujos; caem h
   assert.equal(p.stock.marujo, 10 - Math.ceil(10 * BOARD.winLoss));
   assert.match(notices.join('|'), /Caíram 1 marujo e 1 sabre/);
 });
+
+test('esquiva: salva perdida contra alvo na fumaça pode vir marcada como esquivada; sem esquiva, nunca', () => {
+  const run = (smoke: boolean) => {
+    const hits: ServerMsg[] = [];
+    const ev: WorldEvents = { near: (_p, m) => { if (m.type === 'hit') hits.push(m); }, progress: () => {}, notify: () => {}, to: () => {}, broadcast: () => {} };
+    const world = new World(ev, false);
+    let seed = 7; world.rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // sorteio fixo
+    const { a, b } = duel(world);
+    for (let i = 0; i < 60; i++) { if (smoke) b.smokeT = SMOKE.time; b.hp = b.maxHp; oneSalvo(world, a, b.id); }
+    const miss = hits.filter((m) => m.type === 'hit' && m.miss);
+    return { miss: miss.length, dg: miss.filter((m) => m.type === 'hit' && m.dg).length };
+  };
+  const calm = run(false), smoky = run(true);
+  assert.equal(calm.dg, 0);
+  assert.ok(smoky.miss > calm.miss, 'a fumaça faz errar mais');
+  assert.ok(smoky.dg > 0 && smoky.dg <= smoky.miss, JSON.stringify({ calm, smoky }));
+});

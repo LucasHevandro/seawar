@@ -1,0 +1,79 @@
+// Configurações do jogador (gráficos, interface, atalhos, preferências), guardadas no navegador.
+
+/** Ações com tecla própria. As da barra de atalhos (1 a 0) são `slot1`..`slot10`. */
+export const KEY_ACTIONS = {
+  attack: 'Atacar / parar',
+  repair: 'Reparar em alto-mar',
+  kit: 'Kit de reparo',
+  harpoon: 'Arpão automático',
+  board: 'Abordar',
+  target: 'Próximo alvo',
+  center: 'Centralizar a câmera',
+  zoomIn: 'Aproximar',
+  zoomOut: 'Afastar',
+  shop: 'Loja do porto',
+  world: 'Mapa-múndi',
+  skills: 'Habilidades',
+  league: 'Liga e eventos',
+  career: 'Carreira',
+  workshop: 'Oficina',
+  hud: 'Travar / soltar o HUD',
+  slot1: 'Atalho 1', slot2: 'Atalho 2', slot3: 'Atalho 3', slot4: 'Atalho 4', slot5: 'Atalho 5',
+  slot6: 'Atalho 6', slot7: 'Atalho 7', slot8: 'Atalho 8', slot9: 'Atalho 9', slot10: 'Atalho 10',
+} as const;
+export type KeyAction = keyof typeof KEY_ACTIONS;
+export const KEY_ACTION_KEYS = Object.keys(KEY_ACTIONS) as KeyAction[];
+const DEFAULT_KEYS: Record<KeyAction, string> = {
+  attack: ' ', repair: 'r', kit: 'k', harpoon: 'h', board: 'b', target: 'Tab', center: 'c', zoomIn: '=', zoomOut: '-',
+  shop: 'l', world: 'm', skills: 't', league: 'g', career: 'j', workshop: 'o', hud: 'u',
+  slot1: '1', slot2: '2', slot3: '3', slot4: '4', slot5: '5', slot6: '6', slot7: '7', slot8: '8', slot9: '9', slot10: '0',
+};
+
+export interface Settings {
+  gfx: { water: boolean; particles: boolean; weather: boolean; glints: boolean; shake: boolean };
+  ui: { names: boolean; tags: boolean; titles: boolean; bars: boolean; myBar: boolean; numbers: boolean; scale: number; locked: boolean };
+  keys: Record<KeyAction, string>;
+  prefs: { confirmPearls: boolean; autoCenter: boolean; zoom: number; combatLog: boolean };
+}
+const DEFAULTS: Settings = {
+  gfx: { water: true, particles: true, weather: true, glints: true, shake: true },
+  ui: { names: true, tags: true, titles: true, bars: true, myBar: true, numbers: true, scale: 1, locked: true },
+  keys: { ...DEFAULT_KEYS },
+  prefs: { confirmPearls: true, autoCenter: true, zoom: 1, combatLog: true },
+};
+export const ZOOM = { min: 0.6, max: 1.5, step: 1.12 } as const;
+export const HUD_SCALE = { min: 0.75, max: 1.3 } as const;
+
+const STORE = 'seawar-config';
+function load(): Settings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Settings>;
+    return {
+      gfx: { ...DEFAULTS.gfx, ...raw.gfx }, ui: { ...DEFAULTS.ui, ...raw.ui },
+      keys: { ...DEFAULTS.keys, ...raw.keys }, prefs: { ...DEFAULTS.prefs, ...raw.prefs },
+    };
+  } catch { return structuredClone(DEFAULTS); }
+}
+export const settings: Settings = load();
+
+const listeners: (() => void)[] = [];
+export const onSettings = (f: () => void) => { listeners.push(f); };
+export function saveSettings() {
+  localStorage.setItem(STORE, JSON.stringify(settings));
+  for (const f of listeners) f();
+}
+export function resetKeys() { settings.keys = { ...DEFAULT_KEYS }; saveSettings(); }
+
+/** Nome legível de uma tecla. */
+export const keyLabel = (k: string) => k === ' ' ? 'Espaço' : k === 'Tab' ? 'Tab' : k.length === 1 ? k.toUpperCase() : k;
+/** A ação ligada a esta tecla (ignora maiúsculas). */
+export function actionOf(key: string): KeyAction | null {
+  const k = key.length === 1 ? key.toLowerCase() : key;
+  for (const a of KEY_ACTION_KEYS) if (settings.keys[a] === k) return a;
+  return null;
+}
+/** Normaliza a tecla de um evento para guardar (letras em minúsculas). */
+export const normKey = (key: string) => key.length === 1 ? key.toLowerCase() : key;
+
+/** Pergunta antes de gastar pérolas (se a preferência estiver ligada). */
+export const pearlOk = (n: number, what: string) => !settings.prefs.confirmPearls || n <= 0 || confirm(`Gastar ${n} pérolas em ${what}?`);

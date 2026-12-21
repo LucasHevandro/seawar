@@ -75,3 +75,13 @@ export function updateMissionTracker() {
     return `<div class="t-row${ok ? ' ok' : ''}"><b>${d.name}</b><span>${ok ? '✔ receba no porto' : `${p}/${d.goal.count}`}</span></div>`;
   }).join('');
 }
+
+/** Sinal sobre o quadro de missões do porto: pronta para entregar, disponível ou em andamento. */
+export function missionMark(): 'pronta' | 'nova' | 'andamento' | null {
+  const me = state.me;
+  if (!me) return null;
+  const active = me.ms.active, keys = Object.keys(active) as MissionKey[];
+  if (keys.some((k) => active[k]! >= missionDef(k).goal.count)) return 'pronta';
+  if (keys.length < MAX_ACTIVE_MISSIONS && MISSION_KEYS.some((k) => active[k] == null && me.lvl >= missionDef(k).level && (missionDef(k).repeat || !me.ms.done.includes(k)))) return 'nova';
+  return keys.length ? 'andamento' : null;
+}

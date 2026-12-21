@@ -13,6 +13,7 @@ import {
 import { send } from './net.ts';
 import { WEAPON_ICON } from './hud.ts';
 import { state } from './state.ts';
+import { pearlOk } from './settings.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -132,7 +133,11 @@ export function renderShop() {
       </div>`; }).join('')}`;
   body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
     const key = b.closest<HTMLElement>('[data-stock]')!.dataset.stock as StockKey;
-    b.onclick = () => send({ type: 'buy', item: key, packs: Number(b.dataset.buy) });
+    b.onclick = () => {
+      const it = SHOP_ITEMS.find((x) => x.key === key)!, packs = Number(b.dataset.buy);
+      if (it.pearls && !pearlOk(it.price * packs, `${packs}× ${it.name}`)) return;
+      send({ type: 'buy', item: key, packs });
+    };
   });
   body.querySelectorAll<HTMLButtonElement>('[data-regionbuy]').forEach((b) => {
     b.onclick = () => send({ type: 'region', offer: b.dataset.regionbuy as RegionOfferKey });
@@ -144,7 +149,10 @@ export function renderShop() {
     b.onclick = () => send({ type: 'gear', action: 'extBuy', key: b.dataset.extbuy as ExtKey });
   });
   body.querySelectorAll<HTMLButtonElement>('[data-modbuy]').forEach((b) => {
-    b.onclick = () => send({ type: 'module', action: 'buy', key: b.dataset.modbuy as ModuleKey });
+    b.onclick = () => {
+      const k = b.dataset.modbuy as ModuleKey;
+      if (pearlOk(MODULES[k].pearls, MODULES[k].name)) send({ type: 'module', action: 'buy', key: k });
+    };
   });
   body.querySelectorAll<HTMLButtonElement>('[data-upgrade]').forEach((b) => {
     b.onclick = () => send({ type: 'upgrade', key: b.dataset.upgrade as UpgradeKey });

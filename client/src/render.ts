@@ -11,6 +11,13 @@ import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type S
 import { isMate } from './party.ts';
 import { clanRel, clanState } from './clan.ts';
 import { leagueState } from './league.ts';
+import { settings } from './settings.ts';
+import { missionMark } from './missions.ts';
+import type { ShipSnap } from '@seawar/shared';
+
+/** Navios afundando: o casco inclina e desce sob a linha d'água. */
+export const sinking: { info: ShipSnap; x: number; y: number; a: number; t0: number; seed: number }[] = [];
+const SINK_MS = 2600;
 
 const SHIP_SCALE = 1.35 * 1.4; // arte procedural (fallback sem sprites)
 export const BODY_LIFT = 34;    // centro visual do navio fica acima da linha d'água
@@ -72,23 +79,32 @@ export function prepareWorldArt() {
 const islandKey = (i: number) => state.mapKey === 'principal' ? `island_${i}` : `${state.mapKey}_island_${i}`;
 
 // ---------- mar ----------
-function drawWater(now: number) {
+/** Fundo do mar em degradê (na tela inteira, antes do zoom). */
+function drawWaterBase() {
   const grd = ctx.createLinearGradient(0, 0, 0, canvas.height);
   const [w0, w1, w2] = MAPS[state.mapKey].water;
   grd.addColorStop(0, w0); grd.addColorStop(0.5, w1); grd.addColorStop(1, w2);
   ctx.fillStyle = grd; ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+/** Ondas, reflexos e brilhos do sol (no plano do mar, com o zoom). */
+function drawWater(now: number) {
   patDark ??= ctx.createPattern(waterDark, 'repeat');
   patLight ??= ctx.createPattern(waterLight, 'repeat');
   const t = now / 1000, K = proj.K;
   groundBegin(); // texturas no plano do mar: achatadas pela perspectiva
-  const x0 = cam.x - canvas.width / 2 - 600, y0 = cam.y - canvas.height / K / 2 - 600, w = canvas.width + 1200, h = canvas.height / K + 1200;
+  const z = cam.zoom, x0 = cam.x - canvas.width / 2 / z - 600, y0 = cam.y - canvas.height / K / 2 / z - 600, w = canvas.width / z + 1200, h = canvas.height / K / z + 1200;
+  if (!settings.gfx.water) { // água parada: só a textura escura, sem movimento
+    if (patDark) { ctx.fillStyle = patDark; ctx.fillRect(x0, y0, w, h); }
+    ctx.restore();
+    return;
+  }
   if (patDark) { ctx.save(); ctx.translate(t * 6, t * 4); ctx.fillStyle = patDark; ctx.fillRect(x0 - t * 6, y0 - t * 4, w, h); ctx.restore(); }
   if (patLight) {
     ctx.save(); ctx.globalAlpha = 0.7 + Math.sin(t * 0.7) * 0.15; ctx.translate(-t * 14, t * 9);
     ctx.fillStyle = patLight; ctx.fillRect(x0 + t * 14, y0 - t * 9, w, h); ctx.restore();
   }
   ctx.restore();
-  for (const g of glints) { // brilhos do sol
+  for (const g of settings.gfx.glints ? glints : []) { // brilhos do sol
     const a = Math.max(0, Math.sin(t * 2.2 * g.s + g.p));
     if (a < 0.6) continue;
     const sx = ((g.x * 1600 - cam.x * 0.98) % 1600 + 1600) % 1600 - 200, sy = ((g.y * 1100 - cam.y * K * 0.98) % 1100 + 1100) % 1100 - 100;
@@ -98,6 +114,7 @@ function drawWater(now: number) {
 }
 
 function spawnWake(s: ShipView, pos: { x: number; y: number; a: number }, dt: number) {
+  if (!settings.gfx.particles) return;
   const vx = s.next.x - s.prev.x, vy = s.next.y - s.prev.y;
   if (Math.hypot(vx, vy) < 1.5 || s.info.d) return;
   s.wakeT -= dt;
@@ -190,10 +207,9 @@ function drawFort(s: ShipView, pos: { x: number; y: number }, now: number) {
   if (info.br) emit({ type: 'smoke', x: pos.x + rnd(-40, 40), y: pos.y + rnd(-30, 30), z: 50, vz: rnd(10, 25), vx: rnd(-10, 10), vy: rnd(-10, 10), life: 1.2, size: rnd(6, 10), grow: 14 });
 }
 
-function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: boolean, now: number) {
-  const info = s.info, sc = toScreen(pos.x, pos.y);
-  if (info.fo) { drawFort(s, pos, now); drawPlate(s, pos, isMe, now); return; }
-  const mon = monsterOf(info), size = sizeOf(info);
+/** Casco (sprite ou arte procedural) de um navio ou criatura. */
+function drawHull(info: ShipSnap, pos: { x: number; y: number; a: number }, now: number, seed: number) {
+  const sc = toScreen(pos.x, pos.y), mon = monsterOf(info), size = sizeOf(info);
   // criatura sem arte própria: usa o sprite base com outra cor e tamanho
   const own = Sprites.has(info.m);
   const model = own ? info.m : mon ? mon.sprite : 'sloop';
@@ -201,7 +217,7 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   const filter = own ? undefined : mon?.pirate ? 'brightness(0.62) saturate(0.7) contrast(1.15)' : mon?.hue ? `hue-rotate(${mon.hue}deg) saturate(1.3)` : undefined;
   // pirata: usa o sprite do modelo de navio, já no tamanho dele
   const scale = own || (mon?.pirate && Sprites.has(mon.sprite)) ? 1 : size;
-  if (Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: info.c, phase: s.seed % 1, scale, filter })) {
+  if (Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: info.c, phase: seed % 1, scale, filter })) {
     if (info.br) { // em chamas: brilho alaranjado tremulando
       const c = toScreen(pos.x, pos.y, 30), grd = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 55);
       grd.addColorStop(0, `rgba(255,120,30,${0.35 + Math.sin(now / 70) * 0.12})`); grd.addColorStop(1, 'rgba(255,80,0,0)');
@@ -211,8 +227,39 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   } else {
     groundBegin(); ctx.translate(pos.x, pos.y); ctx.rotate(pos.a); ctx.scale(SHIP_SCALE * scale, SHIP_SCALE * scale);
     if (filter) ctx.filter = filter;
-    if (info.k === 1 && !mon?.pirate) drawSerpent(ctx, info, now, s.seed); else drawShipBody(ctx, info, now, s.seed);
+    if (info.k === 1 && !mon?.pirate) drawSerpent(ctx, info, now, seed); else drawShipBody(ctx, info, now, seed);
     ctx.restore();
+  }
+}
+
+/** Chefão ou almirante: sombra escura pulsando na água e fiapos de fumaça em volta. */
+function drawAura(pos: { x: number; y: number }, size: number, now: number, admiral: boolean) {
+  const w = toScreen(pos.x, pos.y), r = 95 * size, pulse = 0.5 + Math.sin(now / 420) * 0.5;
+  ctx.save();
+  const grd = ctx.createRadialGradient(w.x, w.y, r * 0.3, w.x, w.y, r);
+  const c = admiral ? '120,40,170' : '170,30,20';
+  grd.addColorStop(0, `rgba(${c},${0.28 + 0.12 * pulse})`); grd.addColorStop(1, `rgba(${c},0)`);
+  ctx.fillStyle = grd; ctx.beginPath(); ctx.ellipse(w.x, w.y, r, r * proj.K, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = `rgba(${admiral ? '210,160,255' : '255,140,90'},${0.35 + 0.25 * pulse})`; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -now / 50;
+  ctx.beginPath(); ctx.ellipse(w.x, w.y, r * 0.85, r * 0.85 * proj.K, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  ctx.restore();
+  if (settings.gfx.particles && Math.random() < 0.35)
+    emit({ type: 'smoke', x: pos.x + rnd(-70, 70) * size, y: pos.y + rnd(-50, 50) * size, z: rnd(20, 60), vz: rnd(8, 20), vx: rnd(-8, 8), vy: rnd(-8, 8), life: rnd(1.2, 2), size: rnd(8, 14), grow: 16 });
+}
+
+function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: boolean, now: number) {
+  const info = s.info;
+  if (info.fo) { drawFort(s, pos, now); drawPlate(s, pos, isMe, now); return; }
+  const mon = monsterOf(info), size = sizeOf(info);
+  if (info.b) drawAura(pos, size, now, !!mon?.admiral);
+  drawHull(info, pos, now, s.seed);
+  // casco avariado: fumaça escura abaixo da metade, fogo abaixo de um quarto (navios)
+  const frac = info.hp / info.mhp;
+  if (settings.gfx.particles && (info.k === 0 || mon?.pirate) && frac < 0.5) {
+    if (Math.random() < (0.5 - frac) * 0.6)
+      emit({ type: 'smoke', x: pos.x + rnd(-25, 25), y: pos.y + rnd(-18, 18), z: rnd(40, 70), vz: rnd(14, 30), vx: rnd(-8, 8), vy: rnd(-8, 8), life: rnd(1, 1.8), size: rnd(7, 12), grow: 18 });
+    if (frac < 0.25 && Math.random() < 0.35)
+      emit({ type: 'spark', x: pos.x + rnd(-22, 22), y: pos.y + rnd(-16, 16), z: rnd(35, 60), vz: rnd(25, 55), vx: rnd(-10, 10), vy: rnd(-10, 10), life: rnd(0.4, 0.8), size: rnd(2.5, 4), color: Math.random() < 0.5 ? '#ffb347' : '#ff6a2a' });
   }
   if (info.sh) drawShield(pos, size, now);
   if (info.fz) drawFrost(pos, size, now);
@@ -221,6 +268,35 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   if (info.pz && Math.random() < 0.25) // veneno: bolhas verdes subindo
     emit({ type: 'spark', x: pos.x + rnd(-30, 30), y: pos.y + rnd(-20, 20), z: 30, vz: rnd(20, 40), vx: 0, vy: 0, life: 0.8, size: 2.5, color: '#7dff6a' });
   drawPlate(s, pos, isMe, now);
+}
+
+/** Casco afundando: inclina, desce e some sob a linha d'água. */
+function drawSinking(o: (typeof sinking)[number], now: number) {
+  const k = Math.min(1, (now - o.t0) / SINK_MS), sc = toScreen(o.x, o.y), size = sizeOf(o.info);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(sc.x - 400, sc.y - 600, 800, 600 + 4 * size); ctx.clip(); // só o que está acima d'água
+  ctx.globalAlpha = 1 - k * 0.5;
+  ctx.translate(sc.x, sc.y + k * k * 90 * size); ctx.rotate((o.seed % 2 > 1 ? 1 : -1) * k * 0.45); ctx.translate(-sc.x, -sc.y);
+  drawHull(o.info, o, now, o.seed);
+  ctx.restore();
+  if (settings.gfx.particles && Math.random() < 0.5)
+    emit({ type: 'foam', x: o.x + rnd(-40, 40) * size, y: o.y + rnd(-25, 25) * size, vx: rnd(-20, 20), vy: rnd(-20, 20), life: 0.8, size: rnd(2, 4) });
+}
+
+/** Quadro de missões do porto: ! amarelo (missão nova), ? dourado (pronta para entregar), ? cinza (em andamento). */
+function drawMissionMark(now: number) {
+  const h = state.harbor, mark = missionMark();
+  if (!h || !mark) return;
+  const p = toScreen(h.x + h.r * 0.35, h.y - h.r * 0.2, 175 + Math.sin(now / 380) * 6);
+  const ch = mark === 'nova' ? '!' : '?', col = mark === 'nova' ? '#ffd23a' : mark === 'pronta' ? '#ffb000' : '#b8bcc4';
+  ctx.save();
+  if (mark !== 'andamento') { ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.sin(now / 200) * 6; }
+  ctx.fillStyle = 'rgba(20,12,4,0.75)'; ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, TAU); ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.font = 'bold 28px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText(ch, p.x, p.y + 1); ctx.fillStyle = col; ctx.fillText(ch, p.x, p.y + 1);
+  ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
 /** Preso no gelo: placa de gelo azulada sob o navio, com cristais. */
@@ -244,6 +320,15 @@ function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, no
   const info = s.info, mon = monsterOf(info), size = sizeOf(info);
   if (info.fo && info.sh) drawShield(pos, size * 1.4, now);
   const { x, y } = toScreen(pos.x, pos.y, (info.fo ? 92 : info.k === 1 && !mon?.pirate ? 92 : 150) * size);
+  const ui = settings.ui;
+  if (!(isMe ? ui.myBar : ui.bars) && !ui.names) return;
+  ctx.save(); // a placa não encolhe nem cresce com o zoom
+  ctx.translate(x, y); ctx.scale(1 / cam.zoom, 1 / cam.zoom); ctx.translate(-x, -y);
+  drawPlateAt(s, pos, isMe, x, y);
+  ctx.restore();
+}
+function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, x: number, y: number) {
+  const info = s.info, mon = monsterOf(info), ui = settings.ui, showBar = isMe ? ui.myBar : ui.bars;
   const rel = clanRel(info.ci);
   const mate = !isMe && ((info.k === 0 && isMate(info.id)) || rel === 'mesmo' || rel === 'alianca');
   const enemy = !isMe && rel === 'guerra';
@@ -252,22 +337,44 @@ function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, no
   const calm = info.k === 1 && isMonsterKey(info.m) && !!state.me && state.mapKey === 'principal' && monsterIgnores(MONSTERS[info.m], state.me.lvl);
   // pirata comum com pouco casco: dá para abordar
   const boardable = !!mon?.pirate && !mon.admiral && info.hp > 0 && info.hp < info.mhp * BOARD.hpFrac;
-  const tag = info.cl && !info.fo ? `[${info.cl}] ` : '';
   const owner = info.fo ? (info.cl ? ` · [${info.cl}]${info.tw ? ` ${TOWERS[info.tw].icon}` : ''}` : ' · sem dono') : '';
-  const label = info.lv ? `${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${info.pe ? `${PETS[info.pe].icon} ` : ''}${tag}${info.n}${info.ti ? ` «${info.ti}»` : ''} · Nv ${info.lv}${owner}${boardable ? ' · abordar (B)' : ''}` : info.n;
-  ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'center';
-  const w = Math.max(info.b ? 160 : 64, ctx.measureText(label).width + 16);
-  ctx.fillStyle = info.b ? 'rgba(40,8,4,0.75)' : 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();
-  if (info.b) { ctx.strokeStyle = '#e6b65c'; ctx.lineWidth = 1.5; ctx.stroke(); }
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(label, x, y);
-  ctx.fillStyle = isMe ? '#ffe08a' : mate ? '#9ff08a' : enemy ? '#ff5a4a' : info.b ? '#ffd76a' : hostile ? '#ff8a7a' : info.k === 0 ? '#ffffff' : info.lv ? levelColor(info.lv) : '#ffffff'; ctx.fillText(label, x, y);
+  const main = isMe ? '#ffe08a' : mate ? '#9ff08a' : enemy ? '#ff5a4a' : info.b ? '#ffd76a' : hostile ? '#ff8a7a' : info.k === 0 ? '#ffffff' : info.lv ? levelColor(info.lv) : '#ffffff';
+  // tag do clã na cor da diplomacia: verde (seu clã e aliados), vermelha (guerra), branca (neutros)
+  const tagColor = rel === 'mesmo' || rel === 'alianca' ? '#7dff8a' : rel === 'guerra' ? '#ff5a4a' : '#ffffff';
+  const parts: [string, string][] = [];
+  if (ui.names || info.k === 1) {
+    if (info.lv) {
+      parts.push([`${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${info.pe ? `${PETS[info.pe].icon} ` : ''}`, main]);
+      if (info.cl && !info.fo && ui.tags) parts.push([`[${info.cl}] `, tagColor]);
+      parts.push([info.n, main]);
+      if (info.ti && ui.titles) parts.push([` «${info.ti}»`, '#f3cf7a']);
+      parts.push([` · Nv ${info.lv}${owner}${boardable ? ' · abordar (B)' : ''}`, main]);
+    } else parts.push([info.n, main]);
+  }
+  const label = parts.map((p) => p[0]).join('');
+  ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'left';
+  const tw = ctx.measureText(label).width, w = Math.max(info.b ? 160 : 64, tw + 16);
+  if (label) {
+    ctx.fillStyle = info.b ? 'rgba(40,8,4,0.75)' : 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();
+    if (info.b) { ctx.strokeStyle = '#e6b65c'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    let px = x - tw / 2;
+    for (const [t, c] of parts) {
+      if (!t) continue;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(t, px, y);
+      ctx.fillStyle = c; ctx.fillText(t, px, y);
+      px += ctx.measureText(t).width;
+    }
+  }
+  ctx.textAlign = 'center';
+  if (!showBar) return;
   const bw = w - 10, frac = Math.max(0, info.hp / info.mhp);
   ctx.fillStyle = '#1a0d0d'; ctx.fillRect(x - bw / 2, y + 4, bw, 4);
   const col = frac > 0.5 ? ['#9bf08a', '#3fae3a'] : frac > 0.25 ? ['#ffe27a', '#d8a10f'] : ['#ff8a8a', '#c4203a'];
   const grd = ctx.createLinearGradient(0, y + 4, 0, y + 8); grd.addColorStop(0, col[0]!); grd.addColorStop(1, col[1]!);
   ctx.fillStyle = grd; ctx.fillRect(x - bw / 2, y + 4, bw * frac, 4);
   if (info.mwd) { // Couraça logo abaixo do casco
-    ctx.fillStyle = '#5fb8ff'; ctx.fillRect(x - bw / 2, y + 8, bw * Math.max(0, Math.min(1, (info.wd ?? 0) / info.mwd)), 2);
+    ctx.fillStyle = '#0a1a2a'; ctx.fillRect(x - bw / 2, y + 8, bw, 3);
+    ctx.fillStyle = '#5fb8ff'; ctx.fillRect(x - bw / 2, y + 8, bw * Math.max(0, Math.min(1, (info.wd ?? 0) / info.mwd)), 3);
   }
   let ix = x + w / 2 + 9; ctx.font = '13px system-ui';
   if (info.sl) { ctx.fillText('⛓', ix, y + 4); ix += 16; }
@@ -294,10 +401,12 @@ function drawChest([id, x, y]: [number, number, number], now: number) {
 /** Brilho com peça de mapa: um faiscar dourado na água que gira devagar. */
 function drawGlint([id, x, y]: [number, number, number], now: number) {
   const s = toScreen(x, y, 4), pulse = 0.6 + Math.sin(now / 260 + id) * 0.4, rot = now / 1400 + id;
-  const glow = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, 30);
-  glow.addColorStop(0, `rgba(255,226,140,${0.55 * pulse})`); glow.addColorStop(1, 'rgba(255,226,140,0)');
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(s.x, s.y, 30, 0, TAU); ctx.fill();
+  if (settings.gfx.glints) {
+    const glow = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, 30);
+    glow.addColorStop(0, `rgba(255,226,140,${0.55 * pulse})`); glow.addColorStop(1, 'rgba(255,226,140,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(s.x, s.y, 30, 0, TAU); ctx.fill();
+  }
   ctx.strokeStyle = `rgba(255,244,205,${0.5 + 0.5 * pulse})`; ctx.lineWidth = 2;
   for (let i = 0; i < 4; i++) { // estrela de quatro pontas
     const a = rot + i * Math.PI / 2, r = i % 2 ? 9 : 15;
@@ -426,7 +535,8 @@ function drawMinimap() {
     mctx.strokeStyle = '#0008'; mctx.lineWidth = 1; mctx.stroke();
   }
   mctx.strokeStyle = 'rgba(255,255,255,0.5)';
-  mctx.strokeRect((cam.x - canvas.width / 2) * k, (cam.y - canvas.height / proj.K / 2) * k, canvas.width * k, canvas.height / proj.K * k);
+  const vw = canvas.width / cam.zoom, vh = canvas.height / proj.K / cam.zoom;
+  mctx.strokeRect((cam.x - vw / 2) * k, (cam.y - vh / 2) * k, vw * k, vh * k);
   for (const p of state.mini) {
     if (p.id === state.myId || isMate(p.id)) continue;
     mctx.fillStyle = '#ff6b6b'; mctx.beginPath(); mctx.arc(p.x * k, p.y * k, 2.5, 0, TAU); mctx.fill();
@@ -456,8 +566,9 @@ function drawMinimap() {
     mctx.font = '11px system-ui'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
     mctx.fillStyle = '#fff'; mctx.fillText('☠', bx * k, by * k + 1);
   }
+  const mine = state.myId != null ? state.ships.get(state.myId) : undefined, me = mine ? mine.next : { x: cam.x, y: cam.y };
   mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000';
-  mctx.beginPath(); mctx.arc(cam.x * k, cam.y * k, 3.5, 0, TAU); mctx.fill(); mctx.stroke();
+  mctx.beginPath(); mctx.arc(me.x * k, me.y * k, 3.5, 0, TAU); mctx.fill(); mctx.stroke();
 }
 
 // ---------- quadro ----------
@@ -467,9 +578,16 @@ export function frame() {
   const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
   const { ships, me, world, harbor } = state;
   const mine = state.myId != null ? ships.get(state.myId) : undefined;
-  if (mine) { const p = renderPos(mine, now); cam.x = p.x; cam.y = p.y; }
-  cam.shake *= 0.88; cam.sx = Math.round(rnd(-cam.shake, cam.shake)); cam.sy = Math.round(rnd(-cam.shake, cam.shake));
+  if (cam.look) { cam.x += (cam.look.x - cam.x) * Math.min(1, dt * 8); cam.y += (cam.look.y - cam.y) * Math.min(1, dt * 8); }
+  else if (mine) { const p = renderPos(mine, now); cam.x = p.x; cam.y = p.y; }
+  cam.shake *= 0.88;
+  if (!settings.gfx.shake) cam.shake = 0;
+  cam.sx = Math.round(rnd(-cam.shake, cam.shake)); cam.sy = Math.round(rnd(-cam.shake, cam.shake));
   updateParticles(dt);
+  drawWaterBase();
+  // o mundo é desenhado com escala (zoom) em volta do centro da tela
+  ctx.save();
+  ctx.translate(canvas.width / 2, canvas.height / 2); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-canvas.width / 2, -canvas.height / 2);
   drawWater(now);
   if (world) {
     // --- plano do mar ---
@@ -491,7 +609,7 @@ export function frame() {
     drawGroundEffects(now);
     ctx.restore();
     // --- objetos em pé, de trás para a frente ---
-    const vw = canvas.width / 2 + 500, vh = canvas.height / proj.K / 2 + 500;
+    const vw = canvas.width / 2 / cam.zoom + 500, vh = canvas.height / proj.K / 2 / cam.zoom + 500;
     const near = (x: number, y: number) => Math.abs(x - cam.x) < vw && Math.abs(y - cam.y) < vh;
     const list: { y: number; draw: () => void }[] = [];
     for (const g of state.passages) if (near(g.x, g.y)) list.push({ y: g.y, draw: () => drawPassage(g, now) });
@@ -505,6 +623,9 @@ export function frame() {
       const pos = renderPos(s, now);
       list.push({ y: pos.y, draw: () => drawShip(s, pos, id === state.myId, now) });
     }
+    for (let i = sinking.length - 1; i >= 0; i--) if (now - sinking[i]!.t0 > SINK_MS) sinking.splice(i, 1);
+    for (const o of sinking) list.push({ y: o.y, draw: () => drawSinking(o, now) });
+    if (harbor && near(harbor.x, harbor.y)) list.push({ y: harbor.y + 1, draw: () => drawMissionMark(now) });
     for (const m of state.mines) if (near(m[1], m[2])) list.push({ y: m[2], draw: () => drawMine(m, now) });
     for (const c of leagueState.chests) if (near(c[1], c[2])) list.push({ y: c[2], draw: () => drawChest(c, now) });
     for (const g of state.glints) if (near(g[1], g[2])) list.push({ y: g[2], draw: () => drawGlint(g, now) });
@@ -512,10 +633,15 @@ export function frame() {
     // --- no ar ---
     drawAirParticles();
     drawAirEffects(now);
-    if (state.mapKey === 'brumas') drawMist(now);
-    if (state.mapKey === 'naufragios') drawMist(now, [40, 80, 76], [150, 190, 175]);
-    if (state.mapKey === 'cinzas' || state.mapKey === 'fenda') drawAsh(now, state.mapKey === 'fenda');
-    if (state.mapKey === 'tormenta') drawStorm(now);
+  }
+  ctx.restore();
+  if (world) {
+    if (settings.gfx.weather) { // névoa, cinzas e tempestade (podem ser desligadas nas opções)
+      if (state.mapKey === 'brumas') drawMist(now);
+      if (state.mapKey === 'naufragios') drawMist(now, [40, 80, 76], [150, 190, 175]);
+      if (state.mapKey === 'cinzas' || state.mapKey === 'fenda') drawAsh(now, state.mapKey === 'fenda');
+      if (state.mapKey === 'tormenta') drawStorm(now);
+    }
     ctx.drawImage(vignette, 0, 0);
     drawMinimap();
   }

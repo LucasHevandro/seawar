@@ -27,9 +27,23 @@
   <div class="info">
     <div class="name"><span id="capFlag" class="flag"></span> <span id="capName"></span></div>
     <div class="lvl-line">Nível <b id="capLvl">1</b></div>
-    <div class="row"><span><span class="coin"></span> <b id="gold">0</b> ouro</span><span>☠ <b id="kills">0</b> afundados</span></div>
-    <div class="row"><span title="Pérolas: moeda rara"><span class="pearl"></span> <b id="pearls">0</b></span><span title="Cristais: níveis de canhão, extensões e forja de pontos"><span class="crystal"></span> <b id="crystals">0</b></span><span id="skPts" title="Pontos de habilidade livres (T)"></span><span id="lgPts" title="Pontos de liga nesta temporada (L)"></span></div>
+    <div class="row"><span>☠ <b id="kills">0</b> afundados</span><span id="skPts" title="Pontos de habilidade livres"></span></div>
   </div>
+</div>
+
+<div id="resBar" class="panel ui">
+  <span title="Ouro"><span class="coin"></span> <b id="gold">0</b></span>
+  <span title="Pérolas: moeda rara"><span class="pearl"></span> <b id="pearls">0</b></span>
+  <span title="Cristais: níveis de canhão, extensões, conveses e forja de pontos"><span class="crystal"></span> <b id="crystals">0</b></span>
+  <span id="resCoins"></span>
+  <span id="resPieces" title="Peças de mapa bônus"></span>
+  <span id="lgPts" title="Pontos de liga nesta temporada"></span>
+  <i class="rb-sep"></i>
+  <button data-open="loja" title="Loja do porto">⚖</button>
+  <button data-open="liga" title="Liga e eventos">🏅</button>
+  <button data-open="opcoes" title="Opções">⚙</button>
+  <button id="fullBtn" title="Tela cheia">⛶</button>
+  <button id="lockBtn" title="Travar ou soltar o HUD (arrastar os painéis)">🔒</button>
 </div>
 
 <nav id="menu" class="panel ui">
@@ -69,7 +83,8 @@
 
 <div id="miniwrap" class="panel ui">
   <canvas id="mini" width="200" height="200"></canvas>
-  <button id="worldBtn" data-open="mundo" title="Mapa-múndi (M)">🌐</button>
+  <button id="worldBtn" data-open="mundo" title="Mapa-múndi">🌐</button>
+  <div id="camBtns"><button id="zoomInBtn" title="Aproximar (roda do mouse)">+</button><button id="zoomOutBtn" title="Afastar (roda do mouse)">−</button><button id="centerBtn" title="Voltar a câmera ao navio">⌖</button></div>
   <div class="title"><span>CARTA NÁUTICA</span><span id="zone"></span><span id="coords"></span></div>
   <div id="online"></div>
   <div id="missionTracker" hidden title="Missões ativas (abre a janela Missões)"></div>
@@ -83,6 +98,7 @@
     <button data-tab="grupo">Grupo</button>
     <button data-tab="cla">Clã</button>
     <button data-tab="sistema">Sistema</button>
+    <button data-tab="combate">Combate</button>
   </div>
   <div id="chatLog"></div>
   <input id="chatInput" maxlength="140" placeholder="Enter para conversar…">
@@ -95,6 +111,7 @@
     <header><b id="trayTitle"></b><small>Clique para usar · arraste para a barra de atalhos</small></header>
     <div id="trayItems"></div>
   </div>
+  <div id="buffs"></div>
   <div id="dockStats" class="panel">
     <div class="stat-col">
       <div class="bar sbar hp" title="Casco e, embaixo em azul, a Couraça: segura parte de cada dano e se recupera fora de combate"><div id="dHp"></div><i id="dWard"></i><label>Casco</label><span id="dHpText"></span></div>
@@ -154,21 +171,10 @@
   <header><h3>⚖ Loja do porto</h3><button class="close">✕</button></header>
   <div class="body" id="shopBody"></div>
 </section>
-<section id="win-opcoes" class="window panel" hidden>
+<section id="win-opcoes" class="window panel wide" hidden>
   <header><h3>⚙ Opções</h3><button class="close">✕</button></header>
-  <div class="body">
-    <div class="stat"><span>Navegar</span><b>Clique no mar</b></div>
-    <div class="stat"><span>Atacar</span><b>Clique no inimigo</b></div>
-    <div class="stat"><span>Barra de atalhos</span><b>Teclas 1 a 0</b></div>
-    <div class="stat"><span>Atacar / parar</span><b>Espaço</b></div>
-    <div class="stat"><span>Reparar em alto-mar</span><b>R</b></div>
-    <div class="stat"><span>Kit de reparo</span><b>K</b></div>
-    <div class="stat"><span>Loja do porto</span><b>L</b></div>
-    <div class="stat"><span>Chat</span><b>Enter</b></div>
-    <div class="stat"><span>Soltar alvo / fechar janela</span><b>Esc</b></div>
-    <div class="stat"><span>Porto Seguro</span><b>sem dano, repara o casco</b></div>
-    <button id="logoutBtn" class="btn-gold" style="margin-top:12px;width:100%">Sair da conta</button>
-  </div>
+  <div class="body"><div id="optionsBody"></div>
+    <button id="logoutBtn" class="btn-gold" style="margin-top:12px;width:100%">Sair da conta</button></div>
 </section>
 
 <div id="dead"><div>☠ Naufragou!<small>Voltando ao porto em <span id="deadTimer"></span>s…</small></div></div>

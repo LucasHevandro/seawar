@@ -2,6 +2,7 @@
 import type { AmmoKey } from '@seawar/shared';
 import { TAU, rnd } from './art.ts';
 import { ctx, toScreen } from './state.ts';
+import { settings } from './settings.ts';
 
 type PType = 'wake' | 'foam' | 'debris' | 'smoke' | 'spark';
 interface Particle {
@@ -232,6 +233,7 @@ export function drawAirEffects(now: number) {
       grd.addColorStop(0, `rgba(255,255,230,${1 - p})`); grd.addColorStop(0.45, `rgba(${c},${(1 - p) * 0.85})`); grd.addColorStop(1, `rgba(${c},0)`);
       ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.fill();
     } else if (e.kind === 'dmg') {
+      if (!settings.ui.numbers) continue;
       const s = toScreen(e.x, e.y, e.z + p * 40), scale = p < 0.15 ? 1 + (0.15 - p) * 4 : 1;
       ctx.save(); ctx.translate(s.x, s.y); ctx.scale(scale, scale);
       ctx.globalAlpha = p > 0.6 ? (1 - p) / 0.4 : 1;

@@ -485,3 +485,79 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
   font: bold 10px Georgia, serif; color: #fff; text-shadow: 0 0 2px #000; box-shadow: inset 0 0 4px #ffffff88, 0 0 3px #0008; }
 .gem i { transform: rotate(-45deg); font-style: normal; }
 .of-wallet { font-size: 13px; margin: 6px 0; }
+
+/* ---------- barra de recursos (topo) ---------- */
+#resBar { position: fixed; top: 10px; right: 232px; display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 12px; font-size: 13px; white-space: nowrap; }
+#resBar > span { display: inline-flex; align-items: center; gap: 4px; }
+#resBar b { color: #ffd76a; }
+#resBar .rb-sep { width: 1px; align-self: stretch; background: #e6b65c55; }
+#resBar button { font-family: inherit; font-size: 14px; width: 28px; height: 26px; padding: 0; cursor: pointer; border-radius: 5px; border: 1px solid #e6b65c66; background: #2a1a0ccc; color: var(--parch); line-height: 1; }
+#resBar button:hover, #resBar button.on { border-color: var(--gold); color: #fff; background: #4a2e12; }
+#resBar .obsidian { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: linear-gradient(135deg, #6a5a8a, #1a1222); border: 1px solid #b8a6e0; transform: rotate(45deg); }
+@media (max-width: 1060px) { #resBar { top: 232px; right: 10px; } }
+
+/* ---------- buffs ativos (acima do painel do navio) ---------- */
+#buffs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; min-height: 0; }
+#buffs .buff { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 3px;
+  font-size: 15px; line-height: 1; border-radius: 6px; border: 1px solid #7dc8ff88; background: #0d1c2acc; box-shadow: 0 1px 3px #000a; cursor: default; }
+#buffs .buff small { font-size: 9px; color: #dfefff; margin-top: 1px; font-weight: bold; }
+#buffs .buff.bad { border-color: #ff6a5a99; background: #2a0d0acc; }
+
+/* ---------- câmera ---------- */
+#camBtns { position: absolute; top: 44px; right: 12px; display: flex; flex-direction: column; gap: 3px; }
+#camBtns button { width: 24px; height: 22px; padding: 0; border-radius: 5px; border: 1px solid #e6b65c99; background: #2a1a0ccc; color: #fff; font-size: 14px; line-height: 1; cursor: pointer; }
+#camBtns button:hover { background: #4a2e12; }
+body.cam-free #centerBtn { border-color: #ffe08a; box-shadow: 0 0 8px #ffd76a; animation: glow 1.6s ease-in-out infinite; }
+
+/* ---------- HUD modular ---------- */
+.movable { zoom: var(--hud, 1); }
+.window { zoom: var(--hud, 1); }
+.movable .grip { display: none; position: absolute; top: -9px; left: -9px; width: 18px; height: 18px; border-radius: 50%; z-index: 3; pointer-events: auto;
+  background: #e6b65c; color: #2a1a0c; font-size: 12px; line-height: 18px; text-align: center; cursor: grab; box-shadow: 0 1px 4px #000; }
+body.hud-free .movable .grip { display: block; }
+body.hud-free .movable { outline: 1px dashed #e6b65c88; outline-offset: 2px; }
+.movable.dragging { opacity: .85; }
+.movable.dragging .grip { cursor: grabbing; }
+.movable .fold { position: absolute; top: -9px; right: -9px; width: 18px; height: 18px; padding: 0; border-radius: 50%; z-index: 3; pointer-events: auto;
+  border: 1px solid #e6b65c99; background: #2a1a0ce6; color: #ffe08a; font-size: 10px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.movable:hover .fold, .movable.folded .fold, body.hud-free .movable .fold { opacity: 1; }
+.movable.folded .fold { transform: rotate(-90deg); }
+#chat.folded #chatLog, #chat.folded #chatInput { display: none; }
+#miniwrap.folded #mini, #miniwrap.folded #missionTracker, #miniwrap.folded #camBtns { display: none; }
+#miniwrap.folded { min-width: 120px; min-height: 30px; }
+#menu.folded button { display: none; }
+#menu.folded { min-width: 40px; min-height: 26px; }
+#menu.folded::before { content: '☰ Menu'; font-size: 12px; opacity: .8; padding: 4px 8px; }
+#party.folded > :not(.pt-head):not(.grip):not(.fold) { display: none; }
+#captain, #targetFrame, #eventBar { pointer-events: none; }
+#captain .grip, #targetFrame .grip, #eventBar .grip { pointer-events: auto; }
+
+/* ---------- chat semitransparente e log de combate ---------- */
+#chat { background: #1a10088c; backdrop-filter: blur(2px); }
+#chatLog { background: #0a060366; }
+#chat:hover, #chat:focus-within { background: #1a1008d9; }
+#chat:hover #chatLog, #chat:focus-within #chatLog { background: #0a0603bb; }
+#chatLog .cb { color: #d6c9b4; font-size: 12px; }
+#chatLog .cb.bad { color: #ff9f8a; }
+#chatLog .cb.good { color: #b6f0a0; }
+
+/* ---------- opções ---------- */
+.opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.opt { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; background: #0004; cursor: pointer; }
+.opt:hover { background: #0007; }
+.opt input[type=checkbox] { margin-top: 2px; accent-color: #e6b65c; }
+.opt small { display: block; opacity: .7; font-size: 11px; margin-top: 1px; }
+.opt.range { flex-direction: column; cursor: default; }
+.opt.range span { display: flex; justify-content: space-between; width: 100%; }
+.opt.range b { color: #ffd76a; }
+.opt.range input { width: 100%; accent-color: #e6b65c; }
+.opts > .shop-btn { align-self: flex-start; margin-top: 4px; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+.key-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 5px; background: #0004; font-size: 13px; }
+.keycap { min-width: 64px; padding: 3px 8px; font-family: inherit; font-size: 12px; font-weight: bold; cursor: pointer; border-radius: 5px;
+  border: 1px solid #e6b65c88; border-bottom-width: 3px; background: #2a1a0c; color: #ffe08a; }
+.keycap:hover { border-color: var(--gold); }
+.keycap.wait { color: #fff; border-color: #7dc8ff; animation: glow 1.2s ease-in-out infinite; }
+body:not(.hud-free) .movable .grip { display: none !important; }
+@media (max-width: 1060px) { #menu:not(.folded) { display: grid; grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1060px) { #eventBar { top: 104px; } }

@@ -3,6 +3,7 @@
 // O servidor simula um mar plano (x, y). A tela mostra esse plano por uma câmera
 // inclinada (padrão 45°): o eixo y do mar é achatado por K = sin(inclinação) e
 // alturas (mastros, fumaça, balas no ar) sobem na tela por H = cos(inclinação).
+import { ZOOM, settings } from './settings.ts';
 import type { AmmoDef, AmmoKey, Circle, MeSnap, MineSnap, MiniEntry, ShipSnap, MapKey, Passage } from '@seawar/shared';
 
 export interface Snap { x: number; y: number; a: number; t: number }
@@ -36,7 +37,23 @@ export const state = {
 export const canvas = document.getElementById('c') as HTMLCanvasElement;
 export const ctx = canvas.getContext('2d')!;
 
-export const cam = { x: 2000, y: 2000, shake: 0, sx: 0, sy: 0 };
+export const cam = {
+  x: 2000, y: 2000, shake: 0, sx: 0, sy: 0,
+  /** escala da visão (roda do mouse): menor = vê mais mar */
+  zoom: Math.min(ZOOM.max, Math.max(ZOOM.min, settings.prefs.zoom)),
+  /** ponto olhado pela carta náutica (null = segue o navio) */
+  look: null as { x: number; y: number } | null,
+};
+export function setZoom(z: number) {
+  cam.zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, z));
+  settings.prefs.zoom = cam.zoom;
+  localStorage.setItem('seawar-config', JSON.stringify(settings));
+}
+/** Ponto da tela sem o zoom (o mundo é desenhado com escala em volta do centro). */
+export const unzoom = (sx: number, sy: number) => ({
+  x: (sx - canvas.width / 2) / cam.zoom + canvas.width / 2,
+  y: (sy - canvas.height / 2) / cam.zoom + canvas.height / 2,
+});
 export const proj = {
   K: Math.sin(Math.PI / 4),
   H: Math.cos(Math.PI / 4),
@@ -50,10 +67,10 @@ export const toScreen = (x: number, y: number, z = 0) => ({
   x: x - cam.x + canvas.width / 2 + cam.sx,
   y: (y - cam.y) * proj.K + canvas.height / 2 - z * proj.H + cam.sy,
 });
-export const toWorld = (sx: number, sy: number) => ({
-  x: sx - canvas.width / 2 + cam.x,
-  y: (sy - canvas.height / 2) / proj.K + cam.y,
-});
+export const toWorld = (sx0: number, sy0: number) => {
+  const { x: sx, y: sy } = unzoom(sx0, sy0);
+  return { x: sx - canvas.width / 2 + cam.x, y: (sy - canvas.height / 2) / proj.K + cam.y };
+};
 /** Abre um contexto em que se desenha no plano do mar com coordenadas do mundo. Feche com ctx.restore(). */
 export function groundBegin() {
   ctx.save();
