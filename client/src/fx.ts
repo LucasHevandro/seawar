@@ -26,7 +26,27 @@ export type Effect =
   | { kind: 'blastRing'; x: number; y: number; r: number; t0: number; dur: number }
   | { kind: 'ring'; x: number; y: number; r: number; color: string; t0: number; dur: number }
   /** pilar de luz: navio chegou por uma passagem, ao porto ou renasceu */
-  | { kind: 'pillar'; x: number; y: number; t0: number; dur: number };
+  | { kind: 'pillar'; x: number; y: number; t0: number; dur: number }
+  /** bolha da Couraça: o escudo segurou parte do tiro */
+  | { kind: 'ward'; x: number; y: number; r: number; t0: number; dur: number };
+
+/** Salva que caiu na água: colunas brancas de espuma em volta do alvo. */
+export function missSplash(x: number, y: number) {
+  const now = performance.now();
+  for (let k = 0; k < 3; k++) {
+    const sx = x + rnd(-55, 55), sy = y + rnd(-40, 40);
+    effects.push({ kind: 'blastRing', x: sx, y: sy, r: 26, t0: now + k * 90, dur: 600 });
+    if (!settings.gfx.particles) continue;
+    for (let i = 0; i < 9; i++) emit({ type: 'foam', x: sx + rnd(-4, 4), y: sy + rnd(-3, 3), z: 2, vz: rnd(160, 300), vx: rnd(-18, 18), vy: rnd(-12, 12), life: rnd(0.7, 1.1), size: rnd(2.5, 4.5), air: true, grav: 420 });
+  }
+}
+
+/** Bolha da Couraça pulsando em volta do navio quando ela absorve dano. */
+export function wardBubble(x: number, y: number, r: number) {
+  const now = performance.now();
+  if (effects.some((e) => e.kind === 'ward' && now - e.t0 < 250 && Math.abs(e.x - x) < 30 && Math.abs(e.y - y) < 30)) return; // a salva toda vira uma bolha só
+  effects.push({ kind: 'ward', x, y, r, t0: now, dur: 650 });
+}
 
 /** Pilar de luz subindo do mar onde um navio chegou. */
 export function telePillar(x: number, y: number) {
@@ -208,6 +228,16 @@ export function drawAirEffects(now: number) {
     const e = effects[i]!, p = (now - e.t0) / e.dur;
     if (p >= 1) { effects.splice(i, 1); continue; }
     if (p < 0) continue;
+    if (e.kind === 'ward') {
+      const c = toScreen(e.x, e.y, 40), a = Math.sin(p * Math.PI), rx = e.r * (0.9 + p * 0.15);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const grd = ctx.createRadialGradient(c.x, c.y, rx * 0.4, c.x, c.y, rx);
+      grd.addColorStop(0, 'rgba(120,90,255,0)'); grd.addColorStop(0.75, `rgba(120,150,255,${0.22 * a})`); grd.addColorStop(1, `rgba(190,150,255,${0.55 * a})`);
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, rx * 0.62, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(210,190,255,${0.7 * a})`; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+      continue;
+    }
     if (e.kind === 'pillar') {
       const base = toScreen(e.x, e.y), top = toScreen(e.x, e.y, 520), a = p < 0.2 ? p / 0.2 : 1 - (p - 0.2) / 0.8, w = 34 * (1 - p * 0.5);
       ctx.save(); ctx.globalCompositeOperation = 'lighter';

@@ -21,7 +21,7 @@ import {
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
   TROPHIES, CAPTAINS, EXPEDITIONS, CREW, DESIGNS, DESIGN_DROP, trophyBonus, trophyUnlocked, shelvesFor, tripHours, cloneCrew,
   isTrophyKey, isCaptainKey, isExpeditionKey, isDesignKey,
-  type TrophyKey, type CaptainKey, type ExpeditionKey, type CrewState, type DesignKey, type DesignState,
+  type TrophyKey, type CaptainKey, type ExpeditionKey, type CrewState, type DesignKey, type DivisionKey, type DesignState,
   FESTA, seaName, isFriendlyRel, towerFx, MERC, SEASON, SEASONS, SEASON_COINS, seasonOfCoin, type SeasonKey, RAID, ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
 } from '@seawar/shared';
 
@@ -105,6 +105,8 @@ export interface PlayerShip extends ShipBase {
   trophies: TrophyKey[]; crew: CrewState; designs: DesignState;
   /** oficina: conveses, gemas e mascotes */
   ws: Workshop;
+  /** divisão da liga (o servidor de rede atualiza a cada envio) */
+  div: DivisionKey | null;
   /** contagem para partir para um mapa bônus (no porto) ou sair dele */
   bonusCd: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number } | null;
   /** clã (o GameServer mantém em dia) */
@@ -367,7 +369,7 @@ export class World {
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
       coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null,
       ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, rep: { ...p.rep }, trophies: [...(p.trophies ?? [])], crew: cloneCrew(p.crew ?? {}),
-      designs: { owned: [...(p.designs?.owned ?? [])], on: p.designs?.on ?? null }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
+      designs: { owned: [...(p.designs?.owned ?? [])], on: p.designs?.on ?? null }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), div: null, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
     this.ships.set(s.id, s);
     this.shared.players.set(s.id, s);
@@ -2573,7 +2575,7 @@ export class World {
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
       ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}),
-      ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.siegeT > 0 ? { sg: 1 as const } : {}), ...(s.rallyT > 0 ? { ry: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.merc ? { c: s.merc.color, cl: s.merc.tag, mc: 1 as const } : s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), ...(s.div ? { dv: s.div } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.siegeT > 0 ? { sg: 1 as const } : {}), ...(s.rallyT > 0 ? { ry: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.merc ? { c: s.merc.color, cl: s.merc.tag, mc: 1 as const } : s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }
 

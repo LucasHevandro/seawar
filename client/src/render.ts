@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -71,13 +71,13 @@ export function resize() { canvas.width = innerWidth; canvas.height = innerHeigh
 // ---------- enfeites do bioma: blocos de gelo boiando (polar) e recifes de coral (tropical) ----------
 type Decor = { x: number; y: number; r: number; a: number; k: number };
 let decor: Decor[] = [];
-function makeDecor(biome?: 'polar' | 'tropical'): Decor[] {
+function makeDecor(biome?: Biome): Decor[] {
   if (!biome || !state.world) return [];
   let seed = state.mapKey.length * 977 + 13;
   const rr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const out: Decor[] = [], n = biome === 'polar' ? 70 : 55;
+  const out: Decor[] = [], n = biome === 'polar' ? 70 : biome === 'tropical' ? 55 : 30;
   for (let i = 0; i < n * 3 && out.length < n; i++) {
-    const x = rr() * state.world.w, y = rr() * state.world.h, r = biome === 'polar' ? 14 + rr() * 34 : 18 + rr() * 30;
+    const x = rr() * state.world.w, y = rr() * state.world.h, r = biome === 'polar' ? 14 + rr() * 34 : biome === 'tropical' ? 18 + rr() * 30 : 10 + rr() * 22;
     if (state.islands.some((is) => Math.hypot(is.x - x, is.y - y) < is.r * 1.4 + r)) continue;
     if (state.harbor && Math.hypot(state.harbor.x - x, state.harbor.y - y) < state.harbor.r + 60) continue;
     out.push({ x, y, r, a: rr() * TAU, k: rr() });
@@ -100,6 +100,22 @@ function drawDecor(now: number, near: (x: number, y: number) => boolean) {
       ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(-d.r * 0.2, -d.r * 0.2, d.r * 0.3, d.r * 0.15, -0.4, 0, TAU); ctx.fill();
       ctx.restore();
+    } else if (biome === 'vulcanico') { // fumarola: bolhas de gás quente e brilho alaranjado no fundo
+      const a = 0.25 + Math.sin(now / 700 + d.k * 30) * 0.12;
+      const grd = ctx.createRadialGradient(d.x, d.y, 1, d.x, d.y, d.r * 1.4);
+      grd.addColorStop(0, `rgba(255,140,50,${a})`); grd.addColorStop(1, 'rgba(255,90,20,0)');
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 1.4, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,220,180,0.35)'; ctx.lineWidth = 1.2;
+      for (let i = 0; i < 3; i++) { const t = ((now / 900 + d.k * 3 + i / 3) % 1); ctx.beginPath(); ctx.arc(d.x + Math.cos(d.a + i * 2) * d.r * 0.4, d.y + Math.sin(d.a + i * 2) * d.r * 0.3, 2 + t * 5, 0, TAU); ctx.globalAlpha = 1 - t; ctx.stroke(); ctx.globalAlpha = 1; }
+      if (settings.gfx.particles && Math.random() < 0.01) emit({ type: 'smoke', x: d.x, y: d.y, z: 2, vz: 20, vx: 0, vy: 0, life: 2.5, size: 8, grow: 14 });
+    } else if (biome === 'deserto') { // banco de areia raso
+      ctx.fillStyle = 'rgba(240,215,150,0.35)'; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * 1.8, d.r * 0.8, d.a, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1.5; ctx.stroke();
+    } else if (biome === 'ruinas') { // coluna afundada aparecendo na água
+      ctx.fillStyle = 'rgba(120,90,180,0.18)'; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * 1.5, d.r, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#b8b0a0'; ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.45, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#7a7466'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(d.x, d.y, d.r * 0.45 + 4 + Math.sin(now / 800 + d.k * 9) * 2, 0, TAU); ctx.stroke();
     } else { // recife de coral sob a água: manchas coloridas que tremem com a luz
       const cols = ['255,122,138', '255,163,107', '224,107,208', '255,211,107'], c = cols[Math.floor(d.k * 4)]!;
       const a = 0.22 + Math.sin(now / 1300 + d.k * 20) * 0.06;
@@ -469,6 +485,7 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
     if (info.lv) {
       parts.push([`${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${info.pe ? `${PETS[info.pe].icon} ` : ''}`, main]);
       if (info.cl && !info.fo && ui.tags) parts.push([`[${info.cl}] `, tagColor]);
+      if (info.dv && ui.titles) parts.push([`${DIVISIONS[info.dv].icon} `, DIVISIONS[info.dv].color]);
       parts.push([info.n, main]);
       if (info.ti && ui.titles) parts.push([` «${info.ti}»`, '#f3cf7a']);
       parts.push([` · Nv ${info.lv}${owner}${boardable ? ' · abordar (B)' : ''}`, main]);
@@ -807,6 +824,8 @@ export function frame() {
     for (const f of islandFallbacks) {
       const is = state.islands[f.i]!;
       if (near(is.x, is.y)) list.push({ y: is.y, draw: () => drawStatic(islandKey(f.i), is.x, is.y, f) });
+      // vulcão ativo: fumaça subindo da cratera
+      if (near(is.x, is.y) && MAPS[state.mapKey]?.biome === 'vulcanico' && settings.gfx.particles && Math.random() < 0.08) emit({ type: 'smoke', x: is.x + rnd(-6, 6), y: is.y + rnd(-6, 6), z: 20, vz: rnd(35, 60), vx: rnd(4, 14), vy: rnd(-4, 4), life: rnd(3, 4.5), size: is.r * 0.14, grow: is.r * 0.4 });
     }
     for (const [id, s] of ships) {
       if (s.info.d) continue;

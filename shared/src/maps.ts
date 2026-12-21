@@ -9,6 +9,9 @@ export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'cinzas' | 'mirage
 /** Passagem na borda: entrar no círculo leva ao mar `to`, chegando em `arrive`. */
 export interface Passage { x: number; y: number; r: number; to: MapKey; arrive: { x: number; y: number } }
 
+/** Bioma de um mar: muda as ilhas e os enfeites da água. */
+export type Biome = 'polar' | 'tropical' | 'vulcanico' | 'deserto' | 'ruinas';
+
 export interface MapDef {
   key: MapKey;
   name: string;
@@ -37,7 +40,7 @@ export interface MapDef {
   /** raide: só se entra com um Medalhão do Motim, e quem afunda lá volta ao Mar do Farol */
   raid?: true;
   /** bioma: muda as ilhas e os enfeites do mar (polar: gelo e neve; tropical: coral e água turquesa) */
-  biome?: 'polar' | 'tropical';
+  biome?: Biome;
   /** posição no mapa-múndi (coluna, linha); instâncias não aparecem */
   grid?: [number, number];
 }
@@ -91,7 +94,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 700, y: 800, r: 110 }, { x: 2500, y: 700, r: 90 }, { x: 2550, y: 2500, r: 100 }, { x: 750, y: 2450, r: 120 },
       { x: 1600, y: 520, r: 65 }, { x: 1600, y: 2720, r: 60 }, { x: 1120, y: 1500, r: 55 }, { x: 2120, y: 1720, r: 70 },
     ],
-    water: ['#2a2321', '#231b19', '#181110'], chart: ['#6a4632', '#2a1710'],
+    water: ['#2a2321', '#231b19', '#181110'], chart: ['#6a4632', '#2a1710'], biome: 'vulcanico',
   },
   miragens: {
     key: 'miragens', name: 'Mar das Miragens', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
@@ -105,7 +108,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 650, y: 750, r: 115 }, { x: 2550, y: 700, r: 95 }, { x: 2500, y: 2450, r: 110 }, { x: 800, y: 2500, r: 100 },
       { x: 1600, y: 500, r: 70 }, { x: 1550, y: 2750, r: 65 }, { x: 1050, y: 1650, r: 60 }, { x: 2200, y: 1500, r: 55 },
     ],
-    water: ['#1f6f78', '#185e68', '#104a55'], chart: ['#b08a48', '#4a3618'],
+    water: ['#1f6f78', '#185e68', '#104a55'], chart: ['#b08a48', '#4a3618'], biome: 'deserto',
   },
   eclipse: {
     key: 'eclipse', name: 'Mar do Eclipse', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
@@ -116,7 +119,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 750, y: 700, r: 105 }, { x: 2450, y: 750, r: 120 }, { x: 2600, y: 2400, r: 90 }, { x: 700, y: 2450, r: 115 },
       { x: 1600, y: 550, r: 60 }, { x: 1650, y: 2700, r: 70 }, { x: 1150, y: 1350, r: 50 }, { x: 2100, y: 1900, r: 60 },
     ],
-    water: ['#1d1830', '#171327', '#0f0c1c'], chart: ['#5a4a8a', '#1c1530'],
+    water: ['#1d1830', '#171327', '#0f0c1c'], chart: ['#5a4a8a', '#1c1530'], biome: 'ruinas',
   },
   motim: {
     key: 'motim', name: 'Baía do Motim', w: 3000, h: 3000, harbor: { x: 1500, y: 2650, r: 200 }, spawn: { x: 1500, y: 2650 },
@@ -157,7 +160,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 650, y: 620, r: 95 }, { x: 1750, y: 650, r: 75 }, { x: 1780, y: 1780, r: 100 }, { x: 640, y: 1760, r: 85 },
       { x: 1200, y: 340, r: 55 }, { x: 340, y: 1200, r: 60 }, { x: 2060, y: 1200, r: 55 }, { x: 1200, y: 2060, r: 60 },
     ],
-    water: ['#2b1c18', '#231512', '#190e0b'], chart: ['#7a3b22', '#2e140b'],
+    water: ['#2b1c18', '#231512', '#190e0b'], chart: ['#7a3b22', '#2e140b'], biome: 'vulcanico',
   },
   abismo: {
     key: 'abismo', name: 'Garganta Abissal', g: 'f', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },

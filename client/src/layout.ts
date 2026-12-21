@@ -1,6 +1,7 @@
 // HUD modular: com o HUD solto (cadeado aberto), os painéis ganham uma alça para arrastar e
 // um botão para recolher. A posição e o estado ficam guardados no navegador.
 import { HUD_SCALE, onSettings, saveSettings, settings } from './settings.ts';
+import { applyVolumes } from './audio.ts';
 
 /** Painéis que podem ser movidos; os marcados com `fold` também recolhem. */
 const PANELS: { id: string; name: string; fold?: boolean }[] = [
@@ -54,6 +55,8 @@ function applyScale() {
   document.documentElement.style.setProperty('--hud', String(z));
 }
 
+/** Botão de mudo da barra superior (e a tecla M). */
+export function toggleMute() { settings.audio.mute = !settings.audio.mute; saveSettings(); applyVolumes(); }
 export function toggleHudLock() { settings.ui.locked = !settings.ui.locked; saveSettings(); }
 /** Volta todos os painéis ao lugar de fábrica. */
 export function resetLayout() { saved = {}; persist(); applySaved(); }
@@ -93,6 +96,9 @@ export function initLayout() {
     }
   }
   el('lockBtn')?.addEventListener('click', toggleHudLock);
+  el('muteBtn')?.addEventListener('click', toggleMute);
+  const muteIcon = () => { const b = el('muteBtn'); if (b) { b.textContent = settings.audio.mute ? '🔇' : '🔊'; b.classList.toggle('on', settings.audio.mute); } };
+  muteIcon(); onSettings(muteIcon);
   el('fullBtn')?.addEventListener('click', () => {
     if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {});
   });

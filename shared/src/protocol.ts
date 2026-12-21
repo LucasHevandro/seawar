@@ -2,7 +2,7 @@
 import type { CauldronPrize } from './cauldron.ts';
 import type { PartyMember } from './party.ts';
 import type { ClanListEntry, ClanSnap, FortKey, FortOwner, PerkKey, TowerKey } from './clan.ts';
-import type { EventsSnap, LeagueSnap } from './league.ts';
+import type { DivisionKey, EventsSnap, LeagueSnap } from './league.ts';
 import type { MapKey, Passage } from './maps.ts';
 import type { BonusMapKey, Pieces, RunSnap } from './bonus.ts';
 import type { Coins, RegionOfferKey } from './regions.ts';
@@ -114,6 +114,7 @@ export interface ShipSnap {
   lv?: number;     // nível (criatura ou capitão)
   ti?: string;     // título do capitão
   pe?: PetKey;     // mascote a bordo
+  dv?: DivisionKey; // divisão da liga do capitão nesta temporada
   b?: 1;           // chefão ou almirante
   sh?: 1;          // escudo ativo
   fz?: 1;          // preso no gelo

@@ -210,7 +210,36 @@ const applyFilter = (d: HTMLElement) => { d.hidden = chatTab === 'todos' ? !sett
 export function refilterChat() { for (const d of $('chatLog').children) applyFilter(d as HTMLElement); }
 /** último capitão que falou com você no privado (para /r e para a aba Privado) */
 let lastWhisper = '';
+/** Canais destacados em janelas próprias (dois cliques na aba). */
+const floats = new Map<string, HTMLElement>();
+function openChatFloat(tab: string, label: string) {
+  if (floats.has(tab) || tab === 'todos') return;
+  const w = document.createElement('div');
+  w.className = 'panel ui chat-float'; w.dataset.tab = tab;
+  w.style.left = `${380 + floats.size * 30}px`; w.style.bottom = `${250 + floats.size * 30}px`;
+  w.innerHTML = `<div class="cf-head"><b>${escapeHtml(label)}</b><button title="Devolver ao chat">✕</button></div><div class="cf-log"></div>`;
+  const log = w.querySelector<HTMLElement>('.cf-log')!;
+  for (const d of $('chatLog').children) if ((d as HTMLElement).dataset.tab === tab) log.appendChild(d.cloneNode(true));
+  w.querySelector('button')!.onclick = () => { w.remove(); floats.delete(tab); };
+  // arrastar pelo título
+  w.querySelector<HTMLElement>('.cf-head')!.onmousedown = (e) => {
+    if ((e.target as HTMLElement).tagName === 'BUTTON' || settings.ui.locked) return;
+    const r = w.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+    const move = (ev: MouseEvent) => { w.style.left = `${Math.max(0, ev.clientX - ox)}px`; w.style.top = `${Math.max(0, ev.clientY - oy)}px`; w.style.bottom = 'auto'; };
+    const up = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', up); };
+    addEventListener('mousemove', move); addEventListener('mouseup', up);
+  };
+  document.body.appendChild(w); floats.set(tab, w);
+  log.scrollTop = log.scrollHeight;
+}
 function chatAppend(node: HTMLElement) {
+  for (const [tab, w] of floats) {
+    if ((node.dataset.tab ?? 'geral') !== tab) continue;
+    const log = w.querySelector<HTMLElement>('.cf-log')!;
+    log.appendChild(node.cloneNode(true));
+    while (log.children.length > 120) log.firstChild!.remove();
+    log.scrollTop = log.scrollHeight;
+  }
   const log = $('chatLog'), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
   applyFilter(node);
   log.appendChild(node);
@@ -439,6 +468,7 @@ export function initUi(onLogout: () => void) {
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => { b.onclick = () => openWindow(b.dataset.open!); });
   document.querySelectorAll<HTMLElement>('.window .close').forEach((b) => { b.onclick = () => { b.closest<HTMLElement>('.window')!.hidden = true; }; });
   document.querySelectorAll<HTMLButtonElement>('#chatTabs button').forEach((b) => {
+    b.ondblclick = () => openChatFloat(b.dataset.tab!, b.textContent ?? '');
     b.onclick = () => {
       chatTab = b.dataset.tab!;
       document.querySelectorAll('#chatTabs button').forEach((x) => { x.classList.toggle('on', x === b); if (x === b) x.classList.remove('ping'); });

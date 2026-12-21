@@ -742,3 +742,11 @@ body:not(.playing) #quickbar2 { display: none; }
 .lg-lighthouse-glow { position: absolute; left: calc(3% + var(--lh) * 0.3077); bottom: calc(var(--lh) * 0.715); width: 70px; height: 70px; transform: translate(-50%, 50%); border-radius: 50%;
   background: radial-gradient(circle, #fff6d0 0%, #ffd16688 30%, transparent 70%); animation: lgTwinkle 2s ease-in-out infinite alternate; }
 .opt-brand { margin: 10px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: #e6b65caa; letter-spacing: 1px; }
+
+/* Canal do chat destacado numa janela própria */
+.chat-float { position: fixed; width: 300px; height: 190px; padding: 6px; display: flex; flex-direction: column; z-index: 30; background: #1a1008d0; }
+.chat-float .cf-head { display: flex; justify-content: space-between; align-items: center; cursor: move; color: var(--gold); font-size: 12px; padding: 0 2px 4px; border-bottom: 1px solid #5a3d1d; }
+.chat-float .cf-head button { background: none; border: 0; color: var(--parch); cursor: pointer; font-size: 12px; }
+.chat-float .cf-log { flex: 1; overflow-y: auto; font-size: 12px; padding-top: 4px; }
+.chat-float .cf-log .msg { margin: 1px 0; }
+#muteBtn.on { color: #ff9a8a; }

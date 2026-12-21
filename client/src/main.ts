@@ -11,15 +11,15 @@ initAudio();
 applyLang();
 import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
-import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx, telePillar } from './fx.ts';
+import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx, telePillar, missSplash, wardBubble } from './fx.ts';
 import { connect, disconnect, send } from './net.ts';
-import { BODY_LIFT, frame, prepareWorldArt, resize, sinking } from './render.ts';
+import { BODY_LIFT, frame, prepareWorldArt, resize, sinking, sizeOf } from './render.ts';
 import { combatLog, underAttack } from './ui.ts';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, proj, renderPos, setZoom, state, toScreen, toWorld, unzoom } from './state.ts';
 import { ZOOM, settings } from './settings.ts';
 import { closeTray, dockAction, initDock, refreshQuickKeys, toast } from './hud.ts';
-import { initLayout, toggleHudLock } from './layout.ts';
+import { initLayout, toggleHudLock, toggleMute } from './layout.ts';
 import { initOptions, isCapturingKey, renderOptions } from './options.ts';
 import { actionOf, onSettings, type KeyAction } from './settings.ts';
 import { chatLine, chatTarget, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
@@ -110,6 +110,7 @@ function handle(m: ServerMsg) {
       const mineHit = m.id === state.myId, onTarget = m.id === state.me?.target;
       if (m.miss) { // a salva toda caiu na água (ou o alvo desviou)
         effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: m.dg ? 'Esquivou' : 'Errou', t0: now, dur: 900, color: m.dg ? '#9fe8ff' : '#c9d6e2', small: true });
+        if (!m.dg && m.ammo !== 'arpao' && m.ammo !== 'mina') missSplash(s.next.x, s.next.y);
         if (mineHit && m.dg) combatLog('Você esquivou de uma salva.', 'good');
         else if (onTarget) combatLog(`Sua salva ${m.dg ? 'foi esquivada por' : 'errou'} ${s.info.n}.`);
         break;
@@ -117,6 +118,7 @@ function handle(m: ServerMsg) {
       const hull = m.dmg - (m.wd ?? 0);
       if (hull > 0 || !m.wd) effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: '-' + hull + (m.crit ? '!' : ''), t0: now, dur: m.crit ? 1400 : 1100,
         color: m.crit ? '#ffef5a' : color, ...(m.crit ? { big: true } : {}) });
+      if (m.wd) wardBubble(s.next.x, s.next.y, 90 * sizeOf(s.info));
       if (m.wd) effects.push({ kind: 'dmg', x: s.next.x + rnd(18, 30), y: s.next.y, z: 100, text: '-' + m.wd, t0: now + 60, dur: 1000, color: '#7fb4ff', small: true });
       if (mineHit) underAttack();
       if (mineHit) combatLog(`Você levou ${m.dmg} de dano${m.wd ? ` (${m.wd} na Couraça)` : ''}${m.crit ? ', crítico' : ''}.`, 'bad');
@@ -273,6 +275,7 @@ function runAction(a: KeyAction) {
   if (a === 'zoomIn') setZoom(cam.zoom * ZOOM.step);
   if (a === 'zoomOut') setZoom(cam.zoom / ZOOM.step);
   if (a === 'hud') toggleHudLock();
+  if (a === 'mute') toggleMute();
 }
 
 /** Tab: seleciona a criatura mais próxima; apertar de novo passa para a seguinte. */
