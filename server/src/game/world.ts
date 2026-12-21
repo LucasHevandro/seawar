@@ -19,6 +19,7 @@ import {
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, WEAPON_FX, rollSalvo, hitChance, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
   type AmmoKey, type ServerMsg, type ShipModelDef, type ShipModelKey, type ShipSnap, type Stock, type StockKey, type UpgradeKey, type Upgrades,
+  ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -95,6 +96,8 @@ export interface PlayerShip extends ShipBase {
   coins: Coins; pieces: Pieces;
   /** conquistas (contadores, feitas, título) e oficiais contratados (fim do contrato, ms) */
   ach: AchState; hires: Hires;
+  /** reputação com as facções elementais */
+  rep: Rep;
   /** oficina: conveses, gemas e mascotes */
   ws: Workshop;
   /** contagem para partir para um mapa bônus (no porto) ou sair dele */
@@ -110,7 +113,7 @@ export interface PlayerInit {
   pearls?: number; skills?: SkillState; modules?: ModuleState;
   crystals?: number; gear?: GearState;
   coins?: Coins; pieces?: Pieces;
-  ach?: AchState; hires?: Hires; workshop?: Workshop;
+  ach?: AchState; hires?: Hires; workshop?: Workshop; rep?: Rep;
   clanId?: number | null; clanTag?: string | null;
 }
 
@@ -123,7 +126,8 @@ const USE_NAME: Record<UseKey, { one: string; plural: string }> = {
   fumaca: { one: 'Bomba de fumaça', plural: 'bombas de fumaça' },
   gelo: { one: 'Corrente de gelo', plural: 'correntes de gelo' },
 };
-const SPECIAL_AMMO_NAME: Record<Exclude<AmmoKey, 'ferro'>, string> = { corrente: 'balas de corrente', brasa: 'balas de brasa', peconha: 'balas de peçonha', sangria: 'balas sangradoras', presa: 'balas de presa' };
+const SPECIAL_AMMO_NAME: Record<Exclude<AmmoKey, 'ferro'>, string> = { corrente: 'balas de corrente', brasa: 'balas de brasa', peconha: 'balas de peçonha', sangria: 'balas sangradoras', presa: 'balas de presa',
+  geada: 'balas de geada', centelha: 'balas de centelha', lastro: 'balas de lastro' };
 export interface NpcShip extends ShipBase {
   kind: 'npc';
   type: MonsterKey;
@@ -153,6 +157,9 @@ const STOCK_NAME: Record<StockKey, [string, string]> = {
   peconha: ['bala de peçonha', 'balas de peçonha'],
   sangria: ['bala sangradora', 'balas sangradoras'],
   presa: ['bala de presa', 'balas de presa'],
+  geada: ['bala de geada', 'balas de geada'],
+  centelha: ['bala de centelha', 'balas de centelha'],
+  lastro: ['bala de lastro', 'balas de lastro'],
   amuleto: ['amuleto de coral', 'amuletos de coral'],
   fumaca: ['bomba de fumaça', 'bombas de fumaça'],
   gelo: ['corrente de gelo', 'correntes de gelo'],
@@ -342,7 +349,7 @@ export class World {
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
       coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null,
-      ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
+      ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, rep: { ...p.rep }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
     this.ships.set(s.id, s);
     this.shared.players.set(s.id, s);
@@ -1096,6 +1103,17 @@ export class World {
     p.coins[k] += add;
     return coinName(k, add);
   }
+  /** Soma reputação com uma facção e avisa quando sobe de patamar. */
+  addRep(p: PlayerShip, k: FactionKey, n: number) {
+    const before = p.rep[k] ?? 0, after = Math.min(REP.max, before + n);
+    p.rep[k] = after;
+    const t0 = repTier(before), t1 = repTier(after);
+    if (t1 > t0) {
+      const extra = t1 === REP.contracts ? ' Contratos da facção liberados no quadro de missões.' : t1 === REP.dmgTier ? ` Mais dano nas criaturas de ${ELEMENTS[ELEMENTS[FACTIONS[k].element].opposite].name.toLowerCase()}.` : '';
+      this.ev.notify(p, `${FACTIONS[k].name}: agora você é ${REP.names[t1]}!${extra}`, 'good');
+    }
+    return `${after - before} de reputação (${FACTIONS[k].name})`;
+  }
   private addPearls(p: PlayerShip, n: number) {
     const add = Math.min(n, MAX_PEARLS - p.pearls);
     p.pearls += add;
@@ -1122,6 +1140,9 @@ export class World {
       if (prog != null) return;
       if (ms.done.includes(id)) { this.ev.notify(s, 'Você já cumpriu esta missão.', 'bad'); return; }
       if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
+      if (def.faction && repTier(s.rep[def.faction] ?? 0) < REP.contracts) {
+        this.ev.notify(s, `${def.name}: requer ser ${REP.names[REP.contracts]} da ${FACTIONS[def.faction].name}.`, 'bad'); return;
+      }
       if (Object.keys(ms.active).length >= MAX_ACTIVE_MISSIONS) {
         this.ev.notify(s, `No máximo ${MAX_ACTIVE_MISSIONS} missões ao mesmo tempo.`, 'bad'); return;
       }
@@ -1144,6 +1165,7 @@ export class World {
       parts.push(`${add} ${STOCK_NAME[item][add === 1 ? 0 : 1]}`);
     }
     if (def.reward.pearls) parts.push(this.addPearls(s, def.reward.pearls));
+    if (def.reward.rep && def.faction) parts.push(this.addRep(s, def.faction, def.reward.rep));
     this.ev.notify(s, `Recompensa de "${def.name}": ${parts.join(', ')}.`, 'good');
     this.ev.score?.(s, LEAGUE.mission);
     this.gainXp(s, def.reward.xp);
@@ -1156,7 +1178,7 @@ export class World {
       const def = missionDef(id), g = def.goal, cur = p.missions.active[id]!;
       if (cur >= g.count) continue;
       const counts = g.kind === 'boss' ? !!victim.def.boss : g.kind === 'admiral' ? !!victim.def.admiral : g.kind === 'pirate' ? !!victim.def.pirate
-        : g.monster ? g.monster === victim.type : !victim.def.pirate; // "criaturas" não conta navios
+        : g.element ? victim.def.element === g.element : g.monster ? g.monster === victim.type : !victim.def.pirate; // "criaturas" não conta navios
       if (!counts) continue;
       p.missions.active[id] = cur + 1;
       if (cur + 1 >= g.count) this.ev.notify(p, `Missão cumprida: ${def.name}! Receba a recompensa no porto.`, 'good');
@@ -1462,6 +1484,11 @@ export class World {
       }
       let dmg = a.dmg * s.dmgMul, powder = false;
       if (a.beast && t.kind === 'npc' && !t.def.pirate && !t.def.fort) dmg *= a.beast; // presa: só em criaturas
+      if (t.kind === 'npc' && t.def.element) {
+        dmg *= elementMul(a.element, t.def.element); // munição elemental contra o elemento da criatura
+        const f = factionHunting(t.def.element);
+        if (repTier(s.rep[f] ?? 0) >= REP.dmgTier) dmg *= 1 + REP.dmg; // facção Honrada: as presas dela sofrem mais
+      }
       if (s.passives.has('polvora') && s.stock.polvora > 0) {
         s.stock.polvora--; powder = true; dmg *= 1 + PASSIVE.polvora.dmg;
         if (s.stock.polvora === 0) this.ev.notify(s, 'Acabou a pólvora fina.', 'bad');
@@ -2174,7 +2201,10 @@ export class World {
       }
       if (def.pearls) parts.push(this.addPearls(p, Math.floor(rand(def.pearls[0], def.pearls[1] + 1))));
       const coin = MAPS[def.sea ?? this.map.key].coin;
-      if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * (boarded ? 2 : 1))));
+      const prey = def.element ? factionHunting(def.element) : null;
+      const coinMul = (boarded ? 2 : 1) * (prey ? 1 + REP.coin[repTier(p.rep[prey] ?? 0)] : 1);
+      if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * coinMul)));
+      if (prey) parts.push(this.addRep(p, prey, REP.perKill(def.level)));
       if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
       else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.level))) parts.push(this.addCrystals(p, 1));
       { // gemas: chefões e almirantes dão uma a cada um; o resto, às vezes, a quem saqueia

@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, COIN_KEYS, piecesNeeded, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
+import { ELEMENTS, elementMul, BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, COIN_KEYS, piecesNeeded, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
 import { extraBonus, renderCareer } from './career.ts';
 import { renderOficina } from './oficina.ts';
@@ -29,6 +29,9 @@ const AMMO_INFO: Record<AmmoKey, { label: string; icon: string; desc: string }> 
   peconha:  { label: 'Peçonha', icon: 'ball-poison', desc: 'Elite: envenena o alvo.' },
   sangria:  { label: 'Sangradora', icon: 'ball-blood', desc: 'Elite: parte do dano volta como casco.' },
   presa:    { label: 'Presa', icon: 'ball-fang', desc: 'Elite: dano extra em criaturas.' },
+  geada:    { label: 'Geada', icon: 'ball-frost', desc: 'Gelo: forte contra fogo.' },
+  centelha: { label: 'Centelha', icon: 'ball-spark', desc: 'Raio: forte contra terra.' },
+  lastro:   { label: 'Lastro', icon: 'ball-stone', desc: 'Terra: forte contra raio.' },
 };
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -112,7 +115,10 @@ export function updateHud() {
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $('tWardBar').hidden = !target.mwd;
     if (target.mwd) { bar($('tWard'), (target.wd ?? 0) / target.mwd); $('tWardText').textContent = `Couraça ${target.wd ?? 0} / ${target.mwd}`; }
-    $('tFx').textContent = [target.sh && '🛡️ escudo', target.sm && '🌫️ fumaça', target.rp && '🔨 reparando', target.sl && '⛓ lento', target.br && '🔥 em chamas',
+    const tEl = target.k === 1 ? monsterOf(target)?.element : undefined;
+    const elMul = tEl ? elementMul(state.ammo[me.ammo]?.element, tEl) : 1;
+    $('tFx').textContent = [tEl && `${ELEMENTS[tEl].icon} ${ELEMENTS[tEl].name}, fraca a ${ELEMENTS[ELEMENTS[tEl].opposite].icon} ${ELEMENTS[ELEMENTS[tEl].opposite].name.toLowerCase()}${elMul > 1 ? ' (sua munição: forte!)' : elMul < 1 ? ' (sua munição: fraca)' : ''}`,
+      target.sh && '🛡️ escudo', target.sm && '🌫️ fumaça', target.rp && '🔨 reparando', target.sl && '⛓ lento', target.br && '🔥 em chamas',
       target.pz && '☠ envenenado', target.fz && '❄ preso no gelo'].filter(Boolean).join(' · ');
     const mon = monsterOf(target), friendly = isMate(target.id) || rel === 'mesmo' || rel === 'alianca';
     $('tAttack').textContent = me.att ? '⏹ Parar' : '⚔ Atacar';

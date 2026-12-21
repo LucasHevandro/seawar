@@ -36,10 +36,13 @@ interface ItemDef {
 const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: string }> = {
   ferro:    { name: 'Bala de ferro', ball: 'ball-iron', desc: 'Sólida. Maior dano.' },
   corrente: { name: 'Bala de corrente', ball: 'ball-chain', desc: 'Rasga as velas: deixa o alvo lento.' },
-  brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: 'Incendeia o alvo por alguns segundos.' },
+  brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: 'Fogo 🔥: incendeia o alvo e fere muito mais as criaturas de gelo.' },
   peconha:  { name: 'Bala de peçonha', ball: 'ball-poison', desc: `Elite: mais dano que o ferro e envenena por ${AMMO.peconha.poison}s, mesmo fora do alcance. Compre com pérolas.` },
   sangria:  { name: 'Bala sangradora', ball: 'ball-blood', desc: `Elite: mais dano que o ferro, e ${Math.round(AMMO.sangria.drain! * 100)}% do dano causado volta como casco. Compre com pérolas.` },
   presa:    { name: 'Bala de presa', ball: 'ball-fang', desc: `Elite: ${Math.round((AMMO.presa.beast! - 1) * 100)}% a mais de dano em criaturas. Compre com pérolas.` },
+  geada:    { name: 'Bala de geada', ball: 'ball-frost', desc: 'Gelo ❄️: muito mais dano em criaturas de fogo, menos nas de gelo. Deixa o alvo um pouco lento.' },
+  centelha: { name: 'Bala de centelha', ball: 'ball-spark', desc: 'Raio ⚡: muito mais dano em criaturas de terra, menos nas de raio. Voa mais rápido.' },
+  lastro:   { name: 'Bala de lastro', ball: 'ball-stone', desc: 'Terra ⛰️: muito mais dano em criaturas de raio, menos nas de terra.' },
 };
 const PASSIVE_LOOK: Record<PassiveKey, { name: string; icon: string; desc: string }> = {
   polvora: { name: 'Pólvora fina', icon: '⚫', desc: `Passivo: clique para ligar ou desligar. Ligada, gasta 1 por salva: +${Math.round(PASSIVE.polvora.dmg * 100)}% de dano e +${Math.round(PASSIVE.polvora.acc * 100)}% de acerto.` },

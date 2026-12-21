@@ -1,6 +1,7 @@
 // Janela Carreira: conquistas (progresso, pérolas, títulos) e a taverna do porto
-// (oficiais contratados por tempo).
+// (oficiais contratados por tempo), e a reputação com as facções elementais.
 import {
+  ELEMENTS, FACTIONS, FACTION_KEYS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, REP, missionDef, repTier,
   ACHIEVEMENTS, ACH_KEYS, achDef, HIRE, HIRES, HIRE_KEYS, addBonus, bonusText, hireBonus, perkBonus, workshopBonus,
   type AchKey, type AchMeasure, type Bonus, type BonusKey, type HireKey, type Hires,
 } from '@seawar/shared';
@@ -21,7 +22,7 @@ export function extraBonus(): Partial<Bonus> {
   return addBonus(addBonus(perkBonus(clanState.clan?.perks ?? {}), hireBonus(me ? aboard(me.hi ?? {}) : {})), me?.ws ? workshopBonus(me.ws) : {});
 }
 
-type Tab = 'conquistas' | 'taverna';
+type Tab = 'conquistas' | 'taverna' | 'faccoes';
 let tab: Tab = 'conquistas';
 let lastKey = '';
 
@@ -34,11 +35,11 @@ const left = (t: number) => { const min = Math.max(0, Math.ceil((t - Date.now())
 export function renderCareer(force = false) {
   const me = state.me;
   if (!me || $('win-carreira').hidden) return;
-  const key = JSON.stringify([tab, me.ach, me.hi, me.gold, me.pearls, me.port, me.lvl, Math.floor(Date.now() / 30000)]);
+  const key = JSON.stringify([tab, me.ach, me.hi, me.fr, me.gold, me.pearls, me.port, me.lvl, Math.floor(Date.now() / 30000)]);
   if (!force && key === lastKey) return;
   lastKey = key;
-  const tabs = `<div class="cl-tabs"><button data-ctab="conquistas" class="${tab === 'conquistas' ? 'on' : ''}">Conquistas</button><button data-ctab="taverna" class="${tab === 'taverna' ? 'on' : ''}">Taverna</button></div>`;
-  $('careerBody').innerHTML = tabs + (tab === 'conquistas' ? achHtml() : tavernHtml());
+  const tabs = `<div class="cl-tabs"><button data-ctab="conquistas" class="${tab === 'conquistas' ? 'on' : ''}">Conquistas</button><button data-ctab="taverna" class="${tab === 'taverna' ? 'on' : ''}">Taverna</button><button data-ctab="faccoes" class="${tab === 'faccoes' ? 'on' : ''}">Facções</button></div>`;
+  $('careerBody').innerHTML = tabs + (tab === 'conquistas' ? achHtml() : tab === 'taverna' ? tavernHtml() : factionsHtml());
 }
 
 function achHtml() {
@@ -73,6 +74,30 @@ function tavernHtml() {
       </div></div>`;
   }).join('');
   return `<p class="shop-note">Oficiais embarcam por ${HIRE.hours} h (contadas no relógio, mesmo fora do jogo) e dão o bônus enquanto estão a bordo. Até ${HIRE.max} ao mesmo tempo. Renovar soma mais ${HIRE.hours} h. ${me.port ? '' : '<b>Contrate no porto.</b>'}</p>${rows}`;
+}
+
+function factionsHtml() {
+  const me = state.me!, rep = me.fr ?? {};
+  const rows = FACTION_KEYS.map((k) => {
+    const d = FACTIONS[k], el = ELEMENTS[d.element], prey = ELEMENTS[el.opposite];
+    const pts = rep[k] ?? 0, t = repTier(pts), next = REP.tiers[t + 1];
+    const pct = next ? Math.round(((pts - REP.tiers[t]) / (next - REP.tiers[t])) * 100) : 100;
+    const beasts = MONSTER_KEYS.filter((m) => MONSTERS[m].element === el.opposite && MONSTERS[m].count > 0).map((m) => MONSTERS[m].name).join(', ');
+    const contract = MISSION_KEYS.find((m) => missionDef(m).faction === k);
+    const perks = [
+      REP.coin[t] ? `+${Math.round(REP.coin[t] * 100)}% de moeda regional nas presas` : '',
+      t >= REP.contracts && contract ? `contrato «${missionDef(contract).name}» liberado` : '',
+      t >= REP.dmgTier ? `+${Math.round(REP.dmg * 100)}% de dano nas presas` : '',
+    ].filter(Boolean).join(' · ') || 'nenhum ainda';
+    return `<div class="shop-row faction" style="--fc:${el.color}"><div class="shop-ico"><span class="shop-emoji">${el.icon}</span></div>
+      <div class="shop-info"><b>${d.name} <em class="rep-tier t${t}">${REP.names[t]}</em></b><small>${d.desc}</small>
+        <small>Caça criaturas de ${prey.icon} ${prey.name.toLowerCase()}: ${beasts || '—'}.</small>
+        <div class="cl-xp"><i style="width:${pct}%"></i></div><small>${fmt(pts)}${next ? ` / ${fmt(next)} para ${REP.names[t + 1]}` : ' · patamar máximo'}</small>
+        <small class="have">Benefícios: ${perks}</small></div></div>`;
+  }).join('');
+  return `<p class="shop-note">Do Mar das Cinzas em diante as criaturas têm elemento. Cada uma afundada dá reputação à facção que a caça.
+    Patamares: ${REP.names.map((n, i) => `<b>${n}</b> ${fmt(REP.tiers[i])}`).join(' · ')}. <b>${REP.names[REP.contracts]}</b> libera o contrato da facção; <b>${REP.names[REP.dmgTier]}</b> dá mais dano nas presas.
+    A munição do elemento oposto fere muito mais; a do mesmo elemento, menos.</p>${rows}`;
 }
 
 export function initCareer() {

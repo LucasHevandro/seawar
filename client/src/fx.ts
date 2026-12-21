@@ -52,7 +52,8 @@ export function muzzle(x: number, y: number, ang: number, npc: boolean) {
 }
 
 /** brilho das balas de elite (miolo, aura) */
-export const ELITE_COLOR: Partial<Record<AmmoKey, [string, string]>> = { peconha: ['#c6ff9a', '#3fd14a'], sangria: ['#ff9aa8', '#d1203a'], presa: ['#fff6dc', '#e0c58a'] };
+export const ELITE_COLOR: Partial<Record<AmmoKey, [string, string]>> = { peconha: ['#c6ff9a', '#3fd14a'], sangria: ['#ff9aa8', '#d1203a'], presa: ['#fff6dc', '#e0c58a'],
+  geada: ['#ffffff', '#8fd8ff'], centelha: ['#fffde0', '#ffe45a'], lastro: ['#e8d4b0', '#9a7448'] };
 
 export function impact(x: number, y: number, ammo: AmmoKey) {
   if (!settings.gfx.shots) return;

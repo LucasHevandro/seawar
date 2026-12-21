@@ -1,4 +1,5 @@
 // Regras e dados do mundo compartilhados por cliente, servidor e ferramentas.
+import type { ElementKey } from './factions.ts';
 import type { Bonus } from './progression.ts';
 
 export const TICK_RATE = 20;
@@ -18,7 +19,7 @@ export const ISLANDS: readonly Circle[] = [
   { x: 3500, y: 2000, r: 170 }, { x: 1700, y: 2500, r: 110 },
 ];
 
-export type AmmoKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa';
+export type AmmoKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'centelha' | 'lastro';
 
 export interface AmmoDef {
   dmg: number;
@@ -35,15 +36,21 @@ export interface AmmoDef {
   drain?: number;
   /** presa: multiplica o dano contra criaturas (não vale em navios nem fortes) */
   beast?: number;
+  /** elemento da bala: fere mais as criaturas do elemento oposto (veja factions.ts) */
+  element?: ElementKey;
 }
 
 export const AMMO: Record<AmmoKey, AmmoDef> = {
   ferro:    { dmg: 12, range: 380, cooldown: 1.4, speed: 650 },
   corrente: { dmg: 6,  range: 300, cooldown: 1.8, speed: 550, slow: 2.5 },
-  brasa:    { dmg: 8,  range: 340, cooldown: 1.6, speed: 600, burn: 3 },
+  brasa:    { dmg: 8,  range: 340, cooldown: 1.6, speed: 600, burn: 3, element: 'fogo' },
   peconha:  { dmg: 14, range: 380, cooldown: 1.4, speed: 650, elite: true, poison: 6, poisonDps: 3 },
   sangria:  { dmg: 15, range: 380, cooldown: 1.4, speed: 650, elite: true, drain: 0.3 },
   presa:    { dmg: 15, range: 380, cooldown: 1.4, speed: 650, elite: true, beast: 1.5 },
+  // elementais (Mar das Cinzas em diante)
+  geada:    { dmg: 10, range: 360, cooldown: 1.5, speed: 620, slow: 1, element: 'gelo' },
+  centelha: { dmg: 11, range: 380, cooldown: 1.4, speed: 760, element: 'raio' },
+  lastro:   { dmg: 12, range: 340, cooldown: 1.6, speed: 560, element: 'terra' },
 };
 export const AMMO_KEYS = Object.keys(AMMO) as AmmoKey[];
 export const isAmmoKey = (k: unknown): k is AmmoKey => typeof k === 'string' && k in AMMO;
@@ -119,14 +126,14 @@ export const REPAIR = {
 
 // ---------- Loja do porto ----------
 /** Itens com estoque. O ferro é infinito e não entra aqui. */
-export type StockKey = 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'kit' | 'mina' | 'foguete' | 'escudo'
+export type StockKey = 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
   | 'amuleto' | 'fumaca' | 'gelo' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao';
-export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'peconha', 'sangria', 'presa', 'kit', 'mina', 'foguete', 'escudo',
+export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'peconha', 'sangria', 'presa', 'geada', 'centelha', 'lastro', 'kit', 'mina', 'foguete', 'escudo',
   'amuleto', 'fumaca', 'gelo', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 9999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
-export const START_STOCK: Stock = { corrente: 60, brasa: 40, peconha: 0, sangria: 0, presa: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
+export const START_STOCK: Stock = { corrente: 60, brasa: 40, peconha: 0, sangria: 0, presa: 0, geada: 0, centelha: 0, lastro: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
   amuleto: 0, fumaca: 0, gelo: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
@@ -134,7 +141,10 @@ export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' &
 export interface ShopItem { key: StockKey; name: string; desc: string; pack: number; price: number; pearls?: true; group: 'municao' | 'elite' | 'combate' | 'tripulacao' | 'outros' }
 export const SHOP_ITEMS: ShopItem[] = [
   { key: 'corrente', group: 'municao', name: 'Balas de corrente', desc: 'Deixam o alvo lento.', pack: 50, price: 40 },
-  { key: 'brasa', group: 'municao', name: 'Balas de brasa', desc: 'Incendeiam o alvo.', pack: 50, price: 60 },
+  { key: 'brasa', group: 'municao', name: 'Balas de brasa', desc: 'Elemento fogo: incendeiam o alvo e ferem muito mais as criaturas de gelo.', pack: 50, price: 60 },
+  { key: 'geada', group: 'municao', name: 'Balas de geada', desc: 'Elemento gelo: muito mais dano em criaturas de fogo, menos nas de gelo. Deixam o alvo um pouco lento.', pack: 50, price: 90 },
+  { key: 'centelha', group: 'municao', name: 'Balas de centelha', desc: 'Elemento raio: muito mais dano em criaturas de terra, menos nas de raio. Voam mais rápido.', pack: 50, price: 90 },
+  { key: 'lastro', group: 'municao', name: 'Balas de lastro', desc: 'Elemento terra: muito mais dano em criaturas de raio, menos nas de terra.', pack: 50, price: 90 },
   { key: 'arpao', group: 'municao', name: 'Arpões', desc: 'Disparados sozinhos contra criaturas, junto com os canhões (liga e desliga no botão Arpão). Não ferem navios.', pack: 25, price: 60 },
   { key: 'peconha', group: 'elite', name: 'Balas de peçonha', desc: 'Mais dano que o ferro e envenenam: o alvo segue perdendo casco mesmo fora do alcance.', pack: 50, price: 2, pearls: true },
   { key: 'sangria', group: 'elite', name: 'Balas sangradoras', desc: 'Mais dano que o ferro, e parte do dano causado volta como casco para você.', pack: 50, price: 2, pearls: true },

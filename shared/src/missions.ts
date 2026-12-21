@@ -1,10 +1,11 @@
 // Quadro de missões do porto. Aceita e recebe no porto; o progresso conta em qualquer lugar.
 import { levelForXp, MAX_LEVEL, type Stock } from './constants.ts';
 import type { MonsterKey } from './monsters.ts';
+import { ELEMENTS, FACTIONS, type ElementKey, type FactionKey } from './factions.ts';
 
 export type MissionGoal =
   /** afundar criaturas de um tipo (ou de qualquer tipo, sem `monster`) */
-  | { kind: 'kill'; monster?: MonsterKey; count: number }
+  | { kind: 'kill'; monster?: MonsterKey; count: number; element?: ElementKey }
   /** estar entre os que afundaram o chefão (dano mínimo de BOSS_SHARE_MIN) */
   | { kind: 'boss'; count: number }
   /** afundar (ou tomar) navios piratas de qualquer frota */
@@ -18,7 +19,9 @@ export interface MissionDef {
   /** nível do capitão para aceitar */
   level: number;
   goal: MissionGoal;
-  reward: { gold: number; xp: number; stock?: Partial<Stock>; pearls?: number };
+  reward: { gold: number; xp: number; stock?: Partial<Stock>; pearls?: number; rep?: number };
+  /** contrato de facção: pede o patamar REP.contracts dela e a recompensa `rep` vai para ela */
+  faction?: FactionKey;
   /** contrato: pode ser feito de novo depois de receber */
   repeat?: boolean;
   /** Prova de capitão: o nível para em `level` até ela ser recebida */
@@ -137,6 +140,31 @@ export const MISSIONS = {
     goal: { kind: 'kill', monster: 'brasa', count: 5 },
     reward: { gold: 800, xp: 600, stock: { brasa: 20 } },
   },
+  // ---------- contratos de facção (pedem o patamar Aliado) ----------
+  contrato_pedra: {
+    name: 'Pacto: aterrar o raio', level: 31, repeat: true, faction: 'pedra',
+    desc: 'O Pacto da Pedra Funda paga por cada fera de raio que voltar ao fundo.',
+    goal: { kind: 'kill', element: 'raio', count: 15 },
+    reward: { gold: 9000, xp: 4000, stock: { lastro: 60 }, rep: 150 },
+  },
+  contrato_relampago: {
+    name: 'Coro: quebrar a pedra', level: 33, repeat: true, faction: 'relampago',
+    desc: 'O Coro do Relâmpago quer as feras de terra longe das rotas de cinza.',
+    goal: { kind: 'kill', element: 'terra', count: 12 },
+    reward: { gold: 10000, xp: 4500, stock: { centelha: 60 }, rep: 150 },
+  },
+  contrato_geada: {
+    name: 'Vigília: apagar o fogo', level: 35, repeat: true, faction: 'geada',
+    desc: 'A Vigília da Geada paga por feras de fogo apagadas.',
+    goal: { kind: 'kill', element: 'fogo', count: 12 },
+    reward: { gold: 11000, xp: 5000, stock: { geada: 60 }, rep: 150 },
+  },
+  contrato_fornalha: {
+    name: 'Fornalha: derreter o gelo', level: 52, repeat: true, faction: 'fornalha',
+    desc: 'A Ordem da Fornalha forja com o que sobra das feras de gelo do Eclipse.',
+    goal: { kind: 'kill', element: 'gelo', count: 12 },
+    reward: { gold: 20000, xp: 9000, stock: { brasa: 80 }, rep: 200, pearls: 4 },
+  },
 } satisfies Record<string, MissionDef>;
 
 export type MissionKey = keyof typeof MISSIONS;
@@ -182,5 +210,9 @@ export function goalText(g: MissionGoal, names: Record<MonsterKey, string>): str
   if (g.kind === 'boss') return 'Ajude a afundar o chefão';
   if (g.kind === 'admiral') return 'Ajude a afundar um almirante pirata';
   if (g.kind === 'pirate') return `Afunde ou tome ${g.count} navios piratas`;
+  if (g.element) return `Afunde ${g.count} criaturas de ${ELEMENTS[g.element].name.toLowerCase()} ${ELEMENTS[g.element].icon}`;
   return g.monster ? `Afunde ${g.count} × ${names[g.monster]}` : `Afunde ${g.count} criaturas`;
 }
+
+/** Nome curto da facção de um contrato (para a janela de missões). */
+export const contractFaction = (k: MissionKey): string | null => { const f = missionDef(k).faction; return f ? FACTIONS[f].name : null; };

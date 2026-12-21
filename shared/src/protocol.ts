@@ -8,6 +8,7 @@ import type { Coins, RegionOfferKey } from './regions.ts';
 import type { AchKey, AchState } from './achievements.ts';
 import type { HireKey, Hires } from './hires.ts';
 import type { DeckKey, GemId, GemKey, PetKey, PieceKey, Workshop } from './workshop.ts';
+import type { Rep } from './factions.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { ExtKey, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
@@ -138,6 +139,7 @@ export interface MeSnap {
   pc: Pieces;            // peças de mapa
   ach: AchState;         // conquistas
   hi: Hires;             // oficiais contratados (fim do contrato, ms)
+  fr: Rep;               // reputação com as facções elementais
   pk: number;            // capitães afundados (com recompensa)
   ws: Workshop;          // oficina: conveses, gemas e mascotes
   hpn: 0 | 1;            // arpão automático ligado

@@ -1,4 +1,5 @@
 // Zonas de perigo e criaturas marinhas. Quanto mais longe do porto, mais forte o mar.
+import type { ElementKey } from './factions.ts';
 import { HARBOR, type StockKey } from './constants.ts';
 import type { MapKey } from './maps.ts';
 import type { FortKey } from './clan.ts';
@@ -65,6 +66,8 @@ export interface MonsterDef {
   admiral?: { escort: MonsterKey };
   /** criatura de evento (Caçada ao Kraken): recompensa dividida pelo dano, como o chefão */
   event?: boolean;
+  /** elemento da criatura (Mar das Cinzas em diante): veja factions.ts */
+  element?: ElementKey;
   /** forte de clã: não navega nem dá recompensa; afundar troca o dono (veja clan.ts) */
   fort?: FortKey;
   /** pérolas para cada capitão que divide a recompensa (chefão e almirantes) */
@@ -198,7 +201,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   // ---------- Mar das Cinzas (nível 30+; soltam obsidiana) ----------
   cinzenta: {
-    name: 'Serpe de Cinza', level: 31, zone: 'bravo', sea: 'cinzas', count: 9, coin: [1, 2],
+    name: 'Serpe de Cinza', level: 31, zone: 'bravo', element: 'raio', sea: 'cinzas', count: 9, coin: [1, 2],
     hp: 2600, speed: 150, dmg: 50, cooldown: 1.7, range: 280, aggro: 430, burns: false, dodge: 0.12, respawn: 35,
     gold: [620, 820], xp: [620, 720],
     loot: [
@@ -208,7 +211,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'serpent', hue: 15, scale: 1.25,
   },
   vulcanica: {
-    name: 'Fera Vulcânica', level: 35, zone: 'bravo', sea: 'cinzas', count: 6, coin: [2, 3],
+    name: 'Fera Vulcânica', level: 35, zone: 'bravo', element: 'fogo', sea: 'cinzas', count: 6, coin: [2, 3],
     hp: 3600, speed: 135, dmg: 58, cooldown: 1.9, range: 290, aggro: 430, burns: true, dodge: 0.07, dr: 0.12, respawn: 45,
     gold: [850, 1100], xp: [820, 920],
     loot: [
@@ -219,7 +222,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'serpent', hue: 5, scale: 1.55,
   },
   tita: {
-    name: 'Titã de Obsidiana', level: 38, zone: 'bravo', sea: 'cinzas', count: 3, coin: [4, 6],
+    name: 'Titã de Obsidiana', level: 38, zone: 'bravo', element: 'terra', sea: 'cinzas', count: 3, coin: [4, 6],
     hp: 5400, speed: 105, dmg: 70, cooldown: 2.3, range: 310, aggro: 460, burns: true, dodge: 0.03, dr: 0.18, respawn: 60,
     gold: [1300, 1700], xp: [1150, 1300],
     loot: [
@@ -231,7 +234,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   // ---------- Mar das Miragens (nível 40+; soltam âmbar) ----------
   miragem: {
-    name: 'Serpe das Miragens', level: 41, zone: 'bravo', sea: 'miragens', count: 9, coin: [1, 2],
+    name: 'Serpe das Miragens', level: 41, zone: 'bravo', element: 'fogo', sea: 'miragens', count: 9, coin: [1, 2],
     hp: 6200, speed: 160, dmg: 78, cooldown: 1.7, range: 300, aggro: 440, burns: false, dodge: 0.16, respawn: 35,
     gold: [1500, 1900], xp: [1400, 1600],
     loot: [
@@ -241,7 +244,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'serpent', hue: 45, scale: 1.4,
   },
   escaravelho: {
-    name: 'Escaravelho de Areia', level: 44, zone: 'bravo', sea: 'miragens', count: 6, coin: [2, 3],
+    name: 'Escaravelho de Areia', level: 44, zone: 'bravo', element: 'terra', sea: 'miragens', count: 6, coin: [2, 3],
     hp: 8800, speed: 120, dmg: 88, cooldown: 2, range: 300, aggro: 440, burns: false, dodge: 0.05, dr: 0.22, respawn: 45,
     gold: [2000, 2500], xp: [1900, 2100],
     loot: [
@@ -252,7 +255,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'serpent', hue: 75, scale: 1.7,
   },
   espirito: {
-    name: 'Espírito das Dunas', level: 47, zone: 'bravo', sea: 'miragens', count: 3, coin: [4, 7],
+    name: 'Espírito das Dunas', level: 47, zone: 'bravo', element: 'raio', sea: 'miragens', count: 3, coin: [4, 7],
     hp: 13000, speed: 140, dmg: 105, cooldown: 2.1, range: 330, aggro: 480, burns: true, dodge: 0.12, dr: 0.18, respawn: 60,
     gold: [3000, 3800], xp: [2700, 3000],
     loot: [
@@ -285,7 +288,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   // ---------- Mar do Eclipse (nível 50+; soltam estilhas de eclipse) ----------
   sombra: {
-    name: 'Sombra Abissal', level: 52, zone: 'bravo', sea: 'eclipse', count: 9, coin: [1, 2],
+    name: 'Sombra Abissal', level: 52, zone: 'bravo', element: 'gelo', sea: 'eclipse', count: 9, coin: [1, 2],
     hp: 14000, speed: 165, dmg: 120, cooldown: 1.7, range: 310, aggro: 460, burns: false, dodge: 0.18, dr: 0.1, respawn: 35,
     gold: [3200, 4000], xp: [3000, 3400],
     loot: [
@@ -295,7 +298,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'serpent', hue: 260, scale: 1.6,
   },
   leviata_eclipse: {
-    name: 'Leviatã do Eclipse', level: 56, zone: 'bravo', sea: 'eclipse', count: 3, coin: [6, 10],
+    name: 'Leviatã do Eclipse', level: 56, zone: 'bravo', element: 'gelo', sea: 'eclipse', count: 3, coin: [6, 10],
     hp: 34000, speed: 100, dmg: 160, cooldown: 2.4, range: 340, aggro: 500, burns: true, dodge: 0.04, dr: 0.26, respawn: 75,
     gold: [6500, 8000], xp: [6000, 6600],
     loot: [
@@ -335,7 +338,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'galeao', hue: 0, scale: 1.6,
   },
   senhor_fenda: {
-    name: 'Senhor da Fenda', level: 40, zone: 'bravo', count: 0, coin: [6, 10],
+    name: 'Senhor da Fenda', level: 40, zone: 'bravo', element: 'fogo', count: 0, coin: [6, 10],
     hp: 9000, speed: 100, dmg: 80, cooldown: 2.2, range: 330, aggro: 2000, burns: true, dodge: 0.03, dr: 0.2, respawn: 0,
     gold: [1800, 2200], xp: [1500, 1500],
     loot: [{ item: 'bilhete', chance: 0.4, min: 1, max: 1 }],
