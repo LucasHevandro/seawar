@@ -3,6 +3,7 @@ import type { AmmoKey } from '@seawar/shared';
 import { TAU, rnd } from './art.ts';
 import { ctx, toScreen } from './state.ts';
 import { settings } from './settings.ts';
+import { play } from './audio.ts';
 
 type PType = 'wake' | 'foam' | 'debris' | 'smoke' | 'spark';
 interface Particle {
@@ -23,7 +24,16 @@ export type Effect =
   /** arpão: ponta voando com a corda presa ao navio (que segue o navio enquanto dura) */
   | { kind: 'harpoon'; from: number; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
   | { kind: 'blastRing'; x: number; y: number; r: number; t0: number; dur: number }
-  | { kind: 'ring'; x: number; y: number; r: number; color: string; t0: number; dur: number };
+  | { kind: 'ring'; x: number; y: number; r: number; color: string; t0: number; dur: number }
+  /** pilar de luz: navio chegou por uma passagem, ao porto ou renasceu */
+  | { kind: 'pillar'; x: number; y: number; t0: number; dur: number };
+
+/** Pilar de luz subindo do mar onde um navio chegou. */
+export function telePillar(x: number, y: number) {
+  play('tele', x, y);
+  effects.push({ kind: 'pillar', x, y, t0: performance.now(), dur: 1400 });
+  buffRings(x, y, '#bff6ff', 90);
+}
 
 /** Anéis brilhando na água em volta do navio: item ou buff ativado. */
 export function buffRings(x: number, y: number, color: string, r = 70) {
@@ -39,6 +49,7 @@ export function emit(p: ParticleInit) {
 }
 
 export function muzzle(x: number, y: number, ang: number, npc: boolean) {
+  play(npc ? 'cannonNpc' : 'cannon', x, y);
   if (!settings.gfx.shots) return; // disparos e explosões desligados nas opções
   if (npc) {
     for (let i = 0; i < 8; i++) emit({ type: 'foam', x, y, z: 6, vz: rnd(20, 50), vx: Math.cos(ang) * rnd(40, 90), vy: Math.sin(ang) * rnd(40, 90), life: 0.6, size: rnd(2, 4), air: true });
@@ -56,6 +67,7 @@ export const ELITE_COLOR: Partial<Record<AmmoKey, [string, string]>> = { peconha
   geada: ['#ffffff', '#8fd8ff'], centelha: ['#fffde0', '#ffe45a'], lastro: ['#e8d4b0', '#9a7448'] };
 
 export function impact(x: number, y: number, ammo: AmmoKey) {
+  play('hit', x, y);
   if (!settings.gfx.shots) return;
   effects.push({ kind: 'boom', x, y, z: 18, t0: performance.now(), dur: 380, ammo });
   const col = ammo === 'brasa' ? ['#ffb347', '#ff5e1a'] : ammo === 'corrente' ? ['#dfefff', '#9ad1ff'] : ELITE_COLOR[ammo] ?? ['#ffe29a', '#ff9f1c'];
@@ -73,6 +85,7 @@ export function impact(x: number, y: number, ammo: AmmoKey) {
 
 /** Explosão de mina: coluna d'água, fogo e anel no mar do tamanho da área atingida. */
 export function blastFx(x: number, y: number, r: number) {
+  play('boom', x, y);
   const now = performance.now();
   effects.push({ kind: 'blastRing', x, y, r, t0: now, dur: 700 });
   if (!settings.gfx.shots) return;
@@ -89,6 +102,7 @@ export function blastFx(x: number, y: number, r: number) {
 }
 
 export function sinkFx(x: number, y: number, npc: boolean) {
+  play('sink', x, y);
   effects.push({ kind: 'sinkRing', x, y, t0: performance.now(), dur: 2000 });
   for (let i = 0; i < 36; i++) {
     const a = rnd(0, TAU), v = rnd(20, 130);
@@ -194,6 +208,17 @@ export function drawAirEffects(now: number) {
     const e = effects[i]!, p = (now - e.t0) / e.dur;
     if (p >= 1) { effects.splice(i, 1); continue; }
     if (p < 0) continue;
+    if (e.kind === 'pillar') {
+      const base = toScreen(e.x, e.y), top = toScreen(e.x, e.y, 520), a = p < 0.2 ? p / 0.2 : 1 - (p - 0.2) / 0.8, w = 34 * (1 - p * 0.5);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const grd = ctx.createLinearGradient(0, base.y, 0, top.y);
+      grd.addColorStop(0, `rgba(190,245,255,${0.75 * a})`); grd.addColorStop(0.6, `rgba(140,210,255,${0.35 * a})`); grd.addColorStop(1, 'rgba(140,210,255,0)');
+      ctx.fillStyle = grd; ctx.fillRect(base.x - w / 2, top.y, w, base.y - top.y);
+      ctx.fillStyle = `rgba(255,255,255,${0.6 * a})`; ctx.fillRect(base.x - w / 6, top.y, w / 3, base.y - top.y);
+      ctx.restore();
+      if (settings.gfx.particles && Math.random() < 0.6) emit({ type: 'spark', x: e.x + rnd(-14, 14), y: e.y + rnd(-10, 10), z: rnd(0, 60), vz: rnd(120, 260), vx: 0, vy: 0, life: rnd(0.6, 1.1), size: rnd(1.5, 2.5), color: '#dffbff' });
+      continue;
+    }
     if (e.kind === 'ball') {
       const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p, z = 16 + Math.sin(p * Math.PI) * (e.lob ? 260 : 45);
       const s = toScreen(x, y, z);

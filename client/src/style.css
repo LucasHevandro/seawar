@@ -659,3 +659,33 @@ body:not(.playing) #quickbar2 { display: none; }
 .obsidian.coin-medalha { background: linear-gradient(135deg, #fff0c0, #e0b020 50%, #6a4a00); filter: drop-shadow(0 0 3px #ffe06a99); border-color: #fff0b0; }
 .obsidian.coin-vela { background: linear-gradient(135deg, #d8ffe0, #3a8a5a 50%, #0a2a1a); filter: drop-shadow(0 0 3px #7aff9a99); border-color: #c0ffd0; }
 .ev-season { color: #cfe8ff; font-weight: 600; }
+
+/* chat: mapa e privado */
+.msg.map b { color: #9ad8ff !important; }
+.msg.whisper { color: #f6d8ff; }
+#chatTabs button { padding-left: 6px; padding-right: 6px; }
+
+/* emblema da divisão e velocidade no painel do capitão */
+.div-badge { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--dc); color: var(--dc); background: rgba(0,0,0,0.3); white-space: nowrap; }
+#capSpeed { font-size: 11px; color: #cfe4ff; margin-left: 6px; }
+
+/* Caldeirão das Marés */
+.cauldron { display: flex; gap: 14px; align-items: center; margin: 8px 0; }
+.cauldron-pot { position: relative; width: 84px; height: 84px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #1e6a6a, #0a2a2e 70%); box-shadow: 0 0 18px #3ad0c055 inset; }
+.cauldron-pot.boil span { animation: potShake .18s infinite alternate; }
+@keyframes potShake { from { transform: rotate(-4deg) } to { transform: rotate(4deg) translateY(-2px) } }
+.cauldron-pot .steam { position: absolute; bottom: 70%; left: 45%; width: 10px; height: 10px; border-radius: 50%; background: #bff6ee88; animation: steam 2.4s infinite ease-out; }
+.cauldron-pot .steam.s2 { left: 30%; animation-delay: .8s } .cauldron-pot .steam.s3 { left: 60%; animation-delay: 1.6s }
+.cauldron-pot.boil .steam { animation-duration: .8s; }
+@keyframes steam { from { transform: translateY(0) scale(.6); opacity: .9 } to { transform: translateY(-40px) scale(1.8); opacity: 0 } }
+.cauldron-reel { position: relative; flex: 1; height: 62px; overflow: hidden; border: 2px solid #c9a45c; border-radius: 8px; background: #0b1b24; }
+.reel-strip { display: flex; height: 100%; }
+.reel-cell { flex: 0 0 56px; display: grid; place-items: center; font-size: 30px; border-right: 1px solid #ffffff14; }
+.reel-mark { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #ffd36a; box-shadow: 0 0 8px #ffd36a; }
+.cauldron-btns { display: flex; gap: 8px; }
+.cauldron-result { margin-top: 8px; max-height: 180px; overflow: auto; }
+.cauldron-result > div { padding: 2px 0; } .cauldron-result .rare { color: #9ff5e6; font-weight: bold; text-shadow: 0 0 6px #3ad0c0; }
+.cauldron-odds { margin-top: 8px; font-size: 12px; opacity: .85; } .cauldron-odds b { float: right; }
+
+.ignore-list { margin-top: 8px; } .ignore-list .chip { display: inline-block; padding: 1px 6px; margin: 2px; border-radius: 8px; background: #ffffff14; }
+.ignore-list .chip button { background: none; border: 0; color: #ff9a9a; cursor: pointer; }

@@ -35,16 +35,27 @@ const DEFAULT_KEYS: Record<KeyAction, string> = {
 };
 
 export interface Settings {
-  gfx: { water: boolean; particles: boolean; weather: boolean; glints: boolean; shake: boolean; shots: boolean };
+  gfx: { water: boolean; particles: boolean; weather: boolean; glints: boolean; shake: boolean; shots: boolean; pets: boolean };
   ui: { names: boolean; tags: boolean; titles: boolean; bars: boolean; myBar: boolean; numbers: boolean; scale: number; locked: boolean; bar2: boolean };
   keys: Record<KeyAction, string>;
-  prefs: { confirmPearls: boolean; autoCenter: boolean; zoom: number; combatLog: boolean; alertAttack: boolean; alertMention: boolean };
+  prefs: { confirmPearls: boolean; autoCenter: boolean; zoom: number; combatLog: boolean; alertAttack: boolean; alertMention: boolean; alertPrivate: boolean };
+  /** chat: canais que aparecem na aba Todos e capitães ignorados (nomes em minúsculas) */
+  chat: { show: Record<ChatShowKey, boolean>; ignore: string[] };
+  /** volumes de 0 a 1 */
+  audio: { master: number; music: number; sfx: number; mute: boolean };
+  /** idioma da interface */
+  lang: 'pt' | 'en';
 }
+export type ChatShowKey = 'geral' | 'mapa' | 'grupo' | 'cla' | 'privado' | 'sistema' | 'combate';
+export const CHAT_SHOW_NAME: Record<ChatShowKey, string> = { geral: 'Geral', mapa: 'Mapa', grupo: 'Grupo', cla: 'Clã', privado: 'Privado', sistema: 'Sistema', combate: 'Combate' };
 const DEFAULTS: Settings = {
-  gfx: { water: true, particles: true, weather: true, glints: true, shake: true, shots: true },
+  gfx: { water: true, particles: true, weather: true, glints: true, shake: true, shots: true, pets: true },
   ui: { names: true, tags: true, titles: true, bars: true, myBar: true, numbers: true, scale: 1, locked: true, bar2: true },
   keys: { ...DEFAULT_KEYS },
-  prefs: { confirmPearls: true, autoCenter: true, zoom: 1, combatLog: true, alertAttack: true, alertMention: true },
+  prefs: { confirmPearls: true, autoCenter: true, zoom: 1, combatLog: true, alertAttack: true, alertMention: true, alertPrivate: true },
+  chat: { show: { geral: true, mapa: true, grupo: true, cla: true, privado: true, sistema: true, combate: false }, ignore: [] },
+  audio: { master: 0.7, music: 0.4, sfx: 0.8, mute: false },
+  lang: 'pt',
 };
 export const ZOOM = { min: 0.6, max: 1.5, step: 1.12 } as const;
 export const HUD_SCALE = { min: 0.75, max: 1.3 } as const;
@@ -56,6 +67,8 @@ function load(): Settings {
     return {
       gfx: { ...DEFAULTS.gfx, ...raw.gfx }, ui: { ...DEFAULTS.ui, ...raw.ui },
       keys: { ...DEFAULTS.keys, ...raw.keys }, prefs: { ...DEFAULTS.prefs, ...raw.prefs },
+      audio: { ...DEFAULTS.audio, ...raw.audio }, lang: raw.lang === 'en' ? 'en' : 'pt',
+      chat: { show: { ...DEFAULTS.chat.show, ...raw.chat?.show }, ignore: Array.isArray(raw.chat?.ignore) ? raw.chat.ignore.filter((n) => typeof n === 'string').slice(0, 100) : [] },
     };
   } catch { return structuredClone(DEFAULTS); }
 }

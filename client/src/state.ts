@@ -28,6 +28,7 @@ export const state = {
   mines: [] as MineSnap[],
   /** brilhos com peças de mapa por perto: [id, x, y] */
   glints: [] as [number, number, number][],
+  wrecks: [] as [number, number, number][],
   /** chefão vivo no mar (para a carta náutica) */
   boss: null as [number, number] | null,
   online: 0,

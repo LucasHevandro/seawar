@@ -36,6 +36,8 @@ export interface MapDef {
   g?: 'f';
   /** raide: só se entra com um Medalhão do Motim, e quem afunda lá volta ao Mar do Farol */
   raid?: true;
+  /** bioma: muda as ilhas e os enfeites do mar (polar: gelo e neve; tropical: coral e água turquesa) */
+  biome?: 'polar' | 'tropical';
   /** posição no mapa-múndi (coluna, linha); instâncias não aparecem */
   grid?: [number, number];
 }
@@ -61,7 +63,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 700, y: 700, r: 90 }, { x: 2500, y: 650, r: 110 }, { x: 2600, y: 2500, r: 85 }, { x: 750, y: 2550, r: 120 },
       { x: 1600, y: 600, r: 60 }, { x: 1600, y: 2650, r: 70 }, { x: 1050, y: 1250, r: 55 }, { x: 2150, y: 1950, r: 65 },
     ],
-    water: ['#0c5d66', '#0a505a', '#06404a'], chart: ['#1f8a8a', '#0b4a52'],
+    water: ['#0f7a86', '#0b6672', '#075260'], chart: ['#1f9a96', '#0b4a52'], biome: 'tropical',
   },
   tormenta: {
     key: 'tormenta', name: 'Mar da Tormenta', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
@@ -75,7 +77,7 @@ export const MAPS: Record<MapKey, MapDef> = {
       { x: 600, y: 900, r: 100 }, { x: 2550, y: 800, r: 80 }, { x: 2450, y: 2450, r: 120 }, { x: 800, y: 2400, r: 90 },
       { x: 1500, y: 550, r: 70 }, { x: 1950, y: 2700, r: 60 }, { x: 1100, y: 1900, r: 55 }, { x: 2200, y: 1250, r: 60 },
     ],
-    water: ['#1c2b3d', '#17243a', '#101b2c'], chart: ['#3b4f6b', '#18243a'],
+    water: ['#22384c', '#1b3044', '#122334'], chart: ['#4f6c86', '#1a2a3c'], biome: 'polar',
   },
   cinzas: {
     key: 'cinzas', name: 'Mar das Cinzas', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },

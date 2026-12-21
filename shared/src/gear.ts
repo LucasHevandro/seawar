@@ -47,7 +47,7 @@ export interface ExtDef {
 export const EXTENSIONS: Record<ExtKey, ExtDef> = {
   vela_latina:     { name: 'Vela latina',        icon: '⛵', desc: 'Vela triangular extra: pega vento de través.', bonus: { speed: 0.05 }, gold: 900, crystals: 0, level: 3 },
   vela_estai:      { name: 'Velas de estai',     icon: '🪁', desc: 'Jogo de velas entre os mastros.', bonus: { speed: 0.08 }, gold: 2600, crystals: 3, level: 12 },
-  viga_carvalho:   { name: 'Vigas de carvalho',  icon: '🪵', desc: 'Cavername reforçado.', bonus: { hp: 0.06 }, gold: 900, crystals: 0, level: 3 },
+  viga_carvalho:   { name: 'Vigas de carvalho',  icon: '📦', desc: 'Cavername reforçado.', bonus: { hp: 0.06 }, gold: 900, crystals: 0, level: 3 },
   viga_ferro:      { name: 'Vigas de ferro',     icon: '🔩', desc: 'Cavername de ferro batido.', bonus: { hp: 0.1 }, gold: 2600, crystals: 3, level: 12 },
   escudo_proa:     { name: 'Escudo de proa',     icon: '🛡️', desc: 'Chapas que seguram o primeiro impacto.', bonus: { ward: 0.1 }, gold: 1200, crystals: 0, level: 5 },
   corrente_ancora: { name: 'Correntes de costado', icon: '⛓️', desc: 'Correntes penduradas no costado amortecem as balas.', bonus: { dr: 0.03 }, gold: 1800, crystals: 1, level: 8 },

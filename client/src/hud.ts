@@ -1,5 +1,6 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
+import { play } from './audio.ts';
 import { MAPS, RAID, AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piecesNeeded, isBonusKey, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey,
   AMMO, AMULET, SMOKE, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
@@ -355,7 +356,7 @@ export function updateDock() {
   $('dXp').parentElement!.classList.toggle('capped', capped);
   $('dLvl').textContent = String(me.lvl);
   $('capLvl').textContent = String(me.lvl);
-  if (lastLvl && me.lvl > lastLvl) { const b = $('lvlBadge'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); }
+  if (lastLvl && me.lvl > lastLvl) { const b = $('lvlBadge'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); play('level'); }
   lastLvl = me.lvl;
 
   const ammo = state.ammo[me.ammo] ? ammoFor(me.ammo, me.wpn) : undefined;

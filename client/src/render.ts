@@ -68,11 +68,56 @@ function makeVignette() {
 }
 export function resize() { canvas.width = innerWidth; canvas.height = innerHeight; vignette = makeVignette(); }
 
+// ---------- enfeites do bioma: blocos de gelo boiando (polar) e recifes de coral (tropical) ----------
+type Decor = { x: number; y: number; r: number; a: number; k: number };
+let decor: Decor[] = [];
+function makeDecor(biome?: 'polar' | 'tropical'): Decor[] {
+  if (!biome || !state.world) return [];
+  let seed = state.mapKey.length * 977 + 13;
+  const rr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const out: Decor[] = [], n = biome === 'polar' ? 70 : 55;
+  for (let i = 0; i < n * 3 && out.length < n; i++) {
+    const x = rr() * state.world.w, y = rr() * state.world.h, r = biome === 'polar' ? 14 + rr() * 34 : 18 + rr() * 30;
+    if (state.islands.some((is) => Math.hypot(is.x - x, is.y - y) < is.r * 1.4 + r)) continue;
+    if (state.harbor && Math.hypot(state.harbor.x - x, state.harbor.y - y) < state.harbor.r + 60) continue;
+    out.push({ x, y, r, a: rr() * TAU, k: rr() });
+  }
+  return out;
+}
+function drawDecor(now: number, near: (x: number, y: number) => boolean) {
+  const biome = MAPS[state.mapKey].biome;
+  if (!biome || !decor.length) return;
+  groundBegin();
+  for (const d of decor) {
+    if (!near(d.x, d.y)) continue;
+    if (biome === 'polar') { // bloco de gelo: deriva devagar e balança
+      const x = d.x + Math.sin(now / 9000 + d.k * 9) * 12, y = d.y + Math.cos(now / 11000 + d.k * 7) * 8;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(d.a + Math.sin(now / 5000 + d.k * 5) * 0.05);
+      ctx.fillStyle = 'rgba(160,210,235,0.35)'; ctx.beginPath(); ctx.ellipse(3, 4, d.r * 1.15, d.r * 0.85, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#e9f6ff'; ctx.strokeStyle = '#9cc6df'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, q = d.r * (0.7 + ((d.k * 31 + i * 0.37) % 1) * 0.35); ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q * 0.8); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(-d.r * 0.2, -d.r * 0.2, d.r * 0.3, d.r * 0.15, -0.4, 0, TAU); ctx.fill();
+      ctx.restore();
+    } else { // recife de coral sob a água: manchas coloridas que tremem com a luz
+      const cols = ['255,122,138', '255,163,107', '224,107,208', '255,211,107'], c = cols[Math.floor(d.k * 4)]!;
+      const a = 0.22 + Math.sin(now / 1300 + d.k * 20) * 0.06;
+      ctx.fillStyle = `rgba(90,230,215,${0.18})`; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * 1.6, d.r * 1.2, d.a, 0, TAU); ctx.fill();
+      ctx.fillStyle = `rgba(${c},${a})`;
+      for (let i = 0; i < 6; i++) { const t = d.a + i * 1.1; ctx.beginPath(); ctx.arc(d.x + Math.cos(t) * d.r * 0.6, d.y + Math.sin(t) * d.r * 0.45, d.r * (0.22 + ((i * 0.13 + d.k) % 0.2)), 0, TAU); ctx.fill(); }
+    }
+  }
+  ctx.restore();
+}
+
 // ---------- fallbacks procedurais das peças estáticas ----------
 let islandFallbacks: (StaticSprite & { i: number })[] = [];
 let harborFallback: StaticSprite | null = null;
 export function prepareWorldArt() {
-  islandFallbacks = state.islands.map((is, i) => ({ i, ...makeIslandSprite(is) }));
+  const biome = MAPS[state.mapKey].biome;
+  islandFallbacks = state.islands.map((is, i) => ({ i, ...makeIslandSprite(is, biome) }));
+  decor = makeDecor(biome);
   harborFallback = state.harbor ? makeHarborSprite(state.harbor) : null;
 }
 /** Chave do sprite da ilha: os mares de instância têm arte própria (ou o desenho procedural). */
@@ -258,7 +303,9 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   if (info.fo) { drawFort(s, pos, now); drawPlate(s, pos, isMe, now); return; }
   const mon = monsterOf(info), size = sizeOf(info);
   if (info.b) drawAura(pos, size, now, !!mon?.admiral);
+  if (info.pe && settings.gfx.pets) drawPet(s, pos, now, true);
   drawHull(info, pos, now, s.seed);
+  if (info.pe && settings.gfx.pets) drawPet(s, pos, now, false);
   // casco avariado: fumaça escura abaixo da metade, fogo abaixo de um quarto (navios)
   const frac = info.hp / info.mhp;
   if (settings.gfx.particles && (info.k === 0 || mon?.pirate) && frac < 0.5) {
@@ -295,6 +342,42 @@ function drawWeaponAura(pos: { x: number; y: number }, size: number, now: number
   ctx.restore();
   if (rally && settings.gfx.particles && Math.random() < 0.3)
     emit({ type: 'spark', x: pos.x + rnd(-40, 40) * size, y: pos.y + rnd(-30, 30) * size, z: rnd(10, 40), vz: rnd(30, 60), vx: 0, vy: 0, life: rnd(0.5, 0.9), size: rnd(2, 3), color: Math.random() < 0.5 ? '#ff6a3a' : '#ffd23a' });
+}
+
+/** Mascote: segue o navio com atraso suave. O papagaio voa por cima; a tartaruga nada atrás;
+ *  macaco e gato vão num botezinho rebocado. `under`: a parte que fica embaixo do casco (água e bote). */
+const petPos = new Map<number, { x: number; y: number; t: number }>();
+function drawPet(s: ShipView, pos: { x: number; y: number; a: number }, now: number, under: boolean) {
+  const kind = s.info.pe!, fly = kind === 'papagaio', id = s.info.id;
+  const size = sizeOf(s.info), back = fly ? 30 * size : 95 + 110 * size, side = fly ? 40 * size : 24;
+  const tx = pos.x - Math.cos(pos.a) * back - Math.sin(pos.a) * side, ty = pos.y - Math.sin(pos.a) * back + Math.cos(pos.a) * side;
+  let p = petPos.get(id);
+  if (!p || Math.hypot(p.x - tx, p.y - ty) > 600) p = { x: tx, y: ty, t: now };
+  if (under) { // anda uma vez por quadro (na passada de baixo)
+    const k = Math.min(1, (now - p.t) / 1000 * (fly ? 4 : 2.5));
+    p.x += (tx - p.x) * k; p.y += (ty - p.y) * k; p.t = now;
+    petPos.set(id, p);
+    if (petPos.size > 200) for (const k2 of petPos.keys()) { if (!state.ships.has(k2)) petPos.delete(k2); }
+  }
+  if (fly ? under : !under) return; // o papagaio só aparece na passada de cima; os outros na de baixo
+  const bob = Math.sin(now / (fly ? 160 : 500) + id) * (fly ? 6 : 2);
+  const sc = toScreen(p.x, p.y, fly ? 95 + bob : 4 + bob);
+  ctx.save();
+  if (!fly) {
+    const w = toScreen(p.x, p.y);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(w.x, w.y + 2, 16, 6, 0, 0, TAU); ctx.fill();
+    if (kind === 'macaco' || kind === 'gato') { // botezinho
+      ctx.fillStyle = '#6a4424'; ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(w.x, w.y - 2, 15, 6, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+  } else { // sombra do papagaio na água
+    const w = toScreen(p.x, p.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(w.x, w.y, 8, 3, 0, 0, TAU); ctx.fill();
+  }
+  ctx.font = `${fly ? 20 : 18}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (fly && Math.sin(now / 90) > 0) { ctx.translate(sc.x, sc.y); ctx.scale(1, 0.85); ctx.fillText(PETS[kind].icon, 0, 0); }
+  else ctx.fillText(PETS[kind].icon, sc.x, sc.y - (kind === 'tartaruga' ? 0 : 6));
+  ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
 /** Reparo em alto-mar: faíscas de carpintaria no convés e um martelo batendo acima do navio. */
@@ -439,6 +522,27 @@ function drawChest([id, x, y]: [number, number, number], now: number) {
 }
 
 /** Brilho com peça de mapa: um faiscar dourado na água que gira devagar. */
+/** Destroços: tábuas, um barril e um pedaço de vela boiando, balançando com as ondas. */
+function drawWreck([id, x, y]: [number, number, number], now: number) {
+  const bob = Math.sin(now / 700 + id) * 2, rot = Math.sin(now / 1900 + id) * 0.12 + id;
+  groundBegin();
+  ctx.translate(x, y + bob); ctx.rotate(rot);
+  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0, 44, 30, 0, 0, TAU); ctx.fill(); // espuma
+  const plank = (px: number, py: number, w: number, h: number, a: number) => {
+    ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+    ctx.fillStyle = '#7a5230'; ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeStyle = '#4a2f18'; ctx.lineWidth = 1; ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.fillStyle = '#9a6a40'; ctx.fillRect(-w / 2, -h / 2, w, h * 0.3);
+    ctx.restore();
+  };
+  plank(-14, -6, 40, 7, 0.3); plank(10, 8, 34, 6, -0.5); plank(4, -14, 26, 6, 1.2);
+  ctx.fillStyle = '#d9cfb4'; ctx.beginPath(); ctx.moveTo(-26, 8); ctx.lineTo(-8, 16); ctx.lineTo(-18, 24); ctx.closePath(); ctx.fill(); // vela rasgada
+  ctx.restore();
+  const b = toScreen(x + 18, y - 4, 6 + bob); // barril em pé
+  ctx.fillStyle = '#6a4424'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 7, 9, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b.x - 7, b.y - 3); ctx.lineTo(b.x + 7, b.y - 3); ctx.moveTo(b.x - 7, b.y + 3); ctx.lineTo(b.x + 7, b.y + 3); ctx.stroke();
+  if (settings.gfx.glints) { const p = toScreen(x, y, 30 + Math.sin(now / 400 + id) * 4); ctx.font = '13px serif'; ctx.textAlign = 'center'; ctx.globalAlpha = 0.85; ctx.fillText('📦', p.x, p.y); ctx.globalAlpha = 1; }
+}
 function drawGlint([id, x, y]: [number, number, number], now: number) {
   const s = toScreen(x, y, 4), pulse = 0.6 + Math.sin(now / 260 + id) * 0.4, rot = now / 1400 + id;
   ctx.globalCompositeOperation = 'lighter';
@@ -489,6 +593,20 @@ function drawPassage(g: Passage, now: number) {
   const open = !!state.me && !seaBlock(g.to, state.me.lvl, state.me.ms.done), to = MAPS[g.to];
   groundBegin();
   ctx.translate(g.x, g.y);
+  { // redemoinho: espiral de espuma girando para o centro, com o olho escuro
+    const eye = ctx.createRadialGradient(0, 0, 4, 0, 0, g.r * 0.8);
+    eye.addColorStop(0, open ? 'rgba(4,20,30,0.75)' : 'rgba(20,20,30,0.5)'); eye.addColorStop(1, 'rgba(4,20,30,0)');
+    ctx.fillStyle = eye; ctx.beginPath(); ctx.arc(0, 0, g.r * 0.8, 0, TAU); ctx.fill();
+    const spin = now / 900;
+    ctx.lineCap = 'round';
+    for (let arm = 0; arm < 4; arm++) {
+      ctx.strokeStyle = open ? `rgba(200,255,240,${0.35 - arm * 0.04})` : 'rgba(210,210,220,0.25)'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let t = 0; t <= 1; t += 0.05) { const a = spin + arm * TAU / 4 + t * 4.2, q = g.r * (0.95 - t * 0.85); ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+  }
   for (let i = 0; i < 3; i++) { // anéis girando
     ctx.strokeStyle = open ? `rgba(140,255,215,${0.5 - i * 0.12})` : `rgba(190,190,205,${0.4 - i * 0.1})`;
     ctx.lineWidth = 5 - i; ctx.setLineDash([22, 14]); ctx.lineDashOffset = -now / (28 + i * 10);
@@ -615,6 +733,9 @@ function drawMinimap() {
     mctx.fillStyle = '#7dff8a'; mctx.strokeStyle = '#0b2a10'; mctx.lineWidth = 1.5;
     mctx.beginPath(); mctx.arc(m.x * k, m.y * k, 3.6, 0, TAU); mctx.fill(); mctx.stroke();
   }
+  for (const [, x, y] of state.wrecks) { // destroços por perto
+    mctx.fillStyle = '#c08a4a'; mctx.fillRect(x * k - 1.5, y * k - 1.5, 3, 3);
+  }
   for (const [, x, y] of state.glints) { // brilhos por perto
     mctx.fillStyle = '#ffd86a'; mctx.beginPath(); mctx.arc(x * k, y * k, 2, 0, TAU); mctx.fill();
   }
@@ -679,6 +800,7 @@ export function frame() {
     // --- objetos em pé, de trás para a frente ---
     const vw = canvas.width / 2 / cam.zoom + 500, vh = canvas.height / proj.K / 2 / cam.zoom + 500;
     const near = (x: number, y: number) => Math.abs(x - cam.x) < vw && Math.abs(y - cam.y) < vh;
+    drawDecor(now, near);
     const list: { y: number; draw: () => void }[] = [];
     for (const g of state.passages) if (near(g.x, g.y)) list.push({ y: g.y, draw: () => drawPassage(g, now) });
     if (harbor && near(harbor.x, harbor.y)) list.push({ y: harbor.y, draw: () => drawStatic('harbor', harbor.x, harbor.y, harborFallback) });
@@ -697,6 +819,7 @@ export function frame() {
     for (const m of state.mines) if (near(m[1], m[2])) list.push({ y: m[2], draw: () => drawMine(m, now) });
     for (const c of leagueState.chests) if (near(c[1], c[2])) list.push({ y: c[2], draw: () => drawChest(c, now) });
     for (const g of state.glints) if (near(g[1], g[2])) list.push({ y: g[2], draw: () => drawGlint(g, now) });
+    for (const w of state.wrecks) if (near(w[1], w[2])) list.push({ y: w[2], draw: () => drawWreck(w, now) });
     list.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
     // --- no ar ---
     drawAirParticles();

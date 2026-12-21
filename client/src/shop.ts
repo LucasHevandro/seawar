@@ -12,6 +12,7 @@ import {
 } from '@seawar/shared';
 import { send } from './net.ts';
 import { openMarket } from './market.ts';
+import { openCauldron } from './cauldron.ts';
 import { leagueState } from './league.ts';
 import { WEAPON_ICON } from './hud.ts';
 import { state } from './state.ts';
@@ -64,6 +65,7 @@ export function renderShop() {
   body.innerHTML = `
     <div id="shopStatus" class="shop-status"></div>
     <p class="shop-note"><button class="shop-btn" data-open="mercado">⚖ Mercado dos capitães</button> compre e venda com outros capitães.</p>
+    <p class="shop-note"><button class="shop-btn" data-open="caldeirao">🌊 Caldeirão das Marés</button> jogue pérolas e tire um prêmio.</p>
     <div id="regionShop">
       ${COIN_KEYS.map((c) => `<div class="region-block" data-coin="${c}">
       <h4>${COINS[c].shop ? COINS[c].shop : `Mercado ${MAPS[COINS[c].sea].name.replace(/^Mar /, '')}`}</h4>
@@ -148,6 +150,7 @@ export function renderShop() {
     };
   });
   body.querySelector<HTMLButtonElement>('[data-open="mercado"]')!.onclick = () => { $('win-loja').hidden = true; $('win-mercado').hidden = false; openMarket(); };
+  body.querySelector<HTMLButtonElement>('[data-open="caldeirao"]')!.onclick = () => { $('win-loja').hidden = true; $('win-caldeirao').hidden = false; openCauldron(); };
   body.querySelectorAll<HTMLButtonElement>('[data-regionbuy]').forEach((b) => {
     b.onclick = () => send({ type: 'region', offer: b.dataset.regionbuy as RegionOfferKey });
   });

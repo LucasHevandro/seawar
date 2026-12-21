@@ -2,15 +2,19 @@
 import { resetLayout } from './layout.ts';
 import { HUD_SCALE, KEY_ACTIONS, KEY_ACTION_KEYS, QUALITY, ZOOM, keyLabel, normKey, qualityOf, resetKeys, saveSettings, settings, type KeyAction, type Quality } from './settings.ts';
 import { setZoom } from './state.ts';
+import { CHAT_SHOW_NAME, type ChatShowKey } from './settings.ts';
+import { applyVolumes } from './audio.ts';
+import { refilterChat } from './ui.ts';
+import { applyLang, t } from './i18n.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
-type Tab = 'graficos' | 'interface' | 'atalhos' | 'preferencias';
+type Tab = 'graficos' | 'interface' | 'audio' | 'chat' | 'atalhos' | 'preferencias';
 let tab: Tab = 'graficos';
 /** ação esperando uma tecla nova (null = nenhuma) */
 let capturing: KeyAction | null = null;
 export const isCapturingKey = () => capturing != null;
 
-const check = (group: 'gfx' | 'ui' | 'prefs', key: string, label: string, hint = '') => {
+const check = (group: 'gfx' | 'ui' | 'prefs' | 'audio', key: string, label: string, hint = '') => {
   const v = (settings[group] as Record<string, unknown>)[key];
   return `<label class="opt"><input type="checkbox" data-set="${group}.${key}" ${v ? 'checked' : ''}><span>${label}${hint ? `<small>${hint}</small>` : ''}</span></label>`;
 };
@@ -19,7 +23,7 @@ const check = (group: 'gfx' | 'ui' | 'prefs', key: string, label: string, hint =
 let sliding = false;
 export function renderOptions() {
   if ($('win-opcoes').hidden || sliding) return;
-  const tabs: [Tab, string][] = [['graficos', 'Gráficos'], ['interface', 'Interface'], ['atalhos', 'Atalhos'], ['preferencias', 'Preferências']];
+  const tabs: [Tab, string][] = [['graficos', t('Gráficos')], ['interface', t('Interface')], ['audio', t('Áudio')], ['chat', 'Chat'], ['atalhos', t('Atalhos')], ['preferencias', t('Preferências')]];
   let body = '';
   if (tab === 'graficos') body = `
     <p class="shop-note">Desligue efeitos para ganhar desempenho em batalhas grandes.</p>
@@ -31,8 +35,11 @@ export function renderOptions() {
     ${check('gfx', 'particles', 'Partículas', 'espuma, rastro dos navios, fumaça de avaria, auras')}
     ${check('gfx', 'weather', 'Clima', 'névoa, cinzas e tempestade de cada mar')}
     ${check('gfx', 'glints', 'Brilhos', 'reflexos do sol e brilho dos coletáveis')}
-    ${check('gfx', 'shake', 'Tremor da câmera', 'ao levar tiros e com explosões')}`;
+    ${check('gfx', 'shake', 'Tremor da câmera', 'ao levar tiros e com explosões')}
+    ${check('gfx', 'pets', 'Mascotes', 'o mascote a bordo segue o navio no mar')}`;
   if (tab === 'interface') body = `
+    <div class="opt-quality">${t('Idioma')} <button class="shop-btn${settings.lang === 'pt' ? ' on' : ''}" data-lang="pt">Português</button><button class="shop-btn${settings.lang === 'en' ? ' on' : ''}" data-lang="en">English</button>
+      <small>${settings.lang === 'en' ? 'menus and labels; server messages stay in Portuguese' : 'menus e rótulos; mensagens do servidor ficam em português'}</small></div>
     ${check('ui', 'names', 'Nomes sobre os navios')}
     ${check('ui', 'tags', 'Siglas de clã', 'verde para aliados, vermelha para guerra, branca para neutros')}
     ${check('ui', 'titles', 'Títulos dos capitães')}
@@ -44,6 +51,21 @@ export function renderOptions() {
     ${check('ui', 'bar2', 'Segunda barra de atalhos', 'com os conjuntos de munição, canhão e passivos')}
     ${check('ui', 'locked', 'Travar o HUD', 'solte para arrastar e recolher os painéis pela alça ⠿')}
     <button class="shop-btn" data-act="resetLayout">Voltar os painéis ao lugar original</button>`;
+  if (tab === 'audio') body = `
+    ${check('audio', 'mute', t('Sem som'), t('desliga tudo de uma vez'))}
+    <label class="opt range"><span>${t('Volume geral')} <b>${Math.round(settings.audio.master * 100)}%</b></span>
+      <input type="range" data-range="audio.master" min="0" max="1" step="0.05" value="${settings.audio.master}"></label>
+    <label class="opt range"><span>${t('Música e mar')} <b>${Math.round(settings.audio.music * 100)}%</b></span>
+      <input type="range" data-range="audio.music" min="0" max="1" step="0.05" value="${settings.audio.music}"></label>
+    <label class="opt range"><span>${t('Efeitos')} <b>${Math.round(settings.audio.sfx * 100)}%</b></span>
+      <input type="range" data-range="audio.sfx" min="0" max="1" step="0.05" value="${settings.audio.sfx}"></label>
+    <p class="shop-note">${t('Sons gerados no navegador: canhões, impactos, explosões, chegadas e a interface. O som começa depois do primeiro clique.')}</p>`;
+  if (tab === 'chat') body = `
+    <p class="shop-note">${t('Canais que aparecem na aba Todos (as abas de cada canal mostram sempre o seu).')}</p>
+    ${(Object.keys(CHAT_SHOW_NAME) as ChatShowKey[]).map((k) => `<label class="opt"><input type="checkbox" data-chat="${k}" ${settings.chat.show[k] ? 'checked' : ''}><span>${t(CHAT_SHOW_NAME[k])}</span></label>`).join('')}
+    ${check('prefs', 'alertPrivate', t('Aviso de mensagem privada'), t('aviso na tela e a aba Privado pisca'))}
+    <p class="shop-note">${t('Comandos')}: <b>/p Nome texto</b> privado · <b>/r texto</b> responde · <b>/m</b> mapa · <b>/g</b> grupo · <b>/c</b> clã · <b>/ignorar Nome</b> · <b>/designorar Nome</b></p>
+    <div class="ignore-list"><b>${t('Ignorados')}</b> ${settings.chat.ignore.length ? settings.chat.ignore.map((n) => `<span class="chip">${n.replace(/[&<>"]/g, '')} <button data-unignore="${n.replace(/[&<>"]/g, '')}">✕</button></span>`).join(' ') : `<small>${t('ninguém')}</small>`}</div>`;
   if (tab === 'atalhos') body = `
     <p class="shop-note">Clique numa tecla e aperte a nova. Esc cancela. Se a tecla já estava em uso, a outra ação fica sem tecla.</p>
     <div class="keys">${KEY_ACTION_KEYS.map((a) => `<div class="key-row"><span>${KEY_ACTIONS[a]}</span>
@@ -58,7 +80,7 @@ export function renderOptions() {
     ${check('prefs', 'alertMention', 'Aviso de menção no chat', 'destaca a mensagem quando alguém escreve o seu nome')}
     <label class="opt range"><span>Zoom da câmera <b>${Math.round(settings.prefs.zoom * 100)}%</b></span>
       <input type="range" data-range="prefs.zoom" min="${ZOOM.min}" max="${ZOOM.max}" step="0.05" value="${settings.prefs.zoom}"></label>
-    <p class="shop-note">Som: ainda não há efeitos sonoros nem música; os controles de áudio entram junto com eles.</p>`;
+`;
   $('optionsBody').innerHTML = `<div class="cl-tabs">${tabs.map(([k, n]) => `<button data-otab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div><div class="opts">${body}</div>`;
 }
 
@@ -72,20 +94,26 @@ export function initOptions() {
     if (b.dataset.act === 'resetKeys') { resetKeys(); renderOptions(); }
     if (b.dataset.quality) { Object.assign(settings.gfx, QUALITY[b.dataset.quality as Quality]); saveSettings(); }
     if (b.dataset.act === 'resetLayout') resetLayout();
+    if (b.dataset.lang) { settings.lang = b.dataset.lang === 'en' ? 'en' : 'pt'; saveSettings(); applyLang(); renderOptions(); }
+    if (b.dataset.unignore != null) { settings.chat.ignore = settings.chat.ignore.filter((n) => n !== b.dataset.unignore); saveSettings(); renderOptions(); }
   });
   body.addEventListener('change', (e) => {
     const i = e.target as HTMLInputElement, path = i.dataset.set;
+    if (i.dataset.chat) { settings.chat.show[i.dataset.chat as ChatShowKey] = i.checked; saveSettings(); refilterChat(); return; }
     if (!path) return;
-    const [g, k] = path.split('.') as ['gfx' | 'ui' | 'prefs', string];
+    const [g, k] = path.split('.') as ['gfx' | 'ui' | 'prefs' | 'audio', string];
     (settings[g] as Record<string, unknown>)[k] = i.checked;
     saveSettings();
+    if (g === 'audio') applyVolumes();
   });
   body.addEventListener('input', (e) => {
     const i = e.target as HTMLInputElement, path = i.dataset.range;
     if (!path) return;
     const v = Number(i.value);
     sliding = true;
-    if (path === 'prefs.zoom') setZoom(v); else settings.ui.scale = v;
+    if (path === 'prefs.zoom') setZoom(v);
+    else if (path.startsWith('audio.')) { (settings.audio as Record<string, unknown>)[path.slice(6)] = v; applyVolumes(); }
+    else settings.ui.scale = v;
     saveSettings();
     const label = i.closest('label')?.querySelector('b');
     if (label) label.textContent = `${Math.round(v * 100)}%`;

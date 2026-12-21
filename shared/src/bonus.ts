@@ -177,6 +177,17 @@ export const GLINT = {
   gold: [30, 60] as [number, number],
 } as const;
 
+/** Destroços boiando: passar por cima recolhe ouro e o que sobrou no porão (mais nos mares de nível alto). */
+export const WRECK = {
+  perSea: 5,
+  pickup: 80,
+  respawn: [60, 120] as [number, number],
+  /** ouro: base mais tanto por nível mínimo do mar */
+  gold: [120, 260] as [number, number], goldPerLevel: 18,
+  /** chance de cada achado */
+  kit: 0.35, marujo: 0.3, ammo: 0.3,
+} as const;
+
 /** Estado da expedição, como o cliente vê. */
 export interface RunSnap {
   /** mapa bônus */

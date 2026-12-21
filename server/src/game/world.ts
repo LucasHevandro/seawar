@@ -5,7 +5,7 @@ import {
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey, AMULET, SMOKE, FROST, PASSIVE, type PassiveKey,
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
-  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS_RULES, BONUS_MAPS, isBonusKey, piecesNeeded, bonusName, PIECE_MAPS, GLINT, MAX_PIECES, NO_PIECES, type BonusDef, type BonusMapKey, type Pieces, type RunSnap,
+  BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS_RULES, BONUS_MAPS, isBonusKey, piecesNeeded, bonusName, PIECE_MAPS, GLINT, WRECK, CAULDRON, CAULDRON_ELITE, cauldronCost, rollCauldron, type CauldronPrize, type CauldronPrizeKey, MAX_PIECES, NO_PIECES, type BonusDef, type BonusMapKey, type Pieces, type RunSnap,
   COINS, MAX_COINS, NO_COINS, coinName, REGION_SHOP, isRegionOfferKey, type Coins, type CoinKey, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
   CRYSTAL, MAX_CRYSTALS, WEAPON_UP, weaponUpCost, EXTENSIONS, EXT_SLOTS, MAX_EXT, extFitted, forgeCost, FORGE, cloneGear, NO_GEAR, type GearState,
   HARPOON, BOARD, boardChance, boardCrew, boardPower, boardDefense, ADMIRAL, splitReward,
@@ -275,6 +275,8 @@ export class World {
   readonly chests: { id: number; x: number; y: number }[] = [];
   /** brilhos com peças de mapa (mares permanentes) e o tempo até repor os que foram pegos */
   readonly glints: { id: number; x: number; y: number }[] = [];
+  readonly wrecks: { id: number; x: number; y: number }[] = [];
+  private wreckT: number[] = [];
   private glintT: number[] = [];
 
   /** `populate = false` cria um mar vazio (testes). */
@@ -289,6 +291,7 @@ export class World {
       }
     }
     this.spawnGlints(GLINT.perSea);
+    this.spawnWrecks(WRECK.perSea);
     if (map.key === 'principal') this.bossT = rand(BOSS_RESPAWN.firstMin, BOSS_RESPAWN.firstMax); // o Leviatã é do mar inicial
   }
 
@@ -557,6 +560,47 @@ export class World {
     this.ev.notify(p, `🎨 Design novo: ${DESIGNS[k].name}! Use na Oficina, aba Designs.`, 'good');
     return `o design ${DESIGNS[k].name}`;
   }
+  /** Caldeirão das Marés: lances de pérolas por prêmios sorteados (no porto). */
+  commandCauldron(s: PlayerShip, n: unknown) {
+    const no = (t: string) => this.ev.notify(s, t, 'bad');
+    const count = n === 10 ? 10 : 1, cost = cauldronCost(count);
+    if (!this.inPort(s)) return no('O Caldeirão das Marés fica no porto.');
+    if (s.level < CAULDRON.level) return no(`O caldeirão só aceita capitães a partir do nível ${CAULDRON.level}.`);
+    if (s.pearls < cost) return no(`Faltam pérolas: o lance custa ${cost}.`);
+    s.pearls -= cost;
+    const prizes: CauldronPrize[] = [];
+    for (let i = 0; i < count; i++) {
+      const k = rollCauldron(Math.random());
+      prizes.push({ k, text: this.cauldronPrize(s, k) });
+    }
+    this.ev.to(s, { type: 'cauldron', prizes });
+    this.ev.progress(s);
+  }
+  private cauldronPrize(s: PlayerShip, k: CauldronPrizeKey): string {
+    const r = (a: number, b: number) => Math.floor(rand(a, b + 1));
+    switch (k) {
+      case 'ouro': { const g = r(800, 2500) + s.level * 60; s.gold += g; return `${g} de ouro`; }
+      case 'cristais': { const c = r(3, 8); s.crystals += c; return `${c} cristais`; }
+      case 'kit': { const q = Math.min(r(2, 4), MAX_STOCK - s.stock.kit); s.stock.kit += q; return `${q} kits de reparo`; }
+      case 'elite': {
+        const a = CAULDRON_ELITE[Math.floor(Math.random() * CAULDRON_ELITE.length)]!, q = Math.min(r(20, 40), MAX_STOCK - s.stock[a]);
+        s.stock[a] += q; return `${q} ${STOCK_NAME[a][1]}`;
+      }
+      case 'peca': {
+        const open = PIECE_MAPS.filter((m) => s.level >= BONUS_MAPS[m].minLevel && s.pieces[m] < MAX_PIECES);
+        if (!open.length) { s.crystals += 4; return '4 cristais (nenhum mapa bônus aberto para o seu nível)'; }
+        const m = open[Math.floor(Math.random() * open.length)]!; s.pieces[m]++;
+        return `1 peça ${bonusName(m, 'do')} (${s.pieces[m]}/${piecesNeeded(m)})`;
+      }
+      case 'gema': return this.randomGem(s, 1) ?? (s.crystals += 3, '3 cristais (a bolsa de gemas está cheia)');
+      case 'gema_rara': return this.randomGem(s, 2) ?? (s.crystals += 8, '8 cristais (a bolsa de gemas está cheia)');
+      case 'perolas': { s.pearls += 20; return '20 pérolas'; }
+      case 'design': {
+        if (s.designs.owned.includes('espuma_mares')) { s.pearls += CAULDRON.designRefund; return `${CAULDRON.designRefund} pérolas (você já tinha o design Espuma das Marés)`; }
+        return this.addDesign(s, 'espuma_mares') ?? 'o design Espuma das Marés';
+      }
+    }
+  }
   commandDesign(s: PlayerShip, key: unknown) {
     if (key === null) { s.designs.on = null; this.ev.progress(s); return; }
     if (!isDesignKey(key) || !s.designs.owned.includes(key)) return;
@@ -674,6 +718,7 @@ export class World {
     s.dead = false; s.respawnT = 0; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.burnBy = s.poisonBy = null;
     if (s.hp <= 0) { s.hp = s.maxHp; s.ward = s.maxWard; }
     this.ships.set(s.id, s);
+    this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) });
   }
 
   /** Cria uma criatura na zona dela (ou em `at`, nos testes). */
@@ -733,6 +778,35 @@ export class World {
       this.glintT.splice(i, 1);
       this.spawnGlints(1);
     }
+  }
+  /** Destroços boiando (mares permanentes). */
+  spawnWrecks(n: number) {
+    for (let i = 0; i < n; i++) {
+      const p = this.openSpot();
+      if (p) this.wrecks.push({ id: this.shared.nextId++, ...p });
+    }
+  }
+  private tickWrecks() {
+    for (let i = this.wreckT.length - 1; i >= 0; i--) {
+      if ((this.wreckT[i]! -= DT) > 0) continue;
+      this.wreckT.splice(i, 1);
+      this.spawnWrecks(1);
+    }
+  }
+  private pickWreck(s: PlayerShip) {
+    const i = this.wrecks.findIndex((w) => dist(w, s) < WRECK.pickup);
+    if (i < 0) return;
+    this.wrecks.splice(i, 1);
+    if (this.map.persistent) this.wreckT.push(rand(WRECK.respawn[0], WRECK.respawn[1]));
+    const g = Math.floor(rand(WRECK.gold[0], WRECK.gold[1] + 1) + WRECK.goldPerLevel * this.map.minLevel);
+    s.gold += g;
+    const parts = [`${g} de ouro`];
+    const add = (k: StockKey, n: number) => { const q = Math.min(n, MAX_STOCK - s.stock[k]); if (q > 0) { s.stock[k] += q; parts.push(`${q} ${STOCK_NAME[k][q === 1 ? 0 : 1]}`); } };
+    if (Math.random() < WRECK.kit) add('kit', 1);
+    if (Math.random() < WRECK.marujo) add('marujo', Math.floor(rand(1, 4)));
+    if (Math.random() < WRECK.ammo) add((['corrente', 'brasa', 'peconha'] as const)[Math.floor(Math.random() * 3)]!, Math.floor(rand(10, 26)));
+    this.ev.notify(s, `📦 Destroços recolhidos: ${parts.join(', ')}.`, 'good');
+    this.ev.progress(s);
   }
   private pickGlint(s: PlayerShip) {
     const i = this.glints.findIndex((g) => dist(g, s) < GLINT.pickup);
@@ -1487,6 +1561,7 @@ export class World {
     this.tickRun();
     this.tickHires();
     if (this.glintT.length) this.tickGlints();
+    if (this.wreckT.length) this.tickWrecks();
     if (this.bossT !== Infinity && !this.bossAlive()) {
       this.bossT -= DT;
       if (this.bossT <= 0) { this.spawnBoss(); this.bossT = this.map.raid ? RAID.bossEvery : rand(BOSS_RESPAWN.min, BOSS_RESPAWN.max); }
@@ -1552,6 +1627,7 @@ export class World {
     this.checkPassage(s);
     if (this.chests.length && !s.dead) this.pickChest(s);
     if (this.glints.length && !s.dead) this.pickGlint(s);
+    if (this.wrecks.length && !s.dead) this.pickWreck(s);
     if (s.combatT <= 0 && s.ward < s.maxWard) s.ward = Math.min(s.maxWard, s.ward + s.maxWard * (this.inPort(s) ? WARD.regenPort : WARD.regen) * DT);
     if (s.repairing) {
       s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * (1 + s.bonus.repair) * DT);
@@ -2474,7 +2550,7 @@ export class World {
 
   private respawn(s: Ship) {
     s.dead = false; s.hp = s.maxHp; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.vx = s.vy = 0;
-    if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; }
+    if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) }); }
     else {
       // pirata volta para perto da frota (se ela ainda navega); os outros, num ponto livre
       const mate = s.fleet != null ? [...this.ships.values()].find((o) => o.kind === 'npc' && o !== s && !o.dead && o.fleet === s.fleet) : undefined;

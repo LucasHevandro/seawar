@@ -3,14 +3,16 @@ import { ELEMENTS, elementMul, BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, COIN_
 import { openProgress, renderProgress } from './progress.ts';
 import { extraBonus, renderCareer } from './career.ts';
 import { openMarket, renderMarket } from './market.ts';
+import { openCauldron, renderCauldron } from './cauldron.ts';
 import { renderOficina } from './oficina.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
 import { leagueState, openLeague, renderLeague, updateEventBar } from './league.ts';
 import { EVENTS, HIRES, PERKS, PETS, bonusText, type HireKey, type PerkKey } from '@seawar/shared';
-import { settings } from './settings.ts';
+import { settings, saveSettings, type ChatShowKey } from './settings.ts';
 import { renderOptions } from './options.ts';
-import { DIVISIONS, divisionOf } from '@seawar/shared';
+import { t } from './i18n.ts';
+import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { FORTS, FORT_KEYS, TOWERS } from '@seawar/shared';
@@ -18,7 +20,7 @@ import { ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, 
 import { toast, updateBonusCountdown, updateDock } from './hud.ts';
 import { renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
-import { cam, state } from './state.ts';
+import { cam, state, renderPos } from './state.ts';
 import { isMate, renderParty, updateInviteButton } from './party.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -85,6 +87,13 @@ export function updateHud() {
   renderProgress();
   const div = divisionOf(me.lp);
   $('lgPts').innerHTML = me.lp ? `${div ? DIVISIONS[div].icon : '🏅'} <b>${me.lp}</b>` : '';
+  $('capDiv').innerHTML = div ? `<span class="div-badge" style="--dc:${DIVISIONS[div].color}">${DIVISIONS[div].icon} ${DIVISIONS[div].name}</span>` : '';
+  { // velocidade: a máxima vem do servidor; a de agora, do deslocamento do navio na tela
+    const p = renderPos(state.ships.get(state.myId!)!, performance.now()), now = performance.now();
+    if (lastSpd && now - lastSpd.t > 250) { curSpd = Math.hypot(p.x - lastSpd.x, p.y - lastSpd.y) / ((now - lastSpd.t) / 1000); lastSpd = { x: p.x, y: p.y, t: now }; }
+    else if (!lastSpd) lastSpd = { x: p.x, y: p.y, t: now };
+    $('capSpeed').textContent = `⛵ ${Math.min(Math.round(curSpd / 10), Math.round(me.spd / 10))} / ${Math.round(me.spd / 10)} ${t('nós')}`;
+  }
   updateEventBar();
   if (performance.now() - lastLeagueDraw > 1000) { lastLeagueDraw = performance.now(); renderLeague(); }
   $('coords').textContent = `${Math.round(cam.x / 10)} : ${Math.round(cam.y / 10)}`;
@@ -196,7 +205,11 @@ function updateBuffs(mine: { sh?: 1; sm?: 1; sl: 0 | 1; br: 0 | 1; pz?: 1; fz?: 
 // ---------- chat ----------
 let chatTab = 'todos';
 /** A aba Todos não mostra o log de combate (só a aba Combate). */
-const applyFilter = (d: HTMLElement) => { d.hidden = chatTab === 'todos' ? d.dataset.tab === 'combate' : d.dataset.tab !== chatTab; };
+const applyFilter = (d: HTMLElement) => { d.hidden = chatTab === 'todos' ? !settings.chat.show[(d.dataset.tab ?? 'geral') as ChatShowKey] : d.dataset.tab !== chatTab; };
+/** Os filtros mudaram nas opções: reaplica no histórico. */
+export function refilterChat() { for (const d of $('chatLog').children) applyFilter(d as HTMLElement); }
+/** último capitão que falou com você no privado (para /r e para a aba Privado) */
+let lastWhisper = '';
 function chatAppend(node: HTMLElement) {
   const log = $('chatLog'), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
   applyFilter(node);
@@ -205,16 +218,45 @@ function chatAppend(node: HTMLElement) {
   if (stick) log.scrollTop = log.scrollHeight;
 }
 /** Canal para onde vai o que o jogador digita: a aba Grupo fala com o grupo; "/g texto" também. */
-export function chatTarget(raw: string): { text: string; ch?: 'grupo' | 'cla' } {
+export function chatTarget(raw: string): { text: string; ch?: ChatChannel; to?: string } {
+  // ignorar e voltar a ouvir um capitão (só no seu navegador)
+  const ig = /^\/(ignorar|designorar)\s+(\S+)/i.exec(raw);
+  if (ig) {
+    const name = ig[2]!.toLowerCase(), list = settings.chat.ignore;
+    if (ig[1]!.toLowerCase() === 'ignorar') { if (!list.includes(name)) list.push(name); sys(`Você não vê mais as mensagens de ${ig[2]}. Para voltar: /designorar ${ig[2]}`); }
+    else { settings.chat.ignore = list.filter((n) => n !== name); sys(`Você voltou a ver as mensagens de ${ig[2]}.`); }
+    saveSettings();
+    return { text: '' };
+  }
   const m = /^\/g(?:rupo)?\s+(.*)$/i.exec(raw);
   if (m) return { text: m[1]!, ch: 'grupo' };
   const c = /^\/c(?:la|lã)?\s+(.*)$/i.exec(raw);
   if (c) return { text: c[1]!, ch: 'cla' };
-  return chatTab === 'grupo' ? { text: raw, ch: 'grupo' } : chatTab === 'cla' ? { text: raw, ch: 'cla' } : { text: raw };
+  const mp = /^\/m(?:apa)?\s+(.*)$/i.exec(raw);
+  if (mp) return { text: mp[1]!, ch: 'mapa' };
+  const p = /^\/(?:p|w|privado)\s+(\S+)\s+(.*)$/i.exec(raw);
+  if (p) return { text: p[2]!, ch: 'privado', to: p[1]! };
+  const r = /^\/r\s+(.*)$/i.exec(raw);
+  if (r) { if (!lastWhisper) { sys('Ninguém falou com você no privado ainda. Use /p Nome mensagem.', 'bad'); return { text: '' }; } return { text: r[1]!, ch: 'privado', to: lastWhisper }; }
+  if (chatTab === 'privado') { if (!lastWhisper) { sys('Na aba Privado, escreva /p Nome mensagem (ou responda com /r).', 'bad'); return { text: '' }; } return { text: raw, ch: 'privado', to: lastWhisper }; }
+  return chatTab === 'grupo' || chatTab === 'cla' || chatTab === 'mapa' ? { text: raw, ch: chatTab } : { text: raw };
 }
-export function chatLine(from: string, text: string, color?: string, ch?: 'grupo' | 'cla') {
-  const d = document.createElement('div'); d.className = 'msg' + (ch === 'grupo' ? ' party' : ch === 'cla' ? ' clan' : ''); d.dataset.tab = ch ?? 'geral';
-  const n = document.createElement('b'); n.textContent = (ch === 'grupo' ? '[Grupo] ' : ch === 'cla' ? '[Clã] ' : '') + from + ': '; n.style.color = color || '#ffd98a';
+const CH_LABEL: Record<ChatChannel, string> = { grupo: '[Grupo] ', cla: '[Clã] ', mapa: '[Mapa] ', privado: '' };
+export function chatLine(from: string, text: string, color?: string, ch?: ChatChannel, to?: string) {
+  const mine = from.toLowerCase() === state.myName.toLowerCase();
+  if (!mine && settings.chat.ignore.includes(from.toLowerCase())) return;
+  if (ch === 'privado') {
+    lastWhisper = mine ? to ?? lastWhisper : from;
+    if (!mine && settings.prefs.alertPrivate) {
+      toast(`Mensagem privada de ${from}.`);
+      const tab = document.querySelector<HTMLElement>('#chatTabs [data-tab="privado"]');
+      if (tab && !tab.classList.contains('on')) tab.classList.add('ping');
+    }
+  }
+  const d = document.createElement('div'); d.className = 'msg' + (ch === 'grupo' ? ' party' : ch === 'cla' ? ' clan' : ch === 'mapa' ? ' map' : ch === 'privado' ? ' whisper' : ''); d.dataset.tab = ch ?? 'geral';
+  const n = document.createElement('b');
+  n.textContent = ch === 'privado' ? (mine ? `Para ${to}: ` : `De ${from}: `) : (ch ? CH_LABEL[ch] : '') + from + ': ';
+  n.style.color = ch === 'privado' ? '#f0a8ff' : color || '#ffd98a';
   d.append(n, document.createTextNode(text));
   // alguém escreveu o seu nome: destaca a linha e avisa
   const myName = state.myName.toLowerCase();
@@ -269,6 +311,7 @@ export function openWindow(name: string) {
   if (name === 'ranking') renderRanking();
   if (name === 'loja') renderShop();
   if (name === 'mercado') openMarket();
+  if (name === 'caldeirao') openCauldron();
   if (name === 'missoes') renderMissions(true);
   if (name === 'mundo') renderWorldMap();
   if (name === 'progresso') openProgress();
@@ -364,6 +407,7 @@ function pvpLabel(target: { id: number }) {
 }
 
 let rankMode: 'caca' | 'pvp' | 'clas' = 'caca';
+let lastSpd: { x: number; y: number; t: number } | null = null, curSpd = 0;
 /** a lista de clãs é pedida no máximo a cada 15 s (o ranking redesenha sempre) */
 let clanListAt = 0;
 function renderRanking() {
@@ -406,8 +450,15 @@ export function initUi(onLogout: () => void) {
 }
 
 /** O mercado redesenha no máximo a cada segundo (os campos de venda não perdem o que foi digitado). */
-let marketAt = 0;
+let marketAt = 0, cauldronAt = 0;
+/** Caldeirão aberto: refaz os botões (pérolas mudaram) no máximo a cada segundo. */
+function renderCauldronSoon() {
+  const p = state.me?.pearls ?? 0;
+  if (document.getElementById('win-caldeirao')!.hidden || p === cauldronAt) return; // só quando as pérolas mudam
+  cauldronAt = p; renderCauldron();
+}
 function renderMarketThrottled() {
+  renderCauldronSoon();
   if (document.getElementById('win-mercado')!.hidden || Date.now() - marketAt < 1000) return;
   const a = document.activeElement;
   if (a && (a.id === 'mkQty' || a.id === 'mkPrice' || a.id === 'mkItem')) return;

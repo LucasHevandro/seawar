@@ -1,4 +1,5 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
+import type { CauldronPrize } from './cauldron.ts';
 import type { PartyMember } from './party.ts';
 import type { ClanListEntry, ClanSnap, FortKey, FortOwner, PerkKey, TowerKey } from './clan.ts';
 import type { EventsSnap, LeagueSnap } from './league.ts';
@@ -17,6 +18,9 @@ import type { MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, WeaponKey, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
 // ---------- cliente -> servidor ----------
+/** Canais do chat: geral (todos os mares), mapa (só este mar), grupo, clã e privado. */
+export type ChatChannel = 'mapa' | 'grupo' | 'cla' | 'privado';
+
 export type ClientMsg =
   | { type: 'auth'; token: string }                 // primeira mensagem obrigatória
   | { type: 'move'; x: number; y: number }
@@ -35,7 +39,7 @@ export type ClientMsg =
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
-  | { type: 'chat'; text: string; ch?: 'grupo' | 'cla' }
+  | { type: 'chat'; text: string; ch?: ChatChannel; to?: string }        // to: nome do capitão (privado)
   | { type: 'party'; action: 'invite' | 'kick'; id: number }
   | { type: 'party'; action: 'accept' | 'decline'; from: number }
   | { type: 'party'; action: 'leave' }
@@ -51,6 +55,7 @@ export type ClientMsg =
   | { type: 'crew'; action: 'recruit' | 'collect'; key: CaptainKey }        // Liga de Capitães
   | { type: 'crew'; action: 'send'; key: CaptainKey; exp: ExpeditionKey }
   | { type: 'design'; key: DesignKey | null }                                // visual do navio
+  | { type: 'cauldron'; n: 1 | 10 }                                          // Caldeirão das Marés: um lance ou dez
   // oficina (porto; o mascote sobe e desce em qualquer lugar)
   | { type: 'oficina'; action: 'slotUp'; deck: DeckKey; slot: number }
   | { type: 'oficina'; action: 'pieceBuy' | 'pieceUp'; piece: PieceKey }
@@ -156,6 +161,7 @@ export interface MeSnap {
   ach: AchState;         // conquistas
   hi: Hires;             // oficiais contratados (fim do contrato, ms)
   fr: Rep;               // reputação com as facções elementais
+  spd: number;           // velocidade máxima do navio agora
   tr: TrophyKey[];       // troféus nas estantes
   cw: CrewState;         // capitães contratados e expedições
   dsn: DesignState;      // designs do navio
@@ -202,7 +208,9 @@ export type ServerMsg =
       /** baús da Corrida das Pérolas por perto: [id, x, y] */
       chests?: [number, number, number][];
       /** brilhos com peças de mapa por perto: [id, x, y] */
-      glints?: [number, number, number][] }
+      glints?: [number, number, number][];
+      /** destroços por perto: [id, x, y] */
+      wrecks?: [number, number, number][] }
   | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey; splash?: number }
   /** dmg inclui o que a Couraça segurou (wd); miss = a salva toda errou */
   /** efeito de item: amuleto e fumaça no próprio navio, gelo de `from` em `id` */
@@ -211,10 +219,12 @@ export type ServerMsg =
   | { type: 'harpoon'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'blast'; x: number; y: number; r: number }                     // explosão de mina
+  | { type: 'cauldron'; prizes: CauldronPrize[] }                          // o que saiu do caldeirão
+  | { type: 'tele'; x: number; y: number }                                 // pilar de luz: navio chegou (passagem, porto, renascer)
   | { type: 'sunk'; id: number; by?: string }
   | { type: 'notice'; text: string; kind?: 'bad' | 'good' }   // aviso só para este jogador
   | { type: 'announce'; text: string; kind?: 'boss' | 'good' } // evento do mundo, para todos
-  | { type: 'chat'; from: string; color: string; text: string; ch?: 'grupo' | 'cla' }
+  | { type: 'chat'; from: string; color: string; text: string; ch?: ChatChannel; to?: string } // to: no privado, para quem foi (cópia de quem mandou)
   /** seu clã mudou (null = você não tem clã) */
   | { type: 'clan'; clan: ClanSnap | null }
   | { type: 'clanInvite'; clan: string; tag: string; from: string }

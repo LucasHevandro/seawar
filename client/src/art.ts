@@ -57,7 +57,49 @@ function drawPalm(g: Ctx, x: number, y: number, s: number, r: () => number) {
   g.fillStyle = '#7a5530'; g.beginPath(); g.arc(0, 0, 3 * s, 0, TAU); g.fill();
   g.restore();
 }
-export function makeIslandSprite(is: Circle): StaticSprite {
+/** Ilha de um bioma: rochedo nevado com plataforma de gelo (polar) ou atol com coral (tropical). */
+export function makeIslandSprite(is: Circle, biome?: 'polar' | 'tropical'): StaticSprite {
+  if (biome === 'polar') return makePolarIsland(is);
+  const out = makePalmIsland(is);
+  if (biome === 'tropical') { // manchas de coral na água rasa em volta
+    const g = ctx2d(out.canvas), r = seeded(Math.round(is.x * 3 + is.y * 5)), cols = ['#ff7a8a', '#ffa36b', '#e06bd0', '#ffd36b'];
+    for (let i = 0; i < Math.round(is.r / 9); i++) {
+      const a = r() * TAU, d = is.r * (1.08 + r() * 0.22), x = out.ox + Math.cos(a) * d, y = out.oy + Math.sin(a) * d;
+      g.globalAlpha = 0.55; g.fillStyle = cols[Math.floor(r() * cols.length)]!;
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + (r() - 0.5) * 12, y + (r() - 0.5) * 10, 2 + r() * 3.5, 0, TAU); g.fill(); }
+    }
+    g.globalAlpha = 1;
+  }
+  return out;
+}
+function makePolarIsland(is: Circle): StaticSprite {
+  const pad = 70, size = Math.ceil((is.r * 1.3 + pad) * 2), c = offscreen(size, size), g = ctx2d(c);
+  const cx = size / 2, cy = size / 2, r = seeded(Math.round(is.x * 7 + is.y * 13));
+  const shelf = coastline(is, 34, r), rock = coastline(is, 0, seeded(is.x + is.y)), snow = coastline(is, -18, seeded(is.x * 2 + is.y));
+  // plataforma de gelo rachado em volta
+  let grd = g.createRadialGradient(cx, cy, is.r * 0.7, cx, cy, is.r * 1.3 + 34);
+  grd.addColorStop(0, 'rgba(225,245,255,0.9)'); grd.addColorStop(0.8, 'rgba(180,220,240,0.6)'); grd.addColorStop(1, 'rgba(150,200,230,0)');
+  g.fillStyle = grd; pathPts(g, shelf, cx, cy); g.fill();
+  g.strokeStyle = 'rgba(120,170,200,0.5)'; g.lineWidth = 1.2;
+  for (let i = 0; i < 9; i++) { const a = r() * TAU, d0 = is.r * 0.95, d1 = is.r * (1.15 + r() * 0.15); g.beginPath(); g.moveTo(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0); g.lineTo(cx + Math.cos(a + 0.08) * d1, cy + Math.sin(a + 0.08) * d1); g.stroke(); }
+  // rocha escura
+  grd = g.createRadialGradient(cx - is.r * 0.2, cy - is.r * 0.2, is.r * 0.2, cx, cy, is.r * 1.05);
+  grd.addColorStop(0, '#6d7884'); grd.addColorStop(1, '#3b444f');
+  g.fillStyle = grd; pathPts(g, rock, cx, cy); g.fill();
+  // neve no topo
+  grd = g.createRadialGradient(cx - is.r * 0.25, cy - is.r * 0.3, 6, cx, cy, is.r * 0.95);
+  grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.7, '#e6f2fb'); grd.addColorStop(1, '#bcd6ea');
+  g.fillStyle = grd; pathPts(g, snow, cx, cy); g.fill();
+  // pinheiros nevados
+  for (let i = 0; i < Math.round(is.r / 22); i++) {
+    const a = r() * TAU, d = is.r * (0.1 + r() * 0.55), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d, h = 10 + r() * 8;
+    g.fillStyle = 'rgba(0,0,0,0.15)'; g.beginPath(); g.ellipse(x + 4, y + 3, h * 0.45, h * 0.2, 0, 0, TAU); g.fill();
+    g.fillStyle = '#2e5a4a'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x - h * 0.45, y); g.lineTo(x + h * 0.45, y); g.closePath(); g.fill();
+    g.fillStyle = '#f4fbff'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x - h * 0.22, y - h * 0.5); g.lineTo(x + h * 0.22, y - h * 0.5); g.closePath(); g.fill();
+  }
+  return { canvas: c, ox: cx, oy: cy };
+}
+function makePalmIsland(is: Circle): StaticSprite {
   const pad = 70, size = Math.ceil((is.r * 1.3 + pad) * 2), c = offscreen(size, size), g = ctx2d(c);
   const cx = size / 2, cy = size / 2, r = seeded(Math.round(is.x * 7 + is.y * 13));
   const shallow = coastline(is, 46, r), sand = coastline(is, 8, seeded(is.x + is.y)), grass = coastline(is, -22, seeded(is.x + is.y));

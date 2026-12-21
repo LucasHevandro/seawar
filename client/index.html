@@ -25,8 +25,8 @@
 <div id="captain" class="panel ui">
   <div id="portrait">🏴‍☠️</div>
   <div class="info">
-    <div class="name"><span id="capFlag" class="flag"></span> <span id="capName"></span></div>
-    <div class="lvl-line">Nível <b id="capLvl">1</b></div>
+    <div class="name"><span id="capFlag" class="flag"></span> <span id="capName"></span> <span id="capDiv" title="Divisão da liga nesta temporada"></span></div>
+    <div class="lvl-line">Nível <b id="capLvl">1</b> <span id="capSpeed" title="Velocidade agora / máxima"></span></div>
     <div class="row"><span>☠ <b id="kills">0</b> afundados</span><span id="skPts" title="Pontos de habilidade livres"></span></div>
   </div>
 </div>
@@ -102,7 +102,9 @@
     <button data-tab="todos" class="on">Todos</button>
     <button data-tab="geral">Geral</button>
     <button data-tab="grupo">Grupo</button>
+    <button data-tab="mapa" title="Só quem está neste mar (/m texto)">Mapa</button>
     <button data-tab="cla">Clã</button>
+    <button data-tab="privado" title="/p Nome texto · /r responde">Privado</button>
     <button data-tab="sistema">Sistema</button>
     <button data-tab="combate">Combate</button>
   </div>
@@ -191,6 +193,10 @@
 <section id="win-mercado" class="window panel" hidden>
   <header><h3>⚖ Mercado dos capitães</h3><button class="close">✕</button></header>
   <div class="body" id="marketBody"></div>
+</section>
+<section id="win-caldeirao" class="window panel" hidden>
+  <header><h3>🌊 Caldeirão das Marés</h3><button class="close">✕</button></header>
+  <div class="body" id="cauldronBody"></div>
 </section>
 <section id="win-opcoes" class="window panel wide" hidden>
   <header><h3>⚙ Opções</h3><button class="close">✕</button></header>

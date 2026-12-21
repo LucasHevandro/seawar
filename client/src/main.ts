@@ -4,9 +4,14 @@ import { SHIP_MODELS, isShipKey, seaName, type ServerMsg } from '@seawar/shared'
 import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
 import { initMarket, setMarket } from './market.ts';
+import { cauldronResult } from './cauldron.ts';
+import { initAudio, play } from './audio.ts';
+import { applyLang } from './i18n.ts';
+initAudio();
+applyLang();
 import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
-import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx } from './fx.ts';
+import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx, telePillar } from './fx.ts';
 import { connect, disconnect, send } from './net.ts';
 import { BODY_LIFT, frame, prepareWorldArt, resize, sinking } from './render.ts';
 import { combatLog, underAttack } from './ui.ts';
@@ -55,6 +60,7 @@ function handle(m: ServerMsg) {
       state.mines = m.mines;
       leagueState.chests = m.chests ?? [];
       state.glints = m.glints ?? [];
+      state.wrecks = m.wrecks ?? [];
       if (m.mini) { state.mini = m.mini; state.online = m.online ?? m.mini.length; state.boss = m.boss ?? null; }
       const seen = new Set<number>();
       for (const s of m.ships) {
@@ -150,6 +156,7 @@ function handle(m: ServerMsg) {
       }
       break;
     }
+    case 'tele': telePillar(m.x, m.y); break;
     case 'blast': {
       blastFx(m.x, m.y, m.r);
       const me = state.myId != null ? state.ships.get(state.myId) : undefined;
@@ -167,16 +174,18 @@ function handle(m: ServerMsg) {
       else if (m.by && s) sys(`${s.info.n} afundou por ${m.by}.`);
       break;
     }
-    case 'chat': chatLine(m.from, m.text, m.color, m.ch); break;
+    case 'chat': chatLine(m.from, m.text, m.color, m.ch, m.to); break;
     case 'clan': setClan(m.clan); updateHud(); break;
     case 'clans': setClanList(m.list, m.forts); break;
     case 'league': setLeague(m.league); break;
     case 'market': setMarket(m.market); break;
+    case 'cauldron': play('bubble'); cauldronResult(m.prizes); break;
     case 'events': setEvents(m.events); break;
     case 'clanInvite': showClanInvite(m.clan, m.tag, m.from); sys(`${m.from} convidou você para o clã [${m.tag}] ${m.clan}.`, 'good'); break;
     case 'partyInvite': showInvite(m.from, m.name); sys(`${m.name} convidou você para um grupo de caça.`, 'good'); break;
     case 'notice':
       sys(m.text, m.kind); toast(m.text, m.kind);
+      if (m.kind) play(m.kind === 'good' ? (/ouro|Saque|moedas/.test(m.text) ? 'coin' : 'good') : 'bad');
       if (/^(Saque|Porão tomado|Parte do grupo)|Baú:|Conquista/.test(m.text)) combatLog(m.text, 'good');
       break;
     case 'announce': sys(m.text, m.kind === 'boss' ? 'bad' : 'good'); toast(m.text, m.kind === 'boss' ? 'bad' : 'good'); break;
