@@ -5,6 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
+import { engraveFilter, hasEmoji } from './engrave.ts';
 import { REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
@@ -532,20 +533,28 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
     } else parts.push([info.n, main]);
   }
   const label = parts.map((p) => p[0]).join('');
-  ctx.font = `bold ${info.b ? 14 : 12}px Georgia, serif`; ctx.textAlign = 'left';
+  ctx.font = `600 ${info.b ? 14 : 12}px 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif`; ctx.textAlign = 'left';
+  ctx.fontVariantCaps = 'small-caps';
   const tw = ctx.measureText(label).width, w = Math.max(info.b ? 160 : 64, tw + 16);
   if (label) {
-    ctx.fillStyle = info.b ? 'rgba(40,8,4,0.75)' : 'rgba(8,16,24,0.62)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 24, 5); ctx.fill();
-    if (info.b) { ctx.strokeStyle = '#b8955a'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    // faixa estreita que some nas pontas, com fio de latão (chefões ganham o fio mais forte)
+    const band = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0), dark = info.b ? '30,12,8' : '10,9,7';
+    band.addColorStop(0, `rgba(${dark},0)`); band.addColorStop(0.12, `rgba(${dark},0.62)`); band.addColorStop(0.88, `rgba(${dark},0.62)`); band.addColorStop(1, `rgba(${dark},0)`);
+    ctx.fillStyle = band; ctx.fillRect(x - w / 2, y - 11, w, 19);
+    const rule = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    rule.addColorStop(0, 'rgba(184,149,90,0)'); rule.addColorStop(0.5, `rgba(184,149,90,${info.b ? 0.8 : 0.35})`); rule.addColorStop(1, 'rgba(184,149,90,0)');
+    ctx.fillStyle = rule; ctx.fillRect(x - w / 2, y + 8, w, 1);
     let px = x - tw / 2;
     for (const [t, c] of parts) {
       if (!t) continue;
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(t, px, y);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(t, px, y);
+      if (hasEmoji(t)) ctx.filter = engraveFilter; // ícone gravado, não emoji colorido
       ctx.fillStyle = c; ctx.fillText(t, px, y);
+      ctx.filter = 'none';
       px += ctx.measureText(t).width;
     }
   }
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'center'; ctx.fontVariantCaps = 'normal';
   if (!showBar) return;
   const bw = w - 10, frac = Math.max(0, info.hp / info.mhp);
   ctx.fillStyle = '#1a0d0d'; ctx.fillRect(x - bw / 2, y + 4, bw, 4);
@@ -556,12 +565,13 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
     ctx.fillStyle = '#0a1a2a'; ctx.fillRect(x - bw / 2, y + 8, bw, 3);
     ctx.fillStyle = '#7f98a6'; ctx.fillRect(x - bw / 2, y + 8, bw * Math.max(0, Math.min(1, (info.wd ?? 0) / info.mwd)), 3);
   }
-  let ix = x + w / 2 + 9; ctx.font = '13px system-ui';
+  let ix = x + w / 2 + 9; ctx.font = '13px system-ui'; ctx.filter = engraveFilter; // estados como ícones gravados
   if (info.sl) { ctx.fillText('⛓', ix, y + 4); ix += 16; }
   if (info.br) { ctx.fillText('🔥', ix, y + 4); ix += 16; }
   if (info.pz) { ctx.fillStyle = '#7dff6a'; ctx.beginPath(); ctx.arc(ix, y, 5, 0, TAU); ctx.fill(); ix += 16; }
   if (info.fz) { ctx.fillStyle = '#bfe8ff'; ctx.fillText('❄', ix, y + 4); ix += 16; }
   if (info.sh) ctx.fillText('🛡️', ix, y + 4);
+  ctx.filter = 'none';
 }
 
 /** Baú da Corrida das Pérolas: caixa de madeira boiando, com brilho perolado. */

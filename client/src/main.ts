@@ -27,6 +27,7 @@ import { initParty, showInvite } from './party.ts';
 import { initClan, setClan, setClanList, showClanInvite } from './clan.ts';
 import { leagueState, setEvents, setLeague } from './league.ts';
 import './style.css';
+import { startEngrave } from './engrave.ts';
 
 const emitSmokeAt = (x: number, y: number) =>
   emit({ type: 'smoke', x, y, z: 18, vz: rnd(8, 20), vx: rnd(-30, 30), vy: rnd(-30, 30), life: rnd(0.8, 1.3), size: rnd(5, 9), grow: 16 });
@@ -323,6 +324,7 @@ initMarket();
 initOficina();
 initLayout();
 initOptions();
+startEngrave(); // emojis viram ícones gravados em latão
 resize();
 requestAnimationFrame(frame);
 Sprites.load().then(() => {

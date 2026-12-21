@@ -835,3 +835,62 @@ html, body { background: #151b1b; }
 .lg-emblem { filter: saturate(.35) sepia(.3) brightness(.85) drop-shadow(0 6px 10px #000c); animation: none; }
 .lg-wordmark .w { background: linear-gradient(180deg, #d8c8a4 0%, #a8895a 45%, #5a4426 55%, #8a6e44 100%); -webkit-background-clip: text; background-clip: text; }
 .lg-tagline, .lg-lang, .lg-lang button { color: #cbbd9e; }
+
+/* ===================== Tema rústico, parte 2: informação sem cara de desenho ===================== */
+/* tipografia: serifada de livro antigo; títulos em versalete espaçado */
+html, body, button, input, select, textarea { font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; }
+.window header h3, .window h4, .window th, #menu button, #chatTabs button, .panel h4 {
+  font-variant-caps: small-caps; letter-spacing: .06em; }
+.window header h3 { font-weight: normal; font-size: 18px; letter-spacing: .12em; }
+.window h4 { border-bottom: 1px solid #5c4a3655; padding-bottom: 2px; }
+.window .body { color: #d8ccb0; }
+.window td { border-bottom-color: #ece4d00d; }
+.window tr.on td { color: var(--gold); background: #b8955a14; }
+b, strong { font-weight: 600; }
+
+/* ícones gravados: emojis viram silhuetas de latão (ver engrave.ts) */
+.emo { display: inline-block; font-style: normal; line-height: 1; filter: brightness(0) invert(.82) sepia(.55) saturate(.7) drop-shadow(0 1px 0 #000c); }
+.on .emo, .emo:hover { filter: brightness(0) invert(.86) sepia(.8) saturate(1.1) drop-shadow(0 1px 0 #000c); }
+/* ícones de munição e itens: cores mantidas (dão significado), mas apagadas */
+.slot-ico, .shop-ico, .ammo-ball, [class^="ball-"], [class*=" ball-"] { filter: saturate(.5) sepia(.25) brightness(.92); }
+[class^="ball-"], [class*=" ball-"] { box-shadow: 0 2px 3px #000a !important; }
+
+/* menu principal: tábuas lado a lado, sem bolha */
+#menu button { gap: 3px; padding: 6px 10px; }
+#menu button span { font-size: 16px; }
+#menu button:hover { background: var(--grain), linear-gradient(180deg, #46331f, #261b12) !important; }
+#menu button.glow { color: var(--gold); }
+
+/* chat: diário de bordo — papel escuro, tinta clara, sem cores berrantes */
+#chatTabs { gap: 0; border-bottom: 1px solid #4a4640; }
+#chatTabs button { border-radius: 0 !important; border-width: 1px 1px 0 0 !important; padding: 3px 9px; font-size: 12px; opacity: .65; background: transparent !important; }
+#chatTabs button.on { opacity: 1; color: var(--gold); background: #2a2016 !important; box-shadow: inset 0 2px 0 var(--gold); }
+#chatLog { background: linear-gradient(180deg, #1b1610ee, #120e0aee); border: 1px solid #2e2b27; border-radius: 1px; font-size: 13px; line-height: 1.5; color: #d6cab0;
+  box-shadow: inset 0 0 14px #000c; }
+#chatLog::-webkit-scrollbar-thumb { background: #4a4640; }
+#chatLog .msg, .chat-float .cf-log .msg { padding: 1px 0; border-bottom: 1px dotted #ece4d00f; }
+#chatLog .msg b { font-variant-caps: small-caps; letter-spacing: .04em; color: #c9b48a; text-shadow: none !important; }
+#chatLog .sys { color: #a8a28e; font-style: italic; }
+#chatLog .sys.bad { color: #b8806e; } #chatLog .sys.good { color: #a3b08a; }
+.msg.party { color: #b6c4a0; } .msg.clan { color: #aab4b6; } .msg.whisper { color: #c8b8c4; }
+.msg.map b { color: #9aaab0 !important; }
+#chatLog .msg.mention { background: #b8955a1c; border-left-width: 2px; }
+#chatInput { background: #1b1610 !important; color: #e2d6bc !important; border: 1px solid #4a4640 !important; font-style: italic; }
+#chatInput::placeholder { color: #8a8070; }
+#chatInput:focus { border-color: var(--gold) !important; box-shadow: none; font-style: normal; }
+
+/* avisos e anúncios: faixa de pergaminho escuro, sem balão */
+#toast, #bonusCd, #eventBar, .notice, .announce {
+  border-radius: 0 !important; background: linear-gradient(90deg, #1b1610e8, #2a2016f0 50%, #1b1610e8) !important;
+  border: 0 !important; border-top: 1px solid #5c4a36 !important; border-bottom: 1px solid #5c4a36 !important; color: #e2d6bc !important;
+  box-shadow: 0 4px 12px #000a !important; font-variant-caps: small-caps; letter-spacing: .05em; text-shadow: 0 1px 0 #000; }
+
+/* barra superior de moedas e painéis de status */
+#captain .info b, #captain .name { font-weight: 600; color: var(--gold); }
+#portrait { font-size: 26px; }
+.tip, [role="tooltip"], .tooltip { background: #1b1610f2 !important; border: 1px solid #4a4640 !important; border-radius: 1px !important; color: #e2d6bc !important; }
+#toast.good { color: #b4c4a0 !important; } #toast.bad { color: #c8a090 !important; }
+#bonusCd button { border-radius: 1px; }
+#eventBar.live { color: var(--gold) !important; }
+#captain .info { font-size: 13px; }
+.mbtn .lbl { letter-spacing: .02em; }
