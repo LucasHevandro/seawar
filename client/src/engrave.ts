@@ -1,6 +1,8 @@
 // Ícones gravados: os emojis da interface viram silhuetas de latão velho, no lugar do desenho
 // colorido do sistema. Vale para todo texto que entra na página (janelas, chat, avisos) e,
 // pelo `engraveFilter`, para o que é desenhado no canvas.
+import { iconForEmoji } from './icons.ts';
+
 const EMOJI = /(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E|\u20E3|\u200D\p{Extended_Pictographic}\uFE0F?)*)/gu;
 const HAS = /\p{Extended_Pictographic}/u;
 /** Filtro de canvas que transforma um emoji em silhueta clara cor de latão. */
@@ -17,8 +19,9 @@ function wrapText(n: Text) {
   let last = 0;
   t.replace(EMOJI, (m: string, _g: string, i: number) => {
     if (i > last) f.append(t.slice(last, i));
-    const s = document.createElement('span');
-    s.className = 'emo'; s.textContent = m;
+    const s = document.createElement('span'), drawn = iconForEmoji(m);
+    if (drawn) { s.className = 'emo drawn'; s.innerHTML = drawn; s.setAttribute('aria-label', m); }
+    else { s.className = 'emo'; s.textContent = m; }
     f.append(s);
     last = i + m.length;
     return m;

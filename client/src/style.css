@@ -894,3 +894,97 @@ b, strong { font-weight: 600; }
 #eventBar.live { color: var(--gold) !important; }
 #captain .info { font-size: 13px; }
 .mbtn .lbl { letter-spacing: .02em; }
+
+/* ===================== Console de comando (barra de baixo) =====================
+   Um painel só, em vez de três caixas: instrumentos finos em cima, o nível como medalhão,
+   tomadas rebaixadas para os atalhos e comandos sem moldura. */
+.emo.drawn { filter: none; color: var(--gold); width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
+.emo.drawn svg { width: 100%; height: 100%; display: block; }
+.on .emo.drawn, .emo.drawn:hover { filter: none; color: #e2cc98; }
+
+#dock { width: 620px; gap: 0 !important; padding: 0 10px 8px; bottom: 6px;
+  background: var(--grain), linear-gradient(180deg, #2a2118f2, #17120df5);
+  border: 1px solid #0b0a09; border-top: 2px solid #6b5636; border-radius: 1px;
+  box-shadow: 0 6px 18px #000c, inset 0 1px 0 #ece4d012, inset 0 0 30px #000a; }
+body.playing #dock { display: flex; }
+#dock::before, #dock::after { content: ''; position: absolute; top: -2px; width: 18px; height: 18px; border-top: 2px solid var(--gold); pointer-events: none; }
+#dock::before { left: -1px; border-left: 2px solid var(--gold); } #dock::after { right: -1px; border-right: 2px solid var(--gold); }
+#dock > .panel { background: none !important; border: 0 !important; box-shadow: none !important; }
+#dock > #tray.panel { background: var(--grain), linear-gradient(180deg, #2a2118f8, #17120df8) !important; border: 1px solid #4a4640 !important; box-shadow: 0 -4px 14px #000a !important; }
+
+/* instrumentos */
+#dockStats { display: grid !important; grid-template-columns: 1fr 64px 1fr; align-items: end; gap: 12px; padding: 6px 4px 10px !important; border-bottom: 1px solid #ece4d010 !important; }
+#dockStats .stat-col { display: flex; flex-direction: column; gap: 21px; padding-top: 15px; }
+#dockStats .sbar { height: 6px; overflow: visible; border: 0; background: #0b0908; box-shadow: inset 0 1px 2px #000, 0 1px 0 #ece4d00c; border-radius: 0; }
+#dockStats .sbar > div { box-shadow: 0 0 0 1px #00000055; }
+#dockStats .sbar label, #dockStats .sbar span { top: -15px; line-height: 13px; font-size: 11px; font-weight: normal; text-shadow: 0 1px 0 #000; }
+#dockStats .sbar label { left: 0; color: #a8987a; font-variant-caps: small-caps; letter-spacing: .08em; }
+#dockStats .sbar span { inset: -15px 0 auto auto; color: #d8ccb0; }
+#dWard { height: 2px; bottom: -3px; }
+#lvlBadge { width: 60px !important; height: 60px !important; margin-top: -26px; border-radius: 50% !important; border: 2px solid #7a6040 !important;
+  background: radial-gradient(circle at 50% 38%, #3a2c1e, #15100b 75%) !important; box-shadow: 0 0 0 3px #17120d, 0 0 0 4px #5c4a36, inset 0 0 12px #000 !important; filter: none !important; }
+#lvlBadge small { font-size: 8px; letter-spacing: .25em; color: #a8987a; }
+#lvlBadge b { font-size: 24px; color: #d8c08c; font-weight: normal; }
+
+/* atalhos: tomadas rebaixadas */
+#quickbar { padding: 8px 0 6px !important; gap: 5px !important; }
+#quickbar .qslot { width: 52px; height: 52px; border: 1px solid #070605; border-radius: 0;
+  background: radial-gradient(circle at 50% 45%, #1e1812, #0c0a08) !important; box-shadow: inset 0 2px 6px #000, 0 1px 0 #ece4d012 !important; }
+#quickbar .qslot.empty { background: #0e0c0a !important; }
+#quickbar .qslot:hover { box-shadow: inset 0 2px 6px #000, inset 0 0 0 1px #7a6040 !important; }
+#quickbar .qslot.on { box-shadow: inset 0 2px 6px #000, inset 0 0 0 1px var(--gold), 0 0 0 1px #00000088 !important; }
+.qslot .key { top: 2px; left: 4px; font-size: 9px; color: #8a7a5c; }
+.qslot .qty, .titem .qty { color: #d8ccb0; font-size: 10px; }
+.qslot .slot-ico, .titem .slot-ico { font-size: 22px; color: #c9b48a; }
+.qslot .slot-ico .emo.drawn, .titem .slot-ico .emo.drawn, .mbtn .slot-ico .emo.drawn { width: 26px; height: 26px; }
+
+/* comandos: sem caixa; o ícone em latão e o nome embaixo */
+#mainbar { padding: 4px 0 0 !important; gap: 0 !important; border-top: 1px solid #ece4d010 !important; }
+#mainbar .group { gap: 2px; }
+#mainbar .sep { width: 1px; margin: 6px 8px; background: #ece4d018; }
+#mainbar .mbtn { width: 60px; height: 50px; background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0; color: #b8a888; box-shadow: none !important; }
+#mainbar .mbtn .slot-ico { color: #c9b48a; height: 26px; }
+#mainbar .mbtn .slot-ico svg { width: 24px; height: 24px; }
+#mainbar .mbtn .lbl { font-size: 10.5px; color: #a8987a; }
+#mainbar .mbtn:hover { color: #e2d6bc; } #mainbar .mbtn:hover .slot-ico { color: #e2cc98; }
+#mainbar .mbtn.on { border-bottom-color: var(--gold) !important; background: linear-gradient(0deg, #b8955a1c, transparent 70%) !important; }
+#mainbar .mbtn.on .slot-ico, #mainbar .mbtn.on .lbl { color: #e2cc98; }
+#mainbar .mbtn.attack.on { border-bottom-color: #9a4a36 !important; background: linear-gradient(0deg, #9a4a3622, transparent 70%) !important; }
+#mainbar .mbtn .caret { color: #7a6040; font-size: 7px; }
+#buffs { position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 8px; pointer-events: none; } #buffs > * { pointer-events: auto; }
+#catBtns .mbtn { width: 68px; }
+#mainbar .mbtn .lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#buffs .buff { background: #17120de8 !important; border: 1px solid #4a4640 !important; border-radius: 0 !important; box-shadow: 0 2px 6px #000a !important; color: #c9b48a; }
+#buffs .buff.bad { border-color: #7a3426 !important; background: #1e0e0ae8 !important; }
+#buffs .buff small { color: #d8ccb0; font-weight: normal; }
+
+/* ===================== Painéis no mesmo estilo do console =====================
+   Fundo escuro de madeira, fio de latão em cima e cantoneiras no lugar dos rebites. */
+.panel {
+  background:
+    linear-gradient(var(--gold), var(--gold)) left top / 14px 2px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) left top / 2px 14px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) right top / 14px 2px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) right top / 2px 14px no-repeat,
+    var(--grain), linear-gradient(180deg, #2a2118f2, #17120df5) !important;
+  border: 1px solid #0b0a09 !important; border-top: 1px solid #6b5636 !important; border-radius: 1px !important;
+  box-shadow: 0 6px 16px #000b, inset 0 1px 0 #ece4d010, inset 0 0 26px #000a !important;
+}
+.window header { background: linear-gradient(180deg, #2e241a, #1e1812) !important; border-bottom: 1px solid #4a3c2c !important; }
+/* menu do topo: comandos sem caixa, como no console */
+#menu button { background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; color: #b8a888; }
+#menu button span { color: #c9b48a; }
+#menu button:hover { color: #e2d6bc; background: linear-gradient(0deg, #b8955a14, transparent) !important; }
+#menu button.on, #menu button.active, #menu button[aria-pressed="true"] { border-bottom-color: var(--gold) !important; color: #e2cc98; }
+#chatTabs button { border: 0 !important; border-bottom: 2px solid transparent !important; }
+#chatTabs button.on { box-shadow: none; border-bottom-color: var(--gold) !important; background: none !important; }
+/* retrato do capitão: medalhão igual ao do nível */
+#portrait { border: 2px solid #7a6040 !important; box-shadow: 0 0 0 3px #17120d, 0 0 0 4px #5c4a36, inset 0 0 12px #000 !important;
+  background: radial-gradient(circle at 50% 38%, #3a2c1e, #15100b 75%) !important; color: #c9b48a; }
+#portrait .emo.drawn { width: 30px; height: 30px; }
+/* barra lateral de conjuntos e atalhos extras: tomadas como as do console */
+#quickbar2 .qslot, #gearSets button { background: radial-gradient(circle at 50% 45%, #1e1812, #0c0a08) !important; border: 1px solid #070605 !important; border-radius: 0 !important;
+  box-shadow: inset 0 2px 6px #000, 0 1px 0 #ece4d012 !important; color: #c9b48a; }
+#miniwrap #mini { border-color: #070605; box-shadow: inset 0 0 10px #000; }
+/* aviso no menu (pontos livres, loja aberta): fio pontilhado embaixo em vez de caixa */
+#menu button.glow { box-shadow: none !important; border-bottom: 2px dotted var(--gold) !important; color: #e2cc98; }
