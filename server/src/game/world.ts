@@ -22,7 +22,7 @@ import {
   TROPHIES, CAPTAINS, EXPEDITIONS, CREW, DESIGNS, DESIGN_DROP, trophyBonus, trophyUnlocked, shelvesFor, tripHours, cloneCrew,
   isTrophyKey, isCaptainKey, isExpeditionKey, isDesignKey,
   type TrophyKey, type CaptainKey, type ExpeditionKey, type CrewState, type DesignKey, type DesignState,
-  FESTA, seaName, isFriendlyRel, towerFx, MERC, RAID, ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
+  FESTA, seaName, isFriendlyRel, towerFx, MERC, SEASON, SEASONS, SEASON_COINS, seasonOfCoin, type SeasonKey, RAID, ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -241,6 +241,8 @@ export interface SharedState {
   clanRel: (a: number | null, b: number | null) => ClanRelation | null;
   /** parte do ouro de caça que vai ao cofre do clã (já somada lá) */
   clanTax?: (accountId: number, gold: number) => number;
+  /** temporada do calendário valendo agora (EventService atualiza) */
+  season?: SeasonKey | null;
   /** multiplicador do ouro das caçadas (Maré Dourada) */
   goldMul: number;
   /** bônus dos benefícios do clã (o GameServer liga ao serviço de clãs) */
@@ -693,10 +695,11 @@ export class World {
     this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${m.name} subiu no ${ZONES[m.def.zone].name} ${seaName(this.map.key, 'do')}! Siga a ☠ na carta náutica.` });
     return m;
   }
-  eventMonsterAlive() { return [...this.ships.values()].some((o) => o.kind === 'npc' && o.def.event && !o.dead); }
+  /** Criatura de evento viva (de um tipo, se dado). */
+  eventMonsterAlive(type?: MonsterKey) { return [...this.ships.values()].some((o) => o.kind === 'npc' && o.def.event && (!type || o.type === type) && !o.dead); }
   /** Fim do evento: a criatura volta ao fundo. */
-  removeEventMonsters() {
-    for (const o of [...this.ships.values()]) if (o.kind === 'npc' && o.def.event) this.removeShip(o.id);
+  removeEventMonsters(type?: MonsterKey) {
+    for (const o of [...this.ships.values()]) if (o.kind === 'npc' && o.def.event && (!type || o.type === type)) this.removeShip(o.id);
   }
   /** Ponto em mar aberto: longe do porto, das ilhas e das passagens (null = não achou). */
   private openSpot(): Vec | null {
@@ -1656,6 +1659,23 @@ export class World {
     if (s.heldT > 0) this.thinkHeld(s);
     else this.huntThink(s);
   }
+  /** Moeda de temporada que sobrou de uma temporada encerrada vira ouro (no login e quando a temporada acaba). */
+  convertSeasonCoins(p: PlayerShip) {
+    let gold = 0;
+    const parts: string[] = [];
+    for (const c of SEASON_COINS) {
+      const n = p.coins[c];
+      if (!n || seasonOfCoin(c) === this.shared.season) continue;
+      gold += n * SEASON.leftoverGold; parts.push(coinName(c, n));
+      p.coins[c] = 0;
+    }
+    if (!gold) return 0;
+    p.gold += gold;
+    this.ev.notify(p, `A temporada acabou: ${parts.join(', ')} viraram ${gold.toLocaleString('pt-BR')} de ouro.`, 'good');
+    this.ev.progress(p);
+    return gold;
+  }
+
   // ---------- frota mercenária ----------
   /** Põe a frota mercenária em volta do capitão. false fora do mar aberto. */
   spawnMercs(p: PlayerShip, clan: { tag: string; color: string }, n: number, seconds: number): boolean {
@@ -2141,6 +2161,8 @@ export class World {
     if (!isRegionOfferKey(offer)) return;
     const o = REGION_SHOP[offer];
     if (!this.inPort(s) || (this.map.coin !== o.coin && !COINS[o.coin].anyPort)) { this.ev.notify(s, `Esse mercado fica no porto do ${MAPS[COINS[o.coin].sea].name}.`, 'bad'); return; }
+    const sk = seasonOfCoin(o.coin);
+    if (sk && this.shared.season !== sk) { this.ev.notify(s, `O ${COINS[o.coin].shop} só abre durante ${SEASONS[sk].name}.`, 'bad'); return; }
     if (s.coins[o.coin] < o.price) { this.ev.notify(s, `Faltam ${coinName(o.coin, o.price - s.coins[o.coin])}.`, 'bad'); return; }
     const g = o.give;
     for (const [k, n] of Object.entries(g.stock ?? {}) as [StockKey, number][]) {
@@ -2389,8 +2411,13 @@ export class World {
       if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * coinMul)));
       if (prey) parts.push(this.addRep(p, prey, REP.perKill(def.level)));
       // fichas de festa: o Kraken paga a todos; na Maré Dourada, às vezes, quem saqueia
-      if (def.event) parts.push(this.addCoins(p, 'ficha', Math.floor(rand(FESTA.kraken[0], FESTA.kraken[1] + 1))));
+      if (def.season && this.shared.season) parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, Math.floor(rand(SEASON.boss[0], SEASON.boss[1] + 1))));
+      else if (def.event) parts.push(this.addCoins(p, 'ficha', Math.floor(rand(FESTA.kraken[0], FESTA.kraken[1] + 1))));
       else if (this.shared.goldMul > 1 && p === looter && !def.fort && Math.random() < FESTA.tide) parts.push(this.addCoins(p, 'ficha', 1));
+      // temporada: quem saqueia pode levar a moeda dela (mais chance nas presas de nível alto)
+      if (this.shared.season && !def.season && !def.fort && p === looter && Math.random() < SEASON.drop + SEASON.dropPerLevel * def.level)
+        parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, 1 + Math.floor(def.level / 20)));
+      if (def.season && this.shared.season && Math.random() < 0.1) { const got = this.addDesign(p, SEASONS[this.shared.season].design); if (got) parts.push(got); }
       if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
       else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.level))) parts.push(this.addCrystals(p, 1));
       { // gemas: chefões e almirantes dão uma a cada um; o resto, às vezes, a quem saqueia

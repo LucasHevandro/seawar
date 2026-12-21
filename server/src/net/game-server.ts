@@ -70,7 +70,8 @@ export class GameServer {
       online: (id) => this.shipOf(id), send: (p, msg) => this.sendTo(p, msg), changed: (p) => this.dirty.add(p),
       progress: (p) => this.progressOf(p), inPort: (p) => this.sea(p).inPort(p),
     });
-    this.events = new EventService({ seas: () => [...this.seas.values()], home: () => this.world, broadcast: (msg) => this.broadcast(msg), shared: this.shared });
+    this.events = new EventService({ seas: () => [...this.seas.values()], home: () => this.world, broadcast: (msg) => this.broadcast(msg), shared: this.shared,
+      convertLeftovers: () => { for (const c of this.conns) if (c.ship) this.sea(c.ship).convertSeasonCoins(c.ship); } });
   }
 
   /** Lê clãs e donos dos fortes do banco (antes de abrir as conexões). */
@@ -241,6 +242,8 @@ export class GameServer {
     });
     this.seaOf.set(c.ship, sea);
     this.clans.onLogin(c.ship);
+    this.shared.season = this.events.season();
+    sea.convertSeasonCoins(c.ship);
     this.sendTo(c.ship, { type: 'events', events: this.events.snap() });
     this.league.onLogin(c.ship).catch((e) => console.error('[liga]', e));
     const m = MAPS.principal;

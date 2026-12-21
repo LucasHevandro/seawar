@@ -1,6 +1,6 @@
 // Liga e eventos no cliente: janela da liga (tecla L), faixa do evento no topo e baús da Corrida das Pérolas.
 import {
-  DIVISIONS, DIVISION_KEYS, EVENTS, LEAGUE, PODIUM_PEARLS, divisionOf, eventSlots,
+  DIVISIONS, DIVISION_KEYS, EVENTS, SEASONS, LEAGUE, PODIUM_PEARLS, divisionOf, eventSlots,
   type EventsSnap, type LeagueSnap,
 } from '@seawar/shared';
 import { send } from './net.ts';
@@ -33,6 +33,8 @@ export function updateEventBar() {
   let html = '';
   if (e.active) { const d = EVENTS[e.active.key]; html = `<b>${d.icon} ${d.name}</b> <span title="${esc(d.desc)}">· termina em ${left(e.active.end - now)}</span>`; }
   else if (e.next) { const d = EVENTS[e.next.key]; html = `<span class="ev-next">Próximo evento: ${d.icon} ${d.name} às ${hhmm(e.next.start)}</span>`; }
+  const ss = e.season?.active;
+  if (ss) { const d = SEASONS[ss.key]; html = `<span class="ev-season" title="${esc(d.desc)}">${d.icon} ${d.name} · até ${new Date(ss.end - 1).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>${html ? ' · ' + html : ''}`; }
   bar.hidden = !html;
   bar.classList.toggle('live', !!e.active);
   if (html !== lastBar) { bar.innerHTML = html; lastBar = html; }

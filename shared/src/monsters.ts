@@ -38,7 +38,8 @@ export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
   | 'miragem' | 'escaravelho' | 'espirito' | 'corsario_dunas' | 'alm_miragens' | 'forte_miragens'
   | 'sombra' | 'leviata_eclipse' | 'espectral' | 'alm_eclipse' | 'forte_eclipse'
   | 'amotinado' | 'alm_motim' | 'rei_motim' | 'rainha_abismo'
-  | 'mercenario';
+  | 'mercenario'
+  | 'baleia_lanternas' | 'tartaruga_dourada' | 'polvo_festa' | 'galeao_afogado';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -72,6 +73,8 @@ export interface MonsterDef {
   element?: ElementKey;
   /** forte de clã: não navega nem dá recompensa; afundar troca o dono (veja clan.ts) */
   fort?: FortKey;
+  /** criatura de temporada (veja seasons.ts): paga a moeda da temporada a quem divide */
+  season?: true;
   /** pérolas para cada capitão que divide a recompensa (chefão e almirantes) */
   pearls?: [number, number];
   /** moeda regional do mar dela (veja regions.ts), para cada capitão que divide a recompensa */
@@ -244,6 +247,31 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
       { item: 'kit', chance: 0.1, min: 1, max: 1 },
     ],
     sprite: 'galeao', hue: 35, scale: 1,
+  },
+  // ---------- criaturas de temporada (sobem no Mar Bravo do Mar do Farol) ----------
+  baleia_lanternas: {
+    name: 'Baleia das Lanternas', level: 24, zone: 'bravo', count: 0, event: true, season: true, pearls: [3, 5],
+    hp: 16000, speed: 90, dmg: 40, cooldown: 2.2, range: 380, aggro: 620, burns: false, dodge: 0.04, dr: 0.15, respawn: 0,
+    gold: [3000, 4000], xp: [2500, 2500], loot: [{ item: 'geada', chance: 1, min: 30, max: 60 }, { item: 'kit', chance: 1, min: 2, max: 3 }],
+    sprite: 'serpent', hue: 175, scale: 2.6,
+  },
+  tartaruga_dourada: {
+    name: 'Tartaruga Dourada', level: 24, zone: 'bravo', count: 0, event: true, season: true, pearls: [3, 5],
+    hp: 18000, speed: 70, dmg: 36, cooldown: 2.4, range: 360, aggro: 600, burns: false, dodge: 0.02, dr: 0.25, respawn: 0,
+    gold: [3000, 4000], xp: [2500, 2500], loot: [{ item: 'brasa', chance: 1, min: 30, max: 60 }, { item: 'kit', chance: 1, min: 2, max: 3 }],
+    sprite: 'serpent', hue: 40, scale: 2.4,
+  },
+  polvo_festa: {
+    name: 'Polvo de Festa', level: 24, zone: 'bravo', count: 0, event: true, season: true, pearls: [3, 5],
+    hp: 15000, speed: 100, dmg: 42, cooldown: 2, range: 380, aggro: 620, burns: true, dodge: 0.05, dr: 0.12, respawn: 0,
+    gold: [3000, 4000], xp: [2500, 2500], loot: [{ item: 'foguete', chance: 1, min: 3, max: 6 }, { item: 'kit', chance: 1, min: 2, max: 3 }],
+    sprite: 'serpent', hue: 300, scale: 2.4,
+  },
+  galeao_afogado: {
+    name: 'Galeão Afogado', level: 24, zone: 'bravo', count: 0, event: true, season: true, pearls: [3, 5], pirate: { color: '#2a4a30', fleet: [1, 1] },
+    hp: 17000, speed: 110, dmg: 44, cooldown: 2, range: 380, aggro: 620, burns: false, dodge: 0.05, dr: 0.15, respawn: 0,
+    gold: [3000, 4000], xp: [2500, 2500], loot: [{ item: 'peconha', chance: 1, min: 30, max: 60 }, { item: 'kit', chance: 1, min: 2, max: 3 }],
+    sprite: 'galeao', hue: 90, scale: 1.3,
   },
   /** frota mercenária de clã (veja MERC em clan.ts): não nasce sozinha, não leva dano nem dá recompensa */
   mercenario: {

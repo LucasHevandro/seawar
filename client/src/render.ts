@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { BOARD, DESIGNS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -525,6 +525,34 @@ function drawAsh(now: number, hot: boolean) {
   }
 }
 
+/** Clima da temporada (por cima do mar, leve para não atrapalhar a caçada). */
+const FLAKES = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), v: 0.4 + Math.random() * 0.8, r: 1 + Math.random() * 2 }));
+function drawSeason(kind: 'neve' | 'sol' | 'fogos' | 'nevoa', now: number) {
+  const W = canvas.width, H = canvas.height, t = now / 1000;
+  if (kind === 'neve') {
+    ctx.fillStyle = 'rgba(200,225,255,0.05)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const p of FLAKES) {
+      const x = ((p.x + Math.sin(t * 0.5 + p.y * 12) * 0.015) % 1) * W, y = ((p.y + t * 0.04 * p.v) % 1) * H;
+      ctx.beginPath(); ctx.arc(x, y, p.r, 0, TAU); ctx.fill();
+    }
+  } else if (kind === 'sol') {
+    const g = ctx.createRadialGradient(W * 0.85, H * 0.05, 10, W * 0.85, H * 0.05, Math.max(W, H) * 0.7);
+    g.addColorStop(0, `rgba(255,230,150,${0.22 + 0.04 * Math.sin(t)})`); g.addColorStop(1, 'rgba(255,200,100,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else if (kind === 'nevoa') drawMist(now, [30, 50, 40], [120, 170, 140]);
+  else { // fogos: de tempos em tempos um estouro colorido no alto da tela
+    for (let i = 0; i < 3; i++) {
+      const cycle = 2.6 + i * 0.7, ph = (t + i * 1.3) % cycle, k = Math.floor((t + i * 1.3) / cycle);
+      if (ph > 1.2) continue;
+      const x = W * (0.2 + ((k * 0.37 + i * 0.29) % 0.6)), y = H * (0.1 + ((k * 0.23 + i * 0.17) % 0.25)), r = 20 + ph * 90, a = 1 - ph / 1.2;
+      const hue = (k * 67 + i * 120) % 360;
+      ctx.fillStyle = `hsla(${hue},90%,65%,${a})`;
+      for (let j = 0; j < 14; j++) { const ang = (j / 14) * TAU; ctx.fillRect(x + Math.cos(ang) * r, y + Math.sin(ang) * r, 3, 3); }
+    }
+  }
+}
+
 /** Névoa do Mar das Brumas: véu arroxeado que respira, mais denso nas bordas. */
 function drawMist(now: number, [r, g, b] = [70, 60, 105], [r2, g2, b2] = [190, 185, 220]) {
   const W = canvas.width, H = canvas.height, pulse = 0.5 + Math.sin(now / 2400) * 0.5;
@@ -683,6 +711,9 @@ export function frame() {
       if (state.mapKey === 'tormenta') drawStorm(now);
       if (state.mapKey === 'miragens') drawMist(now, [120, 95, 50], [235, 205, 140]); // calor e areia no ar
       if (state.mapKey === 'eclipse') drawMist(now, [25, 18, 50], [110, 90, 180]); // penumbra
+      // temporada do calendário: neve, sol, fogos ou névoa sobre os mares abertos
+      const ss = leagueState.events.season?.active;
+      if (ss && MAPS[state.mapKey].persistent) drawSeason(SEASONS[ss.key].weather, now);
     }
     ctx.drawImage(vignette, 0, 0);
     drawMinimap();

@@ -97,7 +97,8 @@ export function normalizeCrew(raw: unknown): CrewState {
 export const cloneCrew = (c: CrewState): CrewState => Object.fromEntries(Object.entries(c).map(([k, m]) => [k, { ...m!, ...(m!.trip ? { trip: { ...m!.trip } } : {}) }])) as CrewState;
 
 // ---------- designs de navio ----------
-export type DesignKey = 'motim' | 'abismo' | 'festa' | 'liga' | 'brasa' | 'capitania';
+export type DesignKey = 'motim' | 'abismo' | 'festa' | 'liga' | 'brasa' | 'capitania'
+  | 'lanternas_geladas' | 'vela_solar' | 'bandeirolas' | 'casco_afogado';
 export interface DesignDef { name: string; desc: string; from: string; tint: string; filter: string; glow: string }
 export const DESIGNS: Record<DesignKey, DesignDef> = {
   motim: { name: 'Velame do Motim', desc: 'Velas negras com costuras de ouro.', from: 'Rei das Marés Negras (Baía do Motim)', tint: '#1c1408', filter: 'saturate(0.7) contrast(1.2) sepia(0.35)', glow: '#ffcf5a' },
@@ -105,6 +106,10 @@ export const DESIGNS: Record<DesignKey, DesignDef> = {
   festa: { name: 'Lanternas de Festa', desc: 'Lanternas coloridas penduradas no cordame.', from: 'Barraca do Festival', tint: '#d0408a', filter: 'saturate(1.5) brightness(1.08)', glow: '#ff8ad0' },
   liga: { name: 'Estandarte da Liga', desc: 'As cores azul e ouro do Salão da Liga.', from: 'Salão da Liga', tint: '#1f5aa8', filter: 'hue-rotate(190deg) saturate(1.2)', glow: '#ffd36a' },
   brasa: { name: 'Casco de Brasa', desc: 'Madeira curada na lava da Fenda.', from: 'baú da Fenda Vulcânica', tint: '#8a2a0a', filter: 'sepia(0.5) saturate(1.8) hue-rotate(-15deg)', glow: '#ff7a2e' },
+  lanternas_geladas: { name: 'Lanternas Geladas', desc: 'Casco branco com lanternas azuis.', from: 'Festival das Lanternas Geladas', tint: '#d8ecff', filter: 'saturate(0.4) brightness(1.25) hue-rotate(180deg)', glow: '#9ad4ff' },
+  vela_solar: { name: 'Vela Solar', desc: 'Velas douradas que brilham ao sol.', from: 'Regata do Sol', tint: '#ffcf3a', filter: 'sepia(0.6) saturate(2) brightness(1.1)', glow: '#ffe066' },
+  bandeirolas: { name: 'Bandeirolas', desc: 'Cordame cheio de bandeirolas de festa.', from: 'Aniversário do Farol', tint: '#e0306a', filter: 'saturate(1.7) hue-rotate(-20deg)', glow: '#ff9a3a' },
+  casco_afogado: { name: 'Casco Afogado', desc: 'Madeira verde de quem voltou do fundo.', from: 'Noite das Brumas Mortas', tint: '#2a5a3a', filter: 'hue-rotate(80deg) saturate(0.8) brightness(0.85)', glow: '#7aff9a' },
   capitania: { name: 'Bandeira Capitânia', desc: 'O vermelho e preto dos almirantes piratas.', from: 'almirantes piratas', tint: '#7a1010', filter: 'contrast(1.25) saturate(1.3) brightness(0.9)', glow: '#ff4a4a' },
 };
 export const DESIGN_KEYS = Object.keys(DESIGNS) as DesignKey[];

@@ -652,3 +652,10 @@ body:not(.playing) #quickbar2 { display: none; }
 .crew-act small.have { text-align: right; }
 
 .cl-pact { color: #e8d48a; }
+
+/* moedas de temporada */
+.obsidian.coin-floco { background: linear-gradient(135deg, #ffffff, #8ac8ff 50%, #1a3a6a); filter: drop-shadow(0 0 3px #bfe4ff99); border-color: #e0f2ff; }
+.obsidian.coin-concha { background: linear-gradient(135deg, #fff4d0, #f0a040 50%, #6a3a0a); filter: drop-shadow(0 0 3px #ffd07a99); border-color: #ffe8b0; }
+.obsidian.coin-medalha { background: linear-gradient(135deg, #fff0c0, #e0b020 50%, #6a4a00); filter: drop-shadow(0 0 3px #ffe06a99); border-color: #fff0b0; }
+.obsidian.coin-vela { background: linear-gradient(135deg, #d8ffe0, #3a8a5a 50%, #0a2a1a); filter: drop-shadow(0 0 3px #7aff9a99); border-color: #c0ffd0; }
+.ev-season { color: #cfe8ff; font-weight: 600; }

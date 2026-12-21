@@ -5,8 +5,10 @@ import type { MapKey } from './maps.ts';
 import type { BonusMapKey } from './bonus.ts';
 import type { DesignKey } from './trophies.ts';
 
-export type CoinKey = 'obsidiana' | 'ambar' | 'estilha' | 'selo' | 'ficha' | 'insignia';
-export interface CoinDef { name: [string, string]; sea: MapKey; icon: string; desc: string; /** mercado em todos os portos, com este nome */ anyPort?: true; shop?: string }
+export type CoinKey = 'obsidiana' | 'ambar' | 'estilha' | 'selo' | 'ficha' | 'insignia'
+  | 'floco' | 'concha' | 'medalha' | 'vela';
+export interface CoinDef { name: [string, string]; sea: MapKey; icon: string; desc: string; /** mercado em todos os portos, com este nome */ anyPort?: true; shop?: string;
+  /** moeda de temporada: o mercado só abre na temporada e a sobra vira ouro depois */ season?: true }
 export const COINS: Record<CoinKey, CoinDef> = {
   obsidiana: { name: ['obsidiana', 'obsidianas'], sea: 'cinzas', icon: '◆',
     desc: 'Lasca de vidro vulcânico. Só as criaturas do Mar das Cinzas soltam, e só o Mercado das Cinzas aceita.' },
@@ -14,6 +16,14 @@ export const COINS: Record<CoinKey, CoinDef> = {
     desc: 'Resina fóssil que brilha ao sol. Só as criaturas do Mar das Miragens soltam, e só o Mercado das Miragens aceita.' },
   ficha: { name: ['ficha de festa', 'fichas de festa'], sea: 'principal', icon: '✪', anyPort: true, shop: 'Barraca do Festival',
     desc: 'Ficha dos eventos: o Kraken, os baús da Corrida das Pérolas e as caçadas da Maré Dourada. A Barraca do Festival, em todos os portos, aceita.' },
+  floco: { name: ['floco de lanterna', 'flocos de lanterna'], sea: 'principal', icon: '❄', anyPort: true, season: true, shop: 'Mercado das Lanternas Geladas',
+    desc: 'Moeda do Festival das Lanternas Geladas. Sai das caçadas e da Baleia das Lanternas; o que sobrar vira ouro quando a temporada acaba.' },
+  concha: { name: ['concha de sol', 'conchas de sol'], sea: 'principal', icon: '🐚', anyPort: true, season: true, shop: 'Mercado da Regata',
+    desc: 'Moeda da Regata do Sol. Sai das caçadas e da Tartaruga Dourada; o que sobrar vira ouro quando a temporada acaba.' },
+  medalha: { name: ['medalha de aniversário', 'medalhas de aniversário'], sea: 'principal', icon: '🏅', anyPort: true, season: true, shop: 'Mercado do Aniversário',
+    desc: 'Moeda do Aniversário do Farol. Sai das caçadas e do Polvo de Festa; o que sobrar vira ouro quando a temporada acaba.' },
+  vela: { name: ['vela de breu', 'velas de breu'], sea: 'principal', icon: '🕯', anyPort: true, season: true, shop: 'Mercado das Brumas',
+    desc: 'Moeda da Noite das Brumas Mortas. Sai das caçadas e do Galeão Afogado; o que sobrar vira ouro quando a temporada acaba.' },
   insignia: { name: ['insígnia da liga', 'insígnias da liga'], sea: 'principal', icon: '✠', anyPort: true, shop: 'Salão da Liga',
     desc: 'Vem com o prêmio de fim de temporada da liga (três por pérola do prêmio). O Salão da Liga, em todos os portos, aceita.' },
   selo: { name: ['selo da Fenda', 'selos da Fenda'], sea: 'fenda', icon: '⬣', anyPort: true, shop: 'Loja da Fenda',
@@ -25,7 +35,7 @@ export const COIN_KEYS = Object.keys(COINS) as CoinKey[];
 export const isCoinKey = (k: unknown): k is CoinKey => typeof k === 'string' && k in COINS;
 export const MAX_COINS = 99999;
 export type Coins = Record<CoinKey, number>;
-export const NO_COINS: Coins = { obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0 };
+export const NO_COINS: Coins = { obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0 };
 export function normalizeCoins(raw: unknown): Coins {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...NO_COINS };
   for (const k of COIN_KEYS) out[k] = Math.max(0, Math.min(MAX_COINS, Math.floor(Number(r[k]) || 0)));
@@ -40,6 +50,10 @@ export type RegionOfferKey = 'cristais' | 'perola' | 'kits' | 'escudos' | 'presa
   | 'ambar_cristais' | 'ambar_perolas' | 'ambar_polvora' | 'ambar_amuletos' | 'estilha_cristais' | 'estilha_perolas' | 'estilha_elite' | 'estilha_placas'
   | 'selo_medalhao' | 'selo_cristais' | 'selo_peconha' | 'selo_abismo' | 'selo_perolas'
   | 'ficha_bilhetes' | 'ficha_foguetes' | 'ficha_gemas' | 'ficha_perolas' | 'ficha_design' | 'insignia_design'
+  | 'floco_design' | 'floco_geada' | 'floco_cristais' | 'floco_perolas'
+  | 'concha_design' | 'concha_brasa' | 'concha_cristais' | 'concha_perolas'
+  | 'medalha_design' | 'medalha_foguetes' | 'medalha_cristais' | 'medalha_perolas'
+  | 'vela_design' | 'vela_peconha' | 'vela_cristais' | 'vela_perolas'
   | 'insignia_cristais' | 'insignia_sangria' | 'insignia_medalhoes' | 'insignia_perolas';
 export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
   cristais: { name: 'Saco de cristais', desc: '5 cristais para níveis de canhão e extensões.', coin: 'obsidiana', price: 25, give: { crystals: 5 } },
@@ -64,6 +78,22 @@ export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
   ficha_foguetes: { name: 'Fogos de festa', desc: '20 foguetes.', coin: 'ficha', price: 6, give: { stock: { foguete: 20 } } },
   ficha_gemas: { name: 'Peças de mapa', desc: '2 peças do Cemitério de Naufrágios.', coin: 'ficha', price: 10, give: { pieces: { naufragios: 2 } } },
   ficha_perolas: { name: 'Pérolas de festa', desc: '3 pérolas.', coin: 'ficha', price: 15, give: { pearls: 3 } },
+  floco_design: { name: 'Design: Lanternas Geladas', desc: 'Casco branco com lanternas azuis (Oficina, aba Designs).', coin: 'floco', price: 90, give: { design: 'lanternas_geladas' } },
+  floco_geada: { name: '150 balas de geada', desc: 'Munição de gelo (fere mais as criaturas de fogo).', coin: 'floco', price: 25, give: { stock: { geada: 150 } } },
+  floco_cristais: { name: 'Saco de cristais', desc: '10 cristais.', coin: 'floco', price: 40, give: { crystals: 10 } },
+  floco_perolas: { name: 'Pérolas geladas', desc: '8 pérolas.', coin: 'floco', price: 50, give: { pearls: 8 } },
+  concha_design: { name: 'Design: Vela Solar', desc: 'Velas douradas que brilham ao sol (Oficina, aba Designs).', coin: 'concha', price: 90, give: { design: 'vela_solar' } },
+  concha_brasa: { name: '150 balas de brasa', desc: 'Munição de fogo que incendeia.', coin: 'concha', price: 25, give: { stock: { brasa: 150 } } },
+  concha_cristais: { name: 'Saco de cristais', desc: '10 cristais.', coin: 'concha', price: 40, give: { crystals: 10 } },
+  concha_perolas: { name: 'Pérolas do sol', desc: '8 pérolas.', coin: 'concha', price: 50, give: { pearls: 8 } },
+  medalha_design: { name: 'Design: Bandeirolas', desc: 'Cordame cheio de bandeirolas de festa (Oficina, aba Designs).', coin: 'medalha', price: 90, give: { design: 'bandeirolas' } },
+  medalha_foguetes: { name: '10 foguetes', desc: 'Foguetes de longo alcance.', coin: 'medalha', price: 25, give: { stock: { foguete: 10 } } },
+  medalha_cristais: { name: 'Saco de cristais', desc: '10 cristais.', coin: 'medalha', price: 40, give: { crystals: 10 } },
+  medalha_perolas: { name: 'Pérolas de festa', desc: '8 pérolas.', coin: 'medalha', price: 50, give: { pearls: 8 } },
+  vela_design: { name: 'Design: Casco Afogado', desc: 'Madeira verde de quem voltou do fundo (Oficina, aba Designs).', coin: 'vela', price: 90, give: { design: 'casco_afogado' } },
+  vela_peconha: { name: '150 balas de peçonha', desc: 'Munição que envenena.', coin: 'vela', price: 25, give: { stock: { peconha: 150 } } },
+  vela_cristais: { name: 'Saco de cristais', desc: '10 cristais.', coin: 'vela', price: 40, give: { crystals: 10 } },
+  vela_perolas: { name: 'Pérolas de breu', desc: '8 pérolas.', coin: 'vela', price: 50, give: { pearls: 8 } },
   ficha_design: { name: 'Design: Lanternas de Festa', desc: 'Visual do navio com lanternas coloridas (Oficina, aba Designs).', coin: 'ficha', price: 60, give: { design: 'festa' } },
   insignia_design: { name: 'Design: Estandarte da Liga', desc: 'Visual do navio nas cores do Salão da Liga (Oficina, aba Designs).', coin: 'insignia', price: 80, give: { design: 'liga' } },
   insignia_cristais: { name: 'Baú de cristais', desc: '20 cristais.', coin: 'insignia', price: 30, give: { crystals: 20 } },

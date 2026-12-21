@@ -1,4 +1,4 @@
-import { TICK_RATE, isEventKey } from '@seawar/shared';
+import { TICK_RATE, isEventKey, isSeasonKey } from '@seawar/shared';
 import { AuthService } from './auth.ts';
 import { config } from './config.ts';
 import { SqliteRepo } from './db/sqlite.ts';
@@ -11,6 +11,7 @@ const auth = new AuthService(repo);
 const game = new GameServer(repo, auth);
 await game.load();
 if (isEventKey(config.eventNow)) game.events.startNow(config.eventNow);
+if (config.seasonNow) game.events.forcedSeason = isSeasonKey(config.seasonNow) ? config.seasonNow : null;
 const http = createHttpServer(auth);
 game.attach(http);
 

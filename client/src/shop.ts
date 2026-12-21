@@ -6,12 +6,13 @@ import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, typ
 import { pearl } from './progress.ts';
 import { extraBonus } from './career.ts';
 import {
-  WEAPONS, WEAPON_KEYS, ammoFor, type WeaponKey,
+  WEAPONS, WEAPON_KEYS, ammoFor, type WeaponKey, SEASONS,
   SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, hpForLevel, upgradeMax,
   type ShipModelKey, type ShopItem, type StockKey, type UpgradeKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
 import { openMarket } from './market.ts';
+import { leagueState } from './league.ts';
 import { WEAPON_ICON } from './hud.ts';
 import { state } from './state.ts';
 import { pearlOk } from './settings.ts';
@@ -192,7 +193,8 @@ export function updateShop() {
     + `<span class="gold">${coin(me.gold)} · ${pearl(me.pearls)} · ${crystal(me.cr)}${me.co.obsidiana || hereCoin() ? ` · ${regionCoin('obsidiana', me.co.obsidiana)}` : ''}</span>`;
   const rc = hereCoin();
   // o mercado da moeda deste porto e a Loja da Fenda (em todos os portos)
-  const open = (c: CoinKey) => c === rc || (!!COINS[c].anyPort && !!MAPS[state.mapKey].harbor);
+  const season = leagueState.events.season?.active?.key;
+  const open = (c: CoinKey) => c === rc || (!!COINS[c].anyPort && !!MAPS[state.mapKey].harbor && (!COINS[c].season || (!!season && SEASONS[season].coin === c)));
   document.querySelectorAll<HTMLElement>('#regionShop .region-block').forEach((b) => { b.hidden = !open(b.dataset.coin as CoinKey); });
   $('regionShop').hidden = !COIN_KEYS.some(open);
   for (const k of REGION_OFFER_KEYS) {

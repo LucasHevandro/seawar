@@ -66,6 +66,7 @@ async function setup() {
     changed: () => {},
   });
   const events = new EventService({ seas: () => [world], home: () => world, broadcast: (m) => { sent.push(m); if (m.type === 'announce') announces.push(m.text); }, shared: world.shared });
+  events.forcedSeason = null; // os testes da liga não dependem da temporada do calendário
   const captain = async (name: string, level = 12) => {
     const r = await auth.register(name, 'navegar1');
     if (!r.ok) throw new Error(r.error);

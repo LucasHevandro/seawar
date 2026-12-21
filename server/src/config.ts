@@ -23,4 +23,6 @@ export const config = {
   saveIntervalMs: 10_000,
   /** Só em desenvolvimento: liga este evento ao subir o servidor (mare_dourada, kraken ou perolas), para testar. */
   eventNow: production ? undefined : process.env.SEAWAR_EVENT,
+  /** Só em desenvolvimento: força a temporada (geada, regata, farol, brumas ou nenhuma). */
+  seasonNow: production ? undefined : process.env.SEAWAR_SEASON,
 };

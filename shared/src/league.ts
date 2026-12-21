@@ -113,4 +113,6 @@ export interface LeagueSnap {
   me: { points: number; rank: number | null };
 }
 /** Evento agora (com fim) e o próximo (com início), em ms. */
-export interface EventsSnap { active: { key: EventKey; end: number } | null; next: { key: EventKey; start: number } | null }
+export interface EventsSnap { active: { key: EventKey; end: number } | null; next: { key: EventKey; start: number } | null;
+  /** temporada do calendário */
+  season?: import('./seasons.ts').SeasonSnap }
