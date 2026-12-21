@@ -127,14 +127,14 @@ export const REPAIR = {
 // ---------- Loja do porto ----------
 /** Itens com estoque. O ferro é infinito e não entra aqui. */
 export type StockKey = 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
-  | 'amuleto' | 'fumaca' | 'gelo' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'medalhao';
+  | 'amuleto' | 'fumaca' | 'gelo' | 'sino' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'medalhao';
 export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'peconha', 'sangria', 'presa', 'geada', 'centelha', 'lastro', 'kit', 'mina', 'foguete', 'escudo',
-  'amuleto', 'fumaca', 'gelo', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao', 'medalhao'];
+  'amuleto', 'fumaca', 'gelo', 'sino', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao', 'medalhao'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 9999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
 export const START_STOCK: Stock = { corrente: 60, brasa: 40, peconha: 0, sangria: 0, presa: 0, geada: 0, centelha: 0, lastro: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
-  amuleto: 0, fumaca: 0, gelo: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30, medalhao: 0 };
+  amuleto: 0, fumaca: 0, gelo: 0, sino: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30, medalhao: 0 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
 /** `pearls`: o preço é em pérolas (munição de elite), sem desconto de Pechincha. */
@@ -155,6 +155,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'amuleto', group: 'combate', name: 'Amuleto de coral', desc: 'Recarrega metade da Couraça na hora, mesmo em combate.', pack: 1, price: 60 },
   { key: 'escudo', group: 'combate', name: 'Escudo', desc: 'Reduz o dano recebido pela metade por alguns segundos.', pack: 1, price: 55 },
   { key: 'fumaca', group: 'combate', name: 'Bomba de fumaça', desc: 'Cobre o navio de fumaça: quem atira em você erra muito mais por alguns segundos.', pack: 1, price: 50 },
+  { key: 'sino', group: 'combate', name: 'Sino das Marés', desc: 'Um redemoinho leva o navio num salto até o ponto para onde ele navega (ou à frente). Bom para escapar de emboscadas.', pack: 1, price: 90 },
   { key: 'gelo', group: 'combate', name: 'Corrente de gelo', desc: 'Prende o alvo no lugar por alguns segundos (menos em capitães e chefões).', pack: 1, price: 70 },
   { key: 'mina', group: 'combate', name: 'Minas', desc: 'Ficam na água e explodem quando um inimigo passa.', pack: 5, price: 70 },
   { key: 'foguete', group: 'combate', name: 'Foguetes', desc: 'Tiro longo e forte no alvo, fora da recarga dos canhões.', pack: 10, price: 90 },
@@ -174,13 +175,13 @@ export const REPAIR_KIT = {
 
 // ---------- consumíveis de uso ----------
 /** Itens usados pela barra (tecla ou clique), cada um com recarga própria. */
-export type UseKey = 'kit' | 'mina' | 'foguete' | 'escudo' | 'amuleto' | 'fumaca' | 'gelo';
-export const USE_KEYS: UseKey[] = ['kit', 'mina', 'foguete', 'escudo', 'amuleto', 'fumaca', 'gelo'];
+export type UseKey = 'kit' | 'mina' | 'foguete' | 'escudo' | 'amuleto' | 'fumaca' | 'gelo' | 'sino';
+export const USE_KEYS: UseKey[] = ['kit', 'mina', 'foguete', 'escudo', 'amuleto', 'fumaca', 'gelo', 'sino'];
 export const isUseKey = (k: unknown): k is UseKey => typeof k === 'string' && (USE_KEYS as string[]).includes(k);
 /** Recarga de cada item, em segundos. */
-export const USE_COOLDOWN: Record<UseKey, number> = { kit: REPAIR_KIT.cooldown, mina: 4, foguete: 10, escudo: 45, amuleto: 30, fumaca: 40, gelo: 25 };
+export const USE_COOLDOWN: Record<UseKey, number> = { kit: REPAIR_KIT.cooldown, mina: 4, foguete: 10, escudo: 45, amuleto: 30, fumaca: 40, gelo: 25, sino: 60 };
 export type ItemCooldowns = Record<UseKey, number>;
-export const NO_COOLDOWNS: ItemCooldowns = { kit: 0, mina: 0, foguete: 0, escudo: 0, amuleto: 0, fumaca: 0, gelo: 0 };
+export const NO_COOLDOWNS: ItemCooldowns = { kit: 0, mina: 0, foguete: 0, escudo: 0, amuleto: 0, fumaca: 0, gelo: 0, sino: 0 };
 
 export const MINE = {
   /** dano no centro; cai até a metade na borda da explosão */
@@ -210,6 +211,10 @@ export const SHIELD = {
 export const AMULET = { ward: 0.5 } as const;
 /** Bomba de fumaça: esquiva somada por alguns segundos. */
 export const SMOKE = { time: 6, dodge: 0.3 } as const;
+/** Sino das Marés: salto de até `range` na direção em que o navio navega. */
+export const BELL = { range: 650, min: 120 } as const;
+/** Ao afundar, o navio volta ao porto com esta fração do casco (o porto termina o conserto). */
+export const RESPAWN_HP = 0.4;
 /** Corrente de gelo: prende o alvo (segundos) em criaturas e piratas, capitães e chefões. */
 export const FROST = { range: 450, npc: 3, player: 1.5, boss: 1.5 } as const;
 

@@ -750,3 +750,8 @@ body:not(.playing) #quickbar2 { display: none; }
 .chat-float .cf-log { flex: 1; overflow-y: auto; font-size: 12px; padding-top: 4px; }
 .chat-float .cf-log .msg { margin: 1px 0; }
 #muteBtn.on { color: #ff9a8a; }
+
+/* Busca nas janelas de lista (loja e mercado) */
+.list-search { display: flex; gap: 6px; padding: 6px 10px 2px; }
+.list-search input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 5px; border: 1px solid #5a3d1d; background: #0006; color: var(--parch); }
+.list-search select { font: inherit; font-size: 12px; max-width: 45%; border-radius: 5px; border: 1px solid #5a3d1d; background: #1a0f06; color: var(--parch); }

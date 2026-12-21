@@ -4,6 +4,7 @@ import {
   AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
   FORTS, FORT_KEYS, ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, levelCap, homeSea, type MapKey, type MissionKey, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
+  RESPAWN_HP,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
@@ -809,7 +810,7 @@ test('brumas: afundar lá dentro manda de volta; o tempo esgotado encerra', () =
   assert.deepEqual(exits, [a]);
   inst.detach(a.id); world.attach(a); // o servidor de rede faz a troca
   assert.equal(a.dead, false);
-  assert.equal(a.hp, a.maxHp);
+  assert.equal(a.hp, Math.ceil(a.maxHp * RESPAWN_HP)); // volta com parte do casco; o porto termina o conserto
   assert.ok(world.inPort(a));
 
   b.hp = b.maxHp = 1e6;

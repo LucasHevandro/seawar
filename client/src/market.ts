@@ -3,6 +3,7 @@
 import { MARKET, SHOP_ITEMS, STOCK_KEYS, marketNet, type MarketSnap, type StockKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
+import { applySearch, attachSearch } from './search.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const fmt = (n: number) => n.toLocaleString('pt-BR');
@@ -48,9 +49,11 @@ export function renderMarket() {
     <p class="shop-note">Até ${MARKET.maxListings} anúncios por capitão; vencem em ${MARKET.days} dias e os itens voltam ao balcão.</p>`;
   const net = () => { const v = Math.floor(Number(($('mkPrice') as HTMLInputElement).value) || 0); $('mkNet').textContent = v > 0 ? `Você recebe ${fmt(marketNet(v))} de ouro.` : ''; };
   $('mkPrice').oninput = net; net();
+  applySearch($('marketBody'));
 }
 
 export function initMarket() {
+  attachSearch($('marketBody'), 'Buscar anúncio ou vendedor…');
   $('marketBody').addEventListener('click', (e) => {
     const el = e.target as HTMLElement;
     if (el.closest('#mkCollect')) { send({ type: 'market', action: 'collect' }); return; }

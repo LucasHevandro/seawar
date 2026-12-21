@@ -17,6 +17,7 @@ import { leagueState } from './league.ts';
 import { WEAPON_ICON } from './hud.ts';
 import { state } from './state.ts';
 import { pearlOk } from './settings.ts';
+import { applySearch, attachSearch } from './search.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -31,6 +32,7 @@ const ITEM_ICON: Record<StockKey, string> = {
   lastro: '<span class="ball ball-stone"></span>',
   amuleto: '<span class="shop-emoji">🔷</span>',
   fumaca: '<span class="shop-emoji">💨</span>',
+  sino: '<span class="shop-emoji">🔔</span>',
   gelo: '<span class="shop-emoji">❄️</span>',
   polvora: '<span class="shop-emoji">⚫</span>',
   placa: '<span class="shop-emoji">🔩</span>',
@@ -62,6 +64,7 @@ const hereCoin = () => (MAPS[state.mapKey].harbor ? MAPS[state.mapKey].coin ?? n
 /** Monta a janela (uma vez por abertura). Os valores mudam em updateShop(). */
 export function renderShop() {
   const body = $('shopBody');
+  attachSearch(body, 'Buscar na loja…');
   body.innerHTML = `
     <div id="shopStatus" class="shop-status"></div>
     <p class="shop-note"><button class="shop-btn" data-open="mercado">⚖ Mercado dos capitães</button> compre e venda com outros capitães.</p>
@@ -184,6 +187,7 @@ export function renderShop() {
     b.onclick = () => send(state.me?.fleet.includes(model) ? { type: 'switchShip', model } : { type: 'buyShip', model });
   });
   updateShop();
+  applySearch(body);
 }
 
 /** Atualiza ouro, estoque e botões a cada snapshot, sem recriar a janela. */

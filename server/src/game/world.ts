@@ -2,7 +2,7 @@
 // avisa o que aconteceu pelos callbacks de WorldEvents.
 import {
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
-  MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey, AMULET, SMOKE, FROST, PASSIVE, type PassiveKey,
+  MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey, AMULET, SMOKE, BELL, RESPAWN_HP, FROST, PASSIVE, type PassiveKey,
   type ItemCooldowns, type UseKey,
   monsterBand, monsterIgnores, ZONE_GRACE,
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS_RULES, BONUS_MAPS, isBonusKey, piecesNeeded, bonusName, PIECE_MAPS, GLINT, WRECK, CAULDRON, CAULDRON_ELITE, cauldronCost, rollCauldron, type CauldronPrize, type CauldronPrizeKey, MAX_PIECES, NO_PIECES, type BonusDef, type BonusMapKey, type Pieces, type RunSnap,
@@ -133,6 +133,7 @@ const USE_NAME: Record<UseKey, { one: string; plural: string }> = {
   amuleto: { one: 'Amuleto de coral', plural: 'amuletos de coral' },
   fumaca: { one: 'Bomba de fumaça', plural: 'bombas de fumaça' },
   gelo: { one: 'Corrente de gelo', plural: 'correntes de gelo' },
+  sino: { one: 'Sino das Marés', plural: 'sinos das marés' },
 };
 const SPECIAL_AMMO_NAME: Record<Exclude<AmmoKey, 'ferro'>, string> = { corrente: 'balas de corrente', brasa: 'balas de brasa', peconha: 'balas de peçonha', sangria: 'balas sangradoras', presa: 'balas de presa',
   geada: 'balas de geada', centelha: 'balas de centelha', lastro: 'balas de lastro' };
@@ -172,6 +173,7 @@ const STOCK_NAME: Record<StockKey, [string, string]> = {
   lastro: ['bala de lastro', 'balas de lastro'],
   amuleto: ['amuleto de coral', 'amuletos de coral'],
   fumaca: ['bomba de fumaça', 'bombas de fumaça'],
+  sino: ['sino das marés', 'sinos das marés'],
   gelo: ['corrente de gelo', 'correntes de gelo'],
   polvora: ['saco de pólvora fina', 'sacos de pólvora fina'],
   placa: ['placa de blindagem', 'placas de blindagem'],
@@ -718,7 +720,7 @@ export class World {
     s.vx = s.vy = 0; s.destX = s.destY = null; s.targetId = null;
     s.attacking = s.chase = s.repairing = false;
     s.dead = false; s.respawnT = 0; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.burnBy = s.poisonBy = null;
-    if (s.hp <= 0) { s.hp = s.maxHp; s.ward = s.maxWard; }
+    if (s.hp <= 0) { s.hp = Math.ceil(s.maxHp * RESPAWN_HP); s.ward = s.maxWard; }
     this.ships.set(s.id, s);
     this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) });
   }
@@ -1428,7 +1430,7 @@ export class World {
     if (s.stock[item] <= 0) { this.ev.notify(s, `Sem ${name.plural}. Compre na loja do porto.`, 'bad'); return; }
     if (s.itemCd[item] > 0) { this.ev.notify(s, `${name.one} em recarga: ${Math.ceil(s.itemCd[item])}s.`, 'bad'); return; }
     const ok = item === 'kit' ? this.useKit(s) : item === 'mina' ? this.useMine(s) : item === 'foguete' ? this.useRocket(s)
-      : item === 'escudo' ? this.useShield(s) : item === 'amuleto' ? this.useAmulet(s) : item === 'fumaca' ? this.useSmoke(s) : this.useFrost(s);
+      : item === 'escudo' ? this.useShield(s) : item === 'amuleto' ? this.useAmulet(s) : item === 'fumaca' ? this.useSmoke(s) : item === 'sino' ? this.useBell(s) : this.useFrost(s);
     if (!ok) return;
     s.stock[item]--;
     s.itemCd[item] = USE_COOLDOWN[item];
@@ -1492,7 +1494,29 @@ export class World {
     this.ev.near(s, { type: 'fx', kind: 'fumaca', id: s.id });
     return true;
   }
+  /** Sino das Marés: salta na direção do destino (ou à frente), até BELL.range, sem cair numa ilha. */
+  useBell(s: PlayerShip) {
+    if (s.freezeT > 0) { this.ev.notify(s, 'O gelo prende o navio: o redemoinho não o leva.', 'bad'); return false; }
+    if (s.boarding) { this.ev.notify(s, 'Não dá para saltar no meio de uma abordagem.', 'bad'); return false; }
+    const going = s.destX != null && s.destY != null && Math.hypot(s.destX - s.x, s.destY - s.y) > 10;
+    const ang = going ? Math.atan2(s.destY! - s.y, s.destX! - s.x) : s.angle;
+    const want = going ? Math.min(BELL.range, Math.hypot(s.destX! - s.x, s.destY! - s.y)) : BELL.range;
+    const m = 60;
+    for (let d = Math.max(want, BELL.min); d >= BELL.min; d -= 40) {
+      const q = { x: s.x + Math.cos(ang) * d, y: s.y + Math.sin(ang) * d };
+      if (q.x < m || q.y < m || q.x > this.map.w - m || q.y > this.map.h - m) continue;
+      if (this.map.islands.some((is) => dist(q, is) < is.r + 60)) continue;
+      this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) });
+      s.x = q.x; s.y = q.y; s.vx = s.vy = 0;
+      if (going && Math.hypot(s.destX! - q.x, s.destY! - q.y) < 30) s.destX = s.destY = null;
+      this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) });
+      return true;
+    }
+    this.ev.notify(s, 'Não há mar livre para saltar nessa direção.', 'bad');
+    return false;
+  }
   /** Gelo: prende o alvo no lugar (menos tempo em capitães e chefões). */
+
   private useFrost(s: PlayerShip) {
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para a corrente de gelo.', 'bad'); return false; }
@@ -1624,7 +1648,7 @@ export class World {
     if (s.smokeT > 0) s.smokeT = Math.max(0, s.smokeT - DT);
     if (s.siegeT > 0) s.siegeT = Math.max(0, s.siegeT - DT);
     if (s.rallyT > 0) s.rallyT = Math.max(0, s.rallyT - DT);
-    if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + 15 * DT); // porto repara o casco
+    if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + Math.max(15, s.maxHp * 0.04) * DT); // porto repara o casco (cerca de 25 s do zero ao cheio)
     if (s.bonusCd && this.tickBonusCd(s)) return; // partiu ou saiu: o navio já está em outro mar
     this.checkPassage(s);
     if (this.chests.length && !s.dead) this.pickChest(s);
@@ -2551,7 +2575,7 @@ export class World {
   }
 
   private respawn(s: Ship) {
-    s.dead = false; s.hp = s.maxHp; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.vx = s.vy = 0;
+    s.dead = false; s.hp = s.kind === 'player' ? Math.ceil(s.maxHp * RESPAWN_HP) : s.maxHp; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.vx = s.vy = 0;
     if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) }); }
     else {
       // pirata volta para perto da frota (se ela ainda navega); os outros, num ponto livre

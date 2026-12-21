@@ -2,7 +2,7 @@
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
 import { play } from './audio.ts';
 import { MAPS, RAID, AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piecesNeeded, isBonusKey, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey,
-  AMMO, AMULET, SMOKE, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, type PassiveKey } from '@seawar/shared';
+  AMMO, AMULET, SMOKE, BELL, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
@@ -86,6 +86,7 @@ const ITEMS: ItemDef[] = [
   { id: 'item:escudo', name: 'Escudo', desc: `Reduz o dano recebido pela metade por ${SHIELD.time}s. Recarga de ${USE_COOLDOWN.escudo}s.`, icon: emoji('🛡️'), cat: 'consumable', use: () => send({ type: 'use', item: 'escudo' }) },
   { id: 'item:amuleto', name: 'Amuleto de coral', desc: `Recarrega ${Math.round(AMULET.ward * 100)}% da Couraça na hora, mesmo em combate. Recarga de ${USE_COOLDOWN.amuleto}s.`, icon: emoji('🔷'), cat: 'consumable', use: () => send({ type: 'use', item: 'amuleto' }) },
   { id: 'item:fumaca', name: 'Bomba de fumaça', desc: `Cobre o navio por ${SMOKE.time}s: quem atira em você tem ${Math.round(SMOKE.dodge * 100)}% a menos de acerto. Boa para fugir. Recarga de ${USE_COOLDOWN.fumaca}s.`, icon: emoji('💨'), cat: 'consumable', use: () => send({ type: 'use', item: 'fumaca' }) },
+  { id: 'item:sino', name: 'Sino das Marés', desc: `Salta até ${BELL.range} na direção em que o navio navega (ou à frente), sem cair em ilhas. Bom para escapar. Recarga de ${USE_COOLDOWN.sino}s.`, icon: emoji('🔔'), cat: 'consumable', use: () => send({ type: 'use', item: 'sino' }) },
   { id: 'item:gelo', name: 'Corrente de gelo', desc: `Prende o alvo no lugar: ${FROST.npc}s em criaturas e piratas, ${FROST.player}s em capitães e chefões. Alcance ${FROST.range}. Recarga de ${USE_COOLDOWN.gelo}s.`, icon: emoji('❄️'), cat: 'consumable', use: () => send({ type: 'use', item: 'gelo' }) },
   ...PASSIVE_KEYS.map((k): ItemDef => ({
     id: `pas:${k}`, name: PASSIVE_LOOK[k].name, desc: PASSIVE_LOOK[k].desc, icon: emoji(PASSIVE_LOOK[k].icon), cat: 'consumable',

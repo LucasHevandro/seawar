@@ -302,9 +302,11 @@ const mini = document.getElementById('mini') as HTMLCanvasElement;
 mini.addEventListener('mousedown', (e) => {
   const w = state.world;
   if (!w || e.button !== 0) return;
-  const r = mini.getBoundingClientRect(), k = w.w / r.width;
-  cam.look = { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * (w.h / r.height) };
-  document.body.classList.add('cam-free');
+  const r = mini.getBoundingClientRect(), p = { x: (e.clientX - r.left) * (w.w / r.width), y: (e.clientY - r.top) * (w.h / r.height) };
+  // clique: navega até lá; Shift + clique: só leva a câmera para espiar
+  if (e.shiftKey) { cam.look = p; document.body.classList.add('cam-free'); return; }
+  send({ type: 'move', x: Math.round(p.x), y: Math.round(p.y) });
+  effects.push({ kind: 'marker', x: p.x, y: p.y, t0: performance.now(), dur: 700 });
 });
 export function centerCamera() { cam.look = null; document.body.classList.remove('cam-free'); }
 document.getElementById('centerBtn')?.addEventListener('click', centerCamera);
