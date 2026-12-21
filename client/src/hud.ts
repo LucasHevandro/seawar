@@ -47,7 +47,7 @@ const PASSIVE_LOOK: Record<PassiveKey, { name: string; icon: string; desc: strin
 };
 const emoji = (e: string) => `<span>${e}</span>`;
 const pct = (m: number) => `${Math.round(m * 100)}%`;
-export const WEAPON_ICON: Record<WeaponKey, string> = { bronze: '💥', longo: '🔭', morteiro: '🌋' };
+export const WEAPON_ICON: Record<WeaponKey, string> = { bronze: '💥', longo: '🔭', morteiro: '🌋', sentinela: '🏯', estandarte: '🚩', cometa: '☄️' };
 /** sublegenda da arma na bandeja */
 function weaponSub(k: WeaponKey) {
   const me = state.me;

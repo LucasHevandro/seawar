@@ -28,7 +28,7 @@ export const WEAPON_UP = {
   per: { dmg: 0.05, acc: 0.01, crit: 0.01, cooldown: 0.02 } satisfies Partial<Bonus>,
 } as const;
 /** Armas mais fortes custam mais para subir. */
-export const WEAPON_TIER: Record<WeaponKey, number> = { bronze: 1, longo: 1.4, morteiro: 1.8 };
+export const WEAPON_TIER: Record<WeaponKey, number> = { bronze: 1, longo: 1.4, morteiro: 1.8, sentinela: 4, estandarte: 5, cometa: 7 };
 export const weaponUpCost = (k: WeaponKey, cur: number) => cur >= WEAPON_UP.max ? null : {
   gold: Math.round(WEAPON_UP.gold[cur]! * WEAPON_TIER[k] / 10) * 10,
   crystals: WEAPON_UP.crystals[cur]!,

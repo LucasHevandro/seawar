@@ -98,7 +98,7 @@ export const PASSWORD_MIN = 6;
 export const CHAT_MAX = 140;
 
 // Experiência e nível
-export const MAX_LEVEL = 50;
+export const MAX_LEVEL = 60;
 /** XP total necessário para chegar ao nível `lvl` (nível 1 = 0). */
 export const xpForLevel = (lvl: number) => Math.round(100 * Math.pow(Math.max(0, lvl - 1), 1.5));
 export function levelForXp(xp: number) {
@@ -253,12 +253,18 @@ export function normalizeUpgrades(raw: unknown): Upgrades {
 
 // ---------- armas ----------
 // A arma muda como as balas saem: multiplica dano, alcance, recarga e velocidade da munição.
-export type WeaponKey = 'bronze' | 'longo' | 'morteiro';
+export type WeaponKey = 'bronze' | 'longo' | 'morteiro' | 'sentinela' | 'estandarte' | 'cometa';
+/** Mecânica própria dos canhões de ponta (veja WEAPON_FX). */
+export type WeaponSpecial = 'cerco' | 'estandarte' | 'cometa';
 export interface WeaponDef {
   name: string;
   desc: string;
   level: number;
   price: number;
+  /** custo extra: cristais e moeda regional */
+  crystals?: number;
+  coin?: { key: import('./regions.ts').CoinKey; n: number };
+  special?: WeaponSpecial;
   dmg: number; range: number; cooldown: number; speed: number;
   /** somados à chance de acerto e de crítico */
   acc: number; crit: number;
@@ -272,7 +278,26 @@ export const WEAPONS: Record<WeaponKey, WeaponDef> = {
     dmg: 0.85, range: 1.45, cooldown: 1.15, speed: 1.3, acc: 0.06, crit: 0.04 },
   morteiro: { name: 'Morteiro', desc: 'Bala em arco que cai onde o alvo estava e explode em área. Lento: alvo em movimento pode escapar.', level: 10, price: 2800,
     dmg: 1.4, range: 1.15, cooldown: 2, speed: 0.55, acc: -0.08, crit: 0, splash: 110 },
+  // ---------- canhões de ponta ----------
+  sentinela: { name: 'Canhões Sentinela', level: 42, price: 60000, crystals: 20, coin: { key: 'ambar', n: 150 }, special: 'cerco',
+    desc: 'Peças pesadas de defesa. Cada salva põe o navio em postura de cerco: segura mais dano por alguns segundos.',
+    dmg: 1.3, range: 1.2, cooldown: 0.95, speed: 1.1, acc: 0.1, crit: 0.05 },
+  estandarte: { name: 'Canhões Estandarte', level: 46, price: 90000, crystals: 30, coin: { key: 'ambar', n: 250 }, special: 'estandarte',
+    desc: 'Disparar munição de elite enche o estandarte. Cheio, ele ergue o Grito de Guerra: mais dano e acerto para você e o seu grupo por perto.',
+    dmg: 1.4, range: 1.2, cooldown: 0.9, speed: 1.1, acc: 0.1, crit: 0.07 },
+  cometa: { name: 'Canhões Cometa', level: 52, price: 150000, crystals: 45, coin: { key: 'estilha', n: 250 }, special: 'cometa',
+    desc: 'O ápice da artilharia: o maior alcance de todos, o dano mais alto e um bônus extra com munição de elite.',
+    dmg: 1.55, range: 1.5, cooldown: 0.9, speed: 1.35, acc: 0.12, crit: 0.08 },
 };
+/** Efeitos dos canhões de ponta. */
+export const WEAPON_FX = {
+  /** Sentinela: cada salva dá redução de dano por `time` segundos */
+  cerco: { time: 5, dr: 0.08 },
+  /** Estandarte: carga por salva de elite; cheio, o Grito de Guerra dura `time` para você e o grupo em `range` */
+  estandarte: { perSalvo: 0.1, time: 20, dmg: 0.12, acc: 0.05, range: 900 },
+  /** Cometa: dano extra com munição de elite */
+  cometa: { elite: 0.2 },
+} as const;
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
 export const isWeaponKey = (k: unknown): k is WeaponKey => typeof k === 'string' && k in WEAPONS;
 export const START_WEAPON: WeaponKey = 'bronze';

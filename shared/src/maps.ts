@@ -4,7 +4,7 @@ import { HARBOR, ISLANDS, WORLD, type Circle } from './constants.ts';
 import { missionDef, type MissionKey } from './missions.ts';
 import type { CoinKey } from './regions.ts';
 
-export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'cinzas' | 'brumas' | 'naufragios' | 'fenda';
+export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'cinzas' | 'miragens' | 'eclipse' | 'brumas' | 'naufragios' | 'fenda';
 
 /** Passagem na borda: entrar no círculo leva ao mar `to`, chegando em `arrive`. */
 export interface Passage { x: number; y: number; r: number; to: MapKey; arrive: { x: number; y: number } }
@@ -76,13 +76,41 @@ export const MAPS: Record<MapKey, MapDef> = {
   cinzas: {
     key: 'cinzas', name: 'Mar das Cinzas', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
     persistent: true, minLevel: 30, prova: 'prova_cinzas', pvp: true, grid: [3, 0], coin: 'obsidiana',
-    passages: [{ x: 120, y: MID, r: 110, to: 'tormenta', arrive: { x: SEA_W - 280, y: MID } }],
+    passages: [
+      { x: 120, y: MID, r: 110, to: 'tormenta', arrive: { x: SEA_W - 280, y: MID } },
+      { x: SEA_W - 120, y: MID, r: 110, to: 'miragens', arrive: { x: 280, y: MID } },
+    ],
     // ilhas de basalto
     islands: [
       { x: 700, y: 800, r: 110 }, { x: 2500, y: 700, r: 90 }, { x: 2550, y: 2500, r: 100 }, { x: 750, y: 2450, r: 120 },
       { x: 1600, y: 520, r: 65 }, { x: 1600, y: 2720, r: 60 }, { x: 1120, y: 1500, r: 55 }, { x: 2120, y: 1720, r: 70 },
     ],
     water: ['#2a2321', '#231b19', '#181110'], chart: ['#6a4632', '#2a1710'],
+  },
+  miragens: {
+    key: 'miragens', name: 'Mar das Miragens', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    persistent: true, minLevel: 40, prova: 'prova_miragens', pvp: true, grid: [4, 0], coin: 'ambar',
+    passages: [
+      { x: 120, y: MID, r: 110, to: 'cinzas', arrive: { x: SEA_W - 280, y: MID } },
+      { x: SEA_W - 120, y: MID, r: 110, to: 'eclipse', arrive: { x: 280, y: MID } },
+    ],
+    // dunas e oásis em ilhotas de areia dourada
+    islands: [
+      { x: 650, y: 750, r: 115 }, { x: 2550, y: 700, r: 95 }, { x: 2500, y: 2450, r: 110 }, { x: 800, y: 2500, r: 100 },
+      { x: 1600, y: 500, r: 70 }, { x: 1550, y: 2750, r: 65 }, { x: 1050, y: 1650, r: 60 }, { x: 2200, y: 1500, r: 55 },
+    ],
+    water: ['#1f6f78', '#185e68', '#104a55'], chart: ['#b08a48', '#4a3618'],
+  },
+  eclipse: {
+    key: 'eclipse', name: 'Mar do Eclipse', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    persistent: true, minLevel: 50, prova: 'prova_eclipse', pvp: true, grid: [5, 0], coin: 'estilha',
+    passages: [{ x: 120, y: MID, r: 110, to: 'miragens', arrive: { x: SEA_W - 280, y: MID } }],
+    // ruínas de um império afundado
+    islands: [
+      { x: 750, y: 700, r: 105 }, { x: 2450, y: 750, r: 120 }, { x: 2600, y: 2400, r: 90 }, { x: 700, y: 2450, r: 115 },
+      { x: 1600, y: 550, r: 60 }, { x: 1650, y: 2700, r: 70 }, { x: 1150, y: 1350, r: 50 }, { x: 2100, y: 1900, r: 60 },
+    ],
+    water: ['#1d1830', '#171327', '#0f0c1c'], chart: ['#5a4a8a', '#1c1530'],
   },
   brumas: {
     key: 'brumas', name: 'Mar das Brumas', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },

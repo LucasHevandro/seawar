@@ -47,7 +47,8 @@ export const normalizeTag = (t: unknown) => String(t ?? '').trim().toUpperCase()
 export const normalizeClanName = (n: unknown) => String(n ?? '').replace(/\s+/g, ' ').trim();
 
 // ---------- fortes ----------
-export type FortKey = 'farol' | 'recife' | 'sentinela' | 'correntes' | 'coral' | 'tormenta' | 'rochedo' | 'cinzas' | 'basalto' | 'caldeira';
+export type FortKey = 'farol' | 'recife' | 'sentinela' | 'correntes' | 'coral' | 'tormenta' | 'rochedo' | 'cinzas' | 'basalto' | 'caldeira'
+  | 'miragens' | 'oasis' | 'eclipse' | 'penumbra';
 export interface FortDef {
   name: string;
   sea: MapKey;
@@ -69,6 +70,10 @@ export const FORTS: Record<FortKey, FortDef> = {
   cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 2395, y: 2345 }, income: { gold: 1800, pearls: 4 } },
   basalto: { name: 'Forte de Basalto', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 840, y: 940 }, income: { gold: 1800, pearls: 4 } },
   caldeira: { name: 'Forte da Caldeira', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 2370, y: 830 }, income: { gold: 1800, pearls: 4 } },
+  miragens: { name: 'Forte das Miragens', sea: 'miragens', monster: 'forte_miragens', at: { x: 2345, y: 2295 }, income: { gold: 2800, pearls: 6 } },
+  oasis: { name: 'Forte do Oásis', sea: 'miragens', monster: 'forte_miragens', at: { x: 800, y: 900 }, income: { gold: 2800, pearls: 6 } },
+  eclipse: { name: 'Forte do Eclipse', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 2310, y: 920 }, income: { gold: 4200, pearls: 9 } },
+  penumbra: { name: 'Forte da Penumbra', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 860, y: 2300 }, income: { gold: 4200, pearls: 9 } },
 };
 export const FORT_KEYS = Object.keys(FORTS) as FortKey[];
 export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && v in FORTS;

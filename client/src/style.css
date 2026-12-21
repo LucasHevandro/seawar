@@ -611,3 +611,9 @@ body:not(.playing) #quickbar2 { display: none; }
 .opt-quality { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; background: #0004; }
 .opt-quality .shop-btn.on { border-color: #7dff8a; color: #b6ffb0; }
 .opt-quality small { opacity: .7; }
+
+/* moedas regionais: cada mar com a sua cor */
+.obsidian.coin-ambar { background: linear-gradient(135deg, #ffe08a, #d08a1a 50%, #6a3a08); filter: drop-shadow(0 0 3px #ffb34799); border-color: #ffd27a; }
+.obsidian.coin-estilha { background: linear-gradient(135deg, #c9b8ff, #3a2a6a 50%, #0a0618); filter: drop-shadow(0 0 3px #9a7aff99); border-color: #c9b8ff; }
+#resCoins { display: inline-flex; gap: 10px; }
+#resCoins > span { display: inline-flex; align-items: center; gap: 4px; }

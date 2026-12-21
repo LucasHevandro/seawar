@@ -353,9 +353,9 @@ test('torres: o clã dono constrói com o cofre; muralha, canhões e feitoria; p
   assert.equal(clans.forts.get('farol')?.tower, null);
 });
 
-test('fortes: dez no total, dois ou três por mar, na borda de uma ilha e longe do porto', () => {
-  assert.equal(FORT_KEYS.length, 10);
-  for (const sea of ['principal', 'correntes', 'tormenta', 'cinzas'] as const) {
+test('fortes: catorze no total, dois ou três por mar, na borda de uma ilha e longe do porto', () => {
+  assert.equal(FORT_KEYS.length, 14);
+  for (const sea of ['principal', 'correntes', 'tormenta', 'cinzas', 'miragens', 'eclipse'] as const) {
     const here = FORT_KEYS.filter((k) => FORTS[k].sea === sea);
     assert.ok(here.length >= 2 && here.length <= 3, sea);
     const m = MAPS[sea], islands = sea === 'principal' ? ISLANDS : m.islands, h = m.harbor!;

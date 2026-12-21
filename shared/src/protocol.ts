@@ -102,6 +102,8 @@ export interface ShipSnap {
   fo?: 1;                     // forte de clã
   tw?: TowerKey;              // torre construída no forte
   rp?: 1;                     // reparando em alto-mar
+  sg?: 1;                     // postura de cerco (canhões Sentinela)
+  ry?: 1;                     // sob o Grito de Guerra (canhões Estandarte)
 }
 
 /** Mina na água: [id, x, y, 1 se é sua] */
@@ -147,6 +149,9 @@ export interface MeSnap {
   mods: ModuleState;     // módulos possuídos e encaixados
   lp: number;            // pontos de liga na temporada
   pv: PassiveKey[];      // itens passivos ligados
+  rl?: number;           // carga do estandarte (0 a 100)
+  ryt?: number;          // segundos de Grito de Guerra
+  sgt?: number;          // segundos de postura de cerco
   cr: number;            // cristais
   gear: GearState;       // níveis das armas, extensões e pontos forjados
   bp: number;            // valor de abordagem (nível + marujos + sabres)

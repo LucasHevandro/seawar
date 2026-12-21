@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, piecesNeeded, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
+import { BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, COIN_KEYS, piecesNeeded, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
 import { extraBonus, renderCareer } from './career.ts';
 import { renderOficina } from './oficina.ts';
@@ -70,7 +70,8 @@ export function updateHud() {
   $('gold').textContent = fmt(me.gold); $('kills').textContent = String(me.kills);
   $('pearls').textContent = fmt(me.pearls);
   $('crystals').textContent = fmt(me.cr);
-  $('resCoins').innerHTML = me.co.obsidiana ? `<span title="${COINS.obsidiana.name[1]}"><span class="obsidian"></span> <b>${fmt(me.co.obsidiana)}</b></span>` : '';
+  // moedas regionais que o capitão tem (cada uma com a sua cor)
+  $('resCoins').innerHTML = COIN_KEYS.filter((k) => me.co[k] > 0).map((k) => `<span title="${COINS[k].name[1]}"><span class="obsidian coin-${k}"></span> <b>${fmt(me.co[k])}</b></span>`).join('');
   const pcs = Object.values(me.pc).reduce((a, b) => a + b, 0);
   $('resPieces').innerHTML = pcs ? `🗺️ <b>${pcs}</b>` : '';
   updateBuffs(mine);
@@ -106,7 +107,7 @@ export function updateHud() {
     $('tKind').textContent = target.fo
       ? `Forte de clã · Nível ${target.lv ?? 1} · ${target.cl ? `dono [${target.cl}]${rel === 'mesmo' ? ' (seu clã)' : rel === 'alianca' ? ' (aliado)' : rel === 'guerra' ? ' (em guerra)' : ''}` : 'sem dono'}${target.sh ? ' · em trégua' : ''}`
       : target.k === 1
-      ? `${target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${state.mapKey !== 'principal' ? ` · ${state.mapName}` : isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}${me && monsterIgnores(MONSTERS[target.m], me.lvl) ? ' · só reage se atacada' : ''}` : ''}`
+      ? `${monsterOf(target)?.admiral ? 'Almirante pirata' : monsterOf(target)?.pirate ? 'Navio pirata' : target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${state.mapKey !== 'principal' ? ` · ${state.mapName}` : isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}${me && monsterIgnores(MONSTERS[target.m], me.lvl) ? ' · só reage se atacada' : ''}` : ''}`
       : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : rel === 'mesmo' ? ' · do seu clã' : rel === 'alianca' ? ' · clã aliado' : `${rel === 'guerra' ? ' · clã em guerra' : ''}${pvpLabel(target)}`}`;
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $('tWardBar').hidden = !target.mwd;
@@ -171,6 +172,9 @@ function updateBuffs(mine: { sh?: 1; sm?: 1; sl: 0 | 1; br: 0 | 1; pz?: 1; fz?: 
   if (perks.length) out.push({ i: '🏴', t: 'Benefícios do clã: ' + perks.map(([k, n]) => `${PERKS[k].name} (${bonusText(PERKS[k].stat, PERKS[k].per * n)})`).join(', ') });
   const ev = leagueState.events.active;
   if (ev) out.push({ i: EVENTS[ev.key].icon, t: EVENTS[ev.key].name, c: leftTxt(ev.end - now) });
+  if (me.rl != null) out.push({ i: '🚩', t: `Carga do estandarte: ${me.rl}% (enche com munição de elite)`, c: `${me.rl}%` });
+  if (me.ryt) out.push({ i: '📯', t: 'Grito de Guerra: mais dano e acerto', c: `${me.ryt}s` });
+  if (me.sgt) out.push({ i: '🏯', t: 'Postura de cerco: menos dano recebido', c: `${me.sgt}s` });
   if (mine.sh) out.push({ i: '🛡️', t: 'Escudo' });
   if (mine.sm) out.push({ i: '🌫️', t: 'Fumaça: mais esquiva' });
   if (mine.sl) out.push({ i: '⛓', t: 'Velas rasgadas: lento', bad: true });
@@ -285,7 +289,7 @@ function renderWorldMap() {
     const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: atravesse pelas passagens nas bordas</span>';
     return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
       <h4>${m.name}</h4><div class="wm-lv">Nível ${m.minLevel}+${m.prova ? ` · ${escapeHtml(missionDef(m.prova).name)}` : ''}</div>
-      <div class="wm-fauna">${fauna}</div>${m.coin ? `<div class="wm-coin"><span class="obsidian"></span> ${COINS[m.coin].name[1]}: moeda do Mercado do porto</div>` : ''}${fortLine}${status}</div>`;
+      <div class="wm-fauna">${fauna}</div>${m.coin ? `<div class="wm-coin"><span class="obsidian coin-${m.coin}"></span> ${COINS[m.coin].name[1]}: moeda do Mercado do porto</div>` : ''}${fortLine}${status}</div>`;
   });
   $('worldBody').innerHTML = `<div class="wm-grid" style="grid-template-columns:repeat(${cols}, 1fr)">${cards.join('')}</div>
     <h4 class="wm-h">Mapas bônus</h4>

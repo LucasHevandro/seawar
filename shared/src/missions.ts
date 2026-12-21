@@ -70,6 +70,18 @@ export const MISSIONS = {
     goal: { kind: 'kill', monster: 'colosso', count: 3 },
     reward: { gold: 4000, xp: 1500, stock: { kit: 3 }, pearls: 8 },
   },
+  prova_miragens: {
+    name: 'Prova das Miragens', level: 40, prova: true,
+    desc: 'Depois das Cinzas, o mar vira areia e luz. O almirantado só abre a passagem a quem derrubou Titãs de Obsidiana. Afunde alguns e volte a um porto. Enquanto isso, seu nível para no 40.',
+    goal: { kind: 'kill', monster: 'tita', count: 4 },
+    reward: { gold: 8000, xp: 3000, stock: { escudo: 3 }, pearls: 12 },
+  },
+  prova_eclipse: {
+    name: 'Prova do Eclipse', level: 50, prova: true,
+    desc: 'O Mar do Eclipse não perdoa. Só passa quem dissipou Espíritos das Dunas. Afunde alguns e volte a um porto. Enquanto isso, seu nível para no 50.',
+    goal: { kind: 'kill', monster: 'espirito', count: 4 },
+    reward: { gold: 15000, xp: 6000, stock: { kit: 4, escudo: 3 }, pearls: 20 },
+  },
   // ---------- contratos (repetíveis) ----------
   contrato_coralinas: {
     name: 'Contrato: águas limpas', level: 1, repeat: true,

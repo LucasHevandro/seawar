@@ -33,7 +33,9 @@ export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
   | 'forte_farol' | 'forte_correntes' | 'forte_tormenta'
   | 'kraken'
   | 'cinzenta' | 'vulcanica' | 'tita' | 'incendiario' | 'alm_cinzas' | 'forte_cinzas'
-  | 'afogado' | 'senhor_fenda';
+  | 'afogado' | 'senhor_fenda'
+  | 'miragem' | 'escaravelho' | 'espirito' | 'corsario_dunas' | 'alm_miragens' | 'forte_miragens'
+  | 'sombra' | 'leviata_eclipse' | 'espectral' | 'alm_eclipse' | 'forte_eclipse';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -227,6 +229,103 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     ],
     sprite: 'serpent', hue: 300, scale: 2,
   },
+  // ---------- Mar das Miragens (nível 40+; soltam âmbar) ----------
+  miragem: {
+    name: 'Serpe das Miragens', level: 41, zone: 'bravo', sea: 'miragens', count: 9, coin: [1, 2],
+    hp: 6200, speed: 160, dmg: 78, cooldown: 1.7, range: 300, aggro: 440, burns: false, dodge: 0.16, respawn: 35,
+    gold: [1500, 1900], xp: [1400, 1600],
+    loot: [
+      { item: 'foguete', chance: 0.3, min: 5, max: 8 },
+      { item: 'amuleto', chance: 0.1, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 45, scale: 1.4,
+  },
+  escaravelho: {
+    name: 'Escaravelho de Areia', level: 44, zone: 'bravo', sea: 'miragens', count: 6, coin: [2, 3],
+    hp: 8800, speed: 120, dmg: 88, cooldown: 2, range: 300, aggro: 440, burns: false, dodge: 0.05, dr: 0.22, respawn: 45,
+    gold: [2000, 2500], xp: [1900, 2100],
+    loot: [
+      { item: 'placa', chance: 0.35, min: 10, max: 20 },
+      { item: 'escudo', chance: 0.15, min: 1, max: 1 },
+      { item: 'bilhete', chance: 0.06, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 75, scale: 1.7,
+  },
+  espirito: {
+    name: 'Espírito das Dunas', level: 47, zone: 'bravo', sea: 'miragens', count: 3, coin: [4, 7],
+    hp: 13000, speed: 140, dmg: 105, cooldown: 2.1, range: 330, aggro: 480, burns: true, dodge: 0.12, dr: 0.18, respawn: 60,
+    gold: [3000, 3800], xp: [2700, 3000],
+    loot: [
+      { item: 'kit', chance: 0.3, min: 1, max: 2 },
+      { item: 'amuleto', chance: 0.25, min: 1, max: 2 },
+      { item: 'bilhete', chance: 0.12, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 170, scale: 2.1,
+  },
+  corsario_dunas: {
+    name: 'Corsário das Dunas', level: 45, zone: 'bravo', sea: 'miragens', count: 2, pirate: { color: '#8a6a24', fleet: [2, 3] }, coin: [2, 4],
+    hp: 4800, speed: 150, dmg: 32, cooldown: 1.8, range: 400, aggro: 470, burns: false, dodge: 0.08, dr: 0.15, respawn: 55,
+    gold: [1900, 2400], xp: [1800, 2000],
+    loot: [
+      { item: 'polvora', chance: 0.3, min: 10, max: 20 },
+      { item: 'bilhete', chance: 1, min: 2, max: 3 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 1.8,
+  },
+  alm_miragens: {
+    name: 'Almirante Sol-Poente', level: 49, zone: 'bravo', sea: 'miragens', count: 0, admiral: { escort: 'corsario_dunas' }, pearls: [12, 18], coin: [18, 26], pirate: { color: '#5a3f0c', fleet: [1, 1] },
+    hp: 32000, speed: 125, dmg: 110, cooldown: 2, range: 440, aggro: 580, burns: true, dodge: 0.04, dr: 0.22, respawn: 0,
+    gold: [12000, 15000], xp: [9000, 9000],
+    loot: [
+      { item: 'escudo', chance: 1, min: 3, max: 5 },
+      { item: 'amuleto', chance: 1, min: 2, max: 3 },
+      { item: 'bilhete', chance: 1, min: 3, max: 4 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 1.95,
+  },
+  // ---------- Mar do Eclipse (nível 50+; soltam estilhas de eclipse) ----------
+  sombra: {
+    name: 'Sombra Abissal', level: 52, zone: 'bravo', sea: 'eclipse', count: 9, coin: [1, 2],
+    hp: 14000, speed: 165, dmg: 120, cooldown: 1.7, range: 310, aggro: 460, burns: false, dodge: 0.18, dr: 0.1, respawn: 35,
+    gold: [3200, 4000], xp: [3000, 3400],
+    loot: [
+      { item: 'peconha', chance: 0.3, min: 15, max: 30 },
+      { item: 'kit', chance: 0.12, min: 1, max: 1 },
+    ],
+    sprite: 'serpent', hue: 260, scale: 1.6,
+  },
+  leviata_eclipse: {
+    name: 'Leviatã do Eclipse', level: 56, zone: 'bravo', sea: 'eclipse', count: 3, coin: [6, 10],
+    hp: 34000, speed: 100, dmg: 160, cooldown: 2.4, range: 340, aggro: 500, burns: true, dodge: 0.04, dr: 0.26, respawn: 75,
+    gold: [6500, 8000], xp: [6000, 6600],
+    loot: [
+      { item: 'escudo', chance: 0.3, min: 1, max: 2 },
+      { item: 'sangria', chance: 0.3, min: 20, max: 40 },
+      { item: 'bilhete', chance: 0.15, min: 1, max: 2 },
+    ],
+    sprite: 'serpent', hue: 280, scale: 2.7,
+  },
+  espectral: {
+    name: 'Nau Espectral', level: 54, zone: 'bravo', sea: 'eclipse', count: 2, pirate: { color: '#2b2a4a', fleet: [2, 3] }, coin: [3, 5],
+    hp: 9500, speed: 155, dmg: 52, cooldown: 1.8, range: 420, aggro: 480, burns: false, dodge: 0.12, dr: 0.18, respawn: 55,
+    gold: [3600, 4400], xp: [3400, 3800],
+    loot: [
+      { item: 'placa', chance: 0.3, min: 15, max: 25 },
+      { item: 'bilhete', chance: 1, min: 2, max: 4 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 1.85,
+  },
+  alm_eclipse: {
+    name: 'Almirante Meia-Noite', level: 59, zone: 'bravo', sea: 'eclipse', count: 0, admiral: { escort: 'espectral' }, pearls: [20, 30], coin: [25, 40], pirate: { color: '#120f22', fleet: [1, 1] },
+    hp: 70000, speed: 130, dmg: 170, cooldown: 2, range: 460, aggro: 600, burns: true, dodge: 0.05, dr: 0.25, respawn: 0,
+    gold: [25000, 30000], xp: [18000, 18000],
+    loot: [
+      { item: 'escudo', chance: 1, min: 4, max: 6 },
+      { item: 'kit', chance: 1, min: 3, max: 4 },
+      { item: 'bilhete', chance: 1, min: 4, max: 5 },
+    ],
+    sprite: 'galeao', hue: 0, scale: 2.1,
+  },
   // ---------- chefes dos mapas bônus (só na última onda) ----------
   afogado: {
     name: 'Capitão Afogado', level: 18, zone: 'bravo', count: 0, pirate: { color: '#1d3a3a', fleet: [1, 1] },
@@ -385,6 +484,16 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     name: 'Forte das Cinzas', level: 40, zone: 'bravo', sea: 'cinzas', count: 0, fort: 'cinzas',
     hp: 19000, speed: 0, dmg: 54, cooldown: 2.4, range: 490, aggro: 490, burns: true, dodge: 0, dr: 0.27, respawn: 0,
     gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 2,
+  },
+  forte_miragens: {
+    name: 'Forte das Miragens', level: 50, zone: 'bravo', sea: 'miragens', count: 0, fort: 'miragens',
+    hp: 36000, speed: 0, dmg: 90, cooldown: 2.4, range: 500, aggro: 500, burns: true, dodge: 0, dr: 0.28, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 2.1,
+  },
+  forte_eclipse: {
+    name: 'Forte do Eclipse', level: 60, zone: 'bravo', sea: 'eclipse', count: 0, fort: 'eclipse',
+    hp: 60000, speed: 0, dmg: 140, cooldown: 2.4, range: 510, aggro: 510, burns: true, dodge: 0, dr: 0.3, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 2.2,
   },
 };
 export const MONSTER_KEYS = Object.keys(MONSTERS) as MonsterKey[];

@@ -204,7 +204,7 @@ test('Corrida das Pérolas: baús pelo mar, quem passa por cima pega', async () 
   for (const c of world.chests) assert.ok(Math.hypot(c.x - 2000, c.y - 2000) > 260 + 200, 'longe do porto');
   const p = await captain('Pegador');
   const c = world.chests[0]!;
-  Object.assign(p, { x: c.x + 20, y: c.y });
+  Object.assign(p, { x: c.x, y: c.y }); // em cima do baú (ao lado poderia cair numa ilha e ser empurrado)
   ticks(world, 0.2);
   assert.equal(world.chests.length, PEARL_RACE.chestsPerSea - 1);
   assert.ok(p.pearls >= PEARL_RACE.pearls[0]);

@@ -48,7 +48,7 @@ const cost = (it: ShopItem, packs: number) => it.pearls ? pearl(it.price * packs
 /** Preço com o desconto da Pechincha (mesma conta do servidor). */
 const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn, extraBonus())) : n; };
 export const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
-export const regionCoin = (k: CoinKey, n: number) => `<span class="obsidian" title="${COINS[k].name[1]}"></span> ${n}`;
+export const regionCoin = (k: CoinKey, n: number) => `<span class="obsidian coin-${k}" title="${COINS[k].name[1]}"></span> ${n}`;
 /** Moeda do mercado regional do porto onde estou (null = este mar não tem). */
 const hereCoin = () => (MAPS[state.mapKey].harbor ? MAPS[state.mapKey].coin ?? null : null);
 
@@ -254,11 +254,17 @@ export function updateShop() {
     row.classList.toggle('locked', !owned && locked);
     if (using) { b.innerHTML = 'Equipada'; b.disabled = true; b.title = ''; }
     else if (owned) { b.innerHTML = 'Equipar'; b.disabled = false; b.title = ''; }
-    else if (locked) { b.innerHTML = `🔒 Nível ${w.level}<span>${coin(w.price)}</span>`; b.disabled = true; b.title = `Requer nível ${w.level}`; }
     else {
-      b.innerHTML = `Comprar<span>${coin(w.price)}</span>`;
-      b.disabled = !inPort || me.gold < w.price;
-      b.title = !inPort ? 'Só dentro do porto' : me.gold < w.price ? `Faltam ${w.price - me.gold} de ouro` : '';
+      // canhões de ponta também pedem cristais e moeda regional
+      const cost = coin(w.price) + (w.crystals ? ` · ${crystal(w.crystals)}` : '') + (w.coin ? ` · ${regionCoin(w.coin.key, w.coin.n)}` : '');
+      const lackCr = (w.crystals ?? 0) - me.cr, lackCoin = w.coin ? w.coin.n - me.co[w.coin.key] : 0;
+      if (locked) { b.innerHTML = `🔒 Nível ${w.level}<span>${cost}</span>`; b.disabled = true; b.title = `Requer nível ${w.level}`; }
+      else {
+        b.innerHTML = `Comprar<span>${cost}</span>`;
+        b.disabled = !inPort || me.gold < w.price || lackCr > 0 || lackCoin > 0;
+        b.title = !inPort ? 'Só dentro do porto' : me.gold < w.price ? `Faltam ${w.price - me.gold} de ouro` : lackCr > 0 ? `Faltam ${lackCr} cristais`
+          : lackCoin > 0 ? `Faltam ${lackCoin} ${COINS[w.coin!.key].name[1]}` : '';
+      }
     }
   }
   for (const k of SHIP_KEYS) {

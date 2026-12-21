@@ -28,6 +28,7 @@ export const ACHIEVEMENTS = {
   nivel_1: { name: 'Marinheiro', desc: 'Chegue ao nível 10.', icon: '⚓', measure: 'nivel', goal: 10, pearls: 2 },
   nivel_2: { name: 'Veterano', desc: 'Chegue ao nível 30.', icon: '⚓', measure: 'nivel', goal: 30, pearls: 8, title: 'Veterano' },
   nivel_3: { name: 'Lenda dos mares', desc: 'Chegue ao nível 50.', icon: '👑', measure: 'nivel', goal: 50, pearls: 20, title: 'Lenda dos Mares' },
+  nivel_4: { name: 'Senhor do Eclipse', desc: 'Chegue ao nível 60.', icon: '🌑', measure: 'nivel', goal: 60, pearls: 40, title: 'Senhor do Eclipse' },
 } satisfies Record<string, AchDef>;
 export type AchKey = keyof typeof ACHIEVEMENTS;
 export const ACH_KEYS = Object.keys(ACHIEVEMENTS) as AchKey[];
