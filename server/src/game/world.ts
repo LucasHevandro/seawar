@@ -14,7 +14,7 @@ import {
   DECK, DECKS, GEM, GEM_KEYS, PETS, PIECES, cloneWorkshop, gemId, gemName, isDeckKey, isGemKey, isPetKey, isPieceKey, newWorkshop, parseGem,
   pieceUpCost, slotUpCost, workshopBonus, type GemId, type GemKey, type Workshop,
   FORTS, FORT, FORT_PERKS, TOWERS, type FortKey, type TowerKey, type ClanRelation, LEAGUE, PEARL_RACE,
-  bonusOf, priceWith, skillBlock, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
+  bonusOf, priceWith, skillBlock, cloneSkills, NO_SKILLS, SKILL_SHEETS, cloneModules, NO_MODULES, PRESET_NAMES, PRESET_NAME_MAX, type EquipPreset, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
   type Bonus, type ModuleKey, type ModuleState, type ExtKey, type SkillKey, type SkillState,
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, WEAPON_FX, rollSalvo, hitChance, absorb, WARD, type CombatStats,
   type MissionKey, type MissionState, type MonsterDef, type MonsterKey, type ZoneKey,
@@ -354,8 +354,8 @@ export class World {
 
   addPlayer(p: PlayerInit): PlayerShip {
     const def = SHIP_MODELS[p.model];
-    const skills: SkillState = { ranks: { ...p.skills?.ranks }, respecs: p.skills?.respecs ?? 0 };
-    const modules: ModuleState = { owned: { ...p.modules?.owned }, fit: Object.fromEntries(Object.entries(p.modules?.fit ?? {}).map(([k, v]) => [k, [...(v ?? [])]])) };
+    const skills: SkillState = cloneSkills(p.skills ?? NO_SKILLS);
+    const modules: ModuleState = cloneModules(p.modules ?? NO_MODULES);
     const gear = cloneGear(p.gear ?? NO_GEAR);
     const bonus = bonusOf(skills, modules, p.model, gear, p.weapon, addBonus(addBonus(addBonus(this.shared.clanBonus(p.clanId ?? null), hireBonus(p.hires ?? {})), workshopBonus(p.workshop ?? newWorkshop())), trophyBonus(p.trophies ?? [])));
     const level = playerLevel(p.xp, p.missions.done), st = shipStats(def, level, p.upgrades, bonus);
@@ -1154,8 +1154,21 @@ export class World {
   }
 
   // ---------- habilidades ----------
-  commandSkill(s: PlayerShip, action: 'learn' | 'reset', key?: SkillKey) {
+  commandSkill(s: PlayerShip, action: 'learn' | 'reset' | 'sheet', key?: SkillKey, sheet?: number) {
     if (s.dead) return;
+    if (action === 'sheet') {
+      const i = Math.floor(Number(sheet)), cur = s.skills.sheet ?? 0;
+      if (!(i >= 0 && i < SKILL_SHEETS.length) || i === cur) return;
+      if (!this.inPort(s)) { this.ev.notify(s, 'Trocar de folha de habilidades só no porto.', 'bad'); return; }
+      const sheets = SKILL_SHEETS.map((_, j) => (j === cur ? { ...s.skills.ranks } : s.skills.sheets?.[j] ?? null));
+      const ranks = sheets[i] ?? {};
+      sheets[i] = null;
+      s.skills = { ranks, respecs: s.skills.respecs, ...(i ? { sheet: i } : {}), sheets };
+      this.refreshStats(s);
+      this.ev.notify(s, `${SKILL_SHEETS[i]} em uso.${spentPoints(ranks) ? '' : ' Ela está vazia: distribua os pontos na árvore.'}`, 'good');
+      this.ev.progress(s);
+      return;
+    }
     if (action === 'learn') {
       if (!key || !SKILLS[key]) return;
       const why = skillBlock(s.skills, s.level, key, s.gear.forged);
@@ -1172,7 +1185,7 @@ export class World {
     const cost = respecCost(s.skills.respecs);
     if (s.pearls < cost) { this.ev.notify(s, `Redistribuir custa ${cost} pérolas.`, 'bad'); return; }
     s.pearls -= cost;
-    s.skills = { ranks: {}, respecs: s.skills.respecs + 1 };
+    s.skills = { ...s.skills, ranks: {}, respecs: s.skills.respecs + 1 }; // só a folha em uso; as outras ficam como estão
     this.refreshStats(s);
     this.ev.notify(s, cost ? `Pontos devolvidos por ${cost} pérolas.` : 'Pontos devolvidos (a primeira vez é grátis).', 'good');
     this.ev.progress(s);
@@ -1208,6 +1221,46 @@ export class World {
     }
     m.fit[s.model] = slots;
     this.refreshStats(s);
+    this.ev.progress(s);
+  }
+
+  // ---------- predefinições de equipamento ----------
+  /** Guarda o que está encaixado no navio em uso (extensões e módulos), ou encaixa uma predefinição guardada. */
+  commandPreset(s: PlayerShip, action: 'save' | 'load', slot: number, name?: string) {
+    if (s.dead) return;
+    const i = Math.floor(Number(slot));
+    if (!(i >= 0 && i < PRESET_NAMES.length)) return;
+    if (!this.inPort(s)) { this.ev.notify(s, 'Predefinições de equipamento só se trocam no porto.', 'bad'); return; }
+    const m = s.modules, g = s.gear;
+    const pre = PRESET_NAMES.map((_, j) => m.pre?.[j] ?? null);
+    if (action === 'save') {
+      const n = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX) || pre[i]?.n || PRESET_NAMES[i]!;
+      const p: EquipPreset = { n, ext: [...(g.ext.fit[s.model] ?? [])], mod: [...(m.fit[s.model] ?? [])] };
+      if (!p.ext.some(Boolean) && !p.mod.some(Boolean)) { this.ev.notify(s, 'Nada encaixado neste navio para guardar.', 'bad'); return; }
+      pre[i] = p; m.pre = pre;
+      this.ev.notify(s, `Predefinição "${n}" guardada.`, 'good');
+      this.ev.progress(s);
+      return;
+    }
+    const p = pre[i];
+    if (!p) { this.ev.notify(s, 'Predefinição vazia: encaixe as peças e guarde primeiro.', 'bad'); return; }
+    // tira tudo deste navio e encaixa na ordem guardada, com o que estiver livre
+    const en = EXT_SLOTS[s.model], mn = MODULE_SLOTS[s.model];
+    g.ext.fit[s.model] = Array.from({ length: en }, () => null);
+    m.fit[s.model] = Array.from({ length: mn }, () => null);
+    const miss: string[] = [];
+    p.ext.forEach((k, j) => {
+      if (!k) return;
+      if (j >= en) { miss.push(EXTENSIONS[k].name); return; }
+      if ((g.ext.owned[k] ?? 0) - extFitted(g, k) > 0) g.ext.fit[s.model]![j] = k; else miss.push(EXTENSIONS[k].name);
+    });
+    p.mod.forEach((k, j) => {
+      if (!k) return;
+      if (j >= mn) { miss.push(MODULES[k].name); return; }
+      if ((m.owned[k] ?? 0) - fittedCount(m, k) > 0) m.fit[s.model]![j] = k; else miss.push(MODULES[k].name);
+    });
+    this.refreshStats(s);
+    this.ev.notify(s, miss.length ? `Predefinição "${p.n}" encaixada, mas faltou: ${miss.join(', ')} (em outro navio ou sem encaixe).` : `Predefinição "${p.n}" encaixada.`, miss.length ? undefined : 'good');
     this.ev.progress(s);
   }
 

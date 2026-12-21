@@ -755,3 +755,11 @@ body:not(.playing) #quickbar2 { display: none; }
 .list-search { display: flex; gap: 6px; padding: 6px 10px 2px; }
 .list-search input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 5px; border: 1px solid #5a3d1d; background: #0006; color: var(--parch); }
 .list-search select { font: inherit; font-size: 12px; max-width: 45%; border-radius: 5px; border: 1px solid #5a3d1d; background: #1a0f06; color: var(--parch); }
+
+/* Folhas de habilidade e predefinições de equipamento */
+.sk-sheets { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.sk-sheets .shop-btn.on, .sk-sheets .shop-btn.on:disabled { border-color: var(--gold); color: var(--gold); opacity: 1; background: #3a2610; cursor: default; filter: none; }
+.sk-sheets small { opacity: .75; }
+.eq-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.eq-pre { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid #ffffff18; border-radius: 6px; background: #0003; }
+.eq-pre small { opacity: .75; }

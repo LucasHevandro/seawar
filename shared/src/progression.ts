@@ -1,7 +1,7 @@
 // Progressão profunda: pérolas (moeda rara), árvore de habilidades e módulos encaixados no navio.
 // Tudo vira um só `Bonus`, que o servidor soma aos atributos do navio e às recompensas.
 import type { ShipModelKey, WeaponKey } from './constants.ts';
-import { gearBonus, type GearState } from './gear.ts';
+import { gearBonus, isExtKey, type ExtKey, type GearState } from './gear.ts';
 
 // ---------- pérolas ----------
 /** Teto de pérolas guardadas. */
@@ -76,8 +76,21 @@ export const SKILL_KEYS = Object.keys(SKILLS) as SkillKey[];
 export const isSkillKey = (k: unknown): k is SkillKey => typeof k === 'string' && k in SKILLS;
 
 export type SkillRanks = Partial<Record<SkillKey, number>>;
-export interface SkillState { ranks: SkillRanks; /** redistribuições já feitas (a primeira é grátis) */ respecs: number }
+export interface SkillState {
+  /** pontos da folha em uso */
+  ranks: SkillRanks;
+  /** redistribuições já feitas (a primeira é grátis) */
+  respecs: number;
+  /** folha em uso (0, 1 ou 2) e as guardadas; a posição da folha em uso fica vazia (ela está em ranks) */
+  sheet?: number; sheets?: (SkillRanks | null)[];
+}
 export const NO_SKILLS: SkillState = { ranks: {}, respecs: 0 };
+/** Folhas de habilidade: cada uma tem os mesmos pontos, distribuídos à parte. Trocar é grátis, no porto. */
+export const SKILL_SHEETS = ['Folha I', 'Folha II', 'Folha III'] as const;
+export const cloneSkills = (s: SkillState): SkillState => ({ ranks: { ...s.ranks }, respecs: s.respecs,
+  ...(s.sheet ? { sheet: s.sheet } : {}), ...(s.sheets ? { sheets: s.sheets.map((r) => (r ? { ...r } : null)) } : {}) });
+/** Pontos de uma folha guardada (a em uso vem de ranks). */
+export const sheetRanks = (s: SkillState, i: number): SkillRanks => (i === (s.sheet ?? 0) ? s.ranks : s.sheets?.[i] ?? {});
 
 /** Um ponto por nível acima do 1, mais os forjados com cristais. */
 export const skillPoints = (level: number, forged = 0) => Math.max(0, level - 1) + forged;
@@ -95,15 +108,25 @@ export function skillBlock(st: SkillState, level: number, k: SkillKey, forged = 
 
 /** Habilidades vindas do banco: só chaves conhecidas, dentro do máximo e dos pontos do nível. */
 export function normalizeSkills(raw: unknown, level: number, forged = 0): SkillState {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { ranks?: unknown; respecs?: unknown };
-  const src = (o.ranks && typeof o.ranks === 'object' ? o.ranks : {}) as Record<string, unknown>;
-  const ranks: SkillRanks = {};
-  let left = skillPoints(level, forged);
-  for (const k of SKILL_KEYS) {
-    const n = Math.min(SKILLS[k].max, left, Math.max(0, Math.floor(Number(src[k]) || 0)));
-    if (n > 0) { ranks[k] = n; left -= n; }
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { ranks?: unknown; respecs?: unknown; sheet?: unknown; sheets?: unknown };
+  const one = (r: unknown): SkillRanks => {
+    const src = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>;
+    const ranks: SkillRanks = {};
+    let left = skillPoints(level, forged);
+    for (const k of SKILL_KEYS) {
+      const n = Math.min(SKILLS[k].max, left, Math.max(0, Math.floor(Number(src[k]) || 0)));
+      if (n > 0) { ranks[k] = n; left -= n; }
+    }
+    return ranks;
+  };
+  const out: SkillState = { ranks: one(o.ranks), respecs: Math.max(0, Math.floor(Number(o.respecs) || 0)) };
+  const sheet = Math.floor(Number(o.sheet) || 0);
+  if (sheet > 0 && sheet < SKILL_SHEETS.length) out.sheet = sheet;
+  if (Array.isArray(o.sheets)) {
+    const list = SKILL_SHEETS.map((_, i) => (i === (out.sheet ?? 0) || !o.sheets || !(o.sheets as unknown[])[i] ? null : one((o.sheets as unknown[])[i])));
+    if (list.some(Boolean)) out.sheets = list;
   }
-  return { ranks, respecs: Math.max(0, Math.floor(Number(o.respecs) || 0)) };
+  return out;
 }
 
 // ---------- módulos ----------
@@ -143,8 +166,29 @@ export interface ModuleState {
   owned: Partial<Record<ModuleKey, number>>;
   /** módulos encaixados em cada navio (por encaixe; null = vazio) */
   fit: Partial<Record<ShipModelKey, (ModuleKey | null)[]>>;
+  /** predefinições de equipamento (extensões e módulos) */
+  pre?: (EquipPreset | null)[];
 }
 export const NO_MODULES: ModuleState = { owned: {}, fit: {} };
+/** Predefinição de equipamento: as extensões e os módulos a encaixar, na ordem dos encaixes. */
+export interface EquipPreset { n: string; ext: (ExtKey | null)[]; mod: (ModuleKey | null)[] }
+/** Três predefinições, com nomes sugeridos (o capitão pode renomear ao salvar). */
+export const PRESET_NAMES = ['Velocidade', 'Defesa', 'Dano'] as const;
+export const PRESET_NAME_MAX = 16;
+export const cloneModules = (m: ModuleState): ModuleState => ({ owned: { ...m.owned }, fit: Object.fromEntries(Object.entries(m.fit).map(([k, v]) => [k, [...(v ?? [])]])),
+  ...(m.pre ? { pre: m.pre.map((p) => (p ? { n: p.n, ext: [...p.ext], mod: [...p.mod] } : null)) } : {}) });
+function normalizePresets(raw: unknown): (EquipPreset | null)[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const list = PRESET_NAMES.map((def, i): EquipPreset | null => {
+    const p = raw[i] as { n?: unknown; ext?: unknown; mod?: unknown } | null | undefined;
+    if (!p || typeof p !== 'object') return null;
+    const n = String(p.n ?? def).replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX) || def;
+    const ext = (Array.isArray(p.ext) ? p.ext : []).slice(0, 8).map((k) => (isExtKey(k) ? k : null));
+    const mod = (Array.isArray(p.mod) ? p.mod : []).slice(0, 8).map((k) => (isModuleKey(k) ? k : null));
+    return { n, ext, mod };
+  });
+  return list.some(Boolean) ? list : undefined;
+}
 
 /** Quantos deste módulo estão encaixados em todos os navios. */
 export const fittedCount = (m: ModuleState, k: ModuleKey) =>
@@ -167,6 +211,8 @@ export function normalizeModules(raw: unknown): ModuleState {
     }
     if (slots.some(Boolean)) out.fit[ship] = slots;
   }
+  const pre = normalizePresets((o as { pre?: unknown }).pre);
+  if (pre) out.pre = pre;
   return out;
 }
 

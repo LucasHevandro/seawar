@@ -1,7 +1,7 @@
 // Liga a simulação (World) aos jogadores conectados e ao banco.
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { cloneWorkshop, cloneCrew, divisionOf,
+import { cloneWorkshop, cloneCrew, cloneSkills, cloneModules, divisionOf,
   isWeaponKey, isSkillKey, isModuleKey, FORTS,
   AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
@@ -176,8 +176,8 @@ export class GameServer {
   }
   private progressOf(s: PlayerShip, sea: MapKey = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
-      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, sea, pearls: s.pearls, skills: { ranks: { ...s.skills.ranks }, respecs: s.skills.respecs },
-      modules: { owned: { ...s.modules.owned }, fit: Object.fromEntries(Object.entries(s.modules.fit).map(([k, v]) => [k, [...(v ?? [])]])) }, crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, trophies: [...s.trophies], crew: cloneCrew(s.crew), designs: { owned: [...s.designs.owned], on: s.designs.on }, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
+      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, sea, pearls: s.pearls, skills: cloneSkills(s.skills),
+      modules: cloneModules(s.modules), crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, trophies: [...s.trophies], crew: cloneCrew(s.crew), designs: { owned: [...s.designs.owned], on: s.designs.on }, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
 
   // ---------- conexões ----------
@@ -259,6 +259,7 @@ export class GameServer {
       case 'skill':
         if (msg.action === 'reset') world.commandSkill(me, 'reset');
         else if (msg.action === 'learn' && isSkillKey(msg.key)) world.commandSkill(me, 'learn', msg.key);
+        else if (msg.action === 'sheet') world.commandSkill(me, 'sheet', undefined, msg.sheet);
         break;
       case 'module':
         if (msg.action === 'unfit') world.commandModule(me, 'unfit', undefined, msg.slot);
@@ -289,6 +290,7 @@ export class GameServer {
       case 'upgrade': if (isUpgradeKey(msg.key)) world.commandUpgrade(me, msg.key); break;
       case 'use': if (isUseKey(msg.item)) world.commandUse(me, msg.item); break;
       case 'gear': world.commandGear(me, msg); break;
+      case 'preset': if (msg.action === 'save' || msg.action === 'load') world.commandPreset(me, msg.action, msg.slot, typeof msg.name === 'string' ? msg.name : undefined); break;
       case 'passive': if (isPassiveKey(msg.item)) world.commandPassive(me, msg.item, !!msg.on); break;
         case 'buyShip': if (isShipKey(msg.model)) world.commandBuyShip(me, msg.model); break;
         case 'mission': if (isMissionKey(msg.id)) world.commandMission(me, msg.action, msg.id); break;

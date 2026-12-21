@@ -3,7 +3,7 @@
 import {
   BRANCHES, BRANCH_KEYS, MODULES, MODULE_KEYS, MODULE_SLOTS, SHIP_MODELS, SKILLS, SKILL_KEYS,
   bonusOf, bonusText, branchPoints, fittedCount, respecCost, skillBlock, skillPoints, spentPoints,
-  EXTENSIONS, EXT_KEYS, EXT_SLOTS, FORGE, extFitted, forgeCost,
+  EXTENSIONS, EXT_KEYS, EXT_SLOTS, FORGE, extFitted, forgeCost, SKILL_SHEETS, PRESET_NAMES, PRESET_NAME_MAX, sheetRanks,
   type BonusKey, type ModuleKey, type SkillKey, type ExtKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
@@ -19,6 +19,7 @@ let picked: ModuleKey | null = null;
 /** Extensão escolhida para encaixar. */
 let pickedExt: ExtKey | null = null;
 const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 export function renderProgress(force = false) {
   const me = state.me;
@@ -75,10 +76,15 @@ export function renderProgress(force = false) {
     <div class="pg-head"><span>Pontos livres: <b>${free}</b> de ${pts}${me.gear.forged ? ` (${me.gear.forged} forjados)` : ''}</span>
       <button class="shop-btn" id="forge" ${fcost == null || me.cr < fcost ? 'disabled' : ''} title="Forja um ponto de habilidade extra com cristais (até ${FORGE.max}).">${fcost == null ? 'Forja completa' : `Forjar ponto ${me.gear.forged + 1}/${FORGE.max}<span>${crystal(fcost)}</span>`}</button>
       <span>${pearl(me.pearls)} · ${crystal(me.cr)}</span></div>
+    <div class="sk-sheets" title="Cada folha tem todos os seus pontos, distribuídos à parte. Trocar é grátis, no porto.">${SKILL_SHEETS.map((nm, i) => { const on = i === (sk.sheet ?? 0), p = spentPoints(sheetRanks(sk, i)); return `<button class="shop-btn${on ? ' on' : ''}" data-sheet="${i}" ${on || me.port !== 1 ? 'disabled' : ''}>${nm}<span>${p} pts</span></button>`; }).join('')}<small>${me.port === 1 ? 'Troque de folha conforme a atividade (caça, guerra, comércio).' : 'Trocar de folha só no porto.'}</small></div>
     <div class="sk-grid">${branches}</div>
     <div class="pg-reset"><button class="shop-btn" id="skReset" ${used === 0 || me.port !== 1 || me.pearls < cost ? 'disabled' : ''}
-      title="${me.port !== 1 ? 'Só no porto' : used === 0 ? 'Nenhum ponto gasto' : ''}">Redistribuir<span>${cost ? pearl(cost) : 'grátis'}</span></button>
+      title="${me.port !== 1 ? 'Só no porto' : used === 0 ? 'Nenhum ponto gasto' : 'Devolve os pontos da folha em uso'}">Redistribuir<span>${cost ? pearl(cost) : 'grátis'}</span></button>
       <small>${cost ? `A próxima custa ${cost} pérolas.` : 'A primeira redistribuição é grátis.'} Só no porto.</small></div>
+    <h4>Predefinições de equipamento</h4>
+    <p class="shop-note">Guarde as extensões e os módulos encaixados neste navio e troque de uma vez entre velocidade, defesa e dano. Só no porto.</p>
+    <div class="eq-presets">${PRESET_NAMES.map((def, i) => { const p = me.mods.pre?.[i]; const parts = p ? [...p.ext, ...p.mod].filter(Boolean).length : 0; return `<div class="eq-pre"><b>${p ? esc(p.n) : def}</b><small>${p ? `${parts} peça${parts === 1 ? '' : 's'}` : 'vazia'}</small>
+      <button class="shop-btn" data-preload="${i}" ${p && me.port === 1 ? '' : 'disabled'}>Encaixar</button><button class="shop-btn" data-presave="${i}" ${me.port === 1 ? '' : 'disabled'}>Guardar atual</button></div>`; }).join('')}</div>
     <h4>Módulos · ${SHIP_MODELS[me.model].name} (${n} encaixe${n === 1 ? '' : 's'})</h4>
     <p class="shop-note">${me.port === 1 ? (picked ? `Escolha o encaixe para ${MODULES[picked].name}.` : 'Clique num módulo e depois num encaixe. Cada navio guarda os próprios módulos.') : 'Encaixar e tirar módulos só no porto.'}</p>
     <div class="mod-slots">${slots}</div>
@@ -91,6 +97,19 @@ export function renderProgress(force = false) {
 
   $('progressBody').querySelectorAll<HTMLButtonElement>('[data-skill]').forEach((el) => {
     el.onclick = () => send({ type: 'skill', action: 'learn', key: el.dataset.skill as SkillKey });
+  });
+  $('progressBody').querySelectorAll<HTMLButtonElement>('[data-sheet]').forEach((el) => {
+    el.onclick = () => send({ type: 'skill', action: 'sheet', sheet: Number(el.dataset.sheet) });
+  });
+  $('progressBody').querySelectorAll<HTMLButtonElement>('[data-preload]').forEach((el) => {
+    el.onclick = () => send({ type: 'preset', action: 'load', slot: Number(el.dataset.preload) });
+  });
+  $('progressBody').querySelectorAll<HTMLButtonElement>('[data-presave]').forEach((el) => {
+    el.onclick = () => {
+      const i = Number(el.dataset.presave), cur = me.mods.pre?.[i]?.n ?? PRESET_NAMES[i]!;
+      const name = prompt('Nome da predefinição (guarda o que está encaixado agora):', cur);
+      if (name != null) send({ type: 'preset', action: 'save', slot: i, name: name.slice(0, PRESET_NAME_MAX) });
+    };
   });
   $('forge').onclick = () => { if (fcost != null && confirm(`Forjar um ponto de habilidade por ${fcost} cristais?`)) send({ type: 'gear', action: 'forge' }); };
   $('progressBody').querySelectorAll<HTMLButtonElement>('[data-ext]').forEach((el) => {

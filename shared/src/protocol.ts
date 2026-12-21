@@ -36,6 +36,7 @@ export type ClientMsg =
   | { type: 'gear'; action: 'extBuy' | 'extFit'; key: ExtKey; slot?: number } // extensões (porto)
   | { type: 'gear'; action: 'extUnfit'; slot: number }
   | { type: 'gear'; action: 'forge' }                           // forja um ponto de habilidade com cristais
+  | { type: 'preset'; action: 'save' | 'load'; slot: number; name?: string } // predefinição de extensões e módulos (porto)
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
@@ -70,7 +71,8 @@ export type ClientMsg =
   | { type: 'harpoon'; on: boolean }               // liga/desliga o arpão automático
   | { type: 'board' }                              // lança os ganchos no navio pirata alvo
   | { type: 'skill'; action: 'learn'; key: SkillKey }   // gasta um ponto da árvore
-  | { type: 'skill'; action: 'reset' }                  // redistribui (no porto; a primeira é grátis)
+  | { type: 'skill'; action: 'reset' }                  // redistribui a folha em uso (no porto; a primeira é grátis)
+  | { type: 'skill'; action: 'sheet'; sheet: number }   // troca a folha de habilidades em uso (no porto)
   | { type: 'module'; action: 'buy'; key: ModuleKey }   // joalheiro do porto, em pérolas
   | { type: 'module'; action: 'fit'; key: ModuleKey; slot: number } // encaixa no navio em uso (no porto)
   | { type: 'module'; action: 'unfit'; slot: number }
