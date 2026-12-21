@@ -13,7 +13,7 @@ import {
   HIRES, HIRE, isHireKey, hireBonus, addBonus, type Hires,
   DECK, DECKS, GEM, GEM_KEYS, PETS, PIECES, cloneWorkshop, gemId, gemName, isDeckKey, isGemKey, isPetKey, isPieceKey, newWorkshop, parseGem,
   pieceUpCost, slotUpCost, workshopBonus, type GemId, type GemKey, type Workshop,
-  FORTS, FORT, FORT_PERKS, TOWERS, type FortKey, type TowerKey, type ClanRelation, LEAGUE, PEARL_RACE,
+  FORTS, FORT, FORT_PERKS, TOWERS, REGATTA, MEDAL_ICON, regattaCourse, courseLength, regattaTimes, regattaMedal, fmtRace, seasonKey, type FortKey, type TowerKey, type ClanRelation, LEAGUE, PEARL_RACE,
   bonusOf, priceWith, skillBlock, cloneSkills, NO_SKILLS, SKILL_SHEETS, cloneModules, NO_MODULES, PRESET_NAMES, PRESET_NAME_MAX, type EquipPreset, respecCost, spentPoints, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, MAX_MODULES, MAX_PEARLS, PIRATE_PEARL, PIRATE_MODULE, fittedCount, bonusText,
   type Bonus, type ModuleKey, type ModuleState, type ExtKey, type SkillKey, type SkillState,
   levelForXp, playerLevel, levelCap, shipStats, upgradeMax, playerCombat, monsterCombat, WEAPON_FX, rollSalvo, hitChance, absorb, WARD, type CombatStats,
@@ -109,6 +109,8 @@ export interface PlayerShip extends ShipBase {
   div: DivisionKey | null;
   /** contagem para partir para um mapa bônus (no porto) ou sair dele */
   bonusCd: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number } | null;
+  /** Regata das Boias em andamento: próxima boia, tempo corrido, percurso e limite (s) */
+  regatta: { i: number; t: number; pts: Vec[]; len: number; lim: number } | null;
   /** clã (o GameServer mantém em dia) */
   clanId: number | null; clanTag: string | null;
 }
@@ -211,6 +213,8 @@ export interface WorldEvents {
   clanXp?(ship: PlayerShip, xp: number): void;
   /** Pontos de liga para o capitão (caça, PvP, fortes, Brumas, missões, baús). */
   score?(ship: PlayerShip, points: number): void;
+  /** O capitão terminou a Regata das Boias (tempo em ms, comprimento do percurso). */
+  regatta?(ship: PlayerShip, ms: number, len: number): void;
 }
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -369,7 +373,7 @@ export class World {
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, siegeT: 0, rallyT: 0, rally: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
-      coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null,
+      coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null, regatta: null,
       ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, rep: { ...p.rep }, trophies: [...(p.trophies ?? [])], crew: cloneCrew(p.crew ?? {}),
       designs: { owned: [...(p.designs?.owned ?? [])], on: p.designs?.on ?? null }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), div: null, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
@@ -718,7 +722,7 @@ export class World {
   attach(s: PlayerShip, at?: Vec) {
     Object.assign(s, at ? { x: at.x, y: at.y } : this.harborSpawn());
     s.vx = s.vy = 0; s.destX = s.destY = null; s.targetId = null;
-    s.attacking = s.chase = s.repairing = false;
+    s.attacking = s.chase = s.repairing = false; s.regatta = null; // trocar de mar encerra a regata
     s.dead = false; s.respawnT = 0; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.burnBy = s.poisonBy = null;
     if (s.hp <= 0) { s.hp = Math.ceil(s.maxHp * RESPAWN_HP); s.ward = s.maxWard; }
     this.ships.set(s.id, s);
@@ -1224,6 +1228,47 @@ export class World {
     this.ev.progress(s);
   }
 
+  // ---------- Regata das Boias ----------
+  /** Larga (no porto do Mar do Farol) ou desiste da regata. */
+  commandRegatta(s: PlayerShip, action: 'start' | 'stop') {
+    if (action === 'stop') {
+      if (!s.regatta) return;
+      s.regatta = null;
+      this.ev.notify(s, 'Você desistiu da regata.');
+      return;
+    }
+    if (s.dead) return;
+    if (s.regatta) { this.ev.notify(s, 'Você já está na regata: siga as boias.', 'bad'); return; }
+    if (this.map.key !== 'principal' || !this.map.harbor) { this.ev.notify(s, 'A Regata das Boias larga do porto do Mar do Farol.', 'bad'); return; }
+    if (!this.inPort(s)) { this.ev.notify(s, 'A largada é no porto: volte ao farol para correr.', 'bad'); return; }
+    if (s.bonusCd) { this.ev.notify(s, 'Termine a viagem para o mapa bônus antes.', 'bad'); return; }
+    const pts = regattaCourse(seasonKey(Date.now()), { w: this.map.w, h: this.map.h, islands: this.map.islands, harbor: this.map.harbor });
+    const len = courseLength(pts, this.map.harbor), times = regattaTimes(len);
+    s.regatta = { i: 0, t: 0, pts, len, lim: times.limit };
+    this.ev.notify(s, `🚩 Largada! Passe pelas ${pts.length - 1} boias na ordem e volte ao farol. Ouro em ${fmtRace(times.ouro * 1000)}, prata em ${fmtRace(times.prata * 1000)}, bronze em ${fmtRace(times.bronze * 1000)}.`, 'good');
+  }
+  private tickRegatta(s: PlayerShip) {
+    const r = s.regatta!;
+    if (s.dead) { s.regatta = null; this.ev.notify(s, 'Seu navio afundou: a regata acabou.', 'bad'); return; }
+    r.t += DT;
+    if (r.t > r.lim) { s.regatta = null; this.ev.notify(s, 'O tempo da regata acabou. Tente de novo pelo porto.', 'bad'); return; }
+    const b = r.pts[r.i]!;
+    if (dist(s, b) > REGATTA.radius) return;
+    r.i++;
+    if (r.i < r.pts.length) {
+      this.ev.notify(s, r.i === r.pts.length - 1 ? `🚩 Boia ${r.i}/${r.pts.length - 1}! Agora volte ao farol.` : `🚩 Boia ${r.i}/${r.pts.length - 1} · ${fmtRace(r.t * 1000)}`);
+      return;
+    }
+    // chegada
+    s.regatta = null;
+    const ms = Math.round(r.t * 1000), medal = regattaMedal(r.t, r.len);
+    const gold = Math.round((REGATTA.gold + REGATTA.goldPerLevel * s.level) * (medal === 'ouro' ? 2 : medal === 'prata' ? 1.5 : medal === 'bronze' ? 1.2 : 1));
+    s.gold += gold;
+    this.ev.notify(s, `🏁 Chegada em ${fmtRace(ms)}${medal ? ` ${MEDAL_ICON[medal]} medalha de ${medal}` : ''}! ${gold} de ouro.`, 'good');
+    this.ev.regatta?.(s, ms, r.len);
+    this.ev.progress(s);
+  }
+
   // ---------- predefinições de equipamento ----------
   /** Guarda o que está encaixado no navio em uso (extensões e módulos), ou encaixa uma predefinição guardada. */
   commandPreset(s: PlayerShip, action: 'save' | 'load', slot: number, name?: string) {
@@ -1714,6 +1759,7 @@ export class World {
     this.checkPassage(s);
     if (this.chests.length && !s.dead) this.pickChest(s);
     if (this.glints.length && !s.dead) this.pickGlint(s);
+    if (s.regatta) this.tickRegatta(s);
     if (this.wrecks.length && !s.dead) this.pickWreck(s);
     if (s.combatT <= 0 && s.ward < s.maxWard) s.ward = Math.min(s.maxWard, s.ward + s.maxWard * (this.inPort(s) ? WARD.regenPort : WARD.regen) * DT);
     if (s.repairing) {

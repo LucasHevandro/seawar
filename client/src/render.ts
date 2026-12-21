@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -540,6 +540,26 @@ function drawChest([id, x, y]: [number, number, number], now: number) {
 
 /** Brilho com peça de mapa: um faiscar dourado na água que gira devagar. */
 /** Destroços: tábuas, um barril e um pedaço de vela boiando, balançando com as ondas. */
+/** Boia da regata: flutuador listrado de vermelho e branco com bandeirola e o número; a próxima pulsa. */
+function drawBuoy(x: number, y: number, i: number, next: boolean, now: number) {
+  const bob = Math.sin(now / 420 + i) * 3;
+  groundBegin();
+  ctx.strokeStyle = next ? `rgba(255,220,120,${0.5 + 0.4 * Math.sin(now / 200)})` : 'rgba(255,255,255,0.35)'; ctx.lineWidth = next ? 4 : 2;
+  ctx.beginPath(); ctx.arc(x, y, REGATTA.radius, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x, y, 18 + ((now / 30) % 14), 0, TAU); ctx.stroke();
+  ctx.restore();
+  const p = toScreen(x, y, 6 + bob);
+  ctx.save(); ctx.translate(p.x, p.y);
+  ctx.fillStyle = 'rgba(0,10,25,0.3)'; ctx.beginPath(); ctx.ellipse(0, 8 - bob, 14, 5, 0, 0, TAU); ctx.fill();
+  for (let k = 0; k < 3; k++) { ctx.fillStyle = k % 2 ? '#f4f4f4' : '#d8322a'; ctx.fillRect(-8, -18 + k * 7, 16, 7); }
+  ctx.fillStyle = '#d8322a'; ctx.beginPath(); ctx.ellipse(0, 3, 10, 5, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, -40); ctx.stroke();
+  ctx.fillStyle = next ? '#ffd86a' : '#ffffff'; ctx.beginPath(); ctx.moveTo(0, -40); ctx.lineTo(16 + Math.sin(now / 150) * 2, -35); ctx.lineTo(0, -30); ctx.fill();
+  ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000a';
+  ctx.strokeText(String(i + 1), 0, -46); ctx.fillStyle = next ? '#ffe08a' : '#fff'; ctx.fillText(String(i + 1), 0, -46);
+  ctx.restore();
+}
 function drawWreck([id, x, y]: [number, number, number], now: number) {
   const bob = Math.sin(now / 700 + id) * 2, rot = Math.sin(now / 1900 + id) * 0.12 + id;
   groundBegin();
@@ -750,6 +770,12 @@ function drawMinimap() {
     mctx.fillStyle = '#7dff8a'; mctx.strokeStyle = '#0b2a10'; mctx.lineWidth = 1.5;
     mctx.beginPath(); mctx.arc(m.x * k, m.y * k, 3.6, 0, TAU); mctx.fill(); mctx.stroke();
   }
+  const rg = state.me?.rg; // regata: linha até a próxima boia e as que faltam
+  if (rg) {
+    mctx.strokeStyle = '#ffd86a'; mctx.lineWidth = 1; mctx.setLineDash([3, 3]); mctx.beginPath();
+    rg.pts.slice(rg.i).forEach((b, j) => (j ? mctx.lineTo(b.x * k, b.y * k) : mctx.moveTo(b.x * k, b.y * k))); mctx.stroke(); mctx.setLineDash([]);
+    rg.pts.forEach((b, i) => { if (i < rg.i) return; mctx.fillStyle = i === rg.i ? '#ffd86a' : '#ff6b5a'; mctx.beginPath(); mctx.arc(b.x * k, b.y * k, i === rg.i ? 3.5 : 2.5, 0, TAU); mctx.fill(); });
+  }
   for (const [, x, y] of state.wrecks) { // destroços por perto
     mctx.fillStyle = '#c08a4a'; mctx.fillRect(x * k - 1.5, y * k - 1.5, 3, 3);
   }
@@ -839,6 +865,8 @@ export function frame() {
     for (const c of leagueState.chests) if (near(c[1], c[2])) list.push({ y: c[2], draw: () => drawChest(c, now) });
     for (const g of state.glints) if (near(g[1], g[2])) list.push({ y: g[2], draw: () => drawGlint(g, now) });
     for (const w of state.wrecks) if (near(w[1], w[2])) list.push({ y: w[2], draw: () => drawWreck(w, now) });
+    const rg = state.me?.rg; // boias da regata (só quem está correndo vê)
+    if (rg) rg.pts.forEach((b, i) => { if (i >= rg.i && i < rg.pts.length - 1 && near(b.x, b.y)) list.push({ y: b.y, draw: () => drawBuoy(b.x, b.y, i, i === rg.i, now) }); });
     list.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
     // --- no ar ---
     drawAirParticles();

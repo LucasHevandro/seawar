@@ -21,3 +21,4 @@ export * from './market.ts';
 export * from './trophies.ts';
 export * from './cauldron.ts';
 export * from './seasons.ts';
+export * from './regatta.ts';

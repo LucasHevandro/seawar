@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   DIVISIONS, GOLD_TIDE_MUL, LEAGUE, MISSIONS, MONSTERS, NO_UPGRADES, PEARL_RACE, PODIUM_PEARLS, START_STOCK, TICK_RATE,
-  activeSlot, divisionOf, nextSlot, playerLevel, seasonEnd, seasonKey, seasonPrize, xpForLevel, type ServerMsg,
+  HARBOR, MAPS, REGATTA, courseLength, regattaCourse, regattaMedal, activeSlot, divisionOf, nextSlot, playerLevel, seasonEnd, seasonKey, seasonPrize, xpForLevel, type ServerMsg,
 } from '@seawar/shared';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
@@ -214,4 +214,75 @@ test('Corrida das Pérolas: baús pelo mar, quem passa por cima pega', async () 
   events.now = () => Date.now() + 16 * 60_000;
   events.tick();
   assert.equal(world.chests.length, 0);
+});
+
+test('Regata das Boias: larga no porto, conta as boias na ordem, chega no farol e entra no ranking da semana', async () => {
+  const env = await setup();
+  const { world, league, captain, last } = env;
+  const finished: [PlayerShip, number, number][] = [];
+  world['ev'].regatta = (p, ms, len) => { finished.push([p, ms, len]); };
+  const p = await captain('Velejador');
+  Object.assign(p, { x: 600, y: 600 });
+  world.commandRegatta(p, 'start');
+  assert.match(last(p), /largada é no porto/);
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y, destX: null, destY: null });
+  world.commandRegatta(p, 'start');
+  assert.ok(p.regatta, 'largou');
+  const pts = p.regatta!.pts;
+  assert.equal(pts.length, REGATTA.buoys);
+  // pular a boia 1 não conta a 2
+  Object.assign(p, pts[1]!); world.tick();
+  assert.equal(p.regatta!.i, 0);
+  const gold = p.gold;
+  for (const b of pts) { Object.assign(p, { x: b.x, y: b.y, destX: null, destY: null }); world.tick(); }
+  assert.equal(p.regatta, null);
+  assert.equal(finished.length, 1);
+  assert.ok(p.gold > gold, 'ouro na chegada');
+  assert.match(last(p), /Chegada em/);
+  // o ranking guarda só a melhor marca; melhorar com medalha dá pérolas
+  const [, ms, len] = finished[0]!;
+  const pearls = p.pearls;
+  await league.regatta(p, ms, len);
+  assert.equal(p.pearls - pearls, REGATTA.pearls[regattaMedal(ms / 1000, len)!]);
+  await league.regatta(p, ms + 5000, len);
+  assert.match(last(p), /continua/);
+  assert.equal(p.pearls - pearls, REGATTA.pearls[regattaMedal(ms / 1000, len)!], 'tempo pior não paga de novo');
+  const snap = await league.snap(p);
+  assert.deepEqual(snap.regatta?.top.map((r) => r.ms), [ms]);
+  assert.equal(snap.regatta?.me.rank, 1);
+});
+
+test('Regata das Boias: desistir, afundar ou estourar o tempo encerram a corrida', async () => {
+  const { world, captain, last } = await setup();
+  const p = await captain('Ligeiro');
+  const start = () => { Object.assign(p, { x: HARBOR.x, y: HARBOR.y, destX: null, destY: null }); world.commandRegatta(p, 'start'); };
+  start(); world.commandRegatta(p, 'stop');
+  assert.equal(p.regatta, null);
+  start(); p.regatta!.t = p.regatta!.lim; world.tick();
+  assert.equal(p.regatta, null);
+  assert.match(last(p), /tempo da regata acabou/);
+});
+
+test('Regata das Boias: os três primeiros da semana ganham pérolas quando a liga vira', async () => {
+  const env = await setup();
+  const { league, captain } = env;
+  league.now = () => brt(20, 18);
+  await league.load();
+  const a = await captain('Proa'), b = await captain('Popa'), c = await captain('Quilha'), d = await captain('Mastro');
+  const len = 99_999_999; // sem medalha: só o prêmio da semana conta
+  await league.regatta(b, 61_000, len); await league.regatta(a, 60_000, len); await league.regatta(c, 70_000, len); await league.regatta(d, 80_000, len);
+  const before = [a, b, c, d].map((p) => p.pearls);
+  league.now = () => brt(21, 0, 1);
+  await league.tick();
+  assert.deepEqual([a, b, c, d].map((p, i) => p.pearls - before[i]!), [...REGATTA.prizes, 0]);
+});
+
+test('percurso da regata: repetível, longe das ilhas e terminando no porto', () => {
+  const m = MAPS.principal;
+  const a = regattaCourse('2026-12-21', { w: m.w, h: m.h, islands: m.islands, harbor: HARBOR });
+  assert.deepEqual(a, regattaCourse('2026-12-21', { w: m.w, h: m.h, islands: m.islands, harbor: HARBOR }));
+  assert.notDeepEqual(a, regattaCourse('2026-12-28', { w: m.w, h: m.h, islands: m.islands, harbor: HARBOR }));
+  assert.deepEqual(a.at(-1), { x: HARBOR.x, y: HARBOR.y });
+  for (const b of a.slice(0, -1)) assert.ok(m.islands.every((is) => Math.hypot(b.x - is.x, b.y - is.y) >= is.r + REGATTA.islandGap));
+  assert.ok(courseLength(a, HARBOR) > 3000);
 });

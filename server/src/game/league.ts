@@ -1,6 +1,7 @@
 // Liga semanal: soma pontos no banco, fecha a temporada e entrega os prêmios (na hora, ou no próximo login).
 import {
   DIVISIONS, INSIGNIA_PER_PEARL, LEAGUE, MAX_COINS, MAX_PEARLS, coinName, divisionOf, seasonEnd, seasonKey, seasonPrize,
+  REGATTA, MAPS, HARBOR, MEDAL_ICON, courseLength, fmtRace, regattaCourse, regattaMedal,
   type LeagueSnap, type ServerMsg,
 } from '@seawar/shared';
 import type { Repo } from '../db/repo.ts';
@@ -62,7 +63,23 @@ export class LeagueService {
       season: this.season, end: seasonEnd(this.now()),
       top: top.map((r) => ({ name: r.name, points: r.points })),
       me: { points: this.points(p.accountId), rank: await this.repo.leagueRank(this.season, p.accountId) },
+      regatta: { top: (await this.repo.regattaTable(this.season, REGATTA.top)).map((r) => ({ name: r.name, ms: r.ms })), me: await this.repo.regattaMine(this.season, p.accountId), len: Math.round(this.courseLen()) },
     };
+  }
+
+  /** Comprimento do percurso da semana (o mesmo para todos). */
+  private courseLen() { const m = MAPS.principal; return courseLength(regattaCourse(this.season, { w: m.w, h: m.h, islands: m.islands, harbor: HARBOR }), HARBOR); }
+  /** Chegada da regata: guarda a marca da semana; melhorar a marca com medalha dá pérolas. */
+  async regatta(p: PlayerShip, ms: number, len: number) {
+    const { best, improved } = await this.repo.regattaRecord(this.season, p.accountId, ms);
+    const { rank } = await this.repo.regattaMine(this.season, p.accountId);
+    const medal = regattaMedal(ms / 1000, len);
+    if (!improved) { this.hooks.send(p, { type: 'notice', text: `Sua melhor marca da semana continua ${fmtRace(best)} (${rank}º lugar).` }); this.hooks.send(p, { type: 'league', league: await this.snap(p) }); return; }
+    const pearls = medal ? REGATTA.pearls[medal] : 0;
+    if (pearls) { p.pearls = Math.min(MAX_PEARLS, p.pearls + pearls); this.hooks.changed(p); }
+    this.hooks.send(p, { type: 'notice', kind: 'good', text: `🏁 Nova marca da semana: ${fmtRace(ms)}, ${rank}º lugar na regata${pearls ? `. ${MEDAL_ICON[medal!]} +${pearls} pérola${pearls === 1 ? '' : 's'}` : ''}. Os três primeiros da semana levam ${REGATTA.prizes.join(', ')} pérolas.` });
+    if (rank === 1) this.hooks.broadcast({ type: 'announce', kind: 'good', text: `🚩 ${p.name} lidera a Regata das Boias da semana com ${fmtRace(ms)}!` });
+    this.hooks.send(p, { type: 'league', league: await this.snap(p) });
   }
 
   /** Uma vez por segundo: virou a semana? Fecha a temporada que acabou. */
@@ -85,6 +102,9 @@ export class LeagueService {
       return { accountId: r.accountId, pearls,
         text: `Liga da semana de ${dayMonth(season)}: ${i + 1}º lugar com ${r.points} pontos${d ? `, divisão ${DIVISIONS[d].name}` : ''}. Prêmio: ${pearls} pérola${pearls === 1 ? '' : 's'}.` };
     }).filter((r) => r.pearls > 0);
+    // três primeiros da regata da semana
+    (await this.repo.regattaTable(season, REGATTA.prizes.length)).forEach((r, i) => rewards.push({ accountId: r.accountId, pearls: REGATTA.prizes[i]!,
+      text: `Regata das Boias da semana de ${dayMonth(season)}: ${i + 1}º lugar com ${fmtRace(r.ms)}. Prêmio: ${REGATTA.prizes[i]} pérolas.` }));
     if (!(await this.repo.closeSeason(season, rewards, this.now()))) return;
     const champ = table[0];
     if (champ) this.hooks.broadcast({ type: 'announce', kind: 'good', text: `🏆 A liga da semana de ${dayMonth(season)} terminou! Campeão: ${champ.name}, com ${champ.points} pontos.` });

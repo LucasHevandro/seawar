@@ -93,6 +93,10 @@ export interface Repo {
   removeClanMember(accountId: number): Promise<void>;
   /** Soma ao que o membro já deu ao cofre (depósitos e imposto). */
   addClanContrib(accountId: number, gold: number, pearls: number): Promise<void>;
+  /** Regata: guarda o tempo se for o melhor do capitão na semana. */
+  regattaRecord(season: string, accountId: number, ms: number): Promise<{ best: number; improved: boolean }>;
+  regattaTable(season: string, limit?: number): Promise<{ accountId: number; name: string; ms: number }[]>;
+  regattaMine(season: string, accountId: number): Promise<{ best: number | null; rank: number | null }>;
   /** kind null apaga a relação */
   setClanRelation(a: number, b: number, kind: ClanBond | null, since: number): Promise<void>;
   addClanLog(clanId: number, at: number, text: string, keep: number): Promise<void>;

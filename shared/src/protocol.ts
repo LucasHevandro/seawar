@@ -57,6 +57,7 @@ export type ClientMsg =
   | { type: 'crew'; action: 'send'; key: CaptainKey; exp: ExpeditionKey }
   | { type: 'design'; key: DesignKey | null }                                // visual do navio
   | { type: 'cauldron'; n: 1 | 10 }                                          // Caldeirão das Marés: um lance ou dez
+  | { type: 'regatta'; action: 'start' | 'stop' }                            // Regata das Boias: larga do porto do Mar do Farol ou desiste
   // oficina (porto; o mascote sobe e desce em qualquer lugar)
   | { type: 'oficina'; action: 'slotUp'; deck: DeckKey; slot: number }
   | { type: 'oficina'; action: 'pieceBuy' | 'pieceUp'; piece: PieceKey }
@@ -160,6 +161,7 @@ export interface MeSnap {
   wpn: WeaponKey;        // arma equipada
   run?: RunSnap;         // expedição num mapa bônus
   bc?: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number }; // contagem para entrar ou sair de um mapa bônus
+  rg?: import('./regatta.ts').RegattaRun; // Regata das Boias em andamento
   co: Coins;             // moedas regionais
   pc: Pieces;            // peças de mapa
   ach: AchState;         // conquistas

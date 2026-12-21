@@ -111,6 +111,8 @@ export interface LeagueSnap {
   season: string; end: number;
   top: { name: string; points: number }[];
   me: { points: number; rank: number | null };
+  /** Regata das Boias da semana */
+  regatta?: import('./regatta.ts').RegattaSnap;
 }
 /** Evento agora (com fim) e o próximo (com início), em ms. */
 export interface EventsSnap { active: { key: EventKey; end: number } | null; next: { key: EventKey; start: number } | null;

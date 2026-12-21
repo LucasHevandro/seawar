@@ -763,3 +763,8 @@ body:not(.playing) #quickbar2 { display: none; }
 .eq-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .eq-pre { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid #ffffff18; border-radius: 6px; background: #0003; }
 .eq-pre small { opacity: .75; }
+
+/* Regata das Boias na janela da liga */
+.rg-start { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; }
+.rg-start small { opacity: .85; }
+#runPanel [data-rgstop] { margin-top: 5px; padding: 2px 8px; font-size: 11px; }

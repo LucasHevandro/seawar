@@ -158,6 +158,14 @@ const MIGRATIONS: string[] = [
   // 21: contribuição de cada membro ao cofre (depósitos e imposto)
   `ALTER TABLE clan_members ADD COLUMN contrib_gold INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE clan_members ADD COLUMN contrib_pearls INTEGER NOT NULL DEFAULT 0;`,
+  // 22: Regata das Boias (melhor tempo de cada capitão na semana da liga)
+  `CREATE TABLE regatta_times (
+     season      TEXT NOT NULL,
+     account_id  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     best_ms     INTEGER NOT NULL,
+     PRIMARY KEY (season, account_id)
+   );
+   CREATE INDEX regatta_rank ON regatta_times(season, best_ms);`,
 ];
 
 type Row = Record<string, unknown>;
@@ -398,6 +406,29 @@ export class SqliteRepo implements Repo {
       this.db.prepare('DELETE FROM league_rewards WHERE account_id = ?').run(accountId);
       return rows;
     });
+  }
+
+  // ---------- regata ----------
+  async regattaRecord(season: string, accountId: number, ms: number) {
+    return this.tx(() => {
+      const cur = this.db.prepare('SELECT best_ms FROM regatta_times WHERE season = ? AND account_id = ?').get(season, accountId) as Row | undefined;
+      const before = cur ? Number(cur.best_ms) : null;
+      if (before != null && before <= ms) return { best: before, improved: false };
+      this.db.prepare('INSERT INTO regatta_times (season, account_id, best_ms) VALUES (?, ?, ?) ON CONFLICT(season, account_id) DO UPDATE SET best_ms = excluded.best_ms').run(season, accountId, Math.round(ms));
+      return { best: Math.round(ms), improved: true };
+    });
+  }
+  async regattaTable(season: string, limit = 1_000_000) {
+    return (this.db.prepare(`SELECT r.account_id, r.best_ms, a.username FROM regatta_times r JOIN accounts a ON a.id = r.account_id
+      WHERE r.season = ? ORDER BY r.best_ms ASC, r.account_id ASC LIMIT ?`).all(season, limit) as Row[])
+      .map((r) => ({ accountId: Number(r.account_id), name: String(r.username), ms: Number(r.best_ms) }));
+  }
+  async regattaMine(season: string, accountId: number) {
+    const me = this.db.prepare('SELECT best_ms FROM regatta_times WHERE season = ? AND account_id = ?').get(season, accountId) as Row | undefined;
+    if (!me) return { best: null, rank: null };
+    const ms = Number(me.best_ms);
+    const r = this.db.prepare('SELECT COUNT(*) AS n FROM regatta_times WHERE season = ? AND (best_ms < ? OR (best_ms = ? AND account_id < ?))').get(season, ms, ms, accountId) as Row;
+    return { best: ms, rank: Number(r.n) + 1 };
   }
 
   // ---------- mercado ----------

@@ -1,6 +1,6 @@
 // Liga e eventos no cliente: janela da liga (tecla L), faixa do evento no topo e baús da Corrida das Pérolas.
 import {
-  DIVISIONS, DIVISION_KEYS, EVENTS, SEASONS, LEAGUE, PODIUM_PEARLS, divisionOf, eventSlots,
+  REGATTA, MEDAL_ICON, fmtRace, regattaMedal, regattaTimes, DIVISIONS, DIVISION_KEYS, EVENTS, SEASONS, LEAGUE, PODIUM_PEARLS, divisionOf, eventSlots,
   type EventsSnap, type LeagueSnap,
 } from '@seawar/shared';
 import { send } from './net.ts';
@@ -49,6 +49,20 @@ export function openLeague() {
   renderLeague();
 }
 
+/** Regata das Boias: largada, marca da semana, medalhas e ranking próprio. */
+function regattaHtml(l: LeagueSnap | null) {
+  const rg = l?.regatta, me = state.me, running = !!me?.rg, t = rg ? regattaTimes(rg.len) : null;
+  const canStart = !!me && me.port === 1 && state.mapKey === 'principal' && !running;
+  const rows = (rg?.top ?? []).map((r, i) => `<tr${r.name === state.myName ? ' class="on"' : ''}><td>${i + 1}</td><td>${esc(r.name)}</td><td>${(() => { const m = rg ? regattaMedal(r.ms / 1000, rg.len) : null; return m ? MEDAL_ICON[m] : ''; })()} ${fmtRace(r.ms)}</td><td>${i < REGATTA.prizes.length ? pearl(REGATTA.prizes[i]!) : ''}</td></tr>`).join('');
+  return `<h4>🚩 Regata das Boias</h4>
+    <p class="shop-note">Minigame da semana: saia do porto do Mar do Farol, passe pelas ${REGATTA.buoys - 1} boias na ordem e volte ao farol. O percurso é o mesmo para todos até a liga virar.
+      ${t ? `Medalhas: ${MEDAL_ICON.ouro} ${fmtRace(t.ouro * 1000)} · ${MEDAL_ICON.prata} ${fmtRace(t.prata * 1000)} · ${MEDAL_ICON.bronze} ${fmtRace(t.bronze * 1000)}.` : ''}
+      Melhorar a sua marca com medalha dá ${REGATTA.pearls.ouro}, ${REGATTA.pearls.prata} ou ${REGATTA.pearls.bronze} pérolas; os três primeiros da semana levam ${REGATTA.prizes.join(', ')}.</p>
+    <div class="rg-start"><button class="shop-btn" data-rg="${running ? 'stop' : 'start'}" ${running || canStart ? '' : 'disabled'}>${running ? 'Desistir' : 'Largar'}</button>
+      <small>${running ? 'Você está correndo: siga as boias.' : canStart ? 'Pronto para largar.' : 'A largada é no porto do Mar do Farol.'}${rg?.me.best ? ` Sua marca: <b>${fmtRace(rg.me.best)}</b>${rg.me.rank ? ` (${rg.me.rank}º)` : ''}.` : ''}</small></div>
+    ${rows ? `<table><tr><th>#</th><th>Capitão</th><th>Tempo</th><th>Prêmio</th></tr>${rows}</table>` : '<p class="shop-note">Ninguém correu ainda nesta semana.</p>'}`;
+}
+
 export function renderLeague() {
   const body = $('leagueBody');
   if (!body || $('win-liga').hidden) return;
@@ -73,6 +87,12 @@ export function renderLeague() {
     <p class="shop-note">Pódio: mais ${PODIUM_PEARLS.join(', ')} pérolas para 1º, 2º e 3º. Pontos: criaturas (1 ou mais pelo nível; piratas valem 50% a mais), chefões, almirantes e o Kraken (${LEAGUE.boss}), capitães (${LEAGUE.pvp(5)}+), fortes (${LEAGUE.fort}), Brumas (${LEAGUE.brumas}), missões (${LEAGUE.mission}) e baús (${LEAGUE.chest}). Quem estiver fora do jogo na virada recebe o prêmio ao entrar.</p>
     <h4>Classificação</h4>
     ${top ? `<table><tr><th>#</th><th>Capitão</th><th>Divisão</th><th>Pontos</th></tr>${top}</table>` : '<p class="shop-note">Ninguém pontuou ainda nesta temporada.</p>'}
+    ${regattaHtml(l)}
     <h4>Eventos (horário de Brasília)</h4>
     <div class="lg-events">${slots.map((s) => { const d = EVENTS[s.key], live = s.start <= now; return `<div class="${live ? 'live' : ''}" title="${esc(d.desc)}"><b>${hhmm(s.start)}</b> ${d.icon} ${d.name} <small>${live ? `agora · mais ${left(s.end - now)}` : `${d.minutes} min`}</small></div>`; }).join('')}</div>`;
+  body.querySelector<HTMLButtonElement>('[data-rg]')?.addEventListener('click', (e) => {
+    const a = (e.currentTarget as HTMLElement).dataset.rg as 'start' | 'stop';
+    send({ type: 'regatta', action: a });
+    if (a === 'start') $('win-liga').hidden = true; // a corrida começa: libera a tela
+  });
 }

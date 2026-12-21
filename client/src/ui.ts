@@ -8,7 +8,7 @@ import { renderOficina } from './oficina.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
 import { leagueState, openLeague, renderLeague, updateEventBar } from './league.ts';
-import { EVENTS, HIRES, PERKS, PETS, bonusText, type HireKey, type PerkKey } from '@seawar/shared';
+import { fmtRace, EVENTS, HIRES, PERKS, PETS, bonusText, type HireKey, type PerkKey } from '@seawar/shared';
 import { settings, saveSettings, type ChatShowKey } from './settings.ts';
 import { renderOptions } from './options.ts';
 import { t } from './i18n.ts';
@@ -414,9 +414,18 @@ function renderShipWindow() {
 }
 /** Placar da expedição num mapa bônus (dentro da carta náutica). */
 function updateRun() {
-  const r = state.me?.run, el = $('runPanel');
-  el.hidden = !r;
-  document.body.classList.toggle('in-run', !!r); // o placar toma o lugar das missões
+  const r = state.me?.run, el = $('runPanel'), rg = state.me?.rg;
+  el.hidden = !r && !rg;
+  document.body.classList.toggle('in-run', !!r || !!rg); // o placar toma o lugar das missões
+  if (!r && rg) { // Regata das Boias
+    const n = rg.pts.length - 1, left = Math.max(0, rg.lim - rg.t);
+    el.innerHTML = `<div class="run-head"><span>🚩 Regata das Boias</span><span title="Tempo corrido">⏱ ${fmtRace(rg.t * 1000)}</span></div>
+      <div class="run-line">${rg.i < n ? `Próxima: <b>boia ${rg.i + 1}</b> de ${n}` : '<b>Volte ao farol!</b>'} · limite em ${Math.ceil(left)}s</div>
+      <div class="run-pips">${Array.from({ length: n + 1 }, (_, i) => `<i class="${i < rg.i ? 'done' : i === rg.i ? 'on' : ''}"></i>`).join('')}</div>
+      <button class="shop-btn" data-rgstop>Desistir</button>`;
+    el.querySelector<HTMLButtonElement>('[data-rgstop]')!.onclick = () => send({ type: 'regatta', action: 'stop' });
+    return;
+  }
   if (!r) return;
   const mmss = `${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}`;
   const line = r.st === 'vitoria' ? `<b class="win">Vitória!</b> Voltando ao porto em ${r.next}s.`
