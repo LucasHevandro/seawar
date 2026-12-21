@@ -37,7 +37,8 @@ export type MonsterKey = 'serpe' | 'abissal' | 'brasa' | 'leviata' | 'guardiao'
   | 'afogado' | 'senhor_fenda'
   | 'miragem' | 'escaravelho' | 'espirito' | 'corsario_dunas' | 'alm_miragens' | 'forte_miragens'
   | 'sombra' | 'leviata_eclipse' | 'espectral' | 'alm_eclipse' | 'forte_eclipse'
-  | 'amotinado' | 'alm_motim' | 'rei_motim' | 'rainha_abismo';
+  | 'amotinado' | 'alm_motim' | 'rei_motim' | 'rainha_abismo'
+  | 'mercenario';
 
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
@@ -243,6 +244,13 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
       { item: 'kit', chance: 0.1, min: 1, max: 1 },
     ],
     sprite: 'galeao', hue: 35, scale: 1,
+  },
+  /** frota mercenária de clã (veja MERC em clan.ts): não nasce sozinha, não leva dano nem dá recompensa */
+  mercenario: {
+    name: 'Mercenário', level: 30, zone: 'bravo', count: 0, pirate: { color: '#5a5a5a', fleet: [1, 1] },
+    hp: 5000, speed: 230, dmg: 70, cooldown: 1.6, range: 320, aggro: 0, burns: false, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [],
+    sprite: 'galeao', hue: 0, scale: 0.85,
   },
   alm_motim: {
     name: 'Capitão Motineiro', level: 36, zone: 'bravo', sea: 'motim', count: 0, admiral: { escort: 'amotinado' }, pearls: [10, 16], pirate: { color: '#3a2508', fleet: [1, 1] },

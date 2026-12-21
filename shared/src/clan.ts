@@ -13,6 +13,8 @@ export const CLAN = {
   /** linhas do diário guardadas */
   logKeep: 40,
   maxAllies: 3,
+  /** pactos de não agressão ao mesmo tempo */
+  maxPacts: 5,
   motdMax: 140,
   /** saldo máximo do cofre */
   maxGold: 10_000_000, maxPearls: 99_999,
@@ -29,8 +31,15 @@ export const isOfficer = (r: ClanRank) => r !== 'membro';
 export const CLAN_COLORS = ['#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#16a085', '#2980b9', '#8e44ad', '#ecf0f1', '#2c3e50', '#d35400'] as const;
 
 /** Relação entre dois clãs ('mesmo' = o próprio clã). */
-export type ClanRelation = 'mesmo' | 'alianca' | 'guerra';
-export type ProposalKind = 'alianca' | 'paz';
+export type ClanRelation = 'mesmo' | 'alianca' | 'pacto' | 'guerra';
+/** Relação guardada entre dois clãs diferentes. */
+export type ClanBond = 'alianca' | 'pacto' | 'guerra';
+export const isClanBond = (v: unknown): v is ClanBond => v === 'alianca' || v === 'pacto' || v === 'guerra';
+/** Pacto de não agressão: não se atacam (navios nem fortes), mas não dividem nada. */
+export type ProposalKind = 'alianca' | 'paz' | 'pacto';
+export const PROPOSAL_NAME: Record<ProposalKind, string> = { alianca: 'aliança', paz: 'paz', pacto: 'pacto de não agressão' };
+/** Clãs que não podem se atacar. */
+export const isFriendlyRel = (r: ClanRelation | null) => r === 'mesmo' || r === 'alianca' || r === 'pacto';
 
 /** Nome: 3 a 20 letras, números, espaço, hífen ou apóstrofo; começa e termina com letra ou número. */
 export function clanNameError(name: string): string | null {
@@ -100,11 +109,32 @@ export const TOWERS: Record<TowerKey, TowerDef> = {
 };
 export const TOWER_KEYS = Object.keys(TOWERS) as TowerKey[];
 export const isTowerKey = (v: unknown): v is TowerKey => typeof v === 'string' && v in TOWERS;
+/** Níveis das torres: cada nível acima do 1 soma metade do efeito base. */
+export const TOWER = { maxLevel: 5, step: 0.5 } as const;
+export const towerMul = (lvl: number) => 1 + TOWER.step * (Math.max(1, Math.min(TOWER.maxLevel, lvl)) - 1);
+/** Efeito da torre no nível. */
+export function towerFx(k: TowerKey | null, lvl = 1): { dmg: number; range: number; hp: number; regen: number; income: number } {
+  if (!k) return { dmg: 0, range: 0, hp: 0, regen: 0, income: 0 };
+  const d = TOWERS[k], m = towerMul(lvl);
+  return { dmg: (d.dmg ?? 0) * m, range: (d.range ?? 0) * m, hp: (d.hp ?? 0) * m, regen: (d.regen ?? 0) * m, income: (d.income ?? 0) * m };
+}
+/** Preço para subir a torre do nível `lvl` ao seguinte (null no máximo). */
+export const towerUpCost = (k: FortKey, lvl: number) => lvl >= TOWER.maxLevel ? null : { gold: towerCost(k).gold * (lvl + 1), pearls: towerCost(k).pearls * (lvl + 1) };
+
+// ---------- imposto ----------
+/** Parte do ouro de caça dos membros que vai ao cofre. O teto sobe 1 ponto por forte do clã. */
+export const TAX = { base: 3, perFort: 1, max: 10 } as const;
+export const taxCap = (forts: number) => Math.min(TAX.max, TAX.base + TAX.perFort * forts);
+
+// ---------- frota mercenária ----------
+/** Contratada com o cofre: navios que escoltam quem contratou e atiram no alvo dele. */
+export const MERC = { ships: 3, minutes: 10, gold: 60_000, pearls: 20, clanLevel: 3, follow: 160, cooldown: 120 } as const;
+
 /** Preço de uma torre, pago do cofre: cresce com a renda do forte. */
 export const towerCost = (k: FortKey) => ({ gold: FORTS[k].income.gold * 25, pearls: FORTS[k].income.pearls * 5 });
 
 /** Dono de cada forte, como o cliente recebe (null = sem dono). */
-export interface FortOwner { clan: number; tag: string; name: string; color: string; shield: number; tower?: TowerKey }
+export interface FortOwner { clan: number; tag: string; name: string; color: string; shield: number; tower?: TowerKey; lvl?: number }
 
 // ---------- nível e benefícios do clã ----------
 export const CLAN_XP = {
@@ -170,10 +200,14 @@ export interface ClanSnap {
   rank: ClanRank;
   members: ClanMemberSnap[];
   log: { at: number; text: string }[];
-  relations: { id: number; tag: string; name: string; kind: 'alianca' | 'guerra' }[];
+  relations: { id: number; tag: string; name: string; kind: ClanBond }[];
+  /** imposto (%) sobre o ouro de caça dos membros, e o teto atual */
+  tax: number; taxMax: number;
+  /** frota mercenária: até quando ela pode ser contratada de novo (ms) */
+  mercAt?: number;
   /** propostas de outros clãs esperando resposta */
   proposals: { from: number; tag: string; name: string; kind: ProposalKind }[];
   forts: FortKey[];
 }
 /** Entrada da lista pública de clãs. */
-export interface ClanListEntry { id: number; tag: string; name: string; color: string; members: number; forts: number; lvl: number }
+export interface ClanListEntry { id: number; tag: string; name: string; color: string; members: number; forts: number; lvl: number; xp: number }

@@ -77,11 +77,14 @@ export type ClientMsg =
   | { type: 'clan'; action: 'kick' | 'promote' | 'demote' | 'lead'; member: number } // conta do membro
   | { type: 'clan'; action: 'deposit' | 'withdraw'; gold: number; pearls: number }
   | { type: 'clan'; action: 'motd'; text: string }
-  | { type: 'clan'; action: 'ally' | 'war' | 'peace' | 'unally'; tag: string } // diplomacia com outro clã
+  | { type: 'clan'; action: 'ally' | 'war' | 'peace' | 'unally' | 'pact' | 'unpact'; tag: string } // diplomacia com outro clã
   | { type: 'clan'; action: 'answer'; clan: number; accept: boolean }          // proposta de aliança ou paz
   | { type: 'clan'; action: 'list' }                                           // pede a lista de clãs
   | { type: 'clan'; action: 'perk'; perk: PerkKey }                            // compra o próximo grau do benefício (cofre)
   | { type: 'clan'; action: 'tower'; fort: FortKey; tower: TowerKey }          // constrói a torre no forte do clã (cofre)
+  | { type: 'clan'; action: 'towerUp'; fort: FortKey }                         // sobe a torre um nível (cofre)
+  | { type: 'clan'; action: 'tax'; rate: number }                              // imposto do clã (líder)
+  | { type: 'clan'; action: 'mercs' }                                          // contrata a frota mercenária (cofre)
   | { type: 'league' }                                                        // pede a tabela da liga
   | { type: 'market'; action: 'list' | 'collect' }                            // mercado dos capitães
   | { type: 'market'; action: 'sell'; item: StockKey; qty: number; price: number }
@@ -101,6 +104,8 @@ export interface ShipSnap {
   br: 0 | 1;       // em chamas
   c?: string;      // cor do jogador
   dz?: DesignKey;  // design do navio
+  mc?: 1;          // navio mercenário de clã
+  twl?: number;    // nível da torre do forte
   lv?: number;     // nível (criatura ou capitão)
   ti?: string;     // título do capitão
   pe?: PetKey;     // mascote a bordo

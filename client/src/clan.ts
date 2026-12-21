@@ -3,6 +3,7 @@
 import {
   CLAN, CLAN_COLORS, FORTS, FORT_KEYS, FORT, MAPS, RANK_NAME, clanNameError, clanTagError, isOfficer,
   CLAN_XP, CLAN_MAX_LEVEL, PERKS, PERK_KEYS, PERK_MAX, TOWERS, TOWER_KEYS, clanLevel, clanNextXp, bonusText, towerCost,
+  MERC, PROPOSAL_NAME, TAX, TOWER, towerFx, towerUpCost,
   type PerkKey, type TowerKey,
   type ClanListEntry, type ClanRelation, type ClanSnap, type FortKey, type FortOwner,
 } from '@seawar/shared';
@@ -134,21 +135,30 @@ function bankHtml(c: ClanSnap) {
     <div class="cl-form"><input id="clGold" type="number" min="0" placeholder="Ouro"><input id="clPearls" type="number" min="0" placeholder="Pérolas"></div>
     <div class="cl-form"><button class="shop-btn" data-cl="deposit">Depositar</button>${off ? '<button class="shop-btn" data-cl="withdraw">Sacar</button>' : ''}
       <small>Você tem ${coin(me?.gold ?? 0)} · ${pearl(me?.pearls ?? 0)}</small></div>
-    <h4>Movimento</h4>${logHtml(c, /depositou|sacou|rendeu/)}`;
+    <h4>Imposto</h4>
+    <p class="shop-note">${c.tax}% do ouro de caça de cada membro vai direto ao cofre. O teto é ${TAX.base}% mais 1 por forte do clã (agora ${c.taxMax}%, até ${TAX.max}%).</p>
+    ${c.rank === 'lider' ? `<div class="cl-form"><input id="clTax" type="number" min="0" max="${c.taxMax}" value="${c.tax}"><button class="shop-btn" data-cl="tax">Definir imposto</button></div>` : ''}
+    <h4>Frota mercenária</h4>
+    <div class="shop-row"><div class="shop-ico"><span class="shop-emoji">⚓</span></div>
+      <div class="shop-info"><b>${MERC.ships} navios mercenários</b><small>Escoltam quem contratou por ${MERC.minutes} min e atiram no alvo dele (criaturas, piratas, fortes e capitães que ele pode atacar). Não afundam. Clã nível ${MERC.clanLevel}; um contrato a cada ${MERC.cooldown} min.</small>
+        ${c.mercAt ? `<small class="have">Disponível de novo em ${Math.ceil((c.mercAt - Date.now()) / 60000)} min</small>` : ''}</div>
+      <div class="shop-buy"><button class="shop-btn" data-cl="mercs" ${off && !c.mercAt && clanLevel(c.xp) >= MERC.clanLevel && c.gold >= MERC.gold && c.pearls >= MERC.pearls ? '' : 'disabled'}>Contratar<span>${coin(MERC.gold)} ${pearl(MERC.pearls)}</span></button>
+        ${clanLevel(c.xp) < MERC.clanLevel ? `<small class="cl-need">clã nível ${MERC.clanLevel}</small>` : ''}</div></div>
+    <h4>Movimento</h4>${logHtml(c, /depositou|sacou|rendeu|imposto|mercen/)}`;
 }
 
 function diploHtml(c: ClanSnap) {
   const off = isOfficer(c.rank);
-  const props = c.proposals.map((p) => `<div class="cl-prop">[${esc(p.tag)}] ${esc(p.name)} propõe ${p.kind === 'alianca' ? 'uma <b>aliança</b>' : '<b>paz</b>'}.
+  const props = c.proposals.map((p) => `<div class="cl-prop">[${esc(p.tag)}] ${esc(p.name)} propõe <b>${PROPOSAL_NAME[p.kind]}</b>.
     ${off ? `<button class="shop-btn" data-cl="answer" data-id="${p.from}" data-ok="1">Aceitar</button><button class="shop-btn" data-cl="answer" data-id="${p.from}" data-ok="0">Recusar</button>` : ''}</div>`).join('');
-  const rels = c.relations.map((r) => `<tr><td><b>[${esc(r.tag)}]</b> ${esc(r.name)}</td><td class="${r.kind === 'guerra' ? 'cl-war' : 'cl-ally'}">${r.kind === 'guerra' ? '⚔ Guerra' : '🤝 Aliança'}</td>
-    <td>${off ? r.kind === 'guerra' ? `<button class="shop-btn" data-cl="peace" data-tag="${esc(r.tag)}">Propor paz</button>` : `<button class="shop-btn" data-cl="unally" data-tag="${esc(r.tag)}">Romper</button>` : ''}</td></tr>`).join('');
+  const rels = c.relations.map((r) => `<tr><td><b>[${esc(r.tag)}]</b> ${esc(r.name)}</td><td class="${r.kind === 'guerra' ? 'cl-war' : r.kind === 'pacto' ? 'cl-pact' : 'cl-ally'}">${r.kind === 'guerra' ? '⚔ Guerra' : r.kind === 'pacto' ? '📜 Pacto' : '🤝 Aliança'}</td>
+    <td>${off ? r.kind === 'guerra' ? `<button class="shop-btn" data-cl="peace" data-tag="${esc(r.tag)}">Propor paz</button>` : `<button class="shop-btn" data-cl="${r.kind === 'pacto' ? 'unpact' : 'unally'}" data-tag="${esc(r.tag)}">Romper</button>` : ''}</td></tr>`).join('');
   return `
     ${props ? `<h4>Propostas recebidas</h4>${props}` : ''}
-    <h4>Relações</h4>${rels ? `<table>${rels}</table>` : '<p class="shop-note">Nenhuma aliança nem guerra.</p>'}
-    <p class="shop-note">Aliados não se atacam e são protegidos pelos fortes uns dos outros. Clãs em guerra se enfrentam em qualquer mar, até nas Águas Calmas (só o porto protege), e o forte inimigo atira em vocês. Até ${CLAN.maxAllies} aliados.</p>
+    <h4>Relações</h4>${rels ? `<table>${rels}</table>` : '<p class="shop-note">Nenhuma aliança, pacto nem guerra.</p>'}
+    <p class="shop-note">Aliados não se atacam e são protegidos pelos fortes uns dos outros. Clãs em guerra se enfrentam em qualquer mar, até nas Águas Calmas (só o porto protege), e o forte inimigo atira em vocês. Num <b>pacto de não agressão</b> os clãs não se atacam (navios nem fortes), mas não dividem nada. Até ${CLAN.maxAllies} aliados e ${CLAN.maxPacts} pactos.</p>
     ${off ? `<div class="cl-form"><input id="clDiplo" maxlength="4" placeholder="Sigla" class="cl-tag-in">
-      <button class="shop-btn" data-cl="ally">Propor aliança</button><button class="shop-btn danger" data-cl="war">Declarar guerra</button></div>` : ''}
+      <button class="shop-btn" data-cl="ally">Propor aliança</button><button class="shop-btn" data-cl="pact">Propor pacto</button><button class="shop-btn danger" data-cl="war">Declarar guerra</button></div>` : ''}
     ${listHtml()}`;
 }
 
@@ -178,13 +188,13 @@ function fortsHtml(c: ClanSnap) {
     const build = rel === 'mesmo' && off ? `<div class="cl-towers">${TOWER_KEYS.map((t: TowerKey) => {
       const on = o?.tower === t, can = !on && c.gold >= cost.gold && c.pearls >= cost.pearls;
       return `<button class="shop-btn${on ? ' on' : ''}" data-cl="tower" data-fort="${k}" data-tower="${t}" ${can ? '' : 'disabled'} title="${esc(TOWERS[t].desc)}">${TOWERS[t].icon} ${TOWERS[t].name}${on ? '' : `<span>${coin(cost.gold)} ${pearl(cost.pearls)}</span>`}</button>`;
-    }).join('')}</div>` : '';
-    return `<div class="cl-fort${rel === 'mesmo' ? ' mine' : ''}"><b>🏰 ${f.name}</b> <small>${MAPS[f.sea].name}</small>${tw ? ` <span class="cl-tw" title="${esc(tw.desc)}">${tw.icon} ${tw.name}</span>` : ''}<br>
+    }).join('')}${o?.tower ? (() => { const up = towerUpCost(k, o.lvl ?? 1); return up ? `<button class="shop-btn" data-cl="towerUp" data-fort="${k}" ${c.gold >= up.gold && c.pearls >= up.pearls ? '' : 'disabled'}>⬆ Nível ${(o.lvl ?? 1) + 1}<span>${coin(up.gold)} ${pearl(up.pearls)}</span></button>` : '<small class="have">Torre no nível máximo</small>'; })() : ''}</div>` : '';
+    return `<div class="cl-fort${rel === 'mesmo' ? ' mine' : ''}"><b>🏰 ${f.name}</b> <small>${MAPS[f.sea].name}</small>${tw ? ` <span class="cl-tw" title="${esc(tw.desc)}">${tw.icon} ${tw.name} · nv ${o?.lvl ?? 1}</span>` : ''}<br>
       ${o ? `Dono: <span class="flag sm" style="background:${esc(o.color)}"></span> <b>[${esc(o.tag)}]</b> ${esc(o.name)}${left ? ` · trégua ${left} min` : ''}` : '<i>Sem dono</i>'}<br>
-      <small>Rende ${coin(f.income.gold)} e ${pearl(f.income.pearls)} por hora ao cofre do dono${o?.tower === 'neutra' ? ` (+${Math.round(TOWERS.neutra.income! * 100)}% com a Feitoria)` : ''}.</small>${build}</div>`;
+      <small>Rende ${coin(f.income.gold)} e ${pearl(f.income.pearls)} por hora ao cofre do dono${o?.tower === 'neutra' ? ` (+${Math.round(towerFx('neutra', o.lvl ?? 1).income * 100)}% com a Feitoria)` : ''}.</small>${build}</div>`;
   }).join('');
   return `<p class="shop-note">Ataque o forte com capitães do seu clã: o clã que mais causar dano quando o casco cair vira dono. Depois de trocar de dono, o forte fica ${FORT.shield / 60} min em trégua.
-    O clã dono pode construir uma torre (com o cofre): canhões, muralha ou feitoria. Trocar custa de novo, e a torre cai se o forte for tomado.</p>${rows}`;
+    O clã dono pode construir uma torre (com o cofre): canhões, muralha ou feitoria. Trocar custa de novo e volta ao nível 1. Cada nível (até ${TOWER.maxLevel}) soma metade do efeito. A torre cai se o forte for tomado.</p>${rows}`;
 }
 
 function logHtml(c: ClanSnap, only?: RegExp) {
@@ -239,14 +249,21 @@ export function initClan() {
         send({ type: 'clan', action: a, gold: Number(val('clGold')) || 0, pearls: Number(val('clPearls')) || 0 });
         ($('clGold') as HTMLInputElement).value = ''; ($('clPearls') as HTMLInputElement).value = '';
         break;
-      case 'ally': case 'war': {
+      case 'ally': case 'war': case 'pact': {
         const tag = val('clDiplo').trim().toUpperCase();
         if (!tag) return;
         if (a === 'war' && !confirm(`Declarar guerra a [${tag}]? Os capitães dos dois clãs passam a se enfrentar em qualquer mar.`)) return;
         send({ type: 'clan', action: a, tag });
         break;
       }
-      case 'peace': case 'unally': send({ type: 'clan', action: a, tag: b.dataset.tag! }); break;
+      case 'peace': case 'unally': case 'unpact': send({ type: 'clan', action: a, tag: b.dataset.tag! }); break;
+      case 'tax': send({ type: 'clan', action: 'tax', rate: Math.floor(Number(val('clTax')) || 0) }); break;
+      case 'mercs': if (confirm(`Contratar a frota mercenária? Sai ${fmt(MERC.gold)} de ouro e ${MERC.pearls} pérolas do cofre e os navios zarpam ao seu lado agora.`)) send({ type: 'clan', action: 'mercs' }); break;
+      case 'towerUp': {
+        const k = b.dataset.fort as FortKey, o = clanState.forts[k], cost = o?.tower ? towerUpCost(k, o.lvl ?? 1) : null;
+        if (cost && confirm(`Subir a torre do ${FORTS[k].name} para o nível ${(o!.lvl ?? 1) + 1}? Sai ${fmt(cost.gold)} de ouro e ${cost.pearls} pérolas do cofre.`)) send({ type: 'clan', action: 'towerUp', fort: k });
+        break;
+      }
       case 'answer': send({ type: 'clan', action: 'answer', clan: id, accept: b.dataset.ok === '1' }); break;
       case 'perk': send({ type: 'clan', action: 'perk', perk: b.dataset.perk as PerkKey }); break;
       case 'tower': {

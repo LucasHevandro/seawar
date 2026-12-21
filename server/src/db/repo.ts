@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey, TrophyKey, CrewState, DesignState } from '@seawar/shared';
+import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey, TrophyKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -55,11 +55,13 @@ export interface Progress {
 
 export interface ClanRow { id: number; name: string; tag: string; color: string; createdAt: number; gold: number; pearls: number; motd: string;
   /** experiência do clã e graus dos benefícios */
-  xp: number; perks: ClanPerks }
+  xp: number; perks: ClanPerks;
+  /** imposto (%) sobre o ouro de caça dos membros */
+  tax: number }
 export interface ClanMemberRow { accountId: number; clanId: number; rank: ClanRank; joinedAt: number; name: string }
-export interface ClanRelationRow { a: number; b: number; kind: 'alianca' | 'guerra'; since: number }
+export interface ClanRelationRow { a: number; b: number; kind: ClanBond; since: number }
 /** dono de um forte; since = quando trocou de dono, paidAt = último pagamento ao cofre (ms) */
-export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number; tower: TowerKey | null }
+export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number; tower: TowerKey | null; towerLvl: number }
 
 export interface LeagueRow { accountId: number; name: string; points: number }
 
@@ -90,7 +92,7 @@ export interface Repo {
   setClanMember(accountId: number, clanId: number, rank: ClanRank, joinedAt: number): Promise<void>;
   removeClanMember(accountId: number): Promise<void>;
   /** kind null apaga a relação */
-  setClanRelation(a: number, b: number, kind: 'alianca' | 'guerra' | null, since: number): Promise<void>;
+  setClanRelation(a: number, b: number, kind: ClanBond | null, since: number): Promise<void>;
   addClanLog(clanId: number, at: number, text: string, keep: number): Promise<void>;
   setFort(f: FortRow): Promise<void>;
 

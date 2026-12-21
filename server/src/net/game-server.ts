@@ -54,11 +54,13 @@ export class GameServer {
       broadcast: (msg) => this.broadcast(msg),
       progress: (p) => this.progressOf(p),
       changed: (p) => this.dirty.add(p),
-      fortOwner: (key, clan, shieldT, tower) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT, tower),
+      fortOwner: (key, clan, shieldT, tower, lvl) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT, tower, lvl),
+      mercs: (p, clan, n, sec) => this.sea(p).spawnMercs(p, clan, n, sec),
       restat: (p) => this.sea(p).clanChanged(p),
     });
     this.shared.clanRel = this.clans.relation;
     this.shared.clanBonus = this.clans.bonus;
+    this.shared.clanTax = this.clans.taxOf;
     const onlineAll = () => [...this.conns].flatMap((c) => (c.ship ? [c.ship] : []));
     this.league = new LeagueService(repo, {
       online: (id) => this.shipOf(id), onlineAll,
@@ -341,11 +343,14 @@ export class GameServer {
       case 'deposit': cl.deposit(me, Number(msg.gold), Number(msg.pearls)); break;
       case 'withdraw': cl.withdraw(me, Number(msg.gold), Number(msg.pearls)); break;
       case 'motd': cl.setMotd(me, String(msg.text ?? '')); break;
-      case 'ally': case 'war': case 'peace': case 'unally': cl.diplomacy(me, msg.action, String(msg.tag ?? '')); break;
+      case 'ally': case 'war': case 'peace': case 'unally': case 'pact': case 'unpact': cl.diplomacy(me, msg.action, String(msg.tag ?? '')); break;
       case 'answer': if (Number.isInteger(msg.clan)) cl.answerProposal(me, msg.clan, msg.accept === true); break;
       case 'list': this.sendTo(me, cl.listMsg()); break;
       case 'perk': cl.buyPerk(me, msg.perk); break;
       case 'tower': cl.buildTower(me, msg.fort, msg.tower); break;
+      case 'towerUp': cl.upgradeTower(me, msg.fort); break;
+      case 'tax': cl.setTax(me, msg.rate); break;
+      case 'mercs': cl.hireMercs(me); break;
     }
   }
 

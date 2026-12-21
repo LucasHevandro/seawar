@@ -363,16 +363,27 @@ function pvpLabel(target: { id: number }) {
   return canAttack(them, them.next) ? ' · ⚔ pode atacar' : ' · protegido';
 }
 
-let rankMode: 'caca' | 'pvp' = 'caca';
+let rankMode: 'caca' | 'pvp' | 'clas' = 'caca';
+/** a lista de clãs é pedida no máximo a cada 15 s (o ranking redesenha sempre) */
+let clanListAt = 0;
 function renderRanking() {
   const pvp = rankMode === 'pvp';
+  const tabs = `<div class="rank-tabs"><button data-rank="caca"${rankMode === 'caca' ? ' class="on"' : ''}>Afundados</button><button data-rank="pvp"${pvp ? ' class="on"' : ''}>⚔ PvP</button><button data-rank="clas"${rankMode === 'clas' ? ' class="on"' : ''}>🏴 Clãs</button></div>`;
+  if (rankMode === 'clas') {
+    const mine = clanState.clan?.id;
+    $('rankBody').innerHTML = `${tabs}<table><tr><th>#</th><th>Clã</th><th>Nível</th><th>Fortes</th><th>Membros</th></tr>${
+      clanState.list.map((c, i) => `<tr${c.id === mine ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${escapeHtml(c.color)}"></span> <b>[${escapeHtml(c.tag)}]</b> ${escapeHtml(c.name)}</td><td>${c.lvl}</td><td>${c.forts}</td><td>${c.members}</td></tr>`).join('')}</table>
+      <p class="shop-note">Todos os clãs do servidor: primeiro quem tem mais fortes, depois a experiência do clã.</p>`;
+    if (Date.now() - clanListAt > 15000) { clanListAt = Date.now(); send({ type: 'clan', action: 'list' }); }
+  } else {
   const list = [...state.mini].sort((a, b) => (pvp ? b.pk - a.pk || b.k - a.k : b.k - a.k));
-  $('rankBody').innerHTML = `<div class="rank-tabs"><button data-rank="caca"${pvp ? '' : ' class="on"'}>Afundados</button><button data-rank="pvp"${pvp ? ' class="on"' : ''}>⚔ PvP</button></div>
+  $('rankBody').innerHTML = `${tabs}
     <table><tr><th>#</th><th>Capitão</th><th>Nível</th><th>${pvp ? 'Capitães' : 'Afundados'}</th></tr>${
     list.map((p, i) => `<tr${p.id === state.myId ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${escapeHtml(p.c)}"></span> ${escapeHtml(p.n)}</td><td>${p.lv}</td><td>${pvp ? p.pk : p.k}</td></tr>`).join('')}</table>
     <p class="shop-note">${pvp ? `Conta só abates com recompensa: fora das Águas Calmas, a partir do nível ${PVP.minLevel}, o mesmo adversário uma vez a cada ${PVP.repeatCooldown / 60} min.` : 'Criaturas e capitães afundados. Mostra quem está no mar agora.'}</p>`;
+  }
   $('rankBody').querySelectorAll<HTMLButtonElement>('[data-rank]').forEach((b) => {
-    b.onclick = () => { rankMode = b.dataset.rank as 'caca' | 'pvp'; renderRanking(); };
+    b.onclick = () => { rankMode = b.dataset.rank as typeof rankMode; renderRanking(); };
   });
 }
 

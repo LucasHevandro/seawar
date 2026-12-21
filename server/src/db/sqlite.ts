@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeShelf, normalizeCrew, normalizeDesigns, type StockKey } from '@seawar/shared';
+import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeShelf, normalizeCrew, normalizeDesigns, type StockKey } from '@seawar/shared';
 import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketRow, type Progress, type Repo } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
@@ -152,6 +152,9 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE progress ADD COLUMN trophies TEXT NOT NULL DEFAULT '[]';
    ALTER TABLE progress ADD COLUMN crew TEXT NOT NULL DEFAULT '{}';
    ALTER TABLE progress ADD COLUMN designs TEXT NOT NULL DEFAULT '{}';`,
+  // 20: imposto do clã e nível das torres
+  `ALTER TABLE clans ADD COLUMN tax INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE forts ADD COLUMN tower_lvl INTEGER NOT NULL DEFAULT 1;`,
 ];
 
 type Row = Record<string, unknown>;
@@ -270,7 +273,8 @@ export class SqliteRepo implements Repo {
     return (this.db.prepare('SELECT * FROM clans ORDER BY id').all() as Row[]).map((r) => ({
       id: Number(r.id), name: String(r.name), tag: String(r.tag), color: String(r.color), createdAt: Number(r.created_at),
       gold: Math.max(0, Number(r.gold) || 0), pearls: Math.max(0, Number(r.pearls) || 0), motd: String(r.motd ?? ''),
-      xp: Math.max(0, Math.floor(Number(r.xp) || 0)), perks: normalizePerks(parseJson(r.perks)) }));
+      xp: Math.max(0, Math.floor(Number(r.xp) || 0)), perks: normalizePerks(parseJson(r.perks)),
+      tax: Math.max(0, Math.min(TAX.max, Math.floor(Number(r.tax) || 0))) }));
   }
   async listClanMembers(): Promise<ClanMemberRow[]> {
     return (this.db.prepare(`SELECT m.*, a.username FROM clan_members m JOIN accounts a ON a.id = m.account_id ORDER BY m.joined_at`).all() as Row[])
@@ -278,12 +282,13 @@ export class SqliteRepo implements Repo {
   }
   async listClanRelations(): Promise<ClanRelationRow[]> {
     return (this.db.prepare('SELECT * FROM clan_relations').all() as Row[])
-      .filter((r) => r.kind === 'alianca' || r.kind === 'guerra')
-      .map((r) => ({ a: Number(r.a), b: Number(r.b), kind: r.kind as 'alianca' | 'guerra', since: Number(r.since) }));
+      .filter((r) => isClanBond(r.kind))
+      .map((r) => ({ a: Number(r.a), b: Number(r.b), kind: r.kind as ClanBond, since: Number(r.since) }));
   }
   async listForts(): Promise<FortRow[]> {
     return (this.db.prepare('SELECT * FROM forts').all() as Row[]).filter((r) => isFortKey(r.key))
-      .map((r) => ({ key: r.key as FortRow['key'], clanId: r.clan_id == null ? null : Number(r.clan_id), since: Number(r.since), paidAt: Number(r.paid_at), tower: isTowerKey(r.tower) ? r.tower : null }));
+      .map((r) => ({ key: r.key as FortRow['key'], clanId: r.clan_id == null ? null : Number(r.clan_id), since: Number(r.since), paidAt: Number(r.paid_at), tower: isTowerKey(r.tower) ? r.tower : null,
+        towerLvl: Math.max(1, Math.min(TOWER.maxLevel, Math.floor(Number(r.tower_lvl) || 1))) }));
   }
   async clanLog(clanId: number, limit: number) {
     return (this.db.prepare('SELECT at, text FROM clan_log WHERE clan_id = ? ORDER BY id DESC LIMIT ?').all(clanId, limit) as Row[])
@@ -296,8 +301,8 @@ export class SqliteRepo implements Repo {
   async createClan(c: Omit<ClanRow, 'id'>, founder: Progress) {
     try {
       return this.tx(() => {
-        const res = this.db.prepare('INSERT INTO clans (name, tag, color, created_at, gold, pearls, motd, xp, perks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .run(c.name, c.tag, c.color, c.createdAt, c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks));
+        const res = this.db.prepare('INSERT INTO clans (name, tag, color, created_at, gold, pearls, motd, xp, perks, tax) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .run(c.name, c.tag, c.color, c.createdAt, c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks), c.tax);
         const id = Number(res.lastInsertRowid);
         this.db.prepare('INSERT OR REPLACE INTO clan_members (account_id, clan_id, rank, joined_at) VALUES (?, ?, ?, ?)').run(founder.accountId, id, 'lider', c.createdAt);
         void this.saveProgress(founder);
@@ -310,7 +315,7 @@ export class SqliteRepo implements Repo {
   }
   async saveClan(c: ClanRow, progress?: Progress) {
     this.tx(() => {
-      this.db.prepare('UPDATE clans SET gold = ?, pearls = ?, motd = ?, xp = ?, perks = ? WHERE id = ?').run(c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks), c.id);
+      this.db.prepare('UPDATE clans SET gold = ?, pearls = ?, motd = ?, xp = ?, perks = ?, tax = ? WHERE id = ?').run(c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks), c.tax, c.id);
       if (progress) void this.saveProgress(progress);
     });
   }
@@ -326,7 +331,7 @@ export class SqliteRepo implements Repo {
   async removeClanMember(accountId: number) {
     this.db.prepare('DELETE FROM clan_members WHERE account_id = ?').run(accountId);
   }
-  async setClanRelation(a: number, b: number, kind: 'alianca' | 'guerra' | null, since: number) {
+  async setClanRelation(a: number, b: number, kind: ClanBond | null, since: number) {
     const [x, y] = a < b ? [a, b] : [b, a];
     if (kind) this.db.prepare('INSERT OR REPLACE INTO clan_relations (a, b, kind, since) VALUES (?, ?, ?, ?)').run(x, y, kind, since);
     else this.db.prepare('DELETE FROM clan_relations WHERE a = ? AND b = ?').run(x, y);
@@ -336,7 +341,7 @@ export class SqliteRepo implements Repo {
     this.db.prepare('DELETE FROM clan_log WHERE clan_id = ? AND id NOT IN (SELECT id FROM clan_log WHERE clan_id = ? ORDER BY id DESC LIMIT ?)').run(clanId, clanId, keep);
   }
   async setFort(f: FortRow) {
-    this.db.prepare('INSERT OR REPLACE INTO forts (key, clan_id, since, paid_at, tower) VALUES (?, ?, ?, ?, ?)').run(f.key, f.clanId, f.since, f.paidAt, f.tower);
+    this.db.prepare('INSERT OR REPLACE INTO forts (key, clan_id, since, paid_at, tower, tower_lvl) VALUES (?, ?, ?, ?, ?, ?)').run(f.key, f.clanId, f.since, f.paidAt, f.tower, f.towerLvl);
   }
 
   // ---------- liga ----------

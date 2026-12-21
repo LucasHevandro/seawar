@@ -22,7 +22,7 @@ import {
   TROPHIES, CAPTAINS, EXPEDITIONS, CREW, DESIGNS, DESIGN_DROP, trophyBonus, trophyUnlocked, shelvesFor, tripHours, cloneCrew,
   isTrophyKey, isCaptainKey, isExpeditionKey, isDesignKey,
   type TrophyKey, type CaptainKey, type ExpeditionKey, type CrewState, type DesignKey, type DesignState,
-  FESTA, seaName, RAID, ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
+  FESTA, seaName, isFriendlyRel, towerFx, MERC, RAID, ELEMENTS, FACTIONS, REP, elementMul, factionHunting, repTier, type FactionKey, type Rep,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -150,6 +150,8 @@ export interface NpcShip extends ShipBase {
   fortKey?: FortKey;
   /** segundos preso por ganchos de abordagem (não navega) */
   heldT: number;
+  /** frota mercenária de clã: segue e atira pelo capitão que contratou */
+  merc?: { owner: number; until: number; tag: string; color: string; slot: number };
 }
 export type Ship = PlayerShip | NpcShip;
 
@@ -237,6 +239,8 @@ export interface SharedState {
   invites: Map<number, Map<number, number>>;
   /** relação entre dois clãs (o GameServer liga ao serviço de clãs) */
   clanRel: (a: number | null, b: number | null) => ClanRelation | null;
+  /** parte do ouro de caça que vai ao cofre do clã (já somada lá) */
+  clanTax?: (accountId: number, gold: number) => number;
   /** multiplicador do ouro das caçadas (Maré Dourada) */
   goldMul: number;
   /** bônus dos benefícios do clã (o GameServer liga ao serviço de clãs) */
@@ -247,7 +251,7 @@ export const sameClanOnly = (a: number | null, b: number | null): ClanRelation |
 export const newShared = (): SharedState => ({ nextId: 1, time: 0, players: new Map(), parties: new Map(), nextPartyId: 1, invites: new Map(), clanRel: sameClanOnly, goldMul: 1, clanBonus: () => ({}) });
 
 /** Forte de clã neste mar. */
-export interface Fort { key: FortKey; npc: NpcShip; owner: number | null; ownerTag: string | null; ownerColor: string | null; shieldT: number; quietT: number; tower: TowerKey | null }
+export interface Fort { key: FortKey; npc: NpcShip; owner: number | null; ownerTag: string | null; ownerColor: string | null; shieldT: number; quietT: number; tower: TowerKey | null; towerLvl: number }
 
 export class World {
   readonly ships = new Map<number, Ship>();
@@ -760,25 +764,25 @@ export class World {
   spawnFort(key: FortKey): Fort {
     const def = FORTS[key], npc = this.spawnMonster(def.monster, def.at);
     npc.angle = Math.PI / 2; npc.wanderT = Infinity; npc.fortKey = key; npc.name = def.name;
-    const f: Fort = { key, npc, owner: null, ownerTag: null, ownerColor: null, shieldT: 0, quietT: 0, tower: null };
+    const f: Fort = { key, npc, owner: null, ownerTag: null, ownerColor: null, shieldT: 0, quietT: 0, tower: null, towerLvl: 1 };
     this.forts.set(key, f);
     return f;
   }
   /** Muda o dono (ao ligar o servidor, ou quando o clã some). shieldT: segundos de trégua. */
-  setFortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT = 0, tower: TowerKey | null = null) {
+  setFortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT = 0, tower: TowerKey | null = null, lvl = 1) {
     const f = this.forts.get(key);
     if (!f) return;
     f.owner = clan?.id ?? null; f.ownerTag = clan?.tag ?? null; f.ownerColor = clan?.color ?? null;
     f.shieldT = Math.max(0, shieldT);
-    this.setFortTower(key, clan ? tower : null);
+    this.setFortTower(key, clan ? tower : null, lvl);
   }
   /** Torre do forte: muda o casco na hora (mantendo a fração de vida). */
-  setFortTower(key: FortKey, tower: TowerKey | null) {
+  setFortTower(key: FortKey, tower: TowerKey | null, lvl = 1) {
     const f = this.forts.get(key);
     if (!f) return;
-    f.tower = tower;
+    f.tower = tower; f.towerLvl = tower ? lvl : 1;
     const n = f.npc, frac = n.maxHp > 0 ? n.hp / n.maxHp : 1;
-    n.maxHp = Math.round(n.def.hp * (1 + (tower ? TOWERS[tower].hp ?? 0 : 0)));
+    n.maxHp = Math.round(n.def.hp * (1 + towerFx(tower, f.towerLvl).hp));
     n.hp = Math.max(1, Math.round(n.maxHp * frac));
   }
   private fortOf(s: Ship): Fort | undefined {
@@ -792,6 +796,7 @@ export class World {
     const rel = f.owner != null ? this.shared.clanRel(att.clanId, f.owner) : null;
     if (rel === 'mesmo') return `O ${name} é do seu clã.`;
     if (rel === 'alianca') return `O ${name} é de um clã aliado.`;
+    if (rel === 'pacto') return `O ${name} é de um clã com quem vocês têm pacto de não agressão.`;
     if (f.shieldT > 0) return `O ${name} está em trégua por mais ${Math.ceil(f.shieldT / 60)} min.`;
     return null;
   }
@@ -799,17 +804,17 @@ export class World {
   private fortThink(s: NpcShip, f: Fort) {
     if (f.shieldT > 0) f.shieldT = Math.max(0, f.shieldT - DT);
     f.quietT += DT;
-    const tw = f.tower ? TOWERS[f.tower] : null;
+    const tw = towerFx(f.tower, f.towerLvl);
     if (f.quietT > FORT.regenDelay && s.hp < s.maxHp) {
-      s.hp = Math.min(s.maxHp, s.hp + s.maxHp * FORT.regen * (1 + (tw?.regen ?? 0)) * DT);
+      s.hp = Math.min(s.maxHp, s.hp + s.maxHp * FORT.regen * (1 + tw.regen) * DT);
       if (s.hp >= s.maxHp) s.dmgBy.clear();
     }
     s.destX = s.destY = null;
-    const range = s.def.range * (1 + (tw?.range ?? 0));
+    const range = s.def.range * (1 + tw.range);
     const hostile = (o: Ship | undefined): o is PlayerShip => {
       if (!o || o.kind !== 'player' || o.dead || this.inPort(o) || dist(s, o) > range) return false;
       const rel = f.owner != null ? this.shared.clanRel(o.clanId, f.owner) : null;
-      if (rel === 'mesmo' || rel === 'alianca') return false;
+      if (isFriendlyRel(rel)) return false;
       return s.dmgBy.has(o.id) || rel === 'guerra';
     };
     let t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
@@ -818,7 +823,7 @@ export class World {
       for (const o of this.ships.values()) if (hostile(o) && dist(s, o) < best) { best = dist(s, o); t = o; }
     }
     s.targetId = t?.id ?? null;
-    if (t && s.cooldown <= 0) { this.fire(s, t, s.def.burns ? 'brasa' : 'ferro', s.def.dmg * (1 + (tw?.dmg ?? 0))); s.cooldown = s.def.cooldown; }
+    if (t && s.cooldown <= 0) { this.fire(s, t, s.def.burns ? 'brasa' : 'ferro', s.def.dmg * (1 + tw.dmg)); s.cooldown = s.def.cooldown; }
   }
   /** Casco do forte chegou a zero: passa para o clã que mais bateu (sem contar o dono e aliados). */
   private captureFort(s: NpcShip, f: Fort) {
@@ -827,7 +832,7 @@ export class World {
       const p = this.shared.players.get(id);
       if (!p || p.clanId == null) continue;
       const rel = f.owner != null ? this.shared.clanRel(p.clanId, f.owner) : null;
-      if (rel === 'mesmo' || rel === 'alianca') continue;
+      if (isFriendlyRel(rel)) continue;
       byClan.set(p.clanId, (byClan.get(p.clanId) ?? 0) + d);
       helpers.set(p.clanId, [...(helpers.get(p.clanId) ?? []), p]);
     }
@@ -1644,12 +1649,54 @@ export class World {
   }
 
   private npcThink(s: NpcShip) {
+    if (s.merc) { this.mercThink(s); return; }
     const fort = this.fortOf(s);
     if (fort) { this.fortThink(s, fort); return; }
     if (!this.map.persistent) { this.arenaThink(s); return; }
     if (s.heldT > 0) this.thinkHeld(s);
     else this.huntThink(s);
   }
+  // ---------- frota mercenária ----------
+  /** Põe a frota mercenária em volta do capitão. false fora do mar aberto. */
+  spawnMercs(p: PlayerShip, clan: { tag: string; color: string }, n: number, seconds: number): boolean {
+    if (!this.map.persistent || this.inPort(p) || p.dead || !this.ships.has(p.id)) return false;
+    for (const o of [...this.ships.values()]) if (o.kind === 'npc' && o.merc?.owner === p.id) this.removeShip(o.id); // contrato novo troca a frota
+    for (let i = 0; i < n; i++) {
+      const a = p.angle + Math.PI + (i - (n - 1) / 2) * 0.9;
+      const m = this.spawnMonster('mercenario', { x: p.x + Math.cos(a) * MERC.follow, y: p.y + Math.sin(a) * MERC.follow });
+      m.temp = true; m.wanderT = Infinity; m.name = 'Mercenário'; // o cliente já mostra a sigla do clã
+      m.merc = { owner: p.id, until: this.shared.time + seconds, tag: clan.tag, color: clan.color, slot: i };
+    }
+    return true;
+  }
+  /** Segue o capitão e atira no alvo dele (o tiro conta como dele: regras de PvP e de forte valem). */
+  private mercThink(s: NpcShip) {
+    const m = s.merc!, owner = this.ships.get(m.owner);
+    if (!owner || owner.kind !== 'player' || owner.dead || this.shared.time >= m.until) {
+      if (owner?.kind === 'player' && !owner.dead && m.slot === 0) this.ev.notify(owner, 'O contrato da frota mercenária acabou: os navios foram embora.');
+      this.removeShip(s.id);
+      return;
+    }
+    const t = owner.targetId != null ? this.ships.get(owner.targetId) : undefined;
+    const valid = t && !t.dead && !(t.kind === 'npc' && t.merc) && !this.inPort(t) && dist(owner, t) < 1200
+      && (t.kind === 'npc' ? !this.fortOf(t) || !this.fortWhy(owner, this.fortOf(t)!) : !this.pvpWhy(owner, t));
+    if (valid) {
+      const d = dist(s, t);
+      if (d > s.def.range * 0.85) { s.destX = t.x; s.destY = t.y; } else s.destX = s.destY = null;
+      s.targetId = t.id;
+      if (d <= s.def.range && s.cooldown <= 0) {
+        const flight = d / AMMO.ferro.speed;
+        this.pending.push({ t: flight, shooterId: owner.id, targetId: t.id, dmg: s.def.dmg, ammo: 'ferro', att: this.combatOf(s) });
+        this.ev.near(s, { type: 'shot', from: s.id, to: t.id, x1: s.x, y1: s.y, x2: t.x, y2: t.y, flight, ammo: 'ferro' });
+        s.cooldown = s.def.cooldown;
+      }
+      return;
+    }
+    s.targetId = null;
+    const a = owner.angle + Math.PI + (m.slot - 1) * 0.9, gx = owner.x + Math.cos(a) * MERC.follow, gy = owner.y + Math.sin(a) * MERC.follow;
+    if (Math.hypot(gx - s.x, gy - s.y) > 40) { s.destX = gx; s.destY = gy; } else s.destX = s.destY = null;
+  }
+
   /** Preso pelos ganchos: não navega, mas os canhões continuam. */
   private thinkHeld(s: NpcShip) {
     s.heldT -= DT;
@@ -1779,6 +1826,7 @@ export class World {
 
   private damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec, crit = false) {
     if (target.dead || this.inPort(target)) return;
+    if (target.kind === 'npc' && target.merc) return; // mercenários não afundam: vão embora quando o contrato acaba
     if (target.kind === 'player' && this.pvpBlocked(target, shooterId, from)) return; // regra de PvP vale até para tiros já no ar
     const fort = this.fortOf(target);
     if (fort) {
@@ -2157,6 +2205,7 @@ export class World {
     const rel = this.shared.clanRel(att.clanId, vic.clanId);
     if (rel === 'mesmo') return `${vic.name} é do seu clã.`;
     if (rel === 'alianca') return `${vic.name} é de um clã aliado.`;
+    if (rel === 'pacto') return `${vic.name} é de um clã com quem vocês têm pacto de não agressão.`;
     if (rel === 'guerra') { // clãs em guerra se enfrentam até nas Águas Calmas (o porto continua protegido)
       if (this.map.key !== 'principal' && !this.map.pvp) return 'Aqui capitães não se enfrentam.';
       return pvpBlock({ ...att, x: -1e5, y: -1e5 }, { ...vic, x: -1e5, y: -1e5 });
@@ -2322,8 +2371,9 @@ export class World {
     const top = def.admiral ? [...shares].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
     for (const [p, share] of shares) {
       const g = Math.max(1, Math.round(gold * share * (1 + p.bonus.gold))), x = Math.max(1, Math.round(xp * share * (1 + p.bonus.xp)));
-      p.gold += g;
-      const parts = [`${g} de ouro`, `${x} XP`];
+      const tax = this.shared.clanTax?.(p.accountId, g) ?? 0;
+      p.gold += g - tax;
+      const parts = [`${g - tax} de ouro${tax ? ` (+${tax} ao cofre do clã)` : ''}`, `${x} XP`];
       for (const drop of boarded ? [...def.loot, ...def.loot] : def.loot) {
         if (looter && p !== looter) break;
         if (Math.random() >= drop.chance * (1 + p.bonus.loot)) continue;
@@ -2410,7 +2460,7 @@ export class World {
   /** Como o navio vai no snapshot (fortes levam dono e trégua). */
   pack = (s: Ship): ShipSnap => {
     const f = this.fortOf(s);
-    if (f) return { ...World.pack(s), fo: 1, ...(f.tower ? { tw: f.tower } : {}), ...(f.owner != null ? { ci: f.owner, cl: f.ownerTag ?? '', c: f.ownerColor ?? '#ccc' } : {}), ...(f.shieldT > 0 ? { sh: 1 as const } : {}) };
+    if (f) return { ...World.pack(s), fo: 1, ...(f.tower ? { tw: f.tower, twl: f.towerLvl } : {}), ...(f.owner != null ? { ci: f.owner, cl: f.ownerTag ?? '', c: f.ownerColor ?? '#ccc' } : {}), ...(f.shieldT > 0 ? { sh: 1 as const } : {}) };
     return World.pack(s);
   };
   static pack(s: Ship): ShipSnap {
@@ -2420,7 +2470,7 @@ export class World {
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
       ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}),
-      ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.siegeT > 0 ? { sg: 1 as const } : {}), ...(s.rallyT > 0 ? { ry: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.siegeT > 0 ? { sg: 1 as const } : {}), ...(s.rallyT > 0 ? { ry: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.merc ? { c: s.merc.color, cl: s.merc.tag, mc: 1 as const } : s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }
 

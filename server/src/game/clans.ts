@@ -3,6 +3,7 @@
 import {
   CLAN, CLAN_COLORS, FORT, FORTS, FORT_KEYS, MAX_PEARLS, RANK_NAME, clanNameError, clanTagError, isOfficer,
   CLAN_XP, PERKS, PERK_MAX, TOWERS, clanLevel, isPerkKey, isTowerKey, isFortKey, perkBonus, towerCost, type Bonus, type TowerKey,
+  MERC, PROPOSAL_NAME, TAX, TOWER, taxCap, towerFx, towerUpCost, type ClanBond,
   type ClanListEntry, type ClanRank, type ClanRelation, type ClanSnap, type FortKey, type FortOwner, type ProposalKind, type ServerMsg,
 } from '@seawar/shared';
 import { ClanTakenError, type ClanRow, type Progress, type Repo } from '../db/repo.ts';
@@ -24,7 +25,9 @@ export interface ClanHooks {
   /** o capitão mudou (ouro, pérolas, clã): salvar e atualizar */
   changed(p: PlayerShip): void;
   /** dono (ou torre) de um forte mudou: avisa o mar dele */
-  fortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT: number, tower: TowerKey | null): void;
+  fortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT: number, tower: TowerKey | null, lvl: number): void;
+  /** põe a frota mercenária ao lado do capitão (false se não deu: porto, mapa bônus) */
+  mercs?(p: PlayerShip, clan: { tag: string; color: string }, ships: number, seconds: number): boolean;
   /** o clã do capitão ou os benefícios dele mudaram: recalcular os bônus do navio */
   restat?(p: PlayerShip): void;
 }
@@ -35,8 +38,10 @@ const pair = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 export class ClanService {
   private clans = new Map<number, Clan>();
   private byAccount = new Map<number, number>();
-  private rels = new Map<string, { kind: 'alianca' | 'guerra'; since: number }>();
-  readonly forts = new Map<FortKey, { clanId: number | null; since: number; paidAt: number; tower: TowerKey | null }>();
+  private rels = new Map<string, { kind: ClanBond; since: number }>();
+  readonly forts = new Map<FortKey, { clanId: number | null; since: number; paidAt: number; tower: TowerKey | null; towerLvl: number }>();
+  /** quando cada clã pode contratar mercenários de novo (ms) */
+  private mercAt = new Map<number, number>();
   /** convite pendente de cada conta */
   private invites = new Map<number, { clanId: number; from: string; until: number }>();
   /** propostas de diplomacia: "de:para" */
@@ -59,10 +64,10 @@ export class ClanService {
     const now = this.now();
     for (const k of FORT_KEYS) {
       const f = saved.get(k), clanId = f?.clanId != null && this.clans.has(f.clanId) ? f.clanId : null;
-      const tower = clanId != null ? f?.tower ?? null : null;
-      this.forts.set(k, { clanId, since: f?.since ?? now, paidAt: f?.paidAt ?? now, tower });
+      const tower = clanId != null ? f?.tower ?? null : null, towerLvl = tower ? f?.towerLvl ?? 1 : 1;
+      this.forts.set(k, { clanId, since: f?.since ?? now, paidAt: f?.paidAt ?? now, tower, towerLvl });
       const c = clanId != null ? this.clans.get(clanId)! : null;
-      this.hooks.fortOwner(k, c ? { id: c.id, tag: c.tag, color: c.color } : null, c ? FORT.shield - (now - f!.since) / 1000 : 0, tower);
+      this.hooks.fortOwner(k, c ? { id: c.id, tag: c.tag, color: c.color } : null, c ? FORT.shield - (now - f!.since) / 1000 : 0, tower, towerLvl);
     }
   }
 
@@ -103,17 +108,19 @@ export class ClanService {
         return to === c.id && p.until > now && o ? [{ from, tag: o.tag, name: o.name, kind: p.kind }] : [];
       }),
       forts: FORT_KEYS.filter((k) => this.forts.get(k)?.clanId === c.id),
+      tax: c.tax, taxMax: this.taxMax(c),
+      ...((this.mercAt.get(c.id) ?? 0) > now ? { mercAt: this.mercAt.get(c.id)! } : {}),
     };
   }
 
   listMsg(): ServerMsg {
     const list: ClanListEntry[] = [...this.clans.values()].map((c) => ({ id: c.id, tag: c.tag, name: c.name, color: c.color, members: c.members.size,
-      forts: FORT_KEYS.filter((k) => this.forts.get(k)?.clanId === c.id).length, lvl: clanLevel(c.xp) }))
-      .sort((a, b) => b.forts - a.forts || b.lvl - a.lvl || b.members - a.members || a.tag.localeCompare(b.tag));
+      forts: FORT_KEYS.filter((k) => this.forts.get(k)?.clanId === c.id).length, lvl: clanLevel(c.xp), xp: c.xp }))
+      .sort((a, b) => b.forts - a.forts || b.xp - a.xp || b.members - a.members || a.tag.localeCompare(b.tag));
     const now = this.now();
     const forts = Object.fromEntries(FORT_KEYS.map((k) => {
       const f = this.forts.get(k), c = f?.clanId != null ? this.clans.get(f.clanId) : undefined;
-      const owner: FortOwner | null = c ? { clan: c.id, tag: c.tag, name: c.name, color: c.color, shield: f!.since + FORT.shield * 1000 > now ? f!.since + FORT.shield * 1000 : 0, ...(f!.tower ? { tower: f!.tower } : {}) } : null;
+      const owner: FortOwner | null = c ? { clan: c.id, tag: c.tag, name: c.name, color: c.color, shield: f!.since + FORT.shield * 1000 > now ? f!.since + FORT.shield * 1000 : 0, ...(f!.tower ? { tower: f!.tower, lvl: f!.towerLvl } : {}) } : null;
       return [k, owner];
     })) as Record<FortKey, FortOwner | null>;
     return { type: 'clans', list, forts };
@@ -145,7 +152,7 @@ export class ClanService {
     const color = CLAN_COLORS[Math.max(0, Math.min(CLAN_COLORS.length - 1, Math.floor(Number(colorIdx)) || 0))]!;
     const now = this.now();
     p.gold -= CLAN.foundGold;
-    const row = { name, tag, color, createdAt: now, gold: 0, pearls: 0, motd: '', xp: 0, perks: {} };
+    const row = { name, tag, color, createdAt: now, gold: 0, pearls: 0, motd: '', xp: 0, perks: {}, tax: 0 };
     let id: number;
     try { id = await this.repo.createClan(row, this.hooks.progress(p)); } catch (e) {
       p.gold += CLAN.foundGold;
@@ -223,7 +230,7 @@ export class ClanService {
     }
     for (const k of [...this.rels.keys()]) if (k.split(':').map(Number).includes(c.id)) this.rels.delete(k);
     for (const k of [...this.proposals.keys()]) if (k.split(':').map(Number).includes(c.id)) this.proposals.delete(k);
-    for (const [k, f] of this.forts) if (f.clanId === c.id) { f.clanId = null; f.tower = null; this.hooks.fortOwner(k, null, 0, null); }
+    for (const [k, f] of this.forts) if (f.clanId === c.id) { f.clanId = null; f.tower = null; this.hooks.fortOwner(k, null, 0, null, 1); }
     this.clans.delete(c.id);
     this.save(this.repo.deleteClan(c.id));
     for (const other of this.clans.values()) this.refresh(other);
@@ -287,7 +294,7 @@ export class ClanService {
   }
 
   // ---------- diplomacia ----------
-  diplomacy(p: PlayerShip, action: 'ally' | 'war' | 'peace' | 'unally', tag: string) {
+  diplomacy(p: PlayerShip, action: 'ally' | 'war' | 'peace' | 'unally' | 'pact' | 'unpact', tag: string) {
     const c = this.officerClan(p, 'Só líder e oficiais cuidam da diplomacia.');
     if (!c) return;
     const o = this.byTag(String(tag ?? '').trim());
@@ -297,6 +304,7 @@ export class ClanService {
     if (action === 'war') {
       if (rel === 'guerra') return this.bad(p, `Vocês já estão em guerra com [${o.tag}].`);
       if (rel === 'alianca') return this.bad(p, `Rompa a aliança com [${o.tag}] antes.`);
+      if (rel === 'pacto') return this.bad(p, `Rompa o pacto de não agressão com [${o.tag}] antes.`);
       this.setRel(c, o, 'guerra');
       this.hooks.broadcast({ type: 'announce', text: `⚔ [${c.tag}] ${c.name} declarou guerra a [${o.tag}] ${o.name}!` });
       this.log(c, `${p.name} declarou guerra a [${o.tag}].`); this.log(o, `[${c.tag}] declarou guerra a vocês.`);
@@ -305,20 +313,31 @@ export class ClanService {
       this.setRel(c, o, null);
       this.log(c, `${p.name} rompeu a aliança com [${o.tag}].`); this.log(o, `[${c.tag}] rompeu a aliança.`);
       this.tell(o, `[${c.tag}] rompeu a aliança com vocês.`, 'bad');
+    } else if (action === 'unpact') {
+      if (rel !== 'pacto') return this.bad(p, `Vocês não têm pacto com [${o.tag}].`);
+      this.setRel(c, o, null);
+      this.log(c, `${p.name} rompeu o pacto de não agressão com [${o.tag}].`); this.log(o, `[${c.tag}] rompeu o pacto de não agressão.`);
+      this.tell(o, `[${c.tag}] rompeu o pacto de não agressão com vocês.`, 'bad');
     } else {
-      const kind: ProposalKind = action === 'ally' ? 'alianca' : 'paz';
+      const kind: ProposalKind = action === 'ally' ? 'alianca' : action === 'pact' ? 'pacto' : 'paz';
       if (kind === 'paz' && rel !== 'guerra') return this.bad(p, `Vocês não estão em guerra com [${o.tag}].`);
       if (kind === 'alianca') {
         if (rel === 'alianca') return this.bad(p, `Vocês já são aliados de [${o.tag}].`);
         if (rel === 'guerra') return this.bad(p, `Façam as pazes com [${o.tag}] antes.`);
         if (this.allies(c) >= CLAN.maxAllies || this.allies(o) >= CLAN.maxAllies) return this.bad(p, `Cada clã pode ter até ${CLAN.maxAllies} aliados.`);
       }
+      if (kind === 'pacto') {
+        if (rel === 'pacto') return this.bad(p, `Vocês já têm pacto com [${o.tag}].`);
+        if (rel === 'alianca') return this.bad(p, `Vocês já são aliados de [${o.tag}].`);
+        if (rel === 'guerra') return this.bad(p, `Façam as pazes com [${o.tag}] antes.`);
+        if (this.pacts(c) >= CLAN.maxPacts || this.pacts(o) >= CLAN.maxPacts) return this.bad(p, `Cada clã pode ter até ${CLAN.maxPacts} pactos.`);
+      }
       // os dois lados já pediram a mesma coisa: vale na hora
       const back = this.proposals.get(`${o.id}:${c.id}`);
       if (back && back.kind === kind && back.until > now) { this.applyProposal(o, c, kind); return; }
       this.proposals.set(`${c.id}:${o.id}`, { kind, until: now + CLAN.proposalTtl * 1000 });
-      this.good(p, `Proposta de ${kind === 'alianca' ? 'aliança' : 'paz'} enviada a [${o.tag}].`);
-      this.tell(o, `[${c.tag}] ${c.name} propõe ${kind === 'alianca' ? 'uma aliança' : 'paz'}. Responda na janela do clã.`, 'good', true);
+      this.good(p, `Proposta de ${PROPOSAL_NAME[kind]} enviada a [${o.tag}].`);
+      this.tell(o, `[${c.tag}] ${c.name} propõe ${kind === 'alianca' ? 'uma aliança' : kind === 'pacto' ? 'um pacto de não agressão' : 'paz'}. Responda na janela do clã.`, 'good', true);
       this.refresh(o);
     }
     this.refresh(c); this.refresh(o);
@@ -331,39 +350,42 @@ export class ClanService {
     this.proposals.delete(key);
     if (!prop || !o || prop.until < this.now()) { this.refresh(c); return this.bad(p, 'A proposta expirou.'); }
     if (!accept) {
-      this.tell(o, `[${c.tag}] recusou a proposta de ${prop.kind === 'alianca' ? 'aliança' : 'paz'}.`, 'bad', true);
+      this.tell(o, `[${c.tag}] recusou a proposta de ${PROPOSAL_NAME[prop.kind]}.`, 'bad', true);
       this.refresh(c);
       return;
     }
     if (prop.kind === 'alianca' && (this.allies(c) >= CLAN.maxAllies || this.allies(o) >= CLAN.maxAllies)) { this.refresh(c); return this.bad(p, `Cada clã pode ter até ${CLAN.maxAllies} aliados.`); }
     if (prop.kind === 'paz' && this.relation(c.id, o.id) !== 'guerra') { this.refresh(c); return; }
+    if (prop.kind === 'pacto' && (this.relation(c.id, o.id) != null || this.pacts(c) >= CLAN.maxPacts || this.pacts(o) >= CLAN.maxPacts)) { this.refresh(c); return this.bad(p, 'O pacto não pode mais ser fechado.'); }
     this.applyProposal(o, c, prop.kind);
   }
 
   private applyProposal(from: Clan, to: Clan, kind: ProposalKind) {
     this.proposals.delete(`${from.id}:${to.id}`); this.proposals.delete(`${to.id}:${from.id}`);
-    this.setRel(from, to, kind === 'alianca' ? 'alianca' : null);
-    const text = kind === 'alianca' ? `[${from.tag}] e [${to.tag}] agora são aliados.` : `[${from.tag}] e [${to.tag}] fizeram as pazes.`;
-    this.hooks.broadcast({ type: 'announce', text: `${kind === 'alianca' ? '🤝' : '🕊'} ${text}`, kind: 'good' });
+    this.setRel(from, to, kind === 'paz' ? null : kind);
+    const text = kind === 'alianca' ? `[${from.tag}] e [${to.tag}] agora são aliados.` : kind === 'pacto' ? `[${from.tag}] e [${to.tag}] firmaram um pacto de não agressão.` : `[${from.tag}] e [${to.tag}] fizeram as pazes.`;
+    this.hooks.broadcast({ type: 'announce', text: `${kind === 'alianca' ? '🤝' : kind === 'pacto' ? '📜' : '🕊'} ${text}`, kind: 'good' });
     this.log(from, text); this.log(to, text);
     this.refresh(from); this.refresh(to);
   }
 
-  private setRel(a: Clan, b: Clan, kind: 'alianca' | 'guerra' | null) {
+  private setRel(a: Clan, b: Clan, kind: ClanBond | null) {
     const now = this.now();
     if (kind) this.rels.set(pair(a.id, b.id), { kind, since: now }); else this.rels.delete(pair(a.id, b.id));
     this.save(this.repo.setClanRelation(a.id, b.id, kind, now));
   }
-  private allies(c: Clan) { return [...this.rels].filter(([k, r]) => r.kind === 'alianca' && k.split(':').map(Number).includes(c.id)).length; }
+  private allies(c: Clan) { return this.bonds(c, 'alianca'); }
+  private pacts(c: Clan) { return this.bonds(c, 'pacto'); }
+  private bonds(c: Clan, kind: ClanBond) { return [...this.rels].filter(([k, r]) => r.kind === kind && k.split(':').map(Number).includes(c.id)).length; }
 
   // ---------- fortes ----------
   /** Um forte trocou de dono no mar. */
   fortTaken(key: FortKey, clanId: number | null) {
     const f = this.forts.get(key)!, before = f.clanId != null ? this.clans.get(f.clanId) : undefined;
     const c = clanId != null ? this.clans.get(clanId) : undefined, now = this.now();
-    f.clanId = c?.id ?? null; f.since = now; f.paidAt = now; f.tower = null; // a torre cai junto
+    f.clanId = c?.id ?? null; f.since = now; f.paidAt = now; f.tower = null; f.towerLvl = 1; // a torre cai junto
     this.save(this.repo.setFort({ key, ...f }));
-    this.hooks.fortOwner(key, c ? { id: c.id, tag: c.tag, color: c.color } : null, c ? FORT.shield : 0, null);
+    this.hooks.fortOwner(key, c ? { id: c.id, tag: c.tag, color: c.color } : null, c ? FORT.shield : 0, null, 1);
     const name = FORTS[key].name;
     if (c) {
       this.hooks.broadcast({ type: 'announce', text: `🏰 [${c.tag}] ${c.name} tomou o ${name}${before && before !== c ? ` de [${before.tag}]` : ''}!`, kind: 'good' });
@@ -414,14 +436,80 @@ export class ClanService {
     if (f.tower === tower) return this.bad(p, `O ${name} já tem ${TOWERS[tower].name}.`);
     const cost = towerCost(key);
     if (c.gold < cost.gold || c.pearls < cost.pearls) return this.bad(p, `O cofre não tem ${money(cost.gold, cost.pearls)}.`);
-    c.gold -= cost.gold; c.pearls -= cost.pearls; f.tower = tower;
+    c.gold -= cost.gold; c.pearls -= cost.pearls; f.tower = tower; f.towerLvl = 1; // torre nova começa no nível 1
     this.save(this.repo.saveClan(c));
     this.save(this.repo.setFort({ key, ...f }));
     const shield = Math.max(0, FORT.shield - (this.now() - f.since) / 1000);
-    this.hooks.fortOwner(key, { id: c.id, tag: c.tag, color: c.color }, shield, tower);
+    this.hooks.fortOwner(key, { id: c.id, tag: c.tag, color: c.color }, shield, tower, 1);
     this.log(c, `${p.name} construiu ${TOWERS[tower].name} no ${name} por ${money(cost.gold, cost.pearls)}.`);
     this.refresh(c);
     this.hooks.broadcast(this.listMsg());
+  }
+
+  /** Sobe a torre de um forte do clã um nível, com o cofre (líder e oficiais). */
+  upgradeTower(p: PlayerShip, key: unknown) {
+    if (!isFortKey(key)) return;
+    const c = this.officerClan(p, 'Só líder e oficiais melhoram torres.');
+    if (!c) return;
+    const f = this.forts.get(key)!, name = FORTS[key].name;
+    if (f.clanId !== c.id) return this.bad(p, `O ${name} não é do seu clã.`);
+    if (!f.tower) return this.bad(p, `Construa uma torre no ${name} antes.`);
+    const cost = towerUpCost(key, f.towerLvl);
+    if (!cost) return this.bad(p, `A torre do ${name} já está no nível ${TOWER.maxLevel}.`);
+    if (c.gold < cost.gold || c.pearls < cost.pearls) return this.bad(p, `O cofre não tem ${money(cost.gold, cost.pearls)}.`);
+    c.gold -= cost.gold; c.pearls -= cost.pearls; f.towerLvl++;
+    this.save(this.repo.saveClan(c));
+    this.save(this.repo.setFort({ key, ...f }));
+    const shield = Math.max(0, FORT.shield - (this.now() - f.since) / 1000);
+    this.hooks.fortOwner(key, { id: c.id, tag: c.tag, color: c.color }, shield, f.tower, f.towerLvl);
+    this.log(c, `${p.name} subiu ${TOWERS[f.tower].name} do ${name} para o nível ${f.towerLvl} por ${money(cost.gold, cost.pearls)}.`);
+    this.refresh(c);
+    this.hooks.broadcast(this.listMsg());
+  }
+
+  // ---------- imposto ----------
+  private taxMax(c: Clan) { return taxCap(FORT_KEYS.filter((k) => this.forts.get(k)?.clanId === c.id).length); }
+  /** O líder define o imposto (0 até o teto). */
+  setTax(p: PlayerShip, rate: unknown) {
+    const c = this.clanOf(p.accountId);
+    if (!c) return;
+    if (c.members.get(p.accountId)!.rank !== 'lider') return this.bad(p, 'Só o líder define o imposto.');
+    const max = this.taxMax(c), r = Math.floor(Number(rate));
+    if (!Number.isFinite(r) || r < 0 || r > max) return this.bad(p, `O imposto vai de 0 a ${max}% (${TAX.base}% mais 1 por forte do clã).`);
+    if (r === c.tax) return;
+    c.tax = r;
+    this.save(this.repo.saveClan(c));
+    this.log(c, `${p.name} mudou o imposto para ${r}%.`);
+    this.tell(c, `Imposto do clã: ${r}% do ouro de caça vai para o cofre.`, 'good');
+    this.refresh(c);
+  }
+  /** Parte do ouro de caça que vai ao cofre (o mundo desconta do capitão). */
+  taxOf = (accountId: number, gold: number): number => {
+    const c = this.clanOf(accountId);
+    if (!c) return 0;
+    const rate = Math.min(c.tax, this.taxMax(c));
+    if (rate <= 0 || gold <= 0) return 0;
+    const t = Math.min(Math.floor(gold * rate / 100), CLAN.maxGold - c.gold);
+    if (t <= 0) return 0;
+    c.gold += t; c.dirty = true;
+    return t;
+  };
+
+  // ---------- frota mercenária ----------
+  hireMercs(p: PlayerShip) {
+    const c = this.officerClan(p, 'Só líder e oficiais contratam mercenários.');
+    if (!c) return;
+    const lvl = clanLevel(c.xp), now = this.now(), wait = this.mercAt.get(c.id) ?? 0;
+    if (lvl < MERC.clanLevel) return this.bad(p, `Mercenários só trabalham para clãs a partir do nível ${MERC.clanLevel}.`);
+    if (wait > now) return this.bad(p, `A frota mercenária ainda está descansando: ${Math.ceil((wait - now) / 60000)} min.`);
+    if (c.gold < MERC.gold || c.pearls < MERC.pearls) return this.bad(p, `O cofre não tem ${money(MERC.gold, MERC.pearls)}.`);
+    if (!this.hooks.mercs?.(p, { tag: c.tag, color: c.color }, MERC.ships, MERC.minutes * 60)) return this.bad(p, 'Os mercenários só zarpam ao seu lado em mar aberto (fora do porto e dos mapas bônus).');
+    c.gold -= MERC.gold; c.pearls -= MERC.pearls;
+    this.mercAt.set(c.id, now + MERC.cooldown * 60_000);
+    this.save(this.repo.saveClan(c));
+    this.log(c, `${p.name} contratou a frota mercenária por ${money(MERC.gold, MERC.pearls)}.`);
+    this.good(p, `${MERC.ships} navios mercenários escoltam você por ${MERC.minutes} min e atiram no seu alvo.`);
+    this.refresh(c);
   }
 
   /** Chamado uma vez por segundo: renda dos fortes, XP do clã e convites vencidos. */
@@ -433,7 +521,7 @@ export class ClanService {
     for (const [key, f] of this.forts) {
       const c = f.clanId != null ? this.clans.get(f.clanId) : undefined;
       if (!c || now - f.paidAt < every) continue;
-      const n = Math.floor((now - f.paidAt) / every), inc = FORTS[key].income, mul = 1 + (f.tower ? TOWERS[f.tower].income ?? 0 : 0);
+      const n = Math.floor((now - f.paidAt) / every), inc = FORTS[key].income, mul = 1 + towerFx(f.tower, f.towerLvl).income;
       const g = Math.min(Math.round(inc.gold * mul) * n, CLAN.maxGold - c.gold), pr = Math.min(Math.round(inc.pearls * mul) * n, CLAN.maxPearls - c.pearls);
       c.gold += g; c.pearls += pr; f.paidAt += n * every;
       this.save(this.repo.saveClan(c));

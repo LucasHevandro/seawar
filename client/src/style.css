@@ -650,3 +650,5 @@ body:not(.playing) #quickbar2 { display: none; }
 .crew-act select { background: #1a120a; color: #f3e6c8; border: 1px solid #6a5230; border-radius: 6px; padding: 3px; max-width: 190px; }
 .crew-act { max-width: 170px; }
 .crew-act small.have { text-align: right; }
+
+.cl-pact { color: #e8d48a; }
