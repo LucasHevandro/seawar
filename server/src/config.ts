@@ -19,6 +19,8 @@ export const config = {
   clientDist: path.join(ROOT, 'client', 'dist'),
   /** Onde a ferramenta de sprites grava (somente desenvolvimento). */
   assetsDir: path.join(ROOT, 'client', 'public', 'assets'),
+  /** Atrás de um proxy reverso (Nginx, Caddy, Render, Fly…): usa o IP de X-Forwarded-For no limite de tentativas de login. */
+  trustProxy: process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
   sessionDays: 30,
   saveIntervalMs: 10_000,
   /** Só em desenvolvimento: liga este evento ao subir o servidor (mare_dourada, kraken ou perolas), para testar. */

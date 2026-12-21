@@ -16,6 +16,7 @@ const TYPES: Record<string, string> = {
 const attempts = new Map<string, { n: number; reset: number }>();
 function tooMany(ip: string) {
   const now = Date.now(), a = attempts.get(ip);
+  if (attempts.size > 10_000) for (const [k, v] of attempts) if (v.reset < now) attempts.delete(k);
   if (!a || a.reset < now) { attempts.set(ip, { n: 1, reset: now + 60_000 }); return false; }
   return ++a.n > 10;
 }
@@ -37,6 +38,24 @@ function readBody(req: http.IncomingMessage, limit: number): Promise<Buffer> {
   });
 }
 
+/** IP de quem pediu: com TRUST_PROXY, o primeiro de X-Forwarded-For (o proxy põe o do jogador ali). */
+function clientIp(req: http.IncomingMessage) {
+  if (config.trustProxy) {
+    const fwd = req.headers['x-forwarded-for'];
+    const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return req.socket.remoteAddress ?? '?';
+}
+/** Cabeçalhos de segurança das páginas e arquivos do cliente. */
+const SECURITY = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+} as const;
+
+// a ferramenta de sprites olha o endereço da conexão, nunca X-Forwarded-For (que qualquer um pode mandar)
 const isLocal = (req: http.IncomingMessage) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '');
 
 export function createHttpServer(auth: AuthService) {
@@ -46,7 +65,7 @@ export function createHttpServer(auth: AuthService) {
 
       // ----- contas -----
       if (req.method === 'POST' && (url.pathname === '/api/register' || url.pathname === '/api/login')) {
-        const ip = req.socket.remoteAddress ?? '?';
+        const ip = clientIp(req);
         if (tooMany(ip)) return json(res, 429, { ok: false, error: 'Muitas tentativas. Aguarde um minuto.' } satisfies AuthResponse);
         let body: { username?: unknown; password?: unknown };
         try { body = JSON.parse((await readBody(req, 4096)).toString('utf8')); } catch { return json(res, 400, { ok: false, error: 'Pedido inválido.' }); }
@@ -61,6 +80,9 @@ export function createHttpServer(auth: AuthService) {
         if (token) await auth.logout(token);
         return json(res, 200, { ok: true });
       }
+
+      // ----- saúde (para a hospedagem saber que o servidor está de pé) -----
+      if (req.method === 'GET' && url.pathname === '/healthz') return json(res, 200, { ok: true });
 
       // ----- ferramenta de sprites (só desenvolvimento, só da própria máquina) -----
       if (req.method === 'POST' && url.pathname === '/dev/save-asset') {
@@ -82,7 +104,7 @@ export function createHttpServer(auth: AuthService) {
         try {
           const data = await fs.promises.readFile(file);
           const hashed = file.includes(`${path.sep}assets${path.sep}`) && /-[\w-]{8,}\.\w+$/.test(file);
-          res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+          res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
                                'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache' });
           return res.end(data);
         } catch {

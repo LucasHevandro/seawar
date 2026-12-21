@@ -71,6 +71,43 @@ O servidor decide tudo. O cliente só manda intenções (mover, mirar, trocar mu
 | `CLIENT_PORT` | 5173 | porta do Vite em desenvolvimento |
 | `DB_FILE` | `data/seawar.db` | arquivo do banco |
 | `NODE_ENV` | — | `production` tem o mesmo efeito de `npm start` |
+| `TRUST_PROXY` | — | `1` atrás de um proxy reverso: o limite de tentativas de login usa o IP de `X-Forwarded-For` |
+| `SEAWAR_EVENT` | — | **só desenvolvimento**: liga um evento ao subir (`mare_dourada`, `kraken` ou `perolas`) |
+| `SEAWAR_SEASON` | — | **só desenvolvimento**: força a temporada (`geada`, `regata`, `farol`, `brumas` ou `nenhuma`) |
+
+As duas últimas são ignoradas em produção.
+
+## Publicação
+
+O servidor de produção é um processo só: serve o cliente compilado, a API de contas e o WebSocket na mesma porta.
+
+### Com Docker (recomendado)
+
+```bash
+docker build -t seawar .
+docker run -d --name seawar -p 3000:3000 -v seawar-data:/data --restart unless-stopped seawar
+```
+
+- O banco SQLite fica no volume `/data` (`DB_FILE=/data/seawar.db`). Sem o volume, o progresso some quando o contêiner é recriado.
+- `GET /healthz` responde `{"ok":true}`; a imagem já tem `HEALTHCHECK`.
+- Ao receber SIGTERM (`docker stop`), o servidor salva o progresso de todos antes de sair.
+
+### Sem Docker
+
+```bash
+npm ci
+npm run build
+PORT=3000 DB_FILE=/caminho/seawar.db npm start
+```
+
+### Checklist antes de abrir para jogadores
+
+1. **HTTPS**: ponha um proxy reverso (Caddy, Nginx ou o da hospedagem) na frente, com certificado. O cliente usa `wss://` sozinho quando a página abre em `https://`. O proxy precisa repassar o WebSocket em `/ws` (cabeçalhos `Upgrade` e `Connection`).
+2. **`TRUST_PROXY=1`** quando houver proxy, para o limite de tentativas de login valer por jogador e não para todos juntos.
+3. **Backup do banco**: copie o arquivo `.db` com o servidor parado, ou use `sqlite3 seawar.db ".backup copia.db"` com ele rodando.
+4. **Uma instância só**: o mundo vive na memória de um processo. Não rode duas cópias apontando para o mesmo banco.
+5. A ferramenta de sprites (`/dev/save-asset`) fica desligada em produção e só aceita pedidos da própria máquina em desenvolvimento.
+6. Os sprites em `client/public/assets/` ainda são provisórios (veja Arte, abaixo), e o nome do jogo também.
 
 ## Arte
 
