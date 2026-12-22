@@ -1,6 +1,6 @@
 // Janela de opções em abas: gráficos, interface, atalhos e preferências.
 import { resetLayout } from './layout.ts';
-import { HUD_SCALE, KEY_ACTIONS, KEY_ACTION_KEYS, QUALITY, ZOOM, keyLabel, normKey, qualityOf, resetKeys, saveSettings, settings, type KeyAction, type Quality } from './settings.ts';
+import { applyCamPreset, bindKey, CAM_KEYS, CAM_PRESETS, CAM_SPEED, HUD_SCALE, KEY_ACTIONS, KEY_ACTION_KEYS, QUALITY, ZOOM, keyLabel, normKey, qualityOf, resetKeys, saveSettings, settings, type KeyAction, type Quality } from './settings.ts';
 import { setZoom } from './state.ts';
 import { CHAT_SHOW_NAME, type ChatShowKey } from './settings.ts';
 import { applyVolumes } from './audio.ts';
@@ -14,7 +14,8 @@ let tab: Tab = 'jogo';
 const KEY_GROUPS: [string, (a: KeyAction) => boolean][] = [
   ['Combate', (a) => ['attack', 'target', 'repair', 'kit', 'board', 'cross'].includes(a)],
   ['Janelas', (a) => ['ship', 'skills', 'equip', 'workshop', 'shop', 'missions', 'world', 'career', 'league', 'clan'].includes(a)],
-  ['Câmera, tela e som', (a) => ['center', 'zoomIn', 'zoomOut', 'hud', 'mute'].includes(a)],
+  ['Câmera', (a) => ['camUp', 'camLeft', 'camDown', 'camRight', 'camFree', 'center', 'zoomIn', 'zoomOut'].includes(a)],
+  ['Tela e som', (a) => ['hud', 'mute'].includes(a)],
   ['Barra de atalhos', (a) => /^slot\d$|^slot10$/.test(a)],
   ['Segunda barra e conjuntos', (a) => /^slot1[1-9]$|^slot20$|^set/.test(a)],
 ];
@@ -50,7 +51,13 @@ export function renderOptions() {
       <small>${settings.lang === 'en' ? 'menus and labels; server messages stay in Portuguese' : 'menus e rótulos; mensagens do servidor ficam em português'}</small></div>
     ${check('prefs', 'confirmPearls', 'Confirmar gastos de pérolas', 'pergunta antes de gastar pérolas na loja e na oficina')}
     ${check('prefs', 'alertAttack', 'Aviso de ataque', 'borda vermelha e aviso quando o navio começa a levar tiros')}
-    ${check('prefs', 'autoCenter', 'Câmera volta ao navio ao navegar', 'depois de olhar outro ponto pela carta náutica')}
+    <h4>Câmera</h4>
+    ${check('prefs', 'camFree', 'Câmera solta', 'não segue o navio: você a move pelas teclas e centraliza quando quiser')}
+    <div class="opt-quality">Mover com ${(['setas', 'wasd'] as const).map((p) => `<button class="shop-btn${CAM_KEYS.every((a, i) => settings.keys[a] === CAM_PRESETS[p][i]) ? ' on' : ''}" data-cam="${p}">${p === 'setas' ? 'Setas' : 'W A S D'}</button>`).join('')}
+      <button class="shop-btn" data-otab="atalhos">Outras teclas…</button></div>
+    <label class="opt range"><span>Velocidade da câmera <b>${Math.round(settings.prefs.camSpeed * 100)}%</b></span>
+      <input type="range" data-range="prefs.camSpeed" min="${CAM_SPEED.min}" max="${CAM_SPEED.max}" step="0.1" value="${settings.prefs.camSpeed}"></label>
+    ${settings.prefs.camFree ? '' : check('prefs', 'autoCenter', 'Câmera volta ao navio ao navegar', 'depois de olhar outro ponto pelas teclas ou pela carta náutica')}
     <label class="opt range"><span>Zoom da câmera <b>${Math.round(settings.prefs.zoom * 100)}%</b></span>
       <input type="range" data-range="prefs.zoom" min="${ZOOM.min}" max="${ZOOM.max}" step="0.05" value="${settings.prefs.zoom}"></label>`;
   if (tab === 'tela') body = `
@@ -101,6 +108,7 @@ export function initOptions() {
     if (b.dataset.otab) { tab = b.dataset.otab as Tab; capturing = null; renderOptions(); return; }
     if (b.dataset.key) { capturing = b.dataset.key as KeyAction; renderOptions(); return; }
     if (b.dataset.act === 'resetKeys') { resetKeys(); renderOptions(); }
+    if (b.dataset.cam) { applyCamPreset(b.dataset.cam as keyof typeof CAM_PRESETS); renderOptions(); }
     if (b.dataset.quality) { Object.assign(settings.gfx, QUALITY[b.dataset.quality as Quality]); saveSettings(); }
     if (b.dataset.act === 'resetLayout') resetLayout();
     if (b.dataset.lang) { settings.lang = b.dataset.lang === 'en' ? 'en' : 'pt'; saveSettings(); applyLang(); renderOptions(); }
@@ -114,6 +122,7 @@ export function initOptions() {
     (settings[g] as Record<string, unknown>)[k] = i.checked;
     saveSettings();
     if (g === 'audio') applyVolumes();
+    if (k === 'camFree') renderOptions();
   });
   body.addEventListener('input', (e) => {
     const i = e.target as HTMLInputElement, path = i.dataset.range;
@@ -122,6 +131,7 @@ export function initOptions() {
     sliding = true;
     if (path === 'prefs.zoom') setZoom(v);
     else if (path.startsWith('audio.')) { (settings.audio as Record<string, unknown>)[path.slice(6)] = v; applyVolumes(); }
+    else if (path === 'prefs.camSpeed') settings.prefs.camSpeed = v;
     else settings.ui.scale = v;
     saveSettings();
     const label = i.closest('label')?.querySelector('b');
@@ -133,9 +143,7 @@ export function initOptions() {
     if (!capturing) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.key !== 'Escape') {
-      const k = normKey(e.key);
-      for (const a of KEY_ACTION_KEYS) if (settings.keys[a] === k) settings.keys[a] = '';
-      settings.keys[capturing] = k;
+      bindKey(capturing, normKey(e.key));
       saveSettings();
     }
     capturing = null;

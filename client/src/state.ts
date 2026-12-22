@@ -3,7 +3,7 @@
 // O servidor simula um mar plano (x, y). A tela mostra esse plano por uma câmera
 // inclinada (padrão 45°): o eixo y do mar é achatado por K = sin(inclinação) e
 // alturas (mastros, fumaça, balas no ar) sobem na tela por H = cos(inclinação).
-import { ZOOM, settings } from './settings.ts';
+import { type CamKey, ZOOM, settings } from './settings.ts';
 import type { AmmoDef, AmmoKey, Circle, MeSnap, MineSnap, MiniEntry, ShipSnap, MapKey, Passage } from '@seawar/shared';
 
 export interface Snap { x: number; y: number; a: number; t: number }
@@ -51,14 +51,37 @@ export function setZoom(z: number) {
   localStorage.setItem('seawar-config', JSON.stringify(settings));
 }
 /** Prende a câmera ao mar: a tela nunca mostra além da borda (nem espiando pela carta). */
+/** Teclas de câmera apertadas agora. */
+export const camHeld = new Set<CamKey>();
+/** Leva a câmera pelas teclas e segue o navio (presa) ou o ponto escolhido (solta). */
+export function moveCam(ship: { x: number; y: number } | undefined, dt: number) {
+  if (settings.prefs.camFree && !cam.look && ship) cam.look = { x: ship.x, y: ship.y }; // solta: começa no navio e fica
+  if (camHeld.size) {
+    cam.look ??= { x: cam.x, y: cam.y };
+    let dx = (camHeld.has('camRight') ? 1 : 0) - (camHeld.has('camLeft') ? 1 : 0), dy = (camHeld.has('camDown') ? 1 : 0) - (camHeld.has('camUp') ? 1 : 0);
+    if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+    const v = 900 * settings.prefs.camSpeed / cam.zoom * dt; // mesma velocidade na tela, com qualquer zoom
+    cam.look.x += dx * v; cam.look.y += dy * v / proj.K;
+  }
+  if (cam.look) {
+    Object.assign(cam.look, inBounds(cam.look)); // parado na borda, não acumula caminho do lado de fora
+    cam.x += (cam.look.x - cam.x) * Math.min(1, dt * 10); cam.y += (cam.look.y - cam.y) * Math.min(1, dt * 10);
+  } else if (ship) { cam.x = ship.x; cam.y = ship.y; }
+}
+/** Ponto mais próximo em que a câmera cabe dentro do mar. */
+function inBounds(p: { x: number; y: number }) {
+  const w = state.world;
+  if (!w) return p;
+  const hw = canvas.width / 2 / cam.zoom, hh = canvas.height / 2 / proj.K / cam.zoom;
+  return { x: Math.min(w.w - hw, Math.max(hw, p.x)), y: Math.min(w.h - hh, Math.max(hh, p.y)) };
+}
 export function clampCam() {
   const w = state.world;
   if (!w) return;
   // tela grande num mar pequeno: aproxima o bastante para a borda ficar no limite da tela
   const fit = Math.max(canvas.width / w.w, canvas.height / proj.K / w.h);
   cam.zoom = Math.max(Math.min(ZOOM.max, Math.max(ZOOM.min, settings.prefs.zoom)), fit);
-  const hw = canvas.width / 2 / cam.zoom, hh = canvas.height / 2 / proj.K / cam.zoom;
-  cam.x = Math.min(w.w - hw, Math.max(hw, cam.x)); cam.y = Math.min(w.h - hh, Math.max(hh, cam.y));
+  Object.assign(cam, inBounds(cam));
 }
 /** Ponto da tela sem o zoom (o mundo é desenhado com escala em volta do centro). */
 export const unzoom = (sx: number, sy: number) => ({

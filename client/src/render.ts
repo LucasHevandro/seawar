@@ -8,7 +8,7 @@ import {
 import { engraveFilter, fillIcons, measureIcons } from './engrave.ts';
 import { EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
-import { cam, canvas, clampCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
+import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
 import { clanRel, clanState } from './clan.ts';
 import { leagueState } from './league.ts';
@@ -907,8 +907,7 @@ export function frame() {
   const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
   const { ships, me, world, harbor } = state;
   const mine = state.myId != null ? ships.get(state.myId) : undefined;
-  if (cam.look) { cam.x += (cam.look.x - cam.x) * Math.min(1, dt * 8); cam.y += (cam.look.y - cam.y) * Math.min(1, dt * 8); }
-  else if (mine) { const p = renderPos(mine, now); cam.x = p.x; cam.y = p.y; }
+  moveCam(mine && renderPos(mine, now), dt);
   clampCam();
   cam.shake *= 0.88;
   if (!settings.gfx.shake) cam.shake = 0;

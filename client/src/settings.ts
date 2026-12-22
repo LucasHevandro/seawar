@@ -8,6 +8,8 @@ export const KEY_ACTIONS = {
   cross: 'Viajar (na borda do mar)',
   board: 'Abordar',
   target: 'Próximo alvo',
+  camUp: 'Câmera para cima', camLeft: 'Câmera para a esquerda', camDown: 'Câmera para baixo', camRight: 'Câmera para a direita',
+  camFree: 'Soltar / prender a câmera',
   center: 'Centralizar a câmera',
   zoomIn: 'Aproximar',
   zoomOut: 'Afastar',
@@ -29,7 +31,7 @@ export const KEY_ACTIONS = {
 export type KeyAction = keyof typeof KEY_ACTIONS;
 export const KEY_ACTION_KEYS = Object.keys(KEY_ACTIONS) as KeyAction[];
 const DEFAULT_KEYS: Record<KeyAction, string> = {
-  attack: ' ', repair: 'r', kit: 'k', cross: 'f', board: 'b', target: 'Tab', center: 'c', zoomIn: '=', zoomOut: '-',
+  attack: ' ', repair: 'r', kit: 'k', cross: 'f', board: 'b', target: 'Tab', center: 'c', camUp: 'ArrowUp', camLeft: 'ArrowLeft', camDown: 'ArrowDown', camRight: 'ArrowRight', camFree: 'y', zoomIn: '=', zoomOut: '-',
   shop: 'l', world: 'm', skills: 't', league: 'g', career: 'j', workshop: 'o', hud: 'u', mute: 'n',
   slot1: '1', slot2: '2', slot3: '3', slot4: '4', slot5: '5', slot6: '6', slot7: '7', slot8: '8', slot9: '9', slot10: '0',
   slot11: '', slot12: '', slot13: '', slot14: '', slot15: '', slot16: '', slot17: '', slot18: '', slot19: '', slot20: '',
@@ -41,7 +43,7 @@ export interface Settings {
   gfx: { water: boolean; particles: boolean; weather: boolean; glints: boolean; shake: boolean; shots: boolean; pets: boolean };
   ui: { names: boolean; tags: boolean; titles: boolean; bars: boolean; myBar: boolean; numbers: boolean; scale: number; locked: boolean; bar2: boolean };
   keys: Record<KeyAction, string>;
-  prefs: { confirmPearls: boolean; autoCenter: boolean; zoom: number; combatLog: boolean; alertAttack: boolean; alertMention: boolean; alertPrivate: boolean };
+  prefs: { confirmPearls: boolean; autoCenter: boolean; camFree: boolean; camSpeed: number; zoom: number; combatLog: boolean; alertAttack: boolean; alertMention: boolean; alertPrivate: boolean };
   /** chat: canais que aparecem na aba Todos e capitães ignorados (nomes em minúsculas) */
   chat: { show: Record<ChatShowKey, boolean>; ignore: string[] };
   /** volumes de 0 a 1 */
@@ -55,12 +57,13 @@ const DEFAULTS: Settings = {
   gfx: { water: true, particles: true, weather: true, glints: true, shake: true, shots: true, pets: true },
   ui: { names: true, tags: true, titles: true, bars: true, myBar: true, numbers: true, scale: 1, locked: true, bar2: true },
   keys: { ...DEFAULT_KEYS },
-  prefs: { confirmPearls: true, autoCenter: true, zoom: 1, combatLog: true, alertAttack: true, alertMention: true, alertPrivate: true },
+  prefs: { confirmPearls: true, autoCenter: true, camFree: false, camSpeed: 1, zoom: 1, combatLog: true, alertAttack: true, alertMention: true, alertPrivate: true },
   chat: { show: { geral: true, mapa: true, grupo: true, cla: true, privado: true, sistema: true, combate: false }, ignore: [] },
   audio: { master: 0.7, music: 0.4, sfx: 0.8, mute: false },
   lang: 'pt',
 };
 export const ZOOM = { min: 0.6, max: 1.5, step: 1.12 } as const;
+export const CAM_SPEED = { min: 0.4, max: 2.5 } as const;
 export const HUD_SCALE = { min: 0.75, max: 1.3 } as const;
 
 const STORE = 'seawar-config';
@@ -85,8 +88,20 @@ export function saveSettings() {
 }
 export function resetKeys() { settings.keys = { ...DEFAULT_KEYS }; saveSettings(); }
 
+/** Liga a tecla à ação; quem a usava antes fica sem tecla. */
+export function bindKey(action: KeyAction, k: string) {
+  for (const a of KEY_ACTION_KEYS) if (settings.keys[a] === k) settings.keys[a] = '';
+  settings.keys[action] = k;
+}
+export const CAM_KEYS = ['camUp', 'camLeft', 'camDown', 'camRight'] as const;
+export type CamKey = (typeof CAM_KEYS)[number];
+/** Jogos de teclas prontos para mover a câmera (na ordem de CAM_KEYS). */
+export const CAM_PRESETS = { setas: ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], wasd: ['w', 'a', 's', 'd'] } as const;
+export function applyCamPreset(p: keyof typeof CAM_PRESETS) { CAM_KEYS.forEach((a, i) => bindKey(a, CAM_PRESETS[p][i]!)); saveSettings(); }
+
+const ARROWS: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
 /** Nome legível de uma tecla. */
-export const keyLabel = (k: string) => k === ' ' ? 'Espaço' : k === 'Tab' ? 'Tab' : k.length === 1 ? k.toUpperCase() : k;
+export const keyLabel = (k: string) => ARROWS[k] ? ARROWS[k] : k === ' ' ? 'Espaço' : k === 'Tab' ? 'Tab' : k.length === 1 ? k.toUpperCase() : k;
 /** A ação ligada a esta tecla (ignora maiúsculas). */
 export function actionOf(key: string): KeyAction | null {
   const k = key.length === 1 ? key.toLowerCase() : key;

@@ -16,12 +16,12 @@ import { connect, disconnect, send } from './net.ts';
 import { BODY_LIFT, frame, prepareWorldArt, resize, sinking, sizeOf } from './render.ts';
 import { combatLog, underAttack } from './ui.ts';
 import { Sprites } from './sprites.ts';
-import { cam, canvas, proj, renderPos, setZoom, state, toScreen, toWorld, unzoom } from './state.ts';
+import { cam, camHeld, canvas, proj, renderPos, setZoom, state, toScreen, toWorld, unzoom } from './state.ts';
 import { ZOOM, settings } from './settings.ts';
 import { closeTray, dockAction, initDock, refreshQuickKeys, toast } from './hud.ts';
 import { initLayout, toggleHudLock, toggleMute } from './layout.ts';
 import { initOptions, isCapturingKey, renderOptions } from './options.ts';
-import { actionOf, onSettings, type KeyAction } from './settings.ts';
+import { actionOf, CAM_KEYS, keyLabel, onSettings, saveSettings, type CamKey, type KeyAction } from './settings.ts';
 import { chatLine, chatTarget, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
 import { initParty, showInvite } from './party.ts';
 import { initClan, setClan, setClanList, showClanInvite } from './clan.ts';
@@ -42,7 +42,7 @@ function handle(m: ServerMsg) {
   switch (m.type) {
     case 'welcome':
       Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, harbor: m.harbor, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
-      state.ships.clear();
+      state.ships.clear(); cam.look = null;
       prepareWorldArt();
       initDock();
       document.body.classList.add('playing');
@@ -50,7 +50,7 @@ function handle(m: ServerMsg) {
       break;
     case 'map': // o navio passou para outro mar
       Object.assign(state, { world: m.world, islands: m.islands, harbor: m.harbor, mapKey: m.key, mapName: m.name, passages: m.passages });
-      state.ships.clear(); state.mines = []; state.mini = []; state.boss = null;
+      state.ships.clear(); state.mines = []; state.mini = []; state.boss = null; cam.look = null;
       effects.length = 0;
       prepareWorldArt();
       sys(`Você está ${seaName(m.key, 'no')}.`, m.key === 'principal' ? 'good' : 'bad');
@@ -243,7 +243,7 @@ canvas.addEventListener('mousedown', (e) => {
   else {
     const p = toWorld(e.clientX, e.clientY);
     send({ type: 'move', x: p.x, y: p.y });
-    if (settings.prefs.autoCenter) cam.look = null;
+    if (settings.prefs.autoCenter && !settings.prefs.camFree) centerCamera();
     effects.push({ kind: 'marker', x: p.x, y: p.y, t0: performance.now(), dur: 700 });
   }
 });
@@ -261,10 +261,33 @@ addEventListener('keydown', (e) => {
   if (isCapturingKey()) return;
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
   if (e.key === 'Escape') { if (!closeTray() && !closeTopWindow()) send({ type: 'target', id: null }); return; }
+  if (document.activeElement?.matches('input:not([type=checkbox]), textarea, select')) return; // digitando ou num controle
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   const act = actionOf(e.key);
-  if (act) { e.preventDefault(); runAction(act); }
+  if (!act) return;
+  e.preventDefault();
+  if (isCamKey(act)) { camHeld.add(act); document.body.classList.add('cam-free'); return; } // anda enquanto a tecla estiver apertada
+  runAction(act);
 });
+const isCamKey = (a: KeyAction): a is CamKey => (CAM_KEYS as readonly string[]).includes(a);
+addEventListener('keyup', (e) => { const act = actionOf(e.key); if (act && isCamKey(act)) camHeld.delete(act); });
+addEventListener('blur', () => camHeld.clear());
+
+/** Solta a câmera (não segue mais o navio) ou a prende de volta. */
+function toggleCamFree() {
+  settings.prefs.camFree = !settings.prefs.camFree;
+  saveSettings();
+  const keys = CAM_KEYS.map((a) => settings.keys[a] ? keyLabel(settings.keys[a]) : '—').join(' ');
+  toast(settings.prefs.camFree ? `Câmera solta: mova com ${keys}${settings.keys.center ? ` · ${keyLabel(settings.keys.center)} volta ao navio` : ''}` : 'Câmera presa ao navio.');
+}
+/** O modo mudou (tecla, botão ou opções): presa, volta ao navio. */
+let wasFree = settings.prefs.camFree;
+const syncCamMode = () => {
+  document.getElementById('camFreeBtn')?.classList.toggle('on', settings.prefs.camFree);
+  if (wasFree && !settings.prefs.camFree) centerCamera();
+  wasFree = settings.prefs.camFree;
+};
+onSettings(syncCamMode);
 
 /** Ação de uma tecla (as teclas ficam nas opções, aba Atalhos). */
 function runAction(a: KeyAction) {
@@ -273,6 +296,7 @@ function runAction(a: KeyAction) {
   if (windows[a]) { openWindow(windows[a]!); return; }
   if (a === 'target') targetNearest();
   if (a === 'center') centerCamera();
+  if (a === 'camFree') toggleCamFree();
   if (a === 'zoomIn') setZoom(cam.zoom * ZOOM.step);
   if (a === 'zoomOut') setZoom(cam.zoom / ZOOM.step);
   if (a === 'hud') toggleHudLock();
@@ -311,6 +335,8 @@ mini.addEventListener('mousedown', (e) => {
 });
 export function centerCamera() { cam.look = null; document.body.classList.remove('cam-free'); }
 document.getElementById('centerBtn')?.addEventListener('click', centerCamera);
+document.getElementById('camFreeBtn')?.addEventListener('click', (e) => { toggleCamFree(); (e.currentTarget as HTMLElement).blur(); });
+syncCamMode();
 document.getElementById('zoomInBtn')?.addEventListener('click', () => setZoom(cam.zoom * ZOOM.step));
 document.getElementById('zoomOutBtn')?.addEventListener('click', () => setZoom(cam.zoom / ZOOM.step));
 onSettings(() => { refreshQuickKeys(); renderOptions(); });
