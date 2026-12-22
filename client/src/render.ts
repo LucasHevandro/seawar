@@ -60,7 +60,7 @@ let vignette = offscreen(1, 1);
 function makeVignette() {
   const c = offscreen(canvas.width, canvas.height), g = ctx2d(c);
   const grd = g.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.3, c.width / 2, c.height / 2, Math.max(c.width, c.height) * 0.75);
-  grd.addColorStop(0, 'rgba(5,8,8,0)'); grd.addColorStop(1, 'rgba(5,8,8,0.72)');
+  grd.addColorStop(0, 'rgba(5,8,8,0)'); grd.addColorStop(1, 'rgba(5,8,8,0.42)');
   g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
   const fog = g.createLinearGradient(0, 0, 0, c.height * 0.35); // névoa no topo reforça a perspectiva
   fog.addColorStop(0, 'rgba(150,160,150,0.28)'); fog.addColorStop(1, 'rgba(150,160,150,0)'); // bruma

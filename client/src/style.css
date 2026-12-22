@@ -1087,3 +1087,67 @@ body.playing #film { display: block; }
 #film { mix-blend-mode: normal; opacity: 1;
   background: radial-gradient(ellipse at 50% 46%, transparent 58%, #0e0a0666 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.09 0 0 0 0 0.05 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* ===================== Mais claro e mais enxuto =====================
+   Madeira em tom de carvalho (não mais quase preta), mar menos fechado e painéis menores:
+   o mar volta a ser o centro da tela. */
+:root {
+  --plank-base: linear-gradient(180deg, #6e4e31, #573c25 50%, #432d1b);
+  --planks: repeating-linear-gradient(180deg, transparent 0 25px, #00000055 25px 26px, #ffe6be12 26px 27px);
+}
+.panel, #dock { box-shadow: 0 0 0 1px #000, 0 5px 12px #0009, inset 0 1px 0 #ffe6be22, inset 0 0 0 1px #00000044, inset 0 0 16px #0007 !important; }
+.window header { background: var(--nail) 6px center / 9px 9px no-repeat, var(--nail) right 6px center / 9px 9px no-repeat,
+  var(--grain), linear-gradient(180deg, #4a3423, #352416) !important; padding-top: 6px !important; padding-bottom: 6px !important; }
+.window header h3 { font-size: 16px; }
+.window .body { font-size: 13.5px; padding: 8px 12px 0; }
+canvas#c { filter: sepia(.14) saturate(.85) contrast(1.04) brightness(1.07); }
+#film { background: radial-gradient(ellipse at 50% 46%, transparent 62%, #0e0a0638 100%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.09 0 0 0 0 0.05 0 0 0 0.12 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* capitão: plaqueta compacta */
+#captain { width: auto; min-width: 0; padding: 6px 12px 6px 8px; gap: 8px; align-items: center; }
+#portrait { width: 40px !important; height: 40px !important; border-width: 2px !important; }
+#portrait .emo.drawn { width: 20px; height: 20px; }
+#captain .name { font-size: 14px; margin-bottom: 1px; }
+#captain .info, #captain .lvl-line { font-size: 11.5px !important; }
+#captain .row { margin-top: 1px; font-size: 11.5px; gap: 9px; }
+
+/* menu do topo: botões mais baixos e estreitos */
+#menu { top: 6px; padding: 2px 6px !important; gap: 0 !important; }
+#menu button { min-width: 52px; padding: 3px 6px 2px !important; font-size: 11px; gap: 1px !important; }
+#menu button span { font-size: 14px; }
+#menu button .emo.drawn { width: 15px; height: 15px; }
+#eventBar { top: 53px; padding-top: 2px !important; padding-bottom: 2px !important; font-size: 11.5px; }
+
+/* moedas e atalhos rápidos: tira em duas linhas, sob o painel do capitão (sem cobrir o menu) */
+#resBar { top: 82px; left: 10px; right: auto; max-width: 400px; flex-wrap: wrap; row-gap: 3px; column-gap: 9px; padding: 4px 10px !important; font-size: 12px; }
+#resBar .rb-sep { display: none; }
+#resBar button { width: 23px; height: 21px; font-size: 12px; border-radius: 0; background: #2a1d12 !important; border-color: #000 !important; }
+#resBar button .emo.drawn { width: 14px; height: 14px; }
+@media (max-width: 1060px) { #resBar { top: 232px; left: auto; right: 10px; } }
+
+/* minimapa e missões ativas menores */
+#miniwrap { padding: 5px !important; }
+#mini { width: 168px; height: 168px; }
+#miniwrap .title { font-size: 11px; margin-top: 3px; }
+#online { font-size: 10px; }
+#missionPanel { top: 232px; width: 184px; padding: 5px 8px !important; font-size: 11.5px; }
+#quickbar2 { padding: 3px !important; }
+
+/* console mais baixo */
+#dock { width: 560px; padding: 0 8px 5px; }
+#dockStats { padding: 4px 4px 7px !important; grid-template-columns: 1fr 54px 1fr; }
+#dockStats .stat-col { gap: 18px; padding-top: 14px; }
+#lvlBadge { width: 52px !important; height: 52px !important; margin-top: -22px; }
+#lvlBadge b { font-size: 20px; }
+#quickbar { padding: 6px 0 4px !important; gap: 4px !important; }
+#quickbar .qslot { width: 46px; height: 46px; }
+#mainbar .mbtn { height: 42px; width: 54px; }
+#catBtns .mbtn { width: 62px; }
+#mainbar .mbtn .slot-ico { height: 22px; }
+#mainbar .mbtn .slot-ico svg { width: 20px; height: 20px; }
+#mainbar .mbtn .lbl { font-size: 10px; }
+
+/* chat mais baixo */
+#chatLog { height: 118px; }
+@media (max-width: 1360px) { #chatLog { height: 96px; } #chat { bottom: 190px; } }
