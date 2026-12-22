@@ -1151,3 +1151,71 @@ canvas#c { filter: sepia(.14) saturate(.85) contrast(1.04) brightness(1.07); }
 /* chat mais baixo */
 #chatLog { height: 118px; }
 @media (max-width: 1360px) { #chatLog { height: 96px; } #chat { bottom: 190px; } }
+
+/* ===================== Leitura e acabamento =====================
+   Letras maiores sem engordar os painéis, abas do chat que cabem, moedas e botões em linhas
+   próprias e barras de rolagem de madeira. */
+#captain .name { font-size: 16px; }
+#captain .info, #captain .lvl-line, #captain .row { font-size: 13.5px !important; }
+#menu button { font-size: 13px; padding: 3px 7px 2px !important; }
+#menu button .emo.drawn { width: 17px; height: 17px; }
+#eventBar { top: 58px; font-size: 13px; }
+#resBar { font-size: 13.5px; top: 88px; }
+#resBar .rb-sep { display: block; width: auto; height: 0; flex: 0 0 100%; background: none; }
+#resBar button { width: 26px; height: 24px; }
+#resBar button .emo.drawn { width: 16px; height: 16px; }
+#miniwrap .title { font-size: 12.5px; letter-spacing: .04em; }
+#online { font-size: 12px; opacity: .9; }
+#missionPanel { width: 216px; top: 244px; font-size: 13px; }
+#missionTracker, #missionPanel .mp-head { font-size: 13px; }
+#mainbar .mbtn { height: 45px; }
+#mainbar .mbtn .lbl { font-size: 12px; color: #c4b492; letter-spacing: 0; }
+#catBtns .mbtn { width: 68px; }
+#dockStats .sbar label, #dockStats .sbar span { font-size: 12.5px; }
+#dockStats .sbar label { color: #c4b492; }
+.qslot .key { font-size: 11px; color: #b09c74; }
+.qslot .qty, .titem .qty { font-size: 12px; color: #eadfc4; }
+#chatTabs { display: flex; }
+#chatTabs button { flex: 1 1 auto; min-width: 0; padding: 3px 3px !important; font-size: 12.5px; letter-spacing: 0; opacity: .85; }
+.window .body { font-size: 14px; }
+.window, .window *, #chatLog, #chatLog * { scrollbar-width: auto; }
+.window::-webkit-scrollbar, .window *::-webkit-scrollbar { width: 11px; height: 11px; }
+.window::-webkit-scrollbar-track, .window *::-webkit-scrollbar-track { background: #1c130b; box-shadow: inset 0 0 4px #000; }
+.window::-webkit-scrollbar-thumb, .window *::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #7a5a3a, #4e3824); border: 1px solid #0d0a07; }
+#chatLog::-webkit-scrollbar-track { background: #00000022; }
+/* comandos dividem a largura do console por igual, sem vazar */
+#mainbar .group { flex: 5 1 0; min-width: 0; gap: 0; }
+#mainbar .group:last-child { flex: 4.6 1 0; }
+#mainbar .sep { margin: 6px 3px; flex: none; }
+#mainbar .mbtn, #catBtns .mbtn { flex: 1 1 auto; width: auto; min-width: 0; padding: 3px 2px 0; }
+#mainbar .mbtn .lbl { overflow: visible; }
+#chatTabs button { font-variant-caps: normal; font-size: 12px; }
+/* telas estreitas: capitão e menu à esquerda, carta e moedas à direita, evento entre os dois */
+@media (max-width: 1060px) {
+  #menu { top: 94px; }
+  #menu button { justify-content: flex-start; padding: 3px 8px 3px 6px !important; gap: 5px !important; }
+  #mini { width: 160px; height: 160px; }
+  #resBar { top: 232px; max-width: 262px; }
+  #missionPanel { top: 330px; }
+  #eventBar { top: 10px; bottom: auto; width: max-content; max-width: calc(100vw / var(--hud, 1) - 530px); white-space: normal; text-align: center; }
+  #targetFrame { top: 72px; }
+  #chatTabs button { font-size: 11px; padding: 3px 1px !important; }
+}
+@media (max-width: 1060px) { #eventBar { max-width: calc(100vw / var(--hud, 1) - 580px); } }
+/* carta náutica: sem o rótulo, o painel fecha rente ao mapa */
+#miniwrap .title > span:first-child:not(#zone) { display: none; }
+#miniwrap:not(.folded) { padding-right: 40px !important; }
+#miniwrap #worldBtn { right: 7px; } #camBtns { right: 8px; }
+/* janelas: tábuas largas e emendas leves, para não riscar o texto */
+.window { --planks: repeating-linear-gradient(180deg, transparent 0 77px, #00000030 77px 78px, #ffe6be0a 78px 79px); --knots: linear-gradient(transparent, transparent); }
+.window .stat { gap: 14px; } .window .stat > :last-child { text-align: right; }
+/* botões de latão: tinta escura também no ícone; desativado = madeira apagada, mas legível */
+.btn-gold .emo.drawn, .shop-btn .emo.drawn { color: #241809; }
+.window .shop-btn:disabled, .window .btn-gold:disabled { filter: none !important; opacity: 1; background: #2e2116 !important; color: #a8987a !important;
+  border-color: #0d0a07 !important; box-shadow: inset 0 1px 3px #0009 !important; text-shadow: none !important; }
+.window .shop-btn:disabled .emo.drawn, .window .btn-gold:disabled .emo.drawn { color: #a8987a; }
+/* aba ou opção ativa dentro das janelas */
+.window button.on:not(.close):not(.shop-btn):not(.btn-gold) { background: var(--grain), linear-gradient(180deg, #2c1e13, #3a2919) !important; color: #e8d2a0 !important;
+  box-shadow: inset 0 2px 5px #000a, inset 0 -2px 0 #b8955a !important; }
+/* latão um tom mais claro: a tinta escura dos botões precisa de contraste */
+.btn-gold:not(:disabled), .window .shop-btn:not(:disabled) { background: linear-gradient(180deg, #c9a870, #a58350 55%, #86683c) !important; color: #1a1006 !important; }

@@ -432,6 +432,7 @@ function drawPet(s: ShipView, pos: { x: number; y: number; a: number }, now: num
     ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(w.x, w.y, 8, 3, 0, 0, TAU); ctx.fill();
   }
   ctx.font = `${fly ? 20 : 18}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.filter = 'saturate(0.45) brightness(0.72) sepia(0.3)'; // mascote no mesmo tom gasto do resto
   if (fly && Math.sin(now / 90) > 0) { ctx.translate(sc.x, sc.y); ctx.scale(1, 0.85); ctx.fillText(PETS[kind].icon, 0, 0); }
   else ctx.fillText(PETS[kind].icon, sc.x, sc.y - (kind === 'tartaruga' ? 0 : 6));
   ctx.restore(); ctx.textBaseline = 'alphabetic';
@@ -446,7 +447,7 @@ function drawRepair(pos: { x: number; y: number }, size: number, now: number) {
   ctx.translate(p.x, p.y); ctx.scale(1 / cam.zoom, 1 / cam.zoom);
   ctx.fillStyle = 'rgba(20,40,20,0.7)'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#8fb07a'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.rotate(swing); ctx.font = '15px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🔨', 0, 1);
+  ctx.rotate(swing); fillIcons(ctx, '🔨', -8, 5, '#d8ccb0', 16);
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
@@ -463,19 +464,26 @@ function drawSinking(o: (typeof sinking)[number], now: number) {
     emit({ type: 'foam', x: o.x + rnd(-40, 40) * size, y: o.y + rnd(-25, 25) * size, vx: rnd(-20, 20), vy: rnd(-20, 20), life: 0.8, size: rnd(2, 4) });
 }
 
-/** Quadro de missões do porto: ! amarelo (missão nova), ? dourado (pronta para entregar), ? cinza (em andamento). */
+/** Quadro de missões do porto: ! (missão nova), ? com lacre (pronta para entregar), ? desbotado (em andamento). */
 function drawMissionMark(now: number) {
   const h = state.harbor, mark = missionMark();
   if (!h || !mark) return;
   const p = toScreen(h.x + h.r * 0.35, h.y - h.r * 0.2, 175 + Math.sin(now / 380) * 6);
-  const ch = mark === 'nova' ? '!' : '?', col = mark === 'nova' ? '#ffd23a' : mark === 'pronta' ? '#ffb000' : '#b8bcc4';
+  // aviso de papel pregado: tinta escura, cravo em cima e lacre quando há recompensa a receber
+  const off = mark === 'andamento';
   ctx.save();
-  if (mark !== 'andamento') { ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.sin(now / 200) * 6; }
-  ctx.fillStyle = 'rgba(20,12,4,0.75)'; ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, TAU); ctx.fill();
-  ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.font = 'bold 28px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText(ch, p.x, p.y + 1); ctx.fillStyle = col; ctx.fillText(ch, p.x, p.y + 1);
+  ctx.translate(p.x, p.y); ctx.rotate(Math.sin(now / 900) * 0.04);
+  if (off) ctx.globalAlpha = 0.65;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-13, -17, 30, 39);
+  ctx.beginPath(); // borda rasgada
+  ctx.moveTo(-15, -19); ctx.lineTo(-4, -20); ctx.lineTo(6, -18.5); ctx.lineTo(15, -19.5); ctx.lineTo(14.5, 6); ctx.lineTo(15.5, 18);
+  ctx.lineTo(7, 19.5); ctx.lineTo(1, 17.5); ctx.lineTo(-6, 20); ctx.lineTo(-15.5, 18); ctx.lineTo(-14.5, 3); ctx.closePath();
+  const paper = ctx.createLinearGradient(-15, -19, 15, 20); paper.addColorStop(0, off ? '#a8a08c' : '#d6c498'); paper.addColorStop(1, off ? '#857c68' : '#a88e5e');
+  ctx.fillStyle = paper; ctx.fill(); ctx.strokeStyle = '#3a2814'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#2e2014'; ctx.font = "bold 27px 'Palatino Linotype', Palatino, Georgia, serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(mark === 'nova' ? '!' : '?', 0, 2);
+  ctx.fillStyle = '#2a2722'; ctx.beginPath(); ctx.arc(0, -16, 2.4, 0, TAU); ctx.fill();
+  if (mark === 'pronta') { ctx.fillStyle = '#7a2418'; ctx.beginPath(); ctx.arc(10, 14, 5.5, 0, TAU); ctx.fill(); ctx.strokeStyle = '#4a120c'; ctx.stroke(); }
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
@@ -630,7 +638,7 @@ function drawWreck([id, x, y]: [number, number, number], now: number) {
   const b = toScreen(x + 18, y - 4, 6 + bob); // barril em pé
   ctx.fillStyle = '#6a4424'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 7, 9, 0, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b.x - 7, b.y - 3); ctx.lineTo(b.x + 7, b.y - 3); ctx.moveTo(b.x - 7, b.y + 3); ctx.lineTo(b.x + 7, b.y + 3); ctx.stroke();
-  if (settings.gfx.glints) { const p = toScreen(x, y, 30 + Math.sin(now / 400 + id) * 4); ctx.font = '13px serif'; ctx.textAlign = 'center'; ctx.globalAlpha = 0.85; ctx.fillText('📦', p.x, p.y); ctx.globalAlpha = 1; }
+  if (settings.gfx.glints) { const p = toScreen(x, y, 30 + Math.sin(now / 400 + id) * 4); ctx.globalAlpha = 0.85; fillIcons(ctx, '📦', p.x - 7, p.y, '#d8ccb0', 14); ctx.globalAlpha = 1; }
 }
 function drawGlint([id, x, y]: [number, number, number], now: number) {
   const s = toScreen(x, y, 4), pulse = 0.6 + Math.sin(now / 260 + id) * 0.4, rot = now / 1400 + id;
