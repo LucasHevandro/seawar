@@ -522,7 +522,7 @@ export class World {
       if (this.achValue(s, d.measure) < d.goal) continue;
       s.ach.done.push(k); any = true;
       const got = this.addPearls(s, d.pearls);
-      this.ev.notify(s, `🏆 Conquista: ${d.name}! +${got}.${d.title ? ` Título liberado: «${d.title}» (janela Conquistas).` : ''}`, 'good');
+      this.ev.notify(s, `🏆 Conquista: ${d.name}! +${got}.${d.title ? ` Título liberado: «${d.title}» (Carreira › Conquistas).` : ''}`, 'good');
     }
     if (any) this.ev.progress(s);
   }
@@ -565,7 +565,7 @@ export class World {
   addDesign(p: PlayerShip, k: DesignKey) {
     if (p.designs.owned.includes(k)) return null;
     p.designs.owned.push(k);
-    this.ev.notify(p, `🎨 Design novo: ${DESIGNS[k].name}! Use na Oficina, aba Designs.`, 'good');
+    this.ev.notify(p, `🎨 Design novo: ${DESIGNS[k].name}! Use em Navio › Oficina, aba Designs.`, 'good');
     return `o design ${DESIGNS[k].name}`;
   }
   /** Caldeirão das Marés: lances de pérolas por prêmios sorteados (no porto). */
@@ -1207,7 +1207,7 @@ export class World {
       if (s.pearls < d.pearls) { this.ev.notify(s, `${d.name} custa ${d.pearls} pérolas.`, 'bad'); return; }
       s.pearls -= d.pearls;
       m.owned[key] = (m.owned[key] ?? 0) + 1;
-      this.ev.notify(s, `Você comprou: ${d.name}. Encaixe na janela Habilidades (T).`, 'good');
+      this.ev.notify(s, `Você comprou: ${d.name}. Encaixe em Navio › Equipamento.`, 'good');
       this.ev.progress(s);
       return;
     }
@@ -1319,7 +1319,7 @@ export class World {
       if (cost == null) return no(`A forja já deu todos os ${FORGE.max} pontos extras.`);
       if (s.crystals < cost) return no(`Forjar um ponto custa ${cost} cristais.`);
       s.crystals -= cost; g.forged++;
-      this.ev.notify(s, `Ponto de habilidade forjado (${g.forged}/${FORGE.max}). Gaste na janela Habilidades (T).`, 'good');
+      this.ev.notify(s, `Ponto de habilidade forjado (${g.forged}/${FORGE.max}). Gaste em Navio › Habilidades.`, 'good');
       this.ev.progress(s);
       return;
     }
@@ -1350,7 +1350,7 @@ export class World {
       if (s.crystals < d.crystals) return no(`Cristais insuficientes: custa ${d.crystals}.`);
       s.gold -= price; s.crystals -= d.crystals;
       g.ext.owned[k] = (g.ext.owned[k] ?? 0) + 1;
-      this.ev.notify(s, `Você comprou: ${d.name}. Encaixe na janela Habilidades (T).`, 'good');
+      this.ev.notify(s, `Você comprou: ${d.name}. Encaixe em Navio › Equipamento.`, 'good');
       this.ev.progress(s);
       return;
     }

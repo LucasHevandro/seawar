@@ -269,7 +269,7 @@ addEventListener('keydown', (e) => {
 /** Ação de uma tecla (as teclas ficam nas opções, aba Atalhos). */
 function runAction(a: KeyAction) {
   if (dockAction(a)) return;
-  const windows: Partial<Record<KeyAction, string>> = { shop: 'loja', world: 'mundo', skills: 'progresso', league: 'liga', career: 'carreira', workshop: 'oficina' };
+  const windows: Partial<Record<KeyAction, string>> = { shop: 'loja', world: 'mundo', skills: 'progresso', league: 'liga', career: 'carreira', workshop: 'oficina', ship: 'navio', missions: 'missoes', clan: 'cla', equip: 'equipamento' };
   if (windows[a]) { openWindow(windows[a]!); return; }
   if (a === 'target') targetNearest();
   if (a === 'center') centerCamera();

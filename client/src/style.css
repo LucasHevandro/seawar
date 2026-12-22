@@ -1219,3 +1219,34 @@ canvas#c { filter: sepia(.14) saturate(.85) contrast(1.04) brightness(1.07); }
   box-shadow: inset 0 2px 5px #000a, inset 0 -2px 0 #b8955a !important; }
 /* latão um tom mais claro: a tinta escura dos botões precisa de contraste */
 .btn-gold:not(:disabled), .window .shop-btn:not(:disabled) { background: linear-gradient(180deg, #c9a870, #a58350 55%, #86683c) !important; color: #1a1006 !important; }
+
+/* ===================== Menus: assuntos, abas e categorias ===================== */
+/* menu: tecla ao lado do nome; o assunto aberto fica marcado */
+#menu button { position: relative; min-width: 74px; }
+#menu button[data-hint]::after { content: attr(data-hint); position: absolute; top: 2px; right: 5px; font-size: 10px; line-height: 1; color: #a8916a; font-variant-caps: normal; }
+#menu button.on { background: linear-gradient(0deg, #00000055, #00000022) !important; border-bottom: 2px solid #cfae72 !important; color: #f0dfb4; }
+/* abas do assunto, coladas no cabeçalho (que fica preso no topo da janela) */
+.window header { flex-wrap: wrap; row-gap: 6px; z-index: 6; }
+.window header:has(.win-tabs) { padding-bottom: 0 !important; }
+.win-tabs { flex: 0 0 100%; display: flex; gap: 2px; }
+.window .win-tabs button { flex: 0 1 auto; padding: 6px 16px; font: inherit; font-size: 14.5px; cursor: pointer; background: #00000038 !important; border: 1px solid #0d0a07 !important; border-bottom: 0 !important; box-shadow: none !important; color: #c4b492 !important; }
+.window .win-tabs button:hover { color: #f0dfb4 !important; background: #00000020 !important; }
+.window .win-tabs button.on { background: #6a4b30 !important; color: #f4e6c4 !important; box-shadow: inset 0 2px 0 #cfae72 !important; }
+.win-tabs i { font-style: normal; font-size: 11px; padding: 0 5px; margin-left: 3px; background: #7a2f1e; color: #f0dfb4; }
+/* habilidades e equipamento dividem a mesma janela */
+#win-progresso[data-tab="equipamento"] .v-skills, #win-progresso[data-tab="progresso"] .v-equip { display: none; }
+/* resumo do navio */
+.ship-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
+.ship-cols h4:first-child { margin-top: 10px; }
+/* loja: categorias à esquerda, itens à direita */
+#win-loja .list-search { padding: 8px 12px 4px; }
+.list-search select[hidden] { display: none; }
+.shop-cols { display: grid; grid-template-columns: 172px 1fr; gap: 16px; align-items: start; margin-top: 8px; }
+.shop-cats { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 3px; }
+.window .shop-cats button { display: flex; align-items: center; gap: 9px; padding: 9px 10px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.window .shop-cats button.on { box-shadow: inset 3px 0 0 #cfae72, inset 0 2px 5px #000a !important; }
+.shop-cats .emo.drawn { width: 18px; height: 18px; }
+.shop-list section > h4:first-child { margin-top: 0; }
+#optionsBody .opts h4 { margin: 14px 0 6px; }
+@media (max-width: 760px) { .ship-cols, .shop-cols { grid-template-columns: 1fr; } .shop-cats { position: static; flex-flow: row wrap; } }
+#win-loja, #win-mercado, #win-caldeirao { width: min(780px, 92vw); }

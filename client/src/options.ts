@@ -8,8 +8,16 @@ import { refilterChat } from './ui.ts';
 import { applyLang, t } from './i18n.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
-type Tab = 'graficos' | 'interface' | 'audio' | 'chat' | 'atalhos' | 'preferencias';
-let tab: Tab = 'graficos';
+type Tab = 'jogo' | 'tela' | 'graficos' | 'audio' | 'chat' | 'atalhos';
+let tab: Tab = 'jogo';
+/** Teclas agrupadas por assunto. */
+const KEY_GROUPS: [string, (a: KeyAction) => boolean][] = [
+  ['Combate', (a) => ['attack', 'target', 'repair', 'kit', 'harpoon', 'board'].includes(a)],
+  ['Janelas', (a) => ['ship', 'skills', 'equip', 'workshop', 'shop', 'missions', 'world', 'career', 'league', 'clan'].includes(a)],
+  ['Câmera, tela e som', (a) => ['center', 'zoomIn', 'zoomOut', 'hud', 'mute'].includes(a)],
+  ['Barra de atalhos', (a) => /^slot\d$|^slot10$/.test(a)],
+  ['Segunda barra e conjuntos', (a) => /^slot1[1-9]$|^slot20$|^set/.test(a)],
+];
 /** ação esperando uma tecla nova (null = nenhuma) */
 let capturing: KeyAction | null = null;
 export const isCapturingKey = () => capturing != null;
@@ -23,7 +31,7 @@ const check = (group: 'gfx' | 'ui' | 'prefs' | 'audio', key: string, label: stri
 let sliding = false;
 export function renderOptions() {
   if ($('win-opcoes').hidden || sliding) return;
-  const tabs: [Tab, string][] = [['graficos', t('Gráficos')], ['interface', t('Interface')], ['audio', t('Áudio')], ['chat', 'Chat'], ['atalhos', t('Atalhos')], ['preferencias', t('Preferências')]];
+  const tabs: [Tab, string][] = [['jogo', t('Jogo')], ['tela', t('Tela')], ['graficos', t('Gráficos')], ['audio', t('Som')], ['chat', 'Chat'], ['atalhos', t('Teclas')]];
   let body = '';
   if (tab === 'graficos') body = `
     <p class="shop-note">Desligue efeitos para ganhar desempenho em batalhas grandes.</p>
@@ -37,20 +45,28 @@ export function renderOptions() {
     ${check('gfx', 'glints', 'Brilhos', 'reflexos do sol e brilho dos coletáveis')}
     ${check('gfx', 'shake', 'Tremor da câmera', 'ao levar tiros e com explosões')}
     ${check('gfx', 'pets', 'Mascotes', 'o mascote a bordo segue o navio no mar')}`;
-  if (tab === 'interface') body = `
+  if (tab === 'jogo') body = `
     <div class="opt-quality">${t('Idioma')} <button class="shop-btn${settings.lang === 'pt' ? ' on' : ''}" data-lang="pt">Português</button><button class="shop-btn${settings.lang === 'en' ? ' on' : ''}" data-lang="en">English</button>
       <small>${settings.lang === 'en' ? 'menus and labels; server messages stay in Portuguese' : 'menus e rótulos; mensagens do servidor ficam em português'}</small></div>
-    ${check('ui', 'names', 'Nomes sobre os navios')}
+    ${check('prefs', 'confirmPearls', 'Confirmar gastos de pérolas', 'pergunta antes de gastar pérolas na loja e na oficina')}
+    ${check('prefs', 'alertAttack', 'Aviso de ataque', 'borda vermelha e aviso quando o navio começa a levar tiros')}
+    ${check('prefs', 'autoCenter', 'Câmera volta ao navio ao navegar', 'depois de olhar outro ponto pela carta náutica')}
+    <label class="opt range"><span>Zoom da câmera <b>${Math.round(settings.prefs.zoom * 100)}%</b></span>
+      <input type="range" data-range="prefs.zoom" min="${ZOOM.min}" max="${ZOOM.max}" step="0.05" value="${settings.prefs.zoom}"></label>`;
+  if (tab === 'tela') body = `
+    <h4>Painéis</h4>
+    <label class="opt range"><span>Tamanho dos painéis <b>${Math.round(settings.ui.scale * 100)}%</b></span>
+      <input type="range" data-range="ui.scale" min="${HUD_SCALE.min}" max="${HUD_SCALE.max}" step="0.05" value="${settings.ui.scale}"></label>
+    ${check('ui', 'bar2', 'Segunda barra de atalhos', 'com os conjuntos de munição, canhão e passivos')}
+    ${check('ui', 'locked', 'Travar os painéis', 'desmarque para arrastar e recolher os painéis pela alça ⠿')}
+    <button class="shop-btn" data-act="resetLayout">Voltar os painéis ao lugar original</button>
+    <h4>Sobre os navios</h4>
+    ${check('ui', 'names', 'Nomes')}
     ${check('ui', 'tags', 'Siglas de clã', 'verde para aliados, vermelha para guerra, branca para neutros')}
     ${check('ui', 'titles', 'Títulos dos capitães')}
     ${check('ui', 'myBar', 'Barras do seu navio')}
     ${check('ui', 'bars', 'Barras dos outros', 'casco e Couraça')}
-    ${check('ui', 'numbers', 'Números de dano', 'dano, Couraça, reparo, erros e esquivas')}
-    <label class="opt range"><span>Tamanho do HUD <b>${Math.round(settings.ui.scale * 100)}%</b></span>
-      <input type="range" data-range="ui.scale" min="${HUD_SCALE.min}" max="${HUD_SCALE.max}" step="0.05" value="${settings.ui.scale}"></label>
-    ${check('ui', 'bar2', 'Segunda barra de atalhos', 'com os conjuntos de munição, canhão e passivos')}
-    ${check('ui', 'locked', 'Travar o HUD', 'solte para arrastar e recolher os painéis pela alça ⠿')}
-    <button class="shop-btn" data-act="resetLayout">Voltar os painéis ao lugar original</button>`;
+    ${check('ui', 'numbers', 'Números de dano', 'dano, Couraça, reparo, erros e esquivas')}`;
   if (tab === 'audio') body = `
     ${check('audio', 'mute', t('Sem som'), t('desliga tudo de uma vez'))}
     <label class="opt range"><span>${t('Volume geral')} <b>${Math.round(settings.audio.master * 100)}%</b></span>
@@ -64,23 +80,16 @@ export function renderOptions() {
     <p class="shop-note">${t('Canais que aparecem na aba Todos (as abas de cada canal mostram sempre o seu).')}</p>
     ${(Object.keys(CHAT_SHOW_NAME) as ChatShowKey[]).map((k) => `<label class="opt"><input type="checkbox" data-chat="${k}" ${settings.chat.show[k] ? 'checked' : ''}><span>${t(CHAT_SHOW_NAME[k])}</span></label>`).join('')}
     ${check('prefs', 'alertPrivate', t('Aviso de mensagem privada'), t('aviso na tela e a aba Privado pisca'))}
+    ${check('prefs', 'alertMention', 'Aviso de menção no chat', 'destaca a mensagem quando alguém escreve o seu nome')}
+    ${check('prefs', 'combatLog', 'Log de combate', 'aba Combate: danos, esquivas, afundamentos e saques')}
     <p class="shop-note">${t('Comandos')}: <b>/p Nome texto</b> privado · <b>/r texto</b> responde · <b>/m</b> mapa · <b>/g</b> grupo · <b>/c</b> clã · <b>/ignorar Nome</b> · <b>/designorar Nome</b></p>
     <div class="ignore-list"><b>${t('Ignorados')}</b> ${settings.chat.ignore.length ? settings.chat.ignore.map((n) => `<span class="chip">${n.replace(/[&<>"]/g, '')} <button data-unignore="${n.replace(/[&<>"]/g, '')}">✕</button></span>`).join(' ') : `<small>${t('ninguém')}</small>`}</div>`;
   if (tab === 'atalhos') body = `
     <p class="shop-note">Clique numa tecla e aperte a nova. Esc cancela. Se a tecla já estava em uso, a outra ação fica sem tecla.</p>
-    <div class="keys">${KEY_ACTION_KEYS.map((a) => `<div class="key-row"><span>${KEY_ACTIONS[a]}</span>
-      <button class="keycap${capturing === a ? ' wait' : ''}" data-key="${a}">${capturing === a ? 'aperte…' : settings.keys[a] ? keyLabel(settings.keys[a]) : '—'}</button></div>`).join('')}</div>
+    ${KEY_GROUPS.map(([g, has]) => `<h4>${g}</h4><div class="keys">${KEY_ACTION_KEYS.filter(has).map((a) => `<div class="key-row"><span>${KEY_ACTIONS[a]}</span>
+      <button class="keycap${capturing === a ? ' wait' : ''}" data-key="${a}">${capturing === a ? 'aperte…' : settings.keys[a] ? keyLabel(settings.keys[a]) : '—'}</button></div>`).join('')}</div>`).join('')}
     <button class="shop-btn" data-act="resetKeys">Voltar as teclas de fábrica</button>
     <p class="shop-note">Também: clique no mar para navegar, no inimigo para mirar, Enter abre o chat, Esc fecha janelas e solta o alvo, roda do mouse dá zoom.</p>`;
-  if (tab === 'preferencias') body = `
-    ${check('prefs', 'confirmPearls', 'Confirmar gastos de pérolas', 'pergunta antes de gastar pérolas na loja e na oficina')}
-    ${check('prefs', 'autoCenter', 'Câmera volta ao navio ao navegar', 'depois de olhar outro ponto pela carta náutica')}
-    ${check('prefs', 'combatLog', 'Log de combate no chat', 'aba Combate: danos, esquivas, afundamentos e saques')}
-    ${check('prefs', 'alertAttack', 'Aviso de ataque', 'borda vermelha e aviso quando o navio começa a levar tiros')}
-    ${check('prefs', 'alertMention', 'Aviso de menção no chat', 'destaca a mensagem quando alguém escreve o seu nome')}
-    <label class="opt range"><span>Zoom da câmera <b>${Math.round(settings.prefs.zoom * 100)}%</b></span>
-      <input type="range" data-range="prefs.zoom" min="${ZOOM.min}" max="${ZOOM.max}" step="0.05" value="${settings.prefs.zoom}"></label>
-`;
   $('optionsBody').innerHTML = `<div class="cl-tabs">${tabs.map(([k, n]) => `<button data-otab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div><div class="opts">${body}</div>`;
 }
 

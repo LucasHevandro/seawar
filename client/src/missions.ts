@@ -24,6 +24,10 @@ const bar = (cur: number, max: number) =>
 
 /** Assinatura do que a janela mostra: só redesenha quando algo muda. */
 let lastSig = '';
+type MTab = 'ativas' | 'livres' | 'presas' | 'cumpridas';
+let mTab: MTab = 'livres';
+/** Ao abrir: mostra as ativas, se houver; senão, o que dá para aceitar. */
+export function openMissions() { mTab = Object.keys(state.me?.ms.active ?? {}).length ? 'ativas' : 'livres'; renderMissions(true); }
 
 export function renderMissions(force = false) {
   const me = state.me;
@@ -52,12 +56,28 @@ export function renderMissions(force = false) {
         ${prog != null ? bar(prog, d.goal.count) : ''}${rewardHtml(d)}</div>
       <div class="m-btns">${btns}</div></div>`;
   };
-  const story = MISSION_KEYS.filter((k) => !missionDef(k).repeat), contracts = MISSION_KEYS.filter((k) => missionDef(k).repeat);
+  const kind = (k: MissionKey): MTab => {
+    const d = missionDef(k);
+    if (active[k] != null) return 'ativas';
+    if (me.ms.done.includes(k)) return 'cumpridas';
+    return me.lvl < d.level || (d.faction && repTier(me.fr?.[d.faction] ?? 0) < REP.contracts) ? 'presas' : 'livres';
+  };
+  const TABS: [MTab, string, string][] = [
+    ['ativas', 'Ativas', 'Nenhuma missão ativa. Aceite uma na aba Disponíveis.'],
+    ['livres', 'Disponíveis', 'Nada disponível agora: suba de nível ou cumpra as ativas.'],
+    ['presas', 'Bloqueadas', 'Nenhuma missão bloqueada.'],
+    ['cumpridas', 'Cumpridas', 'Nenhuma missão cumprida ainda.'],
+  ];
+  const of = (m: MTab) => MISSION_KEYS.filter((k) => kind(k) === m), list = of(mTab);
+  const story = list.filter((k) => !missionDef(k).repeat), contracts = list.filter((k) => missionDef(k).repeat);
   $('missionsBody').innerHTML = `
     <div class="shop-status ${inPort ? 'ok' : 'away'}">${inPort ? '⚓ Quadro de missões do porto.' : '⛵ Aceite e receba no porto; o progresso conta em qualquer mar.'}
       <span class="gold">${nActive}/${MAX_ACTIVE_MISSIONS} ativas</span></div>
-    <h4>Jornada</h4>${story.map(row).join('')}
-    <h4>Contratos</h4>${contracts.map(row).join('')}`;
+    <div class="cl-tabs">${TABS.map(([m, n]) => `<button data-mtab="${m}" class="${m === mTab ? 'on' : ''}">${n} (${of(m).length})</button>`).join('')}</div>
+    ${list.length ? '' : `<p class="shop-note">${TABS.find(([m]) => m === mTab)![2]}</p>`}
+    ${story.length ? `<h4>Jornada</h4>${story.map(row).join('')}` : ''}
+    ${contracts.length ? `<h4>Contratos (repetíveis)</h4>${contracts.map(row).join('')}` : ''}`;
+  $('missionsBody').querySelectorAll<HTMLButtonElement>('[data-mtab]').forEach((b) => { b.onclick = () => { mTab = b.dataset.mtab as MTab; renderMissions(true); }; });
   $('missionsBody').querySelectorAll<HTMLButtonElement>('[data-m]').forEach((b) => {
     b.onclick = () => send({ type: 'mission', action: b.dataset.m as 'accept' | 'claim' | 'abandon', id: b.dataset.id as MissionKey });
   });

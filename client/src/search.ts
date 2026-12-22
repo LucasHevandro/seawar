@@ -4,17 +4,18 @@
 
 const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-interface Bar { q: HTMLInputElement; cat: HTMLSelectElement }
+interface Bar { q: HTMLInputElement; cat: HTMLSelectElement; onQuery?: (q: string) => void }
 const bars = new Map<HTMLElement, Bar>();
 
 /** Põe a barra de busca logo acima do corpo da janela. */
-export function attachSearch(body: HTMLElement, placeholder: string) {
+export function attachSearch(body: HTMLElement, placeholder: string, onQuery?: (q: string) => void) {
   if (bars.has(body)) return;
   const bar = document.createElement('div');
   bar.className = 'list-search';
   bar.innerHTML = `<input type="search" placeholder="${placeholder}" aria-label="${placeholder}"><select aria-label="Seção"><option value="">Todas as seções</option></select>`;
   body.before(bar);
-  const b: Bar = { q: bar.querySelector('input')!, cat: bar.querySelector('select')! };
+  const b: Bar = { q: bar.querySelector('input')!, cat: bar.querySelector('select')!, onQuery };
+  b.cat.hidden = !!onQuery; // a janela tem categorias próprias
   bars.set(body, b);
   b.q.oninput = b.cat.onchange = () => { applySearch(body); body.scrollTop = 0; };
   b.q.onkeydown = (e) => { if (e.key === 'Escape') { b.q.value = ''; applySearch(body); } e.stopPropagation(); };
@@ -24,6 +25,7 @@ export function attachSearch(body: HTMLElement, placeholder: string) {
 export function applySearch(body: HTMLElement) {
   const b = bars.get(body);
   if (!b) return;
+  b.onQuery?.(b.q.value.trim());
   const q = norm(b.q.value.trim()), cat = b.cat.value, filtering = !!q || !!cat;
   const nodes = [...body.querySelectorAll<HTMLElement>('h4, .shop-row, .shop-note, .mk-sell')];
   // refaz a lista de seções (o corpo pode ter mudado)

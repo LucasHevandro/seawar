@@ -34,7 +34,10 @@ const EN: Record<string, string> = {
   '🏆 Ranking do mar': '🏆 Sea ranking', '📜 Missões': '📜 Missions', '🏴 Clã': '🏴 Clan', '🎖 Carreira': '🎖 Career', '🛠 Oficina': '🛠 Workshop',
   '⚖ Loja do porto': '⚖ Harbor shop', '⚖ Mercado dos capitães': '⚖ Captains\' market', '🌊 Caldeirão das Marés': '🌊 Cauldron of Tides', '⚙ Opções': '⚙ Options',
   'Sair da conta': 'Sign out', '☠ Naufragou!': '☠ Shipwrecked!', 'Voltando ao porto em': 'Returning to harbor in',
+  // abas das janelas
+  'Resumo': 'Overview', 'Equipamento': 'Equipment', 'Comprar': 'Buy', 'Mercado dos capitães': 'Captains\' market', 'Caldeirão das Marés': 'Cauldron of Tides', 'Minha carreira': 'My career',
   // opções
+  'Jogo': 'Game', 'Tela': 'Screen', 'Som': 'Sound', 'Teclas': 'Keys',
   'Gráficos': 'Graphics', 'Interface': 'Interface', 'Áudio': 'Audio', 'Atalhos': 'Hotkeys', 'Preferências': 'Preferences', 'Idioma': 'Language',
   'Sem som': 'Mute', 'desliga tudo de uma vez': 'turns everything off at once', 'Volume geral': 'Master volume', 'Música e mar': 'Music and sea', 'Efeitos': 'Effects',
   'Sons gerados no navegador: canhões, impactos, explosões, chegadas e a interface. O som começa depois do primeiro clique.': 'Sounds generated in the browser: cannons, hits, explosions, arrivals and the interface. Sound starts after the first click.',

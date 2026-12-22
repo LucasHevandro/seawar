@@ -61,14 +61,27 @@ export const regionCoin = (k: CoinKey, n: number) => `<span class="obsidian coin
 /** Moeda do mercado regional do porto onde estou (null = este mar não tem). */
 const hereCoin = () => (MAPS[state.mapKey].harbor ? MAPS[state.mapKey].coin ?? null : null);
 
+/** Categorias da loja (coluna da esquerda); a busca procura em todas. */
+type ShopCat = 'suprimentos' | 'navios' | 'canhoes' | 'pecas' | 'especiais';
+const CATS: [ShopCat, string, string][] = [
+  ['suprimentos', '📦', 'Suprimentos'], ['navios', '⛵', 'Navios e melhorias'], ['canhoes', '💥', 'Canhões'], ['pecas', '🔩', 'Peças do navio'], ['especiais', '💎', 'Moedas especiais'],
+];
+let shopCat: ShopCat = 'suprimentos';
+function showCat(query = '') {
+  const body = $('shopBody');
+  body.querySelectorAll<HTMLElement>('[data-scat]').forEach((s) => { s.hidden = !query && s.dataset.scat !== shopCat; });
+  body.querySelectorAll<HTMLElement>('[data-cat]').forEach((b) => b.classList.toggle('on', !query && b.dataset.cat === shopCat));
+}
+
 /** Monta a janela (uma vez por abertura). Os valores mudam em updateShop(). */
 export function renderShop() {
   const body = $('shopBody');
-  attachSearch(body, 'Buscar na loja…');
+  attachSearch(body, 'Buscar na loja…', showCat);
   body.innerHTML = `
     <div id="shopStatus" class="shop-status"></div>
-    <p class="shop-note"><button class="shop-btn" data-open="mercado">⚖ Mercado dos capitães</button> compre e venda com outros capitães.</p>
-    <p class="shop-note"><button class="shop-btn" data-open="caldeirao">🌊 Caldeirão das Marés</button> jogue pérolas e tire um prêmio.</p>
+    <div class="shop-cols"><nav class="shop-cats">${CATS.map(([k, ic, n]) => `<button data-cat="${k}"><span>${ic}</span>${n}</button>`).join('')}</nav><div class="shop-list">
+    <section data-scat="especiais">
+    <p class="shop-note" id="noRegion">Este porto não tem mercado de moeda regional.</p>
     <div id="regionShop">
       ${COIN_KEYS.map((c) => `<div class="region-block" data-coin="${c}">
       <h4>${COINS[c].shop ? COINS[c].shop : `Mercado ${MAPS[COINS[c].sea].name.replace(/^Mar /, '')}`}</h4>
@@ -79,7 +92,8 @@ export function renderShop() {
           <div class="shop-info"><b>${o.name}</b><small>${o.desc}</small></div>
           <div class="shop-buy"><button class="shop-btn" data-regionbuy="${k}">Trocar<span>${regionCoin(o.coin, o.price)}</span></button></div>
         </div>`; }).join('')}</div>`).join('')}
-    </div>
+    </div></section>
+    <section data-scat="suprimentos">
     ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas. Escolha pela bandeja Munições.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: nível + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
       <div class="shop-row" data-stock="${it.key}">
         <div class="shop-ico">${ITEM_ICON[it.key]}</div>
@@ -89,46 +103,9 @@ export function renderShop() {
           <button class="shop-btn" data-buy="${BULK}">+${it.pack * BULK}<span>${cost(it, BULK)}</span></button>
         </div>
       </div>`).join('')}
-    <h4>Melhorias do navio</h4>
-    ${UPGRADE_KEYS.map((k) => `
-      <div class="shop-row" data-up="${k}">
-        <div class="shop-ico"><span class="shop-emoji">${UPGRADE_ICON[k]}</span></div>
-        <div class="shop-info"><b>${UPGRADES[k].name}</b><small>${UPGRADES[k].desc}</small>
-          <div class="pips">${'<i></i>'.repeat(upgradeMax(k))}</div></div>
-        <div class="shop-buy"><button class="shop-btn up" data-upgrade="${k}"></button></div>
-      </div>`).join('')}
-    <h4>Armeiro</h4>
-    <p class="shop-note">A arma muda como as balas saem. Trocar de arma vale em qualquer lugar, pela bandeja Armas.</p>
-    ${WEAPON_KEYS.map((k) => { const w = WEAPONS[k]; return `
-      <div class="shop-row wpn-row" data-weapon="${k}">
-        <div class="shop-ico"><span class="shop-emoji">${WEAPON_ICON[k]}</span></div>
-        <div class="shop-info"><b>${w.name}</b><small>${w.desc}</small>
-          <div class="ship-stats">
-            <span title="Dano">💥 ${Math.round(w.dmg * 100)}%</span>
-            <span title="Alcance (bala de ferro)">🎯 ${ammoFor('ferro', k).range}</span>
-            <span title="Recarga">⏱ ${Math.round(w.cooldown * 100)}%</span>
-            ${w.splash ? `<span title="Raio da explosão">💣 ${w.splash}</span>` : ''}
-          </div>
-          <div class="pips" title="Nível da arma: cada nível dá +${WEAPON_UP.per.dmg * 100}% de dano, +${WEAPON_UP.per.acc * 100}% de acerto e de crítico e -${WEAPON_UP.per.cooldown * 100}% de recarga (vale com ela equipada)">${'<i></i>'.repeat(WEAPON_UP.max)}</div></div>
-        <div class="shop-buy"><button class="shop-btn ship" data-wpnbtn="${k}"></button><button class="shop-btn up" data-wpnup="${k}"></button></div>
-      </div>`; }).join('')}
-    <h4>Extensões</h4>
-    <p class="shop-note">Peças que encaixam no navio (janela Habilidades, tecla T): de 2 a 5 encaixes conforme o navio. Algumas pedem cristais, que vêm de chefões, almirantes, piratas, criaturas e das Brumas.</p>
-    ${EXT_KEYS.map((k) => { const d = EXTENSIONS[k]; return `
-      <div class="shop-row" data-ext="${k}">
-        <div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
-        <div class="shop-info"><b>${d.name}</b><small>${d.desc} ${Object.entries(d.bonus).map(([s, v]) => bonusText(s as BonusKey, v)).join(', ')}. Nível ${d.level}.</small><small class="have">Você tem: <b data-have></b></small></div>
-        <div class="shop-buy"><button class="shop-btn" data-extbuy="${k}"></button></div>
-      </div>`; }).join('')}
-    <h4>Joalheiro</h4>
-    <p class="shop-note">Módulos encaixam no navio (janela Habilidades, tecla T). Pagos em pérolas, que vêm de almirantes, do Leviatã, das Brumas, das provas e, às vezes, de piratas.</p>
-    ${MODULE_KEYS.map((k) => { const d = MODULES[k]; return `
-      <div class="shop-row" data-module="${k}">
-        <div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
-        <div class="shop-info"><b>${d.name}${d.rare ? ' <small class="rare">raro</small>' : ''}</b><small>${d.desc} ${Object.entries(d.bonus).map(([s, v]) => bonusText(s as BonusKey, v)).join(', ')}.</small><small class="have">Você tem: <b data-have></b></small></div>
-        <div class="shop-buy"><button class="shop-btn" data-modbuy="${k}">Comprar<span>${pearl(d.pearls)}</span></button></div>
-      </div>`; }).join('')}
-    <h4>Estaleiro</h4>
+    </section>
+    <section data-scat="navios">
+    <h4>Navios</h4>
     <p class="shop-note">As melhorias valem para todos os seus navios. Trocar de navio só no porto.</p>
     ${SHIP_KEYS.map((k) => { const d = SHIP_MODELS[k]; return `
       <div class="shop-row ship-row" data-ship="${k}">
@@ -143,7 +120,51 @@ export function renderShop() {
             <span title="Redução de dano">🔩 ${Math.round(d.dr * 100)}%</span>
           </div></div>
         <div class="shop-buy"><button class="shop-btn ship" data-shipbtn="${k}"></button></div>
-      </div>`; }).join('')}`;
+      </div>`; }).join('')}
+    <h4>Melhorias do navio</h4>
+    ${UPGRADE_KEYS.map((k) => `
+      <div class="shop-row" data-up="${k}">
+        <div class="shop-ico"><span class="shop-emoji">${UPGRADE_ICON[k]}</span></div>
+        <div class="shop-info"><b>${UPGRADES[k].name}</b><small>${UPGRADES[k].desc}</small>
+          <div class="pips">${'<i></i>'.repeat(upgradeMax(k))}</div></div>
+        <div class="shop-buy"><button class="shop-btn up" data-upgrade="${k}"></button></div>
+      </div>`).join('')}
+    </section>
+    <section data-scat="canhoes">
+    <h4>Canhões</h4>
+    <p class="shop-note">A arma muda como as balas saem. Trocar de arma vale em qualquer lugar, pela bandeja Armas.</p>
+    ${WEAPON_KEYS.map((k) => { const w = WEAPONS[k]; return `
+      <div class="shop-row wpn-row" data-weapon="${k}">
+        <div class="shop-ico"><span class="shop-emoji">${WEAPON_ICON[k]}</span></div>
+        <div class="shop-info"><b>${w.name}</b><small>${w.desc}</small>
+          <div class="ship-stats">
+            <span title="Dano">💥 ${Math.round(w.dmg * 100)}%</span>
+            <span title="Alcance (bala de ferro)">🎯 ${ammoFor('ferro', k).range}</span>
+            <span title="Recarga">⏱ ${Math.round(w.cooldown * 100)}%</span>
+            ${w.splash ? `<span title="Raio da explosão">💣 ${w.splash}</span>` : ''}
+          </div>
+          <div class="pips" title="Nível da arma: cada nível dá +${WEAPON_UP.per.dmg * 100}% de dano, +${WEAPON_UP.per.acc * 100}% de acerto e de crítico e -${WEAPON_UP.per.cooldown * 100}% de recarga (vale com ela equipada)">${'<i></i>'.repeat(WEAPON_UP.max)}</div></div>
+        <div class="shop-buy"><button class="shop-btn ship" data-wpnbtn="${k}"></button><button class="shop-btn up" data-wpnup="${k}"></button></div>
+      </div>`; }).join('')}
+    </section>
+    <section data-scat="pecas">
+    <h4>Extensões</h4>
+    <p class="shop-note">Depois de comprar, encaixe em Navio › Equipamento: de 2 a 5 encaixes conforme o navio. Algumas pedem cristais, que vêm de chefões, almirantes, piratas, criaturas e das Brumas.</p>
+    ${EXT_KEYS.map((k) => { const d = EXTENSIONS[k]; return `
+      <div class="shop-row" data-ext="${k}">
+        <div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
+        <div class="shop-info"><b>${d.name}</b><small>${d.desc} ${Object.entries(d.bonus).map(([s, v]) => bonusText(s as BonusKey, v)).join(', ')}. Nível ${d.level}.</small><small class="have">Você tem: <b data-have></b></small></div>
+        <div class="shop-buy"><button class="shop-btn" data-extbuy="${k}"></button></div>
+      </div>`; }).join('')}
+    <h4>Módulos</h4>
+    <p class="shop-note">Depois de comprar, encaixe em Navio › Equipamento. Pagos em pérolas, que vêm de almirantes, do Leviatã, das Brumas, das provas e, às vezes, de piratas.</p>
+    ${MODULE_KEYS.map((k) => { const d = MODULES[k]; return `
+      <div class="shop-row" data-module="${k}">
+        <div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
+        <div class="shop-info"><b>${d.name}${d.rare ? ' <small class="rare">raro</small>' : ''}</b><small>${d.desc} ${Object.entries(d.bonus).map(([s, v]) => bonusText(s as BonusKey, v)).join(', ')}.</small><small class="have">Você tem: <b data-have></b></small></div>
+        <div class="shop-buy"><button class="shop-btn" data-modbuy="${k}">Comprar<span>${pearl(d.pearls)}</span></button></div>
+      </div>`; }).join('')}
+    </section></div></div>`;
   body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
     const key = b.closest<HTMLElement>('[data-stock]')!.dataset.stock as StockKey;
     b.onclick = () => {
@@ -152,8 +173,13 @@ export function renderShop() {
       send({ type: 'buy', item: key, packs });
     };
   });
-  body.querySelector<HTMLButtonElement>('[data-open="mercado"]')!.onclick = () => { $('win-loja').hidden = true; $('win-mercado').hidden = false; openMarket(); };
-  body.querySelector<HTMLButtonElement>('[data-open="caldeirao"]')!.onclick = () => { $('win-loja').hidden = true; $('win-caldeirao').hidden = false; openCauldron(); };
+  body.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach((b) => {
+    b.onclick = () => {
+      shopCat = b.dataset.cat as ShopCat;
+      const q = $('win-loja').querySelector<HTMLInputElement>('.list-search input'); if (q) q.value = '';
+      applySearch(body); $('win-loja').scrollTop = 0;
+    };
+  });
   body.querySelectorAll<HTMLButtonElement>('[data-regionbuy]').forEach((b) => {
     b.onclick = () => send({ type: 'region', offer: b.dataset.regionbuy as RegionOfferKey });
   });
@@ -204,6 +230,7 @@ export function updateShop() {
   const open = (c: CoinKey) => c === rc || (!!COINS[c].anyPort && !!MAPS[state.mapKey].harbor && (!COINS[c].season || (!!season && SEASONS[season].coin === c)));
   document.querySelectorAll<HTMLElement>('#regionShop .region-block').forEach((b) => { b.hidden = !open(b.dataset.coin as CoinKey); });
   $('regionShop').hidden = !COIN_KEYS.some(open);
+  $('noRegion').style.display = COIN_KEYS.some(open) ? 'none' : '';
   for (const k of REGION_OFFER_KEYS) {
     if (!open(REGION_SHOP[k].coin)) continue;
     const o = REGION_SHOP[k], b = document.querySelector<HTMLButtonElement>(`[data-regionbuy="${k}"]`)!;

@@ -9,7 +9,7 @@ import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindo
 import { send } from './net.ts';
 import { leagueState, openLeague, renderLeague, updateEventBar } from './league.ts';
 import { fmtRace, EVENTS, HIRES, PERKS, PETS, bonusText, type HireKey, type PerkKey } from '@seawar/shared';
-import { settings, saveSettings, type ChatShowKey } from './settings.ts';
+import { keyLabel, onSettings, settings, saveSettings, type ChatShowKey, type KeyAction } from './settings.ts';
 import { renderOptions } from './options.ts';
 import { t } from './i18n.ts';
 import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
@@ -18,7 +18,7 @@ import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { FORTS, FORT_KEYS, TOWERS } from '@seawar/shared';
 import { PATCH, ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateBonusCountdown, updateDock } from './hud.ts';
-import { renderMissions, updateMissionTracker } from './missions.ts';
+import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state, renderPos } from './state.ts';
 import { isMate, renderParty, updateInviteButton } from './party.ts';
@@ -330,20 +330,48 @@ export function closeTopWindow() {
   if (open) { open.hidden = true; return true; }
   return false;
 }
+/** Assuntos do menu: cada um junta as janelas parentes, que aparecem como abas no cabeçalho. */
+const GROUPS: Record<string, [name: string, label: string][]> = {
+  navio: [['navio', 'Resumo'], ['progresso', 'Habilidades'], ['equipamento', 'Equipamento'], ['oficina', 'Oficina']],
+  loja: [['loja', 'Comprar'], ['mercado', 'Mercado dos capitães'], ['caldeirao', 'Caldeirão das Marés']],
+  carreira: [['carreira', 'Minha carreira'], ['liga', 'Liga e eventos'], ['ranking', 'Ranking']],
+};
+/** Abas que dividem a mesma janela: Equipamento é a outra metade de Habilidades. */
+const SHARED: Record<string, string> = { equipamento: 'progresso' };
+const groupOf = (name: string) => Object.keys(GROUPS).find((g) => GROUPS[g]!.some(([n]) => n === name)) ?? name;
+/** Marca no menu o assunto aberto. */
+function markMenu() {
+  const w = [...document.querySelectorAll<HTMLElement>('.window')].find((x) => !x.hidden), g = w ? groupOf(w.dataset.tab ?? '') : '';
+  document.querySelectorAll<HTMLElement>('#menu button').forEach((b) => b.classList.toggle('on', b.dataset.open === g));
+}
+/** Abas do assunto, no cabeçalho da janela. */
+function renderWinTabs(w: HTMLElement, name: string) {
+  const tabs = GROUPS[groupOf(name)];
+  if (!tabs) return;
+  const head = w.querySelector('header')!;
+  let nav = head.querySelector<HTMLElement>('.win-tabs');
+  if (!nav) { nav = document.createElement('nav'); nav.className = 'win-tabs'; head.append(nav); }
+  const me = state.me, free = me ? skillPoints(me.lvl, me.gear.forged) - spentPoints(me.sk.ranks) : 0;
+  nav.innerHTML = tabs.map(([n, label]) => `<button data-wtab="${n}" class="${n === name ? 'on' : ''}">${t(label)}${n === 'progresso' && free > 0 ? ` <i title="${t('Pontos de habilidade livres')}">${free}</i>` : ''}</button>`).join('');
+  nav.querySelectorAll<HTMLButtonElement>('button').forEach((b) => { b.onclick = () => { if (b.dataset.wtab !== name) openWindow(b.dataset.wtab!); }; });
+}
 export function openWindow(name: string) {
-  const w = $('win-' + name);
-  const wasOpen = !w.hidden;
+  const w = $('win-' + (SHARED[name] ?? name));
+  const wasOpen = !w.hidden && w.dataset.tab === name;
   document.querySelectorAll<HTMLElement>('.window').forEach((x) => { x.hidden = true; });
   if (wasOpen) return;
   w.hidden = false;
+  w.dataset.tab = name;
+  w.scrollTop = 0;
+  renderWinTabs(w, name);
   if (name === 'navio') renderShipWindow();
   if (name === 'ranking') renderRanking();
   if (name === 'loja') renderShop();
   if (name === 'mercado') openMarket();
   if (name === 'caldeirao') openCauldron();
-  if (name === 'missoes') renderMissions(true);
+  if (name === 'missoes') openMissions();
   if (name === 'mundo') renderWorldMap();
-  if (name === 'progresso') openProgress();
+  if (name === 'progresso' || name === 'equipamento') openProgress();
   if (name === 'liga') openLeague();
   if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
   if (name === 'carreira') renderCareer(true);
@@ -395,6 +423,8 @@ function renderShipWindow() {
   }).join('');
   $('shipBody').innerHTML = `
     <div class="ship-head"><span class="flag" style="background:${escapeHtml(mine.c ?? '#888')}"></span><div><b>${model.name}</b><br><small>${model.desc}</small></div></div>
+    <div class="ship-cols"><div>
+    <h4>Navio</h4>
     <div class="stat"><span>Casco</span><b>${mine.hp} / ${mine.mhp}</b></div>
     <div class="stat" title="Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate"><span>🔷 Couraça</span><b>${mine.wd ?? 0} / ${mine.mwd ?? 0}</b></div>
     <div class="stat"><span>Velocidade</span><b>${st.speed} nós</b></div>
@@ -406,12 +436,14 @@ function renderShipWindow() {
     <div class="stat" title="Chance de uma bala inimiga errar você"><span>💨 Esquiva</span><b>${pct(cb.dodge)}</b></div>
     <div class="stat" title="Chance de cada bala que acerta ser crítica, e quanto ela multiplica"><span>✴️ Crítico</span><b>${pct(cb.crit)} · ×${cb.critMul}</b></div>
     <div class="stat" title="Parte de todo dano recebido que o casco ignora"><span>🛡️ Redução de dano</span><b>${pct(cb.dr)}</b></div>
+    </div><div>
+    <h4>Capitão</h4>
     <div class="stat"><span>Frota</span><b>${me.fleet.map((k) => SHIP_MODELS[k].name).join(', ')}</b></div>
     <div class="stat"><span>Melhorias</span><b>casco ${me.up.casco} · canhões ${me.up.canhoes} · velas ${me.up.velas} · luneta ${me.up.mira} · couraça ${me.up.couraca}</b></div>
     <div class="stat"><span>Nível</span><b>${me.lvl} (${me.xp} XP)</b></div>
     <div class="stat"><span>Inimigos afundados</span><b>${me.kills}</b></div>
     <h4>Munições</h4>
-    <table><tr><th></th><th>Dano</th><th>Alcance</th><th>Recarga</th></tr>${rows}</table>`;
+    <table><tr><th></th><th>Dano</th><th>Alcance</th><th>Recarga</th></tr>${rows}</table></div></div>`;
 }
 /** Placar da expedição num mapa bônus (dentro da carta náutica). */
 function updateRun() {
@@ -475,7 +507,17 @@ export function initUi(onLogout: () => void) {
   $('tAttack').onclick = () => send({ type: 'attack', on: !state.me?.att });
   $('tBoard').onclick = () => send({ type: 'board' });
   $('tInspect').onclick = () => { $('tInfo').hidden = !$('tInfo').hidden; $('tInspect').classList.toggle('on', !$('tInfo').hidden); updateHud(); };
-  document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => { b.onclick = () => openWindow(b.dataset.open!); });
+  document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => {
+    // no menu, o botão do assunto já aberto (em qualquer aba) fecha a janela
+    b.onclick = () => { if (b.classList.contains('on')) closeTopWindow(); else openWindow(b.dataset.open!); };
+  });
+  const showKeys = () => document.querySelectorAll<HTMLElement>('#menu [data-key]').forEach((b) => {
+    const k = settings.keys[b.dataset.key as KeyAction];
+    if (k) b.dataset.hint = keyLabel(k); else delete b.dataset.hint;
+  });
+  showKeys(); onSettings(showKeys);
+  const seen = new MutationObserver(markMenu);
+  document.querySelectorAll('.window').forEach((w) => seen.observe(w, { attributes: true, attributeFilter: ['hidden', 'data-tab'] }));
   document.querySelectorAll<HTMLElement>('.window .close').forEach((b) => { b.onclick = () => { b.closest<HTMLElement>('.window')!.hidden = true; }; });
   document.querySelectorAll<HTMLButtonElement>('#chatTabs button').forEach((b) => {
     b.ondblclick = () => openChatFloat(b.dataset.tab!, b.textContent ?? '');
