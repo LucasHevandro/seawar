@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.3.1
 - Evento e missões não ficam mais por cima da carta náutica quando ela é movida: os painéis da direita desviam dos que o jogador arrastou.
 
 ## 0.3.0 — oito níveis, oito mares
