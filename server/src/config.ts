@@ -19,7 +19,18 @@ export const config = {
   clientDist: path.join(ROOT, 'client', 'dist'),
   /** Onde a ferramenta de sprites grava (somente desenvolvimento). */
   assetsDir: path.join(ROOT, 'client', 'public', 'assets'),
-  /** Atrás de um proxy reverso (Nginx, Caddy, Render, Fly…): usa o IP de X-Forwarded-For no limite de tentativas de login. */
+  /** Pasta das cópias de segurança e quantas guardar. */
+  backupDir: process.env.BACKUP_DIR || path.join(path.dirname(process.env.DB_FILE || path.join(ROOT, 'data', 'seawar.db')), 'backups'),
+  backupEveryMs: 12 * 3_600_000,
+  backupKeep: 14,
+  /** Capitães que moderam o jogo (nomes separados por vírgula). */
+  admins: (process.env.ADMINS ?? '').split(',').map((n) => n.trim().toLowerCase()).filter(Boolean),
+  /** Conexões de jogo abertas ao mesmo tempo: por endereço e no total. */
+  maxConnsPerIp: Number(process.env.MAX_CONNS_PER_IP) || 12,
+  maxConns: Number(process.env.MAX_CONNS) || 500,
+  /** O Railway define estas variáveis sozinho. */
+  onRailway: !!(process.env.RAILWAY_PROJECT_ID || process.env.RAILWAY_ENVIRONMENT_ID),
+  /** Atrás de um proxy reverso (Nginx, Caddy, Railway…): usa o endereço que o proxy informa (veja net/ip.ts). */
   trustProxy: process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
   sessionDays: 30,
   saveIntervalMs: 10_000,

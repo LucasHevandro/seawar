@@ -109,7 +109,7 @@ export function renderShop() {
     <p class="shop-note">As melhorias valem para todos os seus navios. Trocar de navio só no porto.</p>
     ${SHIP_KEYS.map((k) => { const d = SHIP_MODELS[k]; return `
       <div class="shop-row ship-row" data-ship="${k}">
-        <div class="shop-ico ship-ico"><img src="/assets/${k}_icon.png" alt="${d.name}"></div>
+        <div class="shop-ico ship-ico"><img src="/assets/${k}_icon.webp" alt="${d.name}"></div>
         <div class="shop-info"><b>${d.name}</b><small>${d.desc}</small>
           <div class="ship-stats">
             <span title="Casco no nível ${d.level}">🛡️ ${hpForLevel(d.hp, d.level)}</span>

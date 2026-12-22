@@ -1,0 +1,84 @@
+// Conexões: cair em combate, conexão morta, limite por endereço e o tamanho dos snapshots.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { HARBOR, joinShip, type ShipSnap } from '@seawar/shared';
+import { config } from '../src/config.ts';
+import { startServer, until, wait } from './apoio.ts';
+
+test('fechar a aba em combate deixa o navio no mar; quem volta retoma o mesmo navio', async () => {
+  const g = await startServer(), a = await g.join('Fujao');
+  Object.assign(a.ship, { x: HARBOR.x, y: HARBOR.y - 1500, combatT: 4, destX: 10, destY: 10 });
+  a.ws.close();
+  await wait(60);
+  assert.deepEqual(g.players(), [a.ship]);
+  assert.equal(a.ship.destX, null);
+  a.ship.gold = 123; // continua valendo enquanto está no mar
+  const b = await g.enter(a);
+  assert.equal(b.ship, a.ship);
+  b.ship.combatT = 4;
+  b.ws.close();
+  await wait(60);
+  for (let i = 0; i < 20; i++) g.game.tick();
+  assert.equal(g.players().length, 1);
+  b.ship.combatT = 0;
+  g.game.tick();
+  assert.equal(g.players().length, 0);
+  await wait(20);
+  assert.equal((await g.repo.getProgress(a.id))!.gold, 123);
+  await g.end();
+});
+
+test('fora de combate, ou no porto, o navio sai na hora', async () => {
+  const g = await startServer(), a = await g.join('Calmo');
+  a.ship.combatT = 4; // nasceu no porto
+  a.ws.close();
+  await until(() => g.players().length === 0, 'sair do mar');
+  await g.end();
+});
+
+test('conexão que não responde ao ping cai; a que responde fica', async () => {
+  const g = await startServer(), a = await g.join('Vivo'), b = await g.join('Dormindo');
+  b.ws.pong = () => {}; (b.ws as unknown as { _receiver: { removeAllListeners(e: string): void } })._receiver.removeAllListeners('ping');
+  g.game.pingAll(); await wait(60); g.game.pingAll(); await wait(60);
+  assert.deepEqual(g.players(), [a.ship]);
+  await g.end();
+});
+
+test('limite de conexões por endereço', async () => {
+  const g = await startServer(), max = config.maxConnsPerIp;
+  config.maxConnsPerIp = 2;
+  const a = await g.join('Primeiro'); await g.join('Dois');
+  const c = await g.open();
+  let code = 0;
+  c.on('close', (n) => { code = n; });
+  await until(() => code === 4429, 'recusar a terceira');
+  a.ws.close();
+  await wait(50);
+  await g.join('Tres');
+  config.maxConnsPerIp = max;
+  await g.end();
+});
+
+test('snapshot: o que não mudou não viaja, e o cliente remonta o navio inteiro', async () => {
+  const g = await startServer(), a = await g.join('Olheiro'), b = await g.join('Vizinho');
+  const known = new Map<number, ShipSnap>();
+  let last: Extract<(typeof a.got)[number], { type: 'snap' }> | undefined;
+  a.ws.on('message', (raw) => {
+    const m = JSON.parse(String(raw));
+    if (m.type !== 'snap') return;
+    last = m;
+    const now = new Set<number>();
+    for (const w of last!.ships) { const s = joinShip(w, known.get(typeof w === 'number' ? w : w.id)); assert.ok(s, 'sempre dá para remontar'); known.set(s.id, s); now.add(s.id); }
+    for (const id of known.keys()) if (!now.has(id)) known.delete(id);
+  });
+  const step = async () => { last = undefined; g.game.tick(); await until(() => !!last, 'snapshot'); };
+  const same = () => assert.deepEqual(known.get(b.ship.id), JSON.parse(JSON.stringify(g.game.world.pack(b.ship))));
+  await step(); same();
+  await step(); same();
+  assert.ok(last!.ships.includes(b.ship.id), 'parado: vai só o id');
+  b.ship.slowT = 5; b.ship.gold = 9; g.game.world.commandMove(b.ship, b.ship.x + 300, b.ship.y); await step(); same();
+  assert.equal(known.get(b.ship.id)!.sl, 1);
+  b.ship.slowT = 0; b.ship.level = 7; await step(); same();
+  assert.deepEqual([known.get(b.ship.id)!.sl, known.get(b.ship.id)!.lv], [0, 7]);
+  await g.end();
+});

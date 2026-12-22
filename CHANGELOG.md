@@ -1,5 +1,22 @@
 # Mudanças
 
+## 0.2.0 — revisão geral
+
+### Contas e segurança
+- Código de recuperação no cadastro, "Esqueci a senha" na entrada e aba Conta nas opções. Senhas novas têm no mínimo 8 caracteres; as antigas continuam valendo.
+- Limite de erros de senha por conta e de conexões por endereço; o endereço do jogador não pode mais ser forjado.
+- Denúncias, silêncio, expulsão, banimento, filtro de ofensas e nomes reservados.
+- Pedidos inválidos não derrubam o servidor nem dão itens de graça.
+
+### Mundo
+- Fechar a página em combate não salva mais o navio: ele fica no mar até a luta esfriar.
+- Quem volta retoma o mesmo navio, sem renascer.
+
+### Desempenho e operação
+- Artes em WebP (35 MB → 7,5 MB), arquivos comprimidos e guardados pelo navegador.
+- Tráfego do jogo cerca de 60% menor com muitos capitães juntos.
+- Cópia automática do banco a cada 12 horas.
+
 ## 0.1.0 — primeira publicação
 
 Primeira versão aberta do Seawar.

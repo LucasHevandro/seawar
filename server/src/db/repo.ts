@@ -8,7 +8,14 @@ export interface Account {
   username: string;
   passHash: string;
   createdAt: number;
+  /** hash do código de recuperação (null = nunca criou) */
+  recoveryHash: string | null;
+  /** punições em vigor até (ms); 0 = nenhuma */
+  bannedUntil: number; banReason: string; mutedUntil: number;
 }
+
+/** Denúncia de um capitão contra outro, com as últimas falas dele. */
+export interface ReportRow { id: number; at: number; reporterName: string; target: number; targetName: string; reason: string; context: string }
 
 export interface Progress {
   accountId: number;
@@ -81,6 +88,23 @@ export interface Repo {
   findSession(tokenHash: string, now: number): Promise<Account | null>;
   deleteSession(tokenHash: string): Promise<void>;
   deleteExpiredSessions(now: number): Promise<void>;
+  /** Derruba as sessões da conta (menos `except`, se dado). */
+  deleteSessionsOf(accountId: number, except?: string): Promise<void>;
+  /** Troca a senha, o código de recuperação ou os dois na mesma gravação. */
+  setCredentials(accountId: number, c: { passHash?: string; recoveryHash?: string }): Promise<void>;
+
+  // ---------- moderação ----------
+  /** until 0 = sem punição */
+  setBan(accountId: number, until: number, reason: string): Promise<void>;
+  setMute(accountId: number, until: number): Promise<void>;
+  addReport(r: { at: number; reporter: number; reporterName: string; target: number; targetName: string; reason: string; context: string }): Promise<void>;
+  /** denúncias em aberto, as mais antigas primeiro */
+  openReports(limit: number): Promise<ReportRow[]>;
+  closeReports(target: number): Promise<number>;
+  addModLog(at: number, moderator: string, action: string, target: string, detail: string): Promise<void>;
+
+  /** Copia o banco inteiro para um arquivo, sem parar o jogo. */
+  backup(file: string): Promise<void>;
 
   // ---------- clãs (lidos inteiros ao ligar o servidor; depois só gravados) ----------
   listClans(): Promise<ClanRow[]>;

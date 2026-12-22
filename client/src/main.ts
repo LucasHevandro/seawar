@@ -1,6 +1,6 @@
 // Ponto de entrada do cliente: login → conexão → loop de render.
 // O cliente só desenha e envia intenções; quem decide tudo é o servidor.
-import { SHIP_MODELS, isShipKey, seaName, type MeSnap, type ServerMsg } from '@seawar/shared';
+import { SHIP_MODELS, isShipKey, joinShip, seaName, type MeSnap, type ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
 import { initMarket, setMarket } from './market.ts';
@@ -72,9 +72,11 @@ function handle(m: ServerMsg) {
       state.wrecks = m.wrecks ?? [];
       if (m.mini) { state.mini = m.mini; state.online = m.online ?? m.mini.length; state.boss = m.boss ?? null; }
       const seen = new Set<number>();
-      for (const s of m.ships) {
+      for (const w of m.ships) {
+        const cur = state.ships.get(typeof w === 'number' ? w : w.id), s = joinShip(w, cur?.info);
+        if (!s) continue;
         seen.add(s.id);
-        const cur = state.ships.get(s.id), snap = { x: s.x, y: s.y, a: s.a, t: m.t };
+        const snap = { x: s.x, y: s.y, a: s.a, t: m.t };
         if (!cur) state.ships.set(s.id, { buf: [snap], prev: snap, next: snap, info: s, wakeT: 0, seed: Math.random() * 10 });
         else {
           // casco subindo (reparo, kit, sangradora): número verde, somado a cada ~0,8 s

@@ -497,7 +497,8 @@ function bakeStatic(root, w, h, ax, ay, shadowExtent) {
 }
 
 // ===== Salvar =====
-const toBlob = (c) => new Promise((ok) => c.toBlob(ok, 'image/png'));
+// WebP: 4 a 5 vezes menor que PNG. Qualidade 1 no canvas é sem perda (máscaras de cor).
+const toBlob = (c, lossless = false) => new Promise((ok) => c.toBlob(ok, 'image/webp', lossless ? 1 : 0.9));
 async function save(name, body) {
   const r = await fetch('/dev/save-asset?name=' + encodeURIComponent(name), { method: 'POST', body });
   if (!r.ok) throw new Error(`${name}: ${r.status} ${await r.text()}`);
@@ -521,21 +522,21 @@ document.getElementById('go').onclick = async (e) => {
       const f = SHIP_FRAME[key];
       const ship = { frameW: Math.round(224 * f), frameH: Math.round(216 * f), anchorX: Math.round(112 * f), anchorY: Math.round(128 * f), directions: 32, frames: 8 };
       const s = await bakeDirectional({ ...ship, build: (ph) => buildShip(ph, spec), mask: true, shadowExtent: 160 * f });
-      await save(`${key}.png`, await toBlob(s.sheet)); await save(`${key}_mask.png`, await toBlob(s.mask));
-      preview(`${key}.png (recorte)`, s.sheet, ship.frameW * 4, ship.frameH * 2);
+      await save(`${key}.webp`, await toBlob(s.sheet)); await save(`${key}_mask.webp`, await toBlob(s.mask, true));
+      preview(`${key}.webp (recorte)`, s.sheet, ship.frameW * 4, ship.frameH * 2);
       // miniatura do estaleiro: primeiro quadro, proa para a direita da tela
       const icon = cropToContent(s.sheet, 0, 0, ship.frameW, ship.frameH, 4);
-      await save(`${key}_icon.png`, await toBlob(icon));
+      await save(`${key}_icon.webp`, await toBlob(icon));
       // só a chalupa (navio inicial) vem no carregamento; os outros baixam quando aparecem
-      sprites[key] = { type: 'directional', image: `${key}.png`, mask: `${key}_mask.png`, ...ship, fps: 6, scale: 1, ...(key === 'sloop' ? {} : { lazy: true }) };
+      sprites[key] = { type: 'directional', image: `${key}.webp`, mask: `${key}_mask.webp`, ...ship, fps: 6, scale: 1, ...(key === 'sloop' ? {} : { lazy: true }) };
     }
 
     say('Renderizando serpente (32 direções × 12 quadros)…');
     const serp = { frameW: 176, frameH: 144, anchorX: 88, anchorY: 84, directions: 32, frames: 12 };
     const sp = await bakeDirectional({ ...serp, build: buildSerpent, shadowExtent: 120 });
-    await save('serpent.png', await toBlob(sp.sheet));
-    preview('serpent.png (recorte)', sp.sheet, serp.frameW * 4, serp.frameH * 6);
-    sprites.serpent = { type: 'directional', image: 'serpent.png', ...serp, fps: 10, scale: 1 };
+    await save('serpent.webp', await toBlob(sp.sheet));
+    preview('serpent.webp (recorte)', sp.sheet, serp.frameW * 4, serp.frameH * 6);
+    sprites.serpent = { type: 'directional', image: 'serpent.webp', ...serp, fps: 10, scale: 1 };
 
     say('Renderizando ilhas e porto…');
     for (let i = 0; i < islands.length; i++) {
@@ -543,15 +544,15 @@ document.getElementById('go').onclick = async (e) => {
       const R = is.r * 1.5, w = Math.ceil(R * 2 + 20), top = Math.ceil(R * K + (peak + 40) * Math.cos(ELEVATION * Math.PI / 180) + 20);
       const h = Math.ceil(top + R * K + 20);
       const c = bakeStatic(root, w, h, w / 2, top, R + 60);
-      await save(`island_${i}.png`, await toBlob(c));
-      sprites[`island_${i}`] = { type: 'static', image: `island_${i}.png`, anchorX: w / 2, anchorY: top, scale: 1 };
-      if (i === 1) preview(`island_${i}.png`, c);
+      await save(`island_${i}.webp`, await toBlob(c));
+      sprites[`island_${i}`] = { type: 'static', image: `island_${i}.webp`, anchorX: w / 2, anchorY: top, scale: 1 };
+      if (i === 1) preview(`island_${i}.webp`, c);
     }
     const HR = harbor.r + 30, hw = Math.ceil(HR * 2), htop = Math.ceil(HR * K + 140 * Math.cos(ELEVATION * Math.PI / 180) + 20), hh = Math.ceil(htop + HR * K + 20);
     const hc = bakeStatic(buildHarbor(harbor), hw, hh, hw / 2, htop, HR + 40);
-    await save('harbor.png', await toBlob(hc));
-    sprites.harbor = { type: 'static', image: 'harbor.png', anchorX: hw / 2, anchorY: htop, scale: 1 };
-    preview('harbor.png', hc);
+    await save('harbor.webp', await toBlob(hc));
+    sprites.harbor = { type: 'static', image: 'harbor.webp', anchorX: hw / 2, anchorY: htop, scale: 1 };
+    preview('harbor.webp', hc);
 
     const manifest = { version: Date.now(), projection: { elevation: ELEVATION },
       note: 'Gerado por tools/bake.html — substitua os PNGs pela arte final (veja ASSETS.md).', sprites };

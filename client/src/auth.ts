@@ -15,19 +15,34 @@ export async function logout() {
   if (token) await fetch('/api/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
 }
 
-type Mode = 'login' | 'register';
+type Mode = 'login' | 'register' | 'recover';
 let mode: Mode = 'login';
 
 function setMode(m: Mode) {
   mode = m;
-  $('tabLogin').classList.toggle('on', m === 'login');
+  $('tabLogin').classList.toggle('on', m !== 'register');
   $('tabRegister').classList.toggle('on', m === 'register');
-  $<HTMLButtonElement>('authSubmit').textContent = t(m === 'login' ? 'ZARPAR' : 'CRIAR CONTA E ZARPAR');
+  $<HTMLButtonElement>('authSubmit').textContent = t(m === 'login' ? 'ZARPAR' : m === 'register' ? 'CRIAR CONTA E ZARPAR' : 'TROCAR A SENHA E ZARPAR');
+  $<HTMLInputElement>('password').placeholder = t(m === 'recover' ? 'Senha nova' : 'Senha');
+  $<HTMLInputElement>('recCode').hidden = m !== 'recover';
+  $<HTMLInputElement>('recCode').required = m === 'recover';
+  $('forgotBtn').hidden = m === 'register';
+  $('forgotBtn').textContent = t(m === 'recover' ? 'Voltar' : 'Esqueci a senha');
   $<HTMLInputElement>('password').autocomplete = m === 'login' ? 'current-password' : 'new-password';
   $('authHint').textContent = m === 'register'
     ? (settings.lang === 'en' ? `Name: 3 to 16 letters, digits or _. Password: at least ${PASSWORD_MIN} characters.` : `Nome: 3 a 16 letras, números ou _. Senha: pelo menos ${PASSWORD_MIN} caracteres.`)
     : '';
   showError('');
+}
+
+/** Mostra o código de recuperação e espera o jogador guardar. */
+function showRecovery(code: string) {
+  $('loginForm').hidden = true; $('recoveryBox').hidden = false;
+  $('recoveryCode').textContent = code;
+  $('recoveryCopy').textContent = t('Copiar');
+  $('recoveryCopy').onclick = () => { navigator.clipboard?.writeText(code).then(() => { $('recoveryCopy').textContent = t('Copiado'); }, () => {}); };
+  $('recoveryOk').focus();
+  return new Promise<void>((ok) => { $('recoveryOk').onclick = () => { $('recoveryBox').hidden = true; $('loginForm').hidden = false; $('recoveryCode').textContent = ''; ok(); }; });
 }
 
 function showError(msg: string) { $('authError').textContent = msg; }
@@ -42,6 +57,7 @@ export function showLogin(message = ''): Promise<string> {
   return new Promise((resolve) => {
     $('tabLogin').onclick = () => setMode('login');
     $('tabRegister').onclick = () => setMode('register');
+    $('forgotBtn').onclick = () => setMode(mode === 'recover' ? 'login' : 'recover');
     // idioma direto na tela de entrada
     const langBtns = document.querySelectorAll<HTMLButtonElement>('[data-loginlang]');
     const markLang = () => langBtns.forEach((b) => b.classList.toggle('on', b.dataset.loginlang === settings.lang));
@@ -54,13 +70,15 @@ export function showLogin(message = ''): Promise<string> {
       const password = $<HTMLInputElement>('password').value;
       btn.disabled = true; showError('');
       try {
-        const r = await fetch(mode === 'login' ? '/api/login' : '/api/register', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }),
+        const r = await fetch(`/api/${mode}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, ...(mode === 'recover' ? { code: $<HTMLInputElement>('recCode').value } : {}) }),
         });
         const data = (await r.json().catch(() => ({ ok: false, error: `Servidor indisponível (${r.status}).` }))) as AuthResponse;
         if (!data.ok) { showError(data.error); return; }
         localStorage.setItem(TOKEN_KEY, data.token);
-        $<HTMLInputElement>('password').value = '';
+        $<HTMLInputElement>('password').value = ''; $<HTMLInputElement>('recCode').value = '';
+        if (data.recovery) await showRecovery(data.recovery);
+        setMode('login');
         $('login').hidden = true;
         resolve(data.token);
       } catch {

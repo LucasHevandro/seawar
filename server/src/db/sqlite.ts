@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import * as sqlite from 'node:sqlite';
 import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeShelf, normalizeCrew, normalizeDesigns, type StockKey } from '@seawar/shared';
-import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketRow, type Progress, type Repo, type Spot } from './repo.ts';
+import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketRow, type Progress, type ReportRow, type Repo, type Spot } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** XP dos níveis 11 e 21: quem já tinha isso antes das provas ganha a prova (migração 8) */
@@ -168,6 +168,16 @@ const MIGRATIONS: string[] = [
    CREATE INDEX regatta_rank ON regatta_times(season, best_ms);`,
   // 23: ponto do mar onde o capitão parou
   `ALTER TABLE progress ADD COLUMN spot TEXT NOT NULL DEFAULT 'null';`,
+  // 24: recuperação de senha e moderação
+  `ALTER TABLE accounts ADD COLUMN recovery_hash TEXT;
+   ALTER TABLE accounts ADD COLUMN banned_until INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE accounts ADD COLUMN ban_reason TEXT NOT NULL DEFAULT '';
+   ALTER TABLE accounts ADD COLUMN muted_until INTEGER NOT NULL DEFAULT 0;
+   CREATE INDEX IF NOT EXISTS sessions_account ON sessions (account_id);
+   CREATE TABLE reports (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, reporter INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, reporter_name TEXT NOT NULL,
+     target INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, target_name TEXT NOT NULL, reason TEXT NOT NULL, context TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+   CREATE INDEX reports_open ON reports (done, id);
+   CREATE TABLE mod_log (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, moderator TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL);`,
 ];
 
 type Row = Record<string, unknown>;
@@ -181,6 +191,8 @@ function toSpot(v: unknown): Spot | null {
 const parseJson = (v: unknown): unknown => { try { return JSON.parse(String(v)); } catch { return {}; } };
 const toAccount = (r: Row): Account => ({
   id: Number(r.id), username: String(r.username), passHash: String(r.pass_hash), createdAt: Number(r.created_at),
+  recoveryHash: r.recovery_hash == null ? null : String(r.recovery_hash),
+  bannedUntil: Number(r.banned_until) || 0, banReason: String(r.ban_reason ?? ''), mutedUntil: Number(r.muted_until) || 0,
 });
 
 /** Frota e navio em uso: o navio em uso precisa estar na frota; se não, volta para a chalupa. */
@@ -197,11 +209,11 @@ function fleetOf(rawFleet: unknown, rawModel: unknown) {
 }
 
 export class SqliteRepo implements Repo {
-  private db: DatabaseSync;
+  private db: sqlite.DatabaseSync;
 
   constructor(file: string) {
     if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
-    this.db = new DatabaseSync(file);
+    this.db = new sqlite.DatabaseSync(file);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.migrate();
   }
@@ -232,7 +244,7 @@ export class SqliteRepo implements Repo {
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.trophies ?? []), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), now);
       this.db.exec('COMMIT');
-      return { id, username, passHash, createdAt: now };
+      return { id, username, passHash, createdAt: now, recoveryHash: null, bannedUntil: 0, banReason: '', mutedUntil: 0 };
     } catch (e) {
       this.db.exec('ROLLBACK');
       if (String((e as Error).message).includes('UNIQUE')) throw new UsernameTakenError();
@@ -288,6 +300,41 @@ export class SqliteRepo implements Repo {
 
   async deleteExpiredSessions(now: number) {
     this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
+  }
+
+  async deleteSessionsOf(accountId: number, except = '') {
+    this.db.prepare('DELETE FROM sessions WHERE account_id = ? AND token_hash <> ?').run(accountId, except);
+  }
+  async setCredentials(accountId: number, c: { passHash?: string; recoveryHash?: string }) {
+    this.db.prepare('UPDATE accounts SET pass_hash = COALESCE(?, pass_hash), recovery_hash = COALESCE(?, recovery_hash) WHERE id = ?').run(c.passHash ?? null, c.recoveryHash ?? null, accountId);
+  }
+
+  // ---------- moderação ----------
+  async setBan(accountId: number, until: number, reason: string) {
+    this.db.prepare('UPDATE accounts SET banned_until = ?, ban_reason = ? WHERE id = ?').run(until, reason, accountId);
+  }
+  async setMute(accountId: number, until: number) {
+    this.db.prepare('UPDATE accounts SET muted_until = ? WHERE id = ?').run(until, accountId);
+  }
+  async addReport(r: Parameters<Repo['addReport']>[0]) {
+    this.db.prepare('INSERT INTO reports (at, reporter, reporter_name, target, target_name, reason, context) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(r.at, r.reporter, r.reporterName, r.target, r.targetName, r.reason, r.context);
+  }
+  async openReports(limit: number): Promise<ReportRow[]> {
+    return (this.db.prepare('SELECT * FROM reports WHERE done = 0 ORDER BY id LIMIT ?').all(limit) as Row[]).map((r) => ({ id: Number(r.id), at: Number(r.at),
+      reporterName: String(r.reporter_name), target: Number(r.target), targetName: String(r.target_name), reason: String(r.reason), context: String(r.context) }));
+  }
+  async closeReports(target: number) {
+    return Number(this.db.prepare('UPDATE reports SET done = 1 WHERE target = ? AND done = 0').run(target).changes);
+  }
+  async addModLog(at: number, moderator: string, action: string, target: string, detail: string) {
+    this.db.prepare('INSERT INTO mod_log (at, moderator, action, target, detail) VALUES (?, ?, ?, ?, ?)').run(at, moderator, action, target, detail);
+  }
+
+  async backup(file: string) {
+    // a cópia aos poucos não segura o jogo; Node antigo não a tem
+    if (typeof sqlite.backup === 'function') await sqlite.backup(this.db, file);
+    else this.db.prepare('VACUUM INTO ?').run(file);
   }
 
   // ---------- clãs ----------

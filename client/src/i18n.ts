@@ -3,6 +3,31 @@
 import { settings } from './settings.ts';
 
 const EN: Record<string, string> = {
+  // conta e denúncia
+  'Esqueci a senha': 'Forgot password',
+  'Voltar': 'Back',
+  'TROCAR A SENHA E ZARPAR': 'RESET PASSWORD & SAIL',
+  'Senha nova': 'New password',
+  'Senha atual': 'Current password',
+  'Código de recuperação': 'Recovery code',
+  'Anote e guarde fora do jogo. É o único jeito de voltar se você esquecer a senha, e ele não aparece de novo.': 'Write it down and keep it outside the game. It is the only way back if you forget your password, and it will not be shown again.',
+  'Copiar': 'Copy',
+  'Copiado': 'Copied',
+  'JÁ GUARDEI': 'I SAVED IT',
+  'Conta': 'Account',
+  'A senha atual é pedida em qualquer mudança.': 'Your current password is required for any change.',
+  'Trocar a senha': 'Change password',
+  'Trocar a senha desconecta os outros aparelhos.': 'Changing your password signs out your other devices.',
+  'É o único jeito de voltar se você esquecer a senha. Um código novo cancela o anterior.': 'It is the only way back if you forget your password. A new code cancels the previous one.',
+  'Criar código novo': 'Create a new code',
+  'Escreva a senha atual.': 'Enter your current password.',
+  'Mínimo de caracteres da senha nova': 'Minimum length of the new password',
+  'Anote e guarde fora do jogo; ele não aparece de novo:': 'Write it down outside the game; it will not be shown again:',
+  'Senha trocada.': 'Password changed.',
+  'Sem conexão com o servidor.': 'No connection to the server.',
+  '⚑ Denunciar': '⚑ Report',
+  'Denunciar': 'Report',
+  'o que aconteceu?': 'what happened?',
   // tela de entrada
   'Entrar': 'Sign in', 'Combate naval em tempo real': 'Real-time naval combat', 'CRIAR CONTA E ZARPAR': 'CREATE ACCOUNT & SAIL', 'Criar conta': 'Create account', 'ZARPAR': 'SET SAIL', 'Nome do capitão': 'Captain name', 'Senha': 'Password',
   // painel e barras

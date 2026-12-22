@@ -46,7 +46,7 @@ export async function startServer() {
     ws.send(JSON.stringify({ type: 'auth', token: acc.token } satisfies ClientMsg));
     await until(() => got.some((m) => m.type === 'welcome'), 'entrada no jogo');
     const ship = players().find((p) => p.accountId === acc.id)!;
-    return { ws, ship, got, ...acc, send: async (...m) => { for (const x of m) ws.send(JSON.stringify(x)); await settle(ws); } };
+    return { ws, ship, got, id: acc.id, token: acc.token, send: async (...m) => { for (const x of m) ws.send(JSON.stringify(x)); await settle(ws); } };
   };
   const join = async (name: string) => enter(await register(name));
   const end = async () => {

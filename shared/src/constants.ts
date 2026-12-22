@@ -101,7 +101,7 @@ export const PLAYER_COLORS = ['#e4572e', '#29335c', '#f3a712', '#a8c686', '#669b
 
 // Contas
 export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
-export const PASSWORD_MIN = 6;
+export const PASSWORD_MIN = 8;
 export const CHAT_MAX = 140;
 
 // Experiência e nível

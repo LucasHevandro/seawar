@@ -8,6 +8,7 @@ import {
   type ClanListEntry, type ClanRelation, type ClanSnap, type FortKey, type FortOwner,
 } from '@seawar/shared';
 import { send } from './net.ts';
+import { t as tr } from './i18n.ts';
 import { state } from './state.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -220,6 +221,7 @@ export function showClanInvite(clan: string, tag: string, from: string) {
 export function updateClanInviteButton(target: { k: number; n: string; ci?: number } | undefined) {
   const c = clanState.clan;
   $('tClan').hidden = !(c && isOfficer(c.rank) && target && target.k === 0 && target.ci == null && target.n !== state.myName);
+  $('tReport').hidden = !(target && target.k === 0 && target.n !== state.myName);
 }
 
 const val = (id: string) => ($(id) as HTMLInputElement | null)?.value ?? '';
@@ -279,6 +281,12 @@ export function initClan() {
         break;
       }
     }
+  });
+  $('tReport').addEventListener('click', () => {
+    const s = state.me?.target != null ? state.ships.get(state.me.target) : undefined;
+    if (!s || s.info.k !== 0) return;
+    const why = prompt(`${tr('Denunciar')} ${s.info.n}: ${tr('o que aconteceu?')}`)?.trim();
+    if (why) send({ type: 'chat', text: `/denunciar ${s.info.n} ${why}` });
   });
   $('tClan').addEventListener('click', () => {
     const t = state.me?.target != null ? state.ships.get(state.me.target)?.info : undefined;

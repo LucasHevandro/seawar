@@ -59,7 +59,9 @@ O servidor decide tudo. O cliente só manda intenções (mover, mirar, trocar mu
 - O banco fica em `data/seawar.db` (fora do Git). Para começar do zero, apague a pasta `data/` com o servidor parado.
 - Senhas são guardadas com scrypt. O navegador guarda só um token de sessão (30 dias); o banco guarda o hash desse token.
 - O progresso (ouro, abates, naufrágios) é salvo a cada 10 segundos, ao desconectar e ao desligar o servidor (Ctrl+C).
-- Cada conta só pode estar conectada em uma janela. Ao entrar em outra, a anterior é desconectada.
+- Cada conta só pode estar conectada em uma janela. Ao entrar em outra, a anterior é desconectada e o navio continua de onde estava.
+- Quem cai ou fecha a página em combate deixa o navio no mar até a luta esfriar (no máximo 30 segundos).
+- No cadastro aparece um código de recuperação, a única forma de trocar uma senha esquecida (não há e-mail). Em Opções › Conta dá para trocar a senha e criar outro código.
 - **PostgreSQL depois:** todo acesso ao banco passa pela interface `Repo` (`server/src/db/repo.ts`). Basta escrever um `PostgresRepo` com os mesmos métodos e trocá-lo em `server/src/index.ts`.
 
 ## Variáveis de ambiente
@@ -71,7 +73,11 @@ O servidor decide tudo. O cliente só manda intenções (mover, mirar, trocar mu
 | `CLIENT_PORT` | 5173 | porta do Vite em desenvolvimento |
 | `DB_FILE` | `data/seawar.db` | arquivo do banco |
 | `NODE_ENV` | — | `production` tem o mesmo efeito de `npm start` |
-| `TRUST_PROXY` | — | `1` atrás de um proxy reverso: o limite de tentativas de login usa o IP de `X-Forwarded-For` |
+| `TRUST_PROXY` | — | `1` atrás de um proxy reverso: os limites por endereço usam o que o proxy informa (`X-Real-IP` no Railway; nos outros, o último de `X-Forwarded-For`) |
+| `ADMINS` | — | nomes dos capitães que moderam, separados por vírgula |
+| `BACKUP_DIR` | `backups/` ao lado do banco | pasta das cópias de segurança |
+| `MAX_CONNS_PER_IP` | 12 | conexões de jogo por endereço |
+| `MAX_CONNS` | 500 | conexões de jogo no total |
 | `SEAWAR_EVENT` | — | **só desenvolvimento**: liga um evento ao subir (`mare_dourada`, `kraken` ou `perolas`) |
 | `SEAWAR_SEASON` | — | **só desenvolvimento**: força a temporada (`geada`, `regata`, `farol`, `brumas` ou `nenhuma`) |
 
@@ -115,10 +121,21 @@ PORT=3000 DB_FILE=/caminho/seawar.db npm start
 
 1. **HTTPS**: ponha um proxy reverso (Caddy, Nginx ou o da hospedagem) na frente, com certificado. O cliente usa `wss://` sozinho quando a página abre em `https://`. O proxy precisa repassar o WebSocket em `/ws` (cabeçalhos `Upgrade` e `Connection`).
 2. **`TRUST_PROXY=1`** quando houver proxy, para o limite de tentativas de login valer por jogador e não para todos juntos.
-3. **Backup do banco**: copie o arquivo `.db` com o servidor parado, ou use `sqlite3 seawar.db ".backup copia.db"` com ele rodando.
+3. **Backup do banco**: o servidor faz uma cópia a cada 12 horas em `backups/` e guarda as 14 últimas (veja abaixo). Elas ficam no mesmo disco: de vez em quando, baixe uma para outro lugar.
 4. **Uma instância só**: o mundo vive na memória de um processo. Não rode duas cópias apontando para o mesmo banco.
-5. A ferramenta de sprites (`/dev/save-asset`) fica desligada em produção e só aceita pedidos da própria máquina em desenvolvimento.
-6. Os sprites em `client/public/assets/` ainda são provisórios (veja Arte, abaixo).
+5. **Moderação**: crie a sua conta e ponha o nome dela em `ADMINS`.
+6. A ferramenta de sprites (`/dev/save-asset`) fica desligada em produção e só aceita pedidos da própria máquina em desenvolvimento.
+7. Os sprites em `client/public/assets/` ainda são provisórios (veja Arte, abaixo).
+
+### Voltar uma cópia do banco
+
+1. Pare o servidor.
+2. Guarde o `seawar.db` atual com outro nome e apague `seawar.db-wal` e `seawar.db-shm`, se existirem.
+3. Copie o arquivo escolhido de `backups/` para o lugar do `seawar.db` e ligue o servidor.
+
+### Moderação
+
+Qualquer capitão denuncia com `/denunciar Nome motivo` ou pelo botão no quadro do alvo. Quem está em `ADMINS` usa, no chat: `/denuncias`, `/resolver Nome`, `/silenciar Nome minutos`, `/falar Nome`, `/expulsar Nome motivo`, `/banir Nome dias motivo` (0 = para sempre), `/desbanir Nome` e `/aviso texto`. Tudo fica registrado na tabela `mod_log`.
 
 ## Arte
 

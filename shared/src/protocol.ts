@@ -134,6 +134,31 @@ export interface ShipSnap {
   ry?: 1;                     // sob o Grito de Guerra (canhões Estandarte)
 }
 
+/** Partes do navio que mudam a toda hora; o resto só vai quando muda. */
+export const LIVE_SHIP = ['x', 'y', 'a', 'hp', 'd', 'sl', 'br', 'sh', 'fz', 'sm', 'pz', 'wd', 'rp', 'sg', 'ry'] as const satisfies readonly (keyof ShipSnap)[];
+type LiveKey = (typeof LIVE_SHIP)[number];
+/** Navio no snapshot: só o id se está igual ao anterior; `r` traz as partes fixas quando são novas para quem recebe. */
+export type ShipWire = number | (Pick<ShipSnap, 'id' | 'x' | 'y' | 'a' | 'hp'> & Partial<Pick<ShipSnap, LiveKey>> & { r?: Omit<ShipSnap, LiveKey | 'id'> });
+
+/** Separa o navio nas duas partes, em JSON. Marcas desligadas (0) não viajam. */
+export function splitShip(s: ShipSnap): { live: string; rare: string } {
+  const live: Record<string, unknown> = { id: s.id }, rare: Record<string, unknown> = { ...s };
+  delete rare.id;
+  for (const k of LIVE_SHIP) {
+    delete rare[k];
+    if (s[k] || k === 'x' || k === 'y' || k === 'a' || k === 'hp') live[k] = s[k];
+  }
+  return { live: JSON.stringify(live), rare: JSON.stringify(rare) };
+}
+/** Remonta o navio com o que já se sabia dele (null = faltou a parte fixa). */
+export function joinShip(w: ShipWire, prev: ShipSnap | undefined): ShipSnap | null {
+  if (typeof w === 'number') return prev ?? null;
+  const { r, ...live } = w;
+  let fixed: Partial<ShipSnap> | undefined = r;
+  if (!fixed && prev) { fixed = { ...prev }; for (const k of LIVE_SHIP) delete fixed[k]; }
+  return fixed ? { d: 0, sl: 0, br: 0, ...fixed, ...live } as ShipSnap : null;
+}
+
 /** Mina na água: [id, x, y, 1 se é sua] */
 export type MineSnap = [number, number, number, 0 | 1];
 
@@ -215,7 +240,7 @@ export type ServerMsg =
   | { type: 'auth_error'; reason: string }
   | { type: 'kicked'; reason: string }
   /** t: relógio do jogo no servidor (ms simulados), para o cliente mover tudo no ritmo certo */
-  | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeDelta; mines: MineSnap[]; mini?: MiniEntry[]; online?: number;
+  | { type: 'snap'; t: number; ships: ShipWire[]; me: MeDelta; mines: MineSnap[]; mini?: MiniEntry[]; online?: number;
       /** posição do chefão vivo (vem junto do minimapa; ausente = nenhum no mar) */
       boss?: [number, number];
       /** baús da Corrida das Pérolas por perto: [id, x, y] */
@@ -252,4 +277,5 @@ export type ServerMsg =
 
 // ---------- API HTTP ----------
 export interface AuthRequest { username: string; password: string }
-export type AuthResponse = { ok: true; token: string; username: string } | { ok: false; error: string };
+/** `recovery`: código novo para trocar a senha esquecida; só aparece nesta resposta. */
+export type AuthResponse = { ok: true; token: string; username: string; recovery?: string } | { ok: false; error: string };

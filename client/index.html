@@ -35,10 +35,19 @@
     <div class="auth-tabs"><button type="button" id="tabLogin" class="on">Entrar</button><button type="button" id="tabRegister">Criar conta</button></div>
     <input id="username" maxlength="16" placeholder="Nome do capitão" autocomplete="username" required>
     <input id="password" type="password" maxlength="128" placeholder="Senha" autocomplete="current-password" required>
+    <input id="recCode" maxlength="24" placeholder="Código de recuperação" autocomplete="off" hidden>
     <p id="authHint"></p>
     <p id="authError" role="alert"></p>
     <button id="authSubmit" class="btn-gold">ZARPAR</button>
+    <button type="button" id="forgotBtn" class="link">Esqueci a senha</button>
   </form>
+  <div id="recoveryBox" class="panel" hidden>
+    <h3>Código de recuperação</h3>
+    <p>Anote e guarde fora do jogo. É o único jeito de voltar se você esquecer a senha, e ele não aparece de novo.</p>
+    <b id="recoveryCode" class="acc-code"></b>
+    <button type="button" id="recoveryCopy" class="shop-btn">Copiar</button>
+    <button type="button" id="recoveryOk" class="btn-gold">JÁ GUARDEI</button>
+  </div>
     <div class="lg-lang"><button type="button" data-loginlang="pt">Português</button><span>·</span><button type="button" data-loginlang="en">English</button></div>
   </div>
   <footer class="lg-foot">Seawar · v0.1.0</footer>
@@ -93,6 +102,7 @@
   <div id="tInfo" hidden></div>
   <button id="tInvite" hidden>⚓ Convidar para o grupo</button>
   <button id="tClan" hidden>🏴 Convidar ao clã</button>
+  <button id="tReport" hidden>⚑ Denunciar</button>
 </div>
 
 <div id="party" class="panel ui" hidden></div>

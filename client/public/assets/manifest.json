@@ -1,5 +1,5 @@
 {
-  "version": 1797896373791,
+  "version": 1797976743795,
   "projection": {
     "elevation": 45
   },
@@ -7,8 +7,8 @@
   "sprites": {
     "sloop": {
       "type": "directional",
-      "image": "sloop.png",
-      "mask": "sloop_mask.png",
+      "image": "sloop.webp",
+      "mask": "sloop_mask.webp",
       "frameW": 224,
       "frameH": 216,
       "anchorX": 112,
@@ -20,8 +20,8 @@
     },
     "escuna": {
       "type": "directional",
-      "image": "escuna.png",
-      "mask": "escuna_mask.png",
+      "image": "escuna.webp",
+      "mask": "escuna_mask.webp",
       "frameW": 224,
       "frameH": 216,
       "anchorX": 112,
@@ -34,8 +34,8 @@
     },
     "bergantim": {
       "type": "directional",
-      "image": "bergantim.png",
-      "mask": "bergantim_mask.png",
+      "image": "bergantim.webp",
+      "mask": "bergantim_mask.webp",
       "frameW": 258,
       "frameH": 248,
       "anchorX": 129,
@@ -48,8 +48,8 @@
     },
     "fragata": {
       "type": "directional",
-      "image": "fragata.png",
-      "mask": "fragata_mask.png",
+      "image": "fragata.webp",
+      "mask": "fragata_mask.webp",
       "frameW": 296,
       "frameH": 285,
       "anchorX": 148,
@@ -62,8 +62,8 @@
     },
     "galeao": {
       "type": "directional",
-      "image": "galeao.png",
-      "mask": "galeao_mask.png",
+      "image": "galeao.webp",
+      "mask": "galeao_mask.webp",
       "frameW": 340,
       "frameH": 328,
       "anchorX": 170,
@@ -76,7 +76,7 @@
     },
     "serpent": {
       "type": "directional",
-      "image": "serpent.png",
+      "image": "serpent.webp",
       "frameW": 176,
       "frameH": 144,
       "anchorX": 88,
@@ -88,63 +88,63 @@
     },
     "island_0": {
       "type": "static",
-      "image": "island_0.png",
+      "image": "island_0.webp",
       "anchorX": 280,
       "anchorY": 275,
       "scale": 1
     },
     "island_1": {
       "type": "static",
-      "image": "island_1.png",
+      "image": "island_1.webp",
       "anchorX": 355,
       "anchorY": 338,
       "scale": 1
     },
     "island_2": {
       "type": "static",
-      "image": "island_2.png",
+      "image": "island_2.webp",
       "anchorX": 400,
       "anchorY": 374,
       "scale": 1
     },
     "island_3": {
       "type": "static",
-      "image": "island_3.png",
+      "image": "island_3.webp",
       "anchorX": 310,
       "anchorY": 301,
       "scale": 1
     },
     "island_4": {
       "type": "static",
-      "image": "island_4.png",
+      "image": "island_4.webp",
       "anchorX": 235,
       "anchorY": 238,
       "scale": 1
     },
     "island_5": {
       "type": "static",
-      "image": "island_5.png",
+      "image": "island_5.webp",
       "anchorX": 220,
       "anchorY": 225,
       "scale": 1
     },
     "island_6": {
       "type": "static",
-      "image": "island_6.png",
+      "image": "island_6.webp",
       "anchorX": 265,
       "anchorY": 263,
       "scale": 1
     },
     "island_7": {
       "type": "static",
-      "image": "island_7.png",
+      "image": "island_7.webp",
       "anchorX": 175,
       "anchorY": 187,
       "scale": 1
     },
     "harbor": {
       "type": "static",
-      "image": "harbor.png",
+      "image": "harbor.webp",
       "anchorX": 290,
       "anchorY": 325,
       "scale": 1

@@ -75,14 +75,14 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
   "sprites": {
     "sloop": {
       "type": "directional",
-      "image": "sloop.png",
-      "mask": "sloop_mask.png",
+      "image": "sloop.webp",
+      "mask": "sloop_mask.webp",
       "frameW": 224, "frameH": 216,
       "anchorX": 112, "anchorY": 128,
       "directions": 32, "frames": 8, "fps": 6,
       "scale": 1
     },
-    "island_0": { "type": "static", "image": "island_0.png", "anchorX": 290, "anchorY": 270 }
+    "island_0": { "type": "static", "image": "island_0.webp", "anchorX": 290, "anchorY": 270 }
   }
 }
 ```
@@ -106,7 +106,7 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `bergantim` | Bergantim, 2 mastros altos | ~1,1× |
 | `fragata` | Fragata, 3 mastros, bateria longa | ~1,3× |
 | `galeao` | Galeão de Guerra, 4 mastros, 2 fileiras de canhões | ~1,5× |
-| `<navio>_icon.png` | miniatura do estaleiro: só um PNG, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
+| `<navio>_icon.webp` | miniatura do estaleiro: só um WebP, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
 | `serpent` | todas as criaturas por enquanto: o jogo muda cor e tamanho por tipo (`MONSTERS` em `shared/src/monsters.ts`) | ~90 unidades |
 | `corsario`, `saqueador`, `bucaneiro`, `cacador`, `incendiario`, `afogado` | navios piratas (frotas). Sem arte, usam o sprite do modelo de navio (`sprite` em `MONSTERS`) escurecido | o tamanho do modelo de navio |
 | `alm_farol`, `alm_correntes`, `alm_tormenta`, `alm_cinzas` | naus capitânias dos almirantes piratas, maiores que a escolta | ~1,5–1,75× |
@@ -122,7 +122,7 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 
 O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servidor. Uma ilha desenhada muito maior ou menor que `r` fica estranha, porque o navio para "no meio da areia" ou "longe da praia".
 
-Para um **navio novo**, acrescente o modelo em `SHIP_MODELS` (`shared/src/constants.ts`), a entrada no manifesto e a miniatura `<chave>_icon.png`. Enquanto o sprite não existir, o jogo desenha a chalupa ampliada pelo campo `scale` do modelo.
+Para um **navio novo**, acrescente o modelo em `SHIP_MODELS` (`shared/src/constants.ts`), a entrada no manifesto e a miniatura `<chave>_icon.webp`. Enquanto o sprite não existir, o jogo desenha a chalupa ampliada pelo campo `scale` do modelo.
 
 Uma **criatura nova** (ou um navio pirata) pode ganhar arte própria: crie a entrada com a mesma chave de `MONSTERS` (por exemplo `abissal` ou `corsario`) e o jogo deixa de usar a serpente recolorida ou o navio escurecido.
 

@@ -387,9 +387,9 @@ body.in-run #missionPanel { display: none; }
 /* ---------- clã ---------- */
 .msg.clan { color: #b8c4cc; }
 .msg.clan b { text-shadow: 0 0 4px #4a8cff66; }
-#tClan { pointer-events: auto; margin-top: 4px; width: 100%; padding: 4px; font-family: inherit; font-size: 11px; cursor: pointer; border-radius: 2px;
+#tClan, #tReport { pointer-events: auto; margin-top: 4px; width: 100%; padding: 4px; font-family: inherit; font-size: 11px; cursor: pointer; border-radius: 2px;
   background: #2a1a0a; color: #b8c4cc; border: 1px solid #6c8cbf88; }
-#tClan:hover { border-color: var(--gold); color: #fff; }
+#tClan:hover, #tReport:hover { border-color: var(--gold); color: #fff; }
 #clanInvite { position: fixed; top: 230px; left: 50%; transform: translateX(-50%); padding: 10px 14px; text-align: center; font-size: 13px; z-index: 12; }
 #clanInvite .pi-actions { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
 #clanInvite .pi-actions button { font-family: inherit; font-size: 13px; padding: 4px 14px; cursor: pointer; border-radius: 2px; background: #3a1a0a; color: var(--parch); border: 1px solid #7a6040; }
@@ -549,7 +549,7 @@ body:not(.hud-free) .movable .grip { display: none !important; }
 #targetFrame .bar.ward > div { background: linear-gradient(90deg, #2f7fd6, #7fc4ff); }
 #targetFrame .bar.ward span { font-size: 9px; line-height: 11px; }
 #tActs { display: flex; gap: 4px; margin-top: 6px; pointer-events: auto; }
-#tActs button, #tClan { flex: 1; font-family: inherit; font-size: 11px; cursor: pointer; border-radius: 2px; padding: 3px 4px; pointer-events: auto;
+#tActs button, #tClan, #tReport { flex: 1; font-family: inherit; font-size: 11px; cursor: pointer; border-radius: 2px; padding: 3px 4px; pointer-events: auto;
   border: 1px solid #b8955a66; background: #2a1a0ccc; color: var(--parch); }
 #tActs button:hover:not(:disabled), #tActs button.on { border-color: var(--gold); color: #fff; background: #4a2e12; }
 #tActs button:disabled { opacity: .45; cursor: default; }
@@ -1404,3 +1404,15 @@ body:not(.playing) #exitBtn { display: none; }
 #left #closeBtn { background: var(--grain), linear-gradient(180deg, #4e3824, #2e2014) !important; color: #e8d2a0 !important; text-shadow: 0 1px 0 #000; }
 /* janela estreita: o menu fica em bloco à esquerda, e o alvo vai logo abaixo dele */
 @media (max-width: 1060px) { #targetFrame { top: 200px; } #targetFrame:not([hidden]) ~ #party { top: 366px; } }
+
+/* conta: código de recuperação e formulários */
+#login #recoveryBox { padding: 20px 28px; width: 360px; text-align: center; }
+#recoveryBox p { font-size: 13px; line-height: 1.45; margin: 8px 0 12px; }
+#recoveryBox .shop-btn { margin: 0 0 10px; }
+.acc-code { display: block; margin: 8px 0 12px; font: 700 19px/1.3 ui-monospace, Consolas, monospace; letter-spacing: 1px; user-select: all; color: var(--gold); }
+#loginForm .link { display: block; margin: 12px auto 0; background: none; border: 0; color: #cbbd9e; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.acc-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.acc-form input { flex: 1 1 160px; padding: 7px 9px; font: inherit; background: #ddd0b4; color: var(--ink); border: 1px solid #4a4640; }
+.acc-note { margin-top: 10px; color: #a9c08a; }
+.acc-note.bad { color: #d69a85; }
+#loginForm[hidden], #recoveryBox[hidden], #recCode[hidden], #forgotBtn[hidden] { display: none !important; }

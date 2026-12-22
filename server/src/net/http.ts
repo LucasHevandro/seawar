@@ -3,23 +3,13 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import type { AuthResponse } from '@seawar/shared';
-import type { AuthService } from '../auth.ts';
+import type { AuthResult, AuthService } from '../auth.ts';
 import { config } from '../config.ts';
+import { Limiter, clientIp } from './ip.ts';
+import { sendFile } from './static.ts';
 
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg',
-  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json; charset=utf-8',
-};
-
-// limite simples de tentativas de login/cadastro por IP
-const attempts = new Map<string, { n: number; reset: number }>();
-function tooMany(ip: string) {
-  const now = Date.now(), a = attempts.get(ip);
-  if (attempts.size > 10_000) for (const [k, v] of attempts) if (v.reset < now) attempts.delete(k);
-  if (!a || a.reset < now) { attempts.set(ip, { n: 1, reset: now + 60_000 }); return false; }
-  return ++a.n > 10;
-}
+// limite de tentativas de login, cadastro e recuperação por endereço
+const attempts = new Limiter(10, 60_000), signups = new Limiter(20, 3_600_000);
 
 function json(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -38,15 +28,6 @@ function readBody(req: http.IncomingMessage, limit: number): Promise<Buffer> {
   });
 }
 
-/** IP de quem pediu: com TRUST_PROXY, o primeiro de X-Forwarded-For (o proxy põe o do jogador ali). */
-function clientIp(req: http.IncomingMessage) {
-  if (config.trustProxy) {
-    const fwd = req.headers['x-forwarded-for'];
-    const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0]?.trim();
-    if (first) return first;
-  }
-  return req.socket.remoteAddress ?? '?';
-}
 /** Cabeçalhos de segurança das páginas e arquivos do cliente. */
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
@@ -58,21 +39,35 @@ const SECURITY = {
 // a ferramenta de sprites olha o endereço da conexão, nunca X-Forwarded-For (que qualquer um pode mandar)
 const isLocal = (req: http.IncomingMessage) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '');
 
+const ACCOUNT_API = new Set(['/api/register', '/api/login', '/api/recover', '/api/password', '/api/recovery']);
+
 export function createHttpServer(auth: AuthService) {
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
 
       // ----- contas -----
-      if (req.method === 'POST' && (url.pathname === '/api/register' || url.pathname === '/api/login')) {
-        const ip = clientIp(req);
-        if (tooMany(ip)) return json(res, 429, { ok: false, error: 'Muitas tentativas. Aguarde um minuto.' } satisfies AuthResponse);
-        let body: { username?: unknown; password?: unknown };
-        try { body = JSON.parse((await readBody(req, 4096)).toString('utf8')); } catch { return json(res, 400, { ok: false, error: 'Pedido inválido.' }); }
-        const fn = url.pathname === '/api/register' ? auth.register.bind(auth) : auth.login.bind(auth);
-        const r = await fn(String(body.username ?? ''), String(body.password ?? ''));
+      if (req.method === 'POST' && ACCOUNT_API.has(url.pathname)) {
+        if (attempts.hit(clientIp(req))) return json(res, 429, { ok: false, error: 'Muitas tentativas. Aguarde um minuto.' } satisfies AuthResponse);
+        let body: Record<string, unknown> | null = null;
+        try { body = JSON.parse((await readBody(req, 4096)).toString('utf8')); } catch { /* recusado abaixo */ }
+        if (!body || typeof body !== 'object') return json(res, 400, { ok: false, error: 'Pedido inválido.' });
+        const text = (k: string) => (typeof body[k] === 'string' ? body[k] : '');
+        const token = (req.headers.authorization ?? '').replace(/^Bearer /, '');
+        if (url.pathname === '/api/password') {
+          const r = await auth.changePassword(token, text('current'), text('password'));
+          return r.ok ? json(res, 200, { ok: true }) : json(res, 400, r);
+        }
+        if (url.pathname === '/api/recovery') {
+          const r = await auth.renewRecovery(token, text('current'));
+          return json(res, r.ok ? 200 : 400, r);
+        }
+        if (url.pathname === '/api/register' && signups.blocked(clientIp(req))) return json(res, 429, { ok: false, error: 'Muitas contas criadas daqui. Tente mais tarde.' } satisfies AuthResponse);
+        const r: AuthResult = url.pathname === '/api/register' ? await auth.register(text('username'), text('password'))
+          : url.pathname === '/api/recover' ? await auth.recover(text('username'), text('code'), text('password')) : await auth.login(text('username'), text('password'));
+        if (r.ok && url.pathname === '/api/register') signups.hit(clientIp(req));
         return r.ok
-          ? json(res, 200, { ok: true, token: r.token, username: r.account.username } satisfies AuthResponse)
+          ? json(res, 200, { ok: true, token: r.token, username: r.account.username, ...(r.recovery ? { recovery: r.recovery } : {}) } satisfies AuthResponse)
           : json(res, 400, { ok: false, error: r.error } satisfies AuthResponse);
       }
       if (req.method === 'POST' && url.pathname === '/api/logout') {
@@ -101,16 +96,9 @@ export function createHttpServer(auth: AuthService) {
         const rel = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
         const file = path.join(root, path.normalize(rel));
         if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
-        try {
-          const data = await fs.promises.readFile(file);
-          const hashed = file.includes(`${path.sep}assets${path.sep}`) && /-[\w-]{8,}\.\w+$/.test(file);
-          res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
-                               'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache' });
-          return res.end(data);
-        } catch {
-          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-          return res.end(config.production ? '404' : '404 — em desenvolvimento, abra o cliente pelo Vite (npm run dev → http://localhost:5173)');
-        }
+        if (await sendFile(req, res, file, url.searchParams.has('v'), SECURITY)) return;
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end(config.production ? '404' : '404 — em desenvolvimento, abra o cliente pelo Vite (npm run dev → http://localhost:5173)');
       }
       res.writeHead(405); res.end();
     } catch (e) {

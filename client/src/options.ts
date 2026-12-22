@@ -1,4 +1,5 @@
 // Janela de opções em abas: gráficos, interface, atalhos e preferências.
+import { accountAction, accountTab, clearAccountNote } from './account.ts';
 import { resetLayout } from './layout.ts';
 import { applyCamPreset, bindKey, CAM_KEYS, CAM_PRESETS, CAM_SPEED, HUD_SCALE, KEY_ACTIONS, KEY_ACTION_KEYS, QUALITY, ZOOM, keyLabel, normKey, qualityOf, resetKeys, saveSettings, settings, type KeyAction, type Quality } from './settings.ts';
 import { setZoom } from './state.ts';
@@ -8,7 +9,7 @@ import { refilterChat } from './ui.ts';
 import { applyLang, t } from './i18n.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
-type Tab = 'jogo' | 'tela' | 'graficos' | 'audio' | 'chat' | 'atalhos';
+type Tab = 'conta' | 'jogo' | 'tela' | 'graficos' | 'audio' | 'chat' | 'atalhos';
 let tab: Tab = 'jogo';
 /** Teclas agrupadas por assunto. */
 const KEY_GROUPS: [string, (a: KeyAction) => boolean][] = [
@@ -32,7 +33,7 @@ const check = (group: 'gfx' | 'ui' | 'prefs' | 'audio', key: string, label: stri
 let sliding = false;
 export function renderOptions() {
   if ($('win-opcoes').hidden || sliding) return;
-  const tabs: [Tab, string][] = [['jogo', t('Jogo')], ['tela', t('Tela')], ['graficos', t('Gráficos')], ['audio', t('Som')], ['chat', 'Chat'], ['atalhos', t('Teclas')]];
+  const tabs: [Tab, string][] = [['jogo', t('Jogo')], ['tela', t('Tela')], ['graficos', t('Gráficos')], ['audio', t('Som')], ['chat', 'Chat'], ['atalhos', t('Teclas')], ['conta', t('Conta')]];
   let body = '';
   if (tab === 'graficos') body = `
     <p class="shop-note">Desligue efeitos para ganhar desempenho em batalhas grandes.</p>
@@ -89,8 +90,9 @@ export function renderOptions() {
     ${check('prefs', 'alertPrivate', t('Aviso de mensagem privada'), t('aviso na tela e a aba Privado pisca'))}
     ${check('prefs', 'alertMention', 'Aviso de menção no chat', 'destaca a mensagem quando alguém escreve o seu nome')}
     ${check('prefs', 'combatLog', 'Log de combate', 'aba Combate: danos, esquivas, afundamentos e saques')}
-    <p class="shop-note">${t('Comandos')}: <b>/p Nome texto</b> privado · <b>/r texto</b> responde · <b>/m</b> mapa · <b>/g</b> grupo · <b>/c</b> clã · <b>/ignorar Nome</b> · <b>/designorar Nome</b></p>
+    <p class="shop-note">${t('Comandos')}: <b>/p Nome texto</b> privado · <b>/r texto</b> responde · <b>/m</b> mapa · <b>/g</b> grupo · <b>/c</b> clã · <b>/ignorar Nome</b> · <b>/designorar Nome</b> · <b>/denunciar Nome motivo</b></p>
     <div class="ignore-list"><b>${t('Ignorados')}</b> ${settings.chat.ignore.length ? settings.chat.ignore.map((n) => `<span class="chip">${n.replace(/[&<>"]/g, '')} <button data-unignore="${n.replace(/[&<>"]/g, '')}">✕</button></span>`).join(' ') : `<small>${t('ninguém')}</small>`}</div>`;
+  if (tab === 'conta') body = accountTab();
   if (tab === 'atalhos') body = `
     <p class="shop-note">Clique numa tecla e aperte a nova. Esc cancela. Se a tecla já estava em uso, a outra ação fica sem tecla.</p>
     ${KEY_GROUPS.map(([g, has]) => `<h4>${g}</h4><div class="keys">${KEY_ACTION_KEYS.filter(has).map((a) => `<div class="key-row"><span>${KEY_ACTIONS[a]}</span>
@@ -105,8 +107,9 @@ export function initOptions() {
   body.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!b) return;
-    if (b.dataset.otab) { tab = b.dataset.otab as Tab; capturing = null; renderOptions(); return; }
+    if (b.dataset.otab) { tab = b.dataset.otab as Tab; capturing = null; clearAccountNote(); renderOptions(); return; }
     if (b.dataset.key) { capturing = b.dataset.key as KeyAction; renderOptions(); return; }
+    if (b.dataset.account) { b.disabled = true; void accountAction(b.dataset.account, renderOptions); return; }
     if (b.dataset.act === 'resetKeys') { resetKeys(); renderOptions(); }
     if (b.dataset.cam) { applyCamPreset(b.dataset.cam as keyof typeof CAM_PRESETS); renderOptions(); }
     if (b.dataset.quality) { Object.assign(settings.gfx, QUALITY[b.dataset.quality as Quality]); saveSettings(); }
