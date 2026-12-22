@@ -988,3 +988,102 @@ body.playing #dock { display: flex; }
 #miniwrap #mini { border-color: #070605; box-shadow: inset 0 0 10px #000; }
 /* aviso no menu (pontos livres, loja aberta): fio pontilhado embaixo em vez de caixa */
 #menu button.glow { box-shadow: none !important; border-bottom: 2px dotted var(--gold) !important; color: #e2cc98; }
+
+/* ===================== Rústico pesado: tábuas, ferro batido e pergaminho =====================
+   Última camada. Painéis como tampas de baú: tábuas com junta e veio, cantoneiras de ferro
+   cravadas, latão gasto só nos títulos e ícones. O chat é uma folha de pergaminho. */
+:root {
+  --plank-base: linear-gradient(180deg, #4b3420, #3a2817 48%, #2b1d11);
+  --planks: repeating-linear-gradient(180deg, transparent 0 25px, #00000070 25px 26px, #ffe6be0d 26px 27px);
+  --knots: radial-gradient(ellipse 22px 6px at 18% 37%, #00000038, transparent 70%), radial-gradient(ellipse 30px 7px at 74% 71%, #0000002e, transparent 70%);
+  --ironc: linear-gradient(135deg, #5c5850, #34312c);
+  --nail: radial-gradient(circle at 40% 38%, #a39d90 0 1px, #5a564e 1.6px, #1e1c19 2.6px, transparent 3.1px);
+}
+.panel, #dock {
+  background:
+    /* cantoneiras: placa em L + cravo, nos quatro cantos */
+    var(--nail) 2px 2px / 9px 9px no-repeat, var(--nail) right 2px top 2px / 9px 9px no-repeat,
+    var(--nail) left 2px bottom 2px / 9px 9px no-repeat, var(--nail) right 2px bottom 2px / 9px 9px no-repeat,
+    var(--ironc) left top / 18px 5px no-repeat, var(--ironc) left top / 5px 18px no-repeat,
+    var(--ironc) right top / 18px 5px no-repeat, var(--ironc) right top / 5px 18px no-repeat,
+    var(--ironc) left bottom / 18px 5px no-repeat, var(--ironc) left bottom / 5px 18px no-repeat,
+    var(--ironc) right bottom / 18px 5px no-repeat, var(--ironc) right bottom / 5px 18px no-repeat,
+    var(--knots), var(--planks), var(--grain), var(--grain) 60px 30px / 180px 90px, var(--plank-base) !important;
+  border: 2px solid #1a1612 !important; border-radius: 0 !important;
+  box-shadow: 0 0 0 1px #000, 0 8px 18px #000c, inset 0 1px 0 #ffe6be1a, inset 0 0 0 1px #00000055, inset 0 0 28px #000b !important;
+}
+#dock::before, #dock::after { display: none; }
+#dock > #tray.panel { background:
+    var(--nail) 2px 2px / 9px 9px no-repeat, var(--nail) right 2px top 2px / 9px 9px no-repeat,
+    var(--planks), var(--grain), var(--plank-base) !important; border: 2px solid #1a1612 !important; }
+
+/* janelas: cabeçalho como travessa escura com cinta de ferro cravada */
+.window header {
+  background: var(--nail) 6px center / 9px 9px no-repeat, var(--nail) right 6px center / 9px 9px no-repeat,
+    var(--grain), linear-gradient(180deg, #33241a, #1f160e) !important;
+  border-bottom: 0 !important; box-shadow: 0 3px 0 #2c2925, 0 4px 0 #000, 0 5px 6px #0008; padding-left: 20px !important; padding-right: 20px !important;
+  margin-bottom: 5px; }
+.window header h3, .window h4, .panel h4 { color: #cfae72; text-shadow: 0 -1px 0 #000, 0 1px 0 #ffdca01c; }
+.window h4 { border-bottom: 1px solid #00000080; box-shadow: 0 1px 0 #ffe6be12; }
+.window .close { background: var(--ironc) !important; border: 1px solid #000 !important; border-radius: 0 !important; color: #d8ccb0 !important; box-shadow: inset 0 1px 0 #ffffff22; }
+/* fichas dentro das janelas (missões, loja...): tábua mais clara, encaixada */
+.window .body > div:not(.row):not([class*="grid"]) > div[class]:not(.bar):not(.sbar) { border-radius: 0 !important; }
+.window button:not(.close):not(.shop-btn):not(.btn-gold) { border-radius: 0 !important; background: var(--grain), linear-gradient(180deg, #4e3824, #2e2014) !important;
+  border: 1px solid #0d0a07 !important; box-shadow: inset 0 1px 0 #ffe6be1f, 0 1px 0 #000 !important; color: #e2d6bc; }
+.window button:not(.close):not(.shop-btn):not(.btn-gold):hover { background: var(--grain), linear-gradient(180deg, #5e4430, #36261a) !important; }
+.btn-gold, .shop-btn { border-radius: 0 !important; background: var(--grain), linear-gradient(180deg, #9a7c4c, #6e5530 55%, #4a3820) !important;
+  border: 1px solid #1a120a !important; box-shadow: inset 0 1px 0 #e8d0a055, inset 0 -2px 0 #00000044, 0 1px 0 #000 !important; }
+.window input, .window select { background: #1a130d !important; border: 1px solid #000 !important; border-radius: 0 !important; color: #e2d6bc !important; box-shadow: inset 0 2px 4px #000a; }
+
+/* chat: folha de pergaminho manchada, tinta de pena */
+#chatTabs button { color: #b8a888; }
+#chatTabs button.on { color: #e2cc98; border-bottom-color: #cfae72 !important; }
+#chatLog {
+  background: radial-gradient(ellipse at 15% 20%, #8a6a3a30, transparent 45%), radial-gradient(ellipse at 85% 80%, #6a4a2236, transparent 50%),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, #5a3e1c66 100%), var(--grain), linear-gradient(180deg, #cdb98e, #bea67a) !important;
+  border: 1px solid #1a1612 !important; box-shadow: inset 0 0 18px #4a3014aa, 0 1px 0 #ffe6be14 !important;
+  color: #2e2214 !important; font-size: 13.5px; text-shadow: none; }
+#chatLog::-webkit-scrollbar-thumb { background: #6a5434; }
+#chatLog .msg { border-bottom: 1px dotted #4a361c33 !important; }
+#chatLog .msg b { color: #5a2c12 !important; }
+#chatLog .sys { color: #4e4230 !important; } #chatLog .sys.bad { color: #7e2a18 !important; } #chatLog .sys.good { color: #3c5420 !important; }
+#chatLog .msg.party { color: #34501e !important; } #chatLog .msg.clan { color: #22465a !important; } #chatLog .msg.whisper { color: #5e2a4c !important; }
+#chatLog .msg.map b { color: #22465a !important; }
+#chatLog .msg.mention { background: #8a5a2a26 !important; border-left-color: #7e2a18 !important; }
+#chatLog .emo.drawn { color: #5a3a18; }
+#chatLog a { color: #6a2a12; }
+#chatInput { background: #2a1d12 !important; border: 1px solid #000 !important; border-radius: 0 !important; }
+
+/* console: canais de ferro para os instrumentos, medalhão em aro de ferro cravado */
+#dockStats .sbar { height: 7px; background: #0a0806 !important; box-shadow: 0 0 0 1px #3a3631, 0 0 0 2px #000, inset 0 2px 2px #000 !important; }
+#lvlBadge { border: 3px solid #3e3a34 !important;
+  background: var(--nail) 50% 2px / 8px 8px no-repeat, var(--nail) 50% calc(100% - 2px) / 8px 8px no-repeat,
+    var(--nail) 2px 50% / 8px 8px no-repeat, var(--nail) calc(100% - 2px) 50% / 8px 8px no-repeat,
+    radial-gradient(circle at 50% 38%, #4a3622, #1e140c 75%) !important;
+  box-shadow: 0 0 0 1px #000, 0 0 0 4px #2a1d12, 0 0 0 5px #000, 0 4px 10px #000c, inset 0 0 12px #000 !important; }
+#lvlBadge b { color: #d6b678; text-shadow: 0 -1px 0 #000, 0 1px 0 #ffdca022; }
+#quickbar .qslot { border: 2px solid #2c2925 !important; box-shadow: 0 0 0 1px #000, inset 0 3px 8px #000, 0 1px 0 #ffe6be14 !important; }
+#quickbar .qslot.on { border-color: #8a6e44 !important; }
+#mainbar, #dockStats { border-color: #00000088 !important; }
+#mainbar { box-shadow: 0 -1px 0 #ffe6be10; }
+.mbtn .slot-ico svg, #menu button .emo.drawn { filter: drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #ffdca014); }
+#mainbar .mbtn.on { border-bottom: 3px solid #8a6e44 !important; }
+
+/* topo e laterais */
+#portrait { border: 3px solid #3e3a34 !important; border-radius: 50% !important;
+  box-shadow: 0 0 0 1px #000, 0 0 0 3px #2a1d12, 0 0 0 4px #000, inset 0 0 12px #000 !important; }
+#miniwrap #mini { border: 2px solid #2c2925 !important; box-shadow: 0 0 0 1px #000, inset 0 0 14px #000 !important; filter: sepia(.25) saturate(.8); }
+#eventBar, #toast, #bonusCd, .notice, .announce {
+  background: var(--nail) 6px center / 9px 9px no-repeat, var(--nail) right 6px center / 9px 9px no-repeat,
+    var(--planks), var(--grain), var(--plank-base) !important;
+  border: 2px solid #1a1612 !important; padding-left: 18px !important; padding-right: 18px !important; }
+
+/* mar: granulado e sépia leve, como uma gravura velha; vinheta mais fechada */
+canvas#c { filter: sepia(.16) saturate(.82) contrast(1.06) brightness(.97); }
+#film { display: none; position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 48%, transparent 52%, #0e0a06aa 100%), var(--grain), var(--grain) 90px 45px / 300px 150px;
+  mix-blend-mode: multiply; opacity: .9; }
+body.playing #film { display: block; }
+#film { mix-blend-mode: normal; opacity: 1;
+  background: radial-gradient(ellipse at 50% 46%, transparent 58%, #0e0a0666 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.09 0 0 0 0 0.05 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"); }

@@ -86,6 +86,9 @@ const P: Record<string, string> = {
   polvo: '<path d="M6.5 11a5.5 5.5 0 0 1 11 0c0 1.5-.5 2.5-1 3"/><path d="M7.5 13.5c-1 2-3 2.5-4 2M9.5 14c-.5 3-2 5-3.5 5.5M12 14.5v6M14.5 14c.5 3 2 5 3.5 5.5M16.5 13.5c1 2 3 2.5 4 2"/><circle cx="10" cy="10" r=".7"/><circle cx="14" cy="10" r=".7"/>',
   tartaruga: '<path d="M5 14a7 5.5 0 0 1 14 0z"/><path d="M8.5 14l1.5-4h4l1.5 4M12 8.5V14M19 13l2.5-1.5a1.5 1.5 0 0 1 0 3H19M7 14l-1.5 3M17 14l1.5 3"/>',
   gota: '<path d="M12 3.5c-3.5 5-6 8-6 11a6 6 0 0 0 12 0c0-3-2.5-6-6-11z"/>',
+  ave: '<path d="M15 5.5a3 3 0 0 1 3.5 2.5l2.5 1-2.6.9c-.4 4.6-3.6 8.1-8.4 9.1l-4 2 1.5-3.2C4.9 15.6 5 11 8.5 8.5c1.8-1.3 3.4-1.4 4.4-2.3A3 3 0 0 1 15 5.5z"/><path d="M8.5 12.5c2 .3 4-.6 5.5-2.5"/><circle cx="15.6" cy="7.8" r=".6"/>',
+  pata: '<ellipse cx="12" cy="16" rx="4.2" ry="3.6"/><ellipse cx="6.3" cy="10.5" rx="1.7" ry="2.2"/><ellipse cx="9.6" cy="6.6" rx="1.7" ry="2.3"/><ellipse cx="14.4" cy="6.6" rx="1.7" ry="2.3"/><ellipse cx="17.7" cy="10.5" rx="1.7" ry="2.2"/>',
+  arvore: '<path d="M12 21v-7M12 14l-3-2.5M12 15.5l3-2.5"/><path d="M12 3a5 5 0 0 1 4.8 3.6A4 4 0 0 1 16 14.4H8a4 4 0 0 1-.8-7.8A5 5 0 0 1 12 3z"/>',
   olho: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
 };
 
@@ -109,6 +112,9 @@ const BY_EMOJI: Record<string, string> = {
   '💧': 'gota', '👁': 'olho', '✴': 'estrela', '🍀': 'folha', '🧿': 'amuleto', '🐚': 'amuleto', '🪸': 'amuleto', '🫧': 'fumaca', '☁': 'fumaca',
   '🛢': 'barril', '🧱': 'placa', '🪨': 'montanha', '🦀': 'dente', '🦑': 'polvo', '🔰': 'escudo', '🗝': 'aberto', '🔑': 'aberto', '🏝': 'folha',
   '⚱': 'frasco', '💠': 'losango', '🌀': 'onda', '🌙': 'circulo', '☀': 'estrela', '🌅': 'onda', '🎪': 'presente', '🎉': 'presente',
+  '🕯': 'lanterna', '🌑': 'circulo', '⚑': 'flamula', '🪵': 'barril', '🪁': 'flamula', '🧨': 'bomba', '🦪': 'perola', '🦜': 'ave', '🕊': 'ave',
+  '🥇': 'medalha', '🥈': 'medalha', '🥉': 'medalha', '🔮': 'perola', '📘': 'livro', '📕': 'livro', '🐒': 'pata', '🐈': 'pata', '🐕': 'pata', '🐾': 'pata', '🌳': 'arvore', '🌴': 'arvore',
+  '🕸': 'corrente', '⚗': 'frasco', '🍺': 'barril', '🧲': 'gancho', '🎣': 'gancho', '📍': 'alvo', '🧩': 'mapa', '🪓': 'martelo', '🏹': 'luneta', '🛶': 'veleiro', '⛴': 'veleiro',
 };
 /** Ícone desenhado para este emoji (ou null: fica a silhueta). */
 export function iconForEmoji(e: string): string | null {

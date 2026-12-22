@@ -48,3 +48,48 @@ export function startEngrave() {
     }
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 }
+
+// ---------- canvas: texto com ícones desenhados no lugar dos emojis ----------
+const imgCache = new Map<string, HTMLImageElement | null>();
+/** Imagem do ícone para o canvas, na cor pedida (null: sem desenho, usa a silhueta). */
+function iconImage(e: string, color: string): HTMLImageElement | null {
+  const key = e + color;
+  if (imgCache.has(key)) return imgCache.get(key)!;
+  const svg = iconForEmoji(e);
+  let img: HTMLImageElement | null = null;
+  if (svg) {
+    img = new Image();
+    const src = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" ')
+      .replace('stroke="currentColor"', `stroke="${color}"`).replace('stroke-width="1.6"', 'stroke-width="2.1"');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+  }
+  imgCache.set(key, img);
+  return img;
+}
+const pieces = (t: string) => t.split(EMOJI).filter((p) => p !== '');
+const isEmo = (p: string) => HAS.test(p);
+/** Largura do texto com os ícones (cada ícone ocupa `size` px). */
+export function measureIcons(ctx: CanvasRenderingContext2D, t: string, size: number) {
+  let w = 0;
+  for (const p of pieces(t)) w += isEmo(p) && iconForEmoji(p) ? size + 1 : ctx.measureText(p).width;
+  return w;
+}
+/** Escreve o texto trocando emojis por ícones de traço; devolve a largura usada. */
+export function fillIcons(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, color: string, size: number, iconColor = '#c9b48a') {
+  let px = x;
+  const align = ctx.textAlign; ctx.textAlign = 'left';
+  for (const p of pieces(t)) {
+    if (isEmo(p)) {
+      const img = iconImage(p, iconColor);
+      if (img && img.complete && img.naturalWidth) ctx.drawImage(img, px, y - size * 0.82, size, size);
+      if (img) { px += size + 1; continue; }
+      ctx.save(); ctx.filter = engraveFilter; ctx.fillStyle = color; ctx.fillText(p, px, y); ctx.restore();
+      px += ctx.measureText(p).width;
+    } else {
+      ctx.fillStyle = color; ctx.fillText(p, px, y);
+      px += ctx.measureText(p).width;
+    }
+  }
+  ctx.textAlign = align;
+  return px - x;
+}
