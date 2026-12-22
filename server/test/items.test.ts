@@ -59,7 +59,7 @@ test('peçonha: o veneno segue tirando casco depois que o tiro para', () => {
   const { world } = setup();
   const p = player(world, 'Venenoso');
   Object.assign(p, { x: 600, y: 1800 });
-  const m = world.spawnMonster('abissal', { x: 900, y: 1800 }); m.wanderT = 1e9;
+  const m = world.spawnMonster('corsario', { x: 900, y: 1800 }); m.heldT = 1e9; m.hp = m.maxHp = 1e4;
   p.stock.peconha = 5;
   world.commandAmmo(p, 'peconha');
   oneSalvo(world, p, m.id);
@@ -74,7 +74,7 @@ test('sangria devolve casco; presa bate mais forte só em criaturas', () => {
   const p = player(world, 'Sangrador');
   Object.assign(p, { x: 600, y: 1800 });
   p.hp = 20;
-  const m = world.spawnMonster('abissal', { x: 900, y: 1800 }); m.wanderT = 1e9;
+  const m = world.spawnMonster('corsario', { x: 900, y: 1800 }); m.heldT = 1e9; m.cooldown = 1e9;
   p.stock.sangria = 5;
   world.commandAmmo(p, 'sangria');
   oneSalvo(world, p, m.id);
@@ -82,7 +82,7 @@ test('sangria devolve casco; presa bate mais forte só em criaturas', () => {
 
   const dealt = (ammo: 'ferro' | 'presa', type: 'abissal' | 'corsario') => {
     const w = setup().world, q = player(w, 'Q');
-    Object.assign(q, { x: 600, y: 1800 }); q.stock.presa = 5; q.harpoon = false; // só canhões
+    Object.assign(q, { x: 600, y: 1800 }); q.stock.presa = 5;
     const t = type === 'abissal' ? w.spawnMonster(type, { x: 900, y: 1800 }) : w.spawnFleet(type, { x: 900, y: 1800 }, 1)[0]!;
     t.wanderT = 1e9; t.heldT = 1e9;
     w.commandAmmo(q, ammo);
@@ -90,7 +90,7 @@ test('sangria devolve casco; presa bate mais forte só em criaturas', () => {
     return t.maxHp - t.hp;
   };
   const ratio = dealt('presa', 'abissal') / dealt('ferro', 'abissal');
-  assert.ok(Math.abs(ratio - AMMO.presa.dmg / AMMO.ferro.dmg * AMMO.presa.beast!) < 0.05, `criatura: ${ratio}`);
+  assert.ok(Math.abs(ratio - AMMO.presa.beast!) < 0.05, `criatura: ${ratio}`);
   const ship = dealt('presa', 'corsario') / dealt('ferro', 'corsario');
   assert.ok(Math.abs(ship - AMMO.presa.dmg / AMMO.ferro.dmg) < 0.05, `navio: ${ship}`);
 });

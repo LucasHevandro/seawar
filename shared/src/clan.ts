@@ -69,20 +69,20 @@ export interface FortDef {
   income: { gold: number; pearls: number };
 }
 export const FORTS: Record<FortKey, FortDef> = {
-  farol: { name: 'Forte do Farol', sea: 'principal', monster: 'forte_farol', at: { x: 3290, y: 2015 }, income: { gold: 400, pearls: 1 } },
-  recife: { name: 'Forte do Recife', sea: 'principal', monster: 'forte_farol', at: { x: 1095, y: 2505 }, income: { gold: 400, pearls: 1 } },
-  sentinela: { name: 'Forte da Sentinela', sea: 'principal', monster: 'forte_farol', at: { x: 2950, y: 2850 }, income: { gold: 400, pearls: 1 } },
-  correntes: { name: 'Forte das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 2420, y: 790 }, income: { gold: 750, pearls: 2 } },
-  coral: { name: 'Forte do Coral', sea: 'correntes', monster: 'forte_correntes', at: { x: 900, y: 2400 }, income: { gold: 750, pearls: 2 } },
-  tormenta: { name: 'Forte da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 2295, y: 2295 }, income: { gold: 1200, pearls: 3 } },
-  rochedo: { name: 'Forte do Rochedo Negro', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 740, y: 1040 }, income: { gold: 1200, pearls: 3 } },
-  cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 2395, y: 2345 }, income: { gold: 1800, pearls: 4 } },
-  basalto: { name: 'Forte de Basalto', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 840, y: 940 }, income: { gold: 1800, pearls: 4 } },
-  caldeira: { name: 'Forte da Caldeira', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 2370, y: 830 }, income: { gold: 1800, pearls: 4 } },
-  miragens: { name: 'Forte das Miragens', sea: 'miragens', monster: 'forte_miragens', at: { x: 2345, y: 2295 }, income: { gold: 2800, pearls: 6 } },
-  oasis: { name: 'Forte do Oásis', sea: 'miragens', monster: 'forte_miragens', at: { x: 800, y: 900 }, income: { gold: 2800, pearls: 6 } },
-  eclipse: { name: 'Forte do Eclipse', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 2310, y: 920 }, income: { gold: 4200, pearls: 9 } },
-  penumbra: { name: 'Forte da Penumbra', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 860, y: 2300 }, income: { gold: 4200, pearls: 9 } },
+  farol: { name: 'Forte do Farol', sea: 'principal', monster: 'forte_farol', at: { x: 5390, y: 3215 }, income: { gold: 400, pearls: 1 } },
+  recife: { name: 'Forte do Recife', sea: 'principal', monster: 'forte_farol', at: { x: 1635, y: 4125 }, income: { gold: 400, pearls: 1 } },
+  sentinela: { name: 'Forte da Sentinela', sea: 'principal', monster: 'forte_farol', at: { x: 4810, y: 4650 }, income: { gold: 400, pearls: 1 } },
+  correntes: { name: 'Forte das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 3983, y: 1196 }, income: { gold: 750, pearls: 2 } },
+  coral: { name: 'Forte do Coral', sea: 'correntes', monster: 'forte_correntes', at: { x: 1369, y: 3994 }, income: { gold: 750, pearls: 2 } },
+  tormenta: { name: 'Forte da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 3826, y: 3826 }, income: { gold: 1200, pearls: 3 } },
+  rochedo: { name: 'Forte do Rochedo Negro', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 1115, y: 1603 }, income: { gold: 1200, pearls: 3 } },
+  cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 3989, y: 3908 }, income: { gold: 1800, pearls: 4 } },
+  basalto: { name: 'Forte de Basalto', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 1278, y: 1440 }, income: { gold: 1800, pearls: 4 } },
+  caldeira: { name: 'Forte da Caldeira', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 3933, y: 1268 }, income: { gold: 1800, pearls: 4 } },
+  miragens: { name: 'Forte das Miragens', sea: 'miragens', monster: 'forte_miragens', at: { x: 3908, y: 3826 }, income: { gold: 2800, pearls: 6 } },
+  oasis: { name: 'Forte do Oásis', sea: 'miragens', monster: 'forte_miragens', at: { x: 1206, y: 1369 }, income: { gold: 2800, pearls: 6 } },
+  eclipse: { name: 'Forte do Eclipse', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 3841, y: 1389 }, income: { gold: 4200, pearls: 9 } },
+  penumbra: { name: 'Forte da Penumbra', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 1298, y: 3831 }, income: { gold: 4200, pearls: 9 } },
 };
 export const FORT_KEYS = Object.keys(FORTS) as FortKey[];
 export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && v in FORTS;

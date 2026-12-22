@@ -50,6 +50,16 @@ export function setZoom(z: number) {
   settings.prefs.zoom = cam.zoom;
   localStorage.setItem('seawar-config', JSON.stringify(settings));
 }
+/** Prende a câmera ao mar: a tela nunca mostra além da borda (nem espiando pela carta). */
+export function clampCam() {
+  const w = state.world;
+  if (!w) return;
+  // tela grande num mar pequeno: aproxima o bastante para a borda ficar no limite da tela
+  const fit = Math.max(canvas.width / w.w, canvas.height / proj.K / w.h);
+  cam.zoom = Math.max(Math.min(ZOOM.max, Math.max(ZOOM.min, settings.prefs.zoom)), fit);
+  const hw = canvas.width / 2 / cam.zoom, hh = canvas.height / 2 / proj.K / cam.zoom;
+  cam.x = Math.min(w.w - hw, Math.max(hw, cam.x)); cam.y = Math.min(w.h - hh, Math.max(hh, cam.y));
+}
 /** Ponto da tela sem o zoom (o mundo é desenhado com escala em volta do centro). */
 export const unzoom = (sx: number, sy: number) => ({
   x: (sx - canvas.width / 2) / cam.zoom + canvas.width / 2,

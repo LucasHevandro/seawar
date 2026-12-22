@@ -15,9 +15,9 @@ export interface ZoneDef {
   color: string;
 }
 export const ZONES: Record<ZoneKey, ZoneDef> = {
-  calmas: { name: 'Águas Calmas', from: 0, to: 950, level: '1–4', color: '#8fd3a8' },
-  aberto: { name: 'Mar Aberto', from: 950, to: 1600, level: '5–8', color: '#f0c65a' },
-  bravo:  { name: 'Mar Bravo', from: 1600, to: Infinity, level: '9+', color: '#ff7a5a' },
+  calmas: { name: 'Águas Calmas', from: 0, to: 1500, level: '1–4', color: '#8fd3a8' },
+  aberto: { name: 'Mar Aberto', from: 1500, to: 2550, level: '5–8', color: '#f0c65a' },
+  bravo:  { name: 'Mar Bravo', from: 2550, to: Infinity, level: '9+', color: '#ff7a5a' },
 };
 export const ZONE_KEYS: ZoneKey[] = ['calmas', 'aberto', 'bravo'];
 
@@ -652,17 +652,14 @@ export const BOSS_RESPAWN = { min: 6 * 60, max: 10 * 60, firstMin: 90, firstMax:
 export const BOSS_SHARE_MIN = 0.05;
 
 // ---------- comportamento ----------
-/** Criaturas deixam em paz capitães com esta diferença de nível ou mais, a não ser que levem tiro deles. */
-export const IGNORE_GAP = 6;
-/** A criatura ignora este capitão? (chefão e almirantes nunca ignoram ninguém) */
-export const monsterIgnores = (def: MonsterDef, captainLevel: number) => !def.boss && !def.admiral && !def.fort && !def.event && captainLevel - def.level >= IGNORE_GAP;
+/** Monstro do mar: fica parado, não revida e só o arpão o fere. Os outros são navios (canhão) ou fortes. */
+export const isBeast = (def: MonsterDef) => !def.pirate && !def.fort;
 /** Recompensa dividida pelo dano de cada capitão (chefão e almirantes). */
 export const splitReward = (def: MonsterDef) => !!(def.boss || def.admiral || def.event);
 
 /** Faixa de distância ao porto onde a criatura nasce e passeia. */
 export function monsterBand(zone: ZoneKey): { lo: number; hi: number } {
   const z = ZONES[zone];
-  return { lo: Math.max(z.from + 80, HARBOR.r + 250), hi: Math.min(z.to - 80, 3000) };
+  return { lo: Math.max(z.from + 80, HARBOR.r + 250), hi: Math.min(z.to - 80, 4600) };
 }
-/** A criatura não persegue ninguém para dentro de uma zona mais calma que a dela (com esta folga). */
-export const ZONE_GRACE = 120;
+

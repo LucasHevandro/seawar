@@ -69,7 +69,7 @@ export type ClientMsg =
   | { type: 'oficina'; action: 'gemUnfit'; where: 'ship' | 'pet'; slot: number }
   | { type: 'oficina'; action: 'petBuy' | 'petUse'; pet: PetKey }
   | { type: 'oficina'; action: 'petOff' }
-  | { type: 'harpoon'; on: boolean }               // liga/desliga o arpão automático
+  | { type: 'cross' }                               // encostado na borda: viaja para o mar vizinho
   | { type: 'board' }                              // lança os ganchos no navio pirata alvo
   | { type: 'skill'; action: 'learn'; key: SkillKey }   // gasta um ponto da árvore
   | { type: 'skill'; action: 'reset' }                  // redistribui a folha em uso (no porto; a primeira é grátis)
@@ -173,7 +173,7 @@ export interface MeSnap {
   dsn: DesignState;      // designs do navio
   pk: number;            // capitães afundados (com recompensa)
   ws: Workshop;          // oficina: conveses, gemas e mascotes
-  hpn: 0 | 1;            // arpão automático ligado
+  /** recarga do arpão (s) */
   hcd: number;           // segundos até o próximo arpão
   bcd: number;           // segundos até poder abordar de novo
   brd?: number;          // abordagem em andamento: segundos restantes

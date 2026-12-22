@@ -4,11 +4,11 @@ import {
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey, AMULET, SMOKE, BELL, RESPAWN_HP, FROST, PASSIVE, type PassiveKey,
   type ItemCooldowns, type UseKey,
-  monsterBand, monsterIgnores, ZONE_GRACE,
+  monsterBand, 
   BOSS_RESPAWN, BOSS_SHARE_MIN, MAX_ACTIVE_MISSIONS, missionDef, MONSTERS, MONSTER_KEYS, UPGRADES, WORLD, ZONES, PVP, pvpBlock, pvpReward, PARTY, partyShare, type PartyMember, MAPS, seaBlock, type MapDef, type MapKey, BONUS_RULES, BONUS_MAPS, isBonusKey, piecesNeeded, bonusName, PIECE_MAPS, GLINT, WRECK, CAULDRON, CAULDRON_ELITE, cauldronCost, rollCauldron, type CauldronPrize, type CauldronPrizeKey, MAX_PIECES, NO_PIECES, type BonusDef, type BonusMapKey, type Pieces, type RunSnap,
   COINS, MAX_COINS, NO_COINS, coinName, REGION_SHOP, isRegionOfferKey, type Coins, type CoinKey, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, type AmmoDef, type WeaponKey,
   CRYSTAL, MAX_CRYSTALS, WEAPON_UP, weaponUpCost, EXTENSIONS, EXT_SLOTS, MAX_EXT, extFitted, forgeCost, FORGE, cloneGear, NO_GEAR, type GearState,
-  HARPOON, BOARD, boardChance, boardCrew, boardPower, boardDefense, ADMIRAL, splitReward,
+  HARPOON, isBeast, passageAt, arrivalAt, BOARD, boardChance, boardCrew, boardPower, boardDefense, ADMIRAL, splitReward,
   ACHIEVEMENTS, ACH_KEYS, achDef, cloneAch, NO_ACH, isAchKey, type AchState, type AchStat, type AchMeasure,
   HIRES, HIRE, isHireKey, hireBonus, addBonus, type Hires,
   DECK, DECKS, GEM, GEM_KEYS, PETS, PIECES, cloneWorkshop, gemId, gemName, isDeckKey, isGemKey, isPetKey, isPieceKey, newWorkshop, parseGem,
@@ -85,7 +85,7 @@ export interface PlayerShip extends ShipBase {
   /** Couraça: barra azul que segura parte do dano antes do casco */
   ward: number; maxWard: number;
   /** arpão automático contra criaturas, e segundos até o próximo */
-  harpoon: boolean; harpoonCd: number;
+  harpoonCd: number;
   /** abordagem em andamento (alvo e segundos restantes) e espera até a próxima */
   boarding: { id: number; t: number } | null; boardCd: number;
   /** navegando para encostar no pirata e abordar */
@@ -143,8 +143,12 @@ export interface NpcShip extends ShipBase {
   kind: 'npc';
   type: MonsterKey;
   def: MonsterDef;
-  home: Vec;
+  /** segundos até escolher outro rumo (navios) */
   wanderT: number;
+  /** navegando sem rumo para um ponto sorteado */
+  roaming: boolean;
+  /** segundos sem ser atacado (depois de CALM, esquece e se recupera) */
+  calmT: number;
   /** dano recebido de cada jogador (divide a recompensa do chefão) */
   dmgBy: Map<number, number>;
   /** frota pirata (navios da mesma frota se defendem e renascem juntos) */
@@ -160,10 +164,10 @@ export interface NpcShip extends ShipBase {
 }
 export type Ship = PlayerShip | NpcShip;
 
-/** Uma criatura não persegue além desta distância de onde nasceu: volta para casa. */
-const LEASH = 900;
-/** além do raio da passagem, faixa onde as criaturas não emboscam quem chega */
-const PASSAGE_REFUGE = 250;
+/** segundos sem levar tiro para um NPC esquecer a briga e recuperar o casco */
+const CALM = 20;
+/** até onde um navio atacado persegue quem atirou */
+const CHASE_MIN = 700;
 const STOCK_NAME: Record<StockKey, [string, string]> = {
   corrente: ['bala de corrente', 'balas de corrente'],
   brasa: ['bala de brasa', 'balas de brasa'],
@@ -326,8 +330,9 @@ export class World {
 
   /** Ponto válido para a criatura: dentro da faixa, no mapa, fora das ilhas e longe das passagens. */
   private validSpot(p: Vec, def: MonsterDef) {
-    const { c, lo, hi } = this.band(def), d = dist(p, c);
-    return d >= lo && d <= hi && p.x >= 150 && p.y >= 150 && p.x <= this.map.w - 150 && p.y <= this.map.h - 150
+    const { c, lo, hi } = this.band(def), d = dist(p, c), h = this.map.harbor;
+    // navio anda pelo mar todo (só não nasce colado no porto); monstro fica na faixa da zona dele
+    return (def.pirate ? !h || dist(p, h) > h.r + 250 : d >= lo && d <= hi) && p.x >= 150 && p.y >= 150 && p.x <= this.map.w - 150 && p.y <= this.map.h - 150
       && !this.map.islands.some((is) => dist(p, is) < is.r + 80)
       && !this.map.passages.some((g) => dist(p, g) < g.r + 250);
   }
@@ -340,7 +345,7 @@ export class World {
     const { c, lo, hi } = this.band(def);
     const others = [...this.ships.values()].filter((o) => o.kind === 'npc' && !o.dead);
     let best: Vec | null = null, bestGap = -1;
-    for (let i = 0, found = 0; i < 400 && found < 10; i++) {
+    for (let i = 0, found = 0; i < 600 && found < 30; i++) {
       const a = rand(0, Math.PI * 2), d = Math.sqrt(rand(lo * lo, hi * hi));
       const p = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
       if (!this.validSpot(p, def)) continue;
@@ -369,7 +374,7 @@ export class World {
       missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def, ward: st.maxWard, maxWard: st.maxWard,
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
-      harpoon: true, harpoonCd: 0, boarding: null, boardCd: 0, boardGoal: null,
+      harpoonCd: 0, boarding: null, boardCd: 0, boardGoal: null,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, siegeT: 0, rallyT: 0, rally: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
@@ -735,7 +740,7 @@ export class World {
     const s: NpcShip = {
       ...this.base(), id: this.shared.nextId++, kind: 'npc', type, def, model: type, name: def.name,
       x: p.x, y: p.y, angle: rand(0, Math.PI * 2), hp: def.hp, maxHp: def.hp, speed: def.speed,
-      home: { ...p }, wanderT: 0, dmgBy: new Map(), fleet: null, temp: false, heldT: 0,
+      wanderT: 0, roaming: false, calmT: 0, dmgBy: new Map(), fleet: null, temp: false, heldT: 0,
     };
     this.ships.set(s.id, s);
     return s;
@@ -1038,13 +1043,6 @@ export class World {
     s.attacking = s.chase = true;
     this.stopRepair(s);
   }
-  /** Liga ou desliga o arpão automático. */
-  commandHarpoon(s: PlayerShip, on: boolean) {
-    if (s.harpoon === on) return;
-    s.harpoon = on;
-    this.ev.notify(s, on ? (s.stock.arpao > 0 ? 'Arpão pronto: dispara sozinho contra criaturas.' : 'Arpão ligado, mas sem arpões no porão. Compre na loja do porto.') : 'Arpão recolhido.', on && s.stock.arpao <= 0 ? 'bad' : undefined);
-  }
-
   /** Lança os ganchos no navio pirata alvo (pouco casco e colado nele). A luta no convés dura BOARD.time. */
   commandBoard(s: PlayerShip) {
     if (s.dead || s.boarding) return;
@@ -1569,6 +1567,7 @@ export class World {
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para o foguete.', 'bad'); return false; }
     if (this.inPort(t)) { this.ev.notify(s, 'O alvo está protegido no porto.', 'bad'); return false; }
+    if (t.kind === 'npc' && isBeast(t.def)) { this.ev.notify(s, 'Foguete não fere monstro: só o arpão.', 'bad'); return false; }
     const why = t.kind === 'player' ? this.pvpWhy(s, t) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return false; }
     const d = dist(s, t);
@@ -1659,7 +1658,7 @@ export class World {
       if (m.armT > 0) { m.armT -= DT; continue; }
       let hit = false;
       for (const o of this.ships.values()) {
-        if (o.id !== m.owner && !o.dead && !this.inPort(o) && !this.allyOf(m.owner, o) && dist(o, m) < MINE.trigger) { hit = true; break; }
+        if (o.id !== m.owner && !o.dead && !(o.kind === 'npc' && isBeast(o.def)) && !this.inPort(o) && !this.allyOf(m.owner, o) && dist(o, m) < MINE.trigger) { hit = true; break; }
       }
       if (!hit) continue;
       this.mines.splice(i, 1);
@@ -1754,9 +1753,9 @@ export class World {
     if (s.smokeT > 0) s.smokeT = Math.max(0, s.smokeT - DT);
     if (s.siegeT > 0) s.siegeT = Math.max(0, s.siegeT - DT);
     if (s.rallyT > 0) s.rallyT = Math.max(0, s.rallyT - DT);
+    if (s.stock.arpao < HARPOON.reserve && this.inPort(s)) s.stock.arpao = HARPOON.reserve;
     if (this.inPort(s)) s.hp = Math.min(s.maxHp, s.hp + Math.max(15, s.maxHp * 0.04) * DT); // porto repara o casco (cerca de 25 s do zero ao cheio)
     if (s.bonusCd && this.tickBonusCd(s)) return; // partiu ou saiu: o navio já está em outro mar
-    this.checkPassage(s);
     if (this.chests.length && !s.dead) this.pickChest(s);
     if (this.glints.length && !s.dead) this.pickGlint(s);
     if (s.regatta) this.tickRegatta(s);
@@ -1776,7 +1775,7 @@ export class World {
     }
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead || !s.attacking) return;
-    if (t.kind === 'npc') this.harpoonAt(s, t);
+    if (t.kind === 'npc' && isBeast(t.def)) { this.harpoonAt(s, t); return; } // monstro: só o arpão
     if (t.kind === 'player') { // o alvo fugiu para a zona segura (ou o atacante entrou nela): cessar fogo
       const why = this.pvpWhy(s, t);
       if (why) { s.attacking = s.chase = false; s.destX = s.destY = null; this.ev.notify(s, `Cessar fogo: ${why}`, 'bad'); return; }
@@ -1798,7 +1797,6 @@ export class World {
         if (!(this.holdsFortHere(s) && Math.random() < FORT_PERKS.ammoSave)) { s.stock[s.ammo]--; this.ev.progress(s); } // forte do clã aqui: às vezes a bala sai de graça
       }
       let dmg = a.dmg * s.dmgMul, powder = false;
-      if (a.beast && t.kind === 'npc' && !t.def.pirate && !t.def.fort) dmg *= a.beast; // presa: só em criaturas
       if (t.kind === 'npc' && t.def.element) {
         dmg *= elementMul(a.element, t.def.element); // munição elemental contra o elemento da criatura
         const f = factionHunting(t.def.element);
@@ -1833,36 +1831,53 @@ export class World {
     }
   }
 
-  /** Arpão: só em criaturas (navios piratas não), com recarga própria; gasta 1 do estoque. */
+  /** Caça ao monstro: chega ao alcance e arpoa, com recarga própria; gasta 1 do estoque por tiro. */
   private harpoonAt(s: PlayerShip, t: NpcShip) {
-    if (!s.harpoon || s.harpoonCd > 0 || t.def.pirate || t.def.fort || this.inPort(s) || s.stock.arpao <= 0) return;
     const d = dist(s, t);
-    if (d > HARPOON.range) return;
+    if (s.chase) {
+      if (d > HARPOON.range * 0.85) { s.destX = t.x; s.destY = t.y; }
+      else s.destX = s.destY = null;
+    }
+    if (s.harpoonCd > 0 || d > HARPOON.range || this.inPort(s)) return;
+    if (s.stock.arpao <= 0) {
+      s.attacking = s.chase = false; s.destX = s.destY = null;
+      this.ev.notify(s, `Sem arpões no porão: só eles ferem monstros. O porto completa até ${HARPOON.reserve} de graça.`, 'bad');
+      return;
+    }
     s.stock.arpao--;
-    if (s.stock.arpao === 0) this.ev.notify(s, 'Acabaram os arpões. Compre mais na loja do porto.', 'bad');
-    s.harpoonCd = HARPOON.cooldown;
+    let dmg = HARPOON.dmg * s.dmgMul * (1 + s.bonus.harpoon);
+    // a ponta leva a munição escolhida: presa e elementais gastam 1 bala por arpão
+    const a = AMMO[s.ammo];
+    if (s.ammo !== 'ferro' && (a.beast || (a.element && t.def.element)) && s.stock[s.ammo] > 0) {
+      s.stock[s.ammo]--;
+      dmg *= (a.beast ?? 1) * (t.def.element ? elementMul(a.element, t.def.element) : 1);
+    }
+    if (t.def.element && repTier(s.rep[factionHunting(t.def.element)] ?? 0) >= REP.dmgTier) dmg *= 1 + REP.dmg; // facção Honrada: as presas dela sofrem mais
+    s.harpoonCd = HARPOON.cooldown * (1 - s.bonus.cooldown);
     s.combatT = REPAIR.combatLock;
-    const flight = d / HARPOON.speed;
-    this.pending.push({ t: flight, shooterId: s.id, targetId: t.id, dmg: HARPOON.dmg * s.dmgMul * (1 + s.bonus.harpoon), ammo: 'arpao', att: this.combatOf(s) });
-    this.ev.near(s, { type: 'harpoon', from: s.id, to: t.id, x1: s.x, y1: s.y, x2: t.x, y2: t.y, flight });
+    this.throwHarpoon(s, t, s.id, dmg, this.combatOf(s));
     this.ev.progress(s);
   }
+  private throwHarpoon(from: Ship, t: NpcShip, shooterId: number, dmg: number, att: CombatStats) {
+    const flight = dist(from, t) / HARPOON.speed;
+    this.pending.push({ t: flight, shooterId, targetId: t.id, dmg, ammo: 'arpao', att });
+    this.ev.near(from, { type: 'harpoon', from: from.id, to: t.id, x1: from.x, y1: from.y, x2: t.x, y2: t.y, flight });
+  }
 
-  /** A criatura quer (e pode) caçar este capitão agora? */
-  private preyFor(s: NpcShip, o: Ship): o is PlayerShip {
-    if (o.kind !== 'player' || o.dead || this.inPort(o)) return false;
-    // não entra em mar mais calmo que o dela
-    if (this.map.key === 'principal' && dist(o, HARBOR) < ZONES[s.def.zone].from - ZONE_GRACE) return false;
-    // as passagens são abrigo: quem acabou de chegar (ou vai atravessar) não é emboscado
-    if (!s.dmgBy.has(o.id) && this.map.passages.some((g) => dist(o, g) < g.r + PASSAGE_REFUGE)) return false;
-    // capitão muito mais forte só vira alvo se atacou primeiro
-    return !monsterIgnores(s.def, o.level) || s.dmgBy.has(o.id);
+  /** Navios só brigam com quem atirou neles (ou na frota) e está fora do porto. */
+  private foeOf(s: NpcShip, o: Ship | undefined): o is PlayerShip {
+    return !!o && o.kind === 'player' && !o.dead && !this.inPort(o) && s.dmgBy.has(o.id);
   }
 
   private npcThink(s: NpcShip) {
     if (s.merc) { this.mercThink(s); return; }
     const fort = this.fortOf(s);
     if (fort) { this.fortThink(s, fort); return; }
+    if (isBeast(s.def)) { // monstro: parado, não revida
+      s.targetId = null; s.destX = s.destY = null; s.vx = s.vy = 0;
+      this.calmDown(s);
+      return;
+    }
     if (!this.map.persistent) { this.arenaThink(s); return; }
     if (s.heldT > 0) this.thinkHeld(s);
     else this.huntThink(s);
@@ -1912,7 +1927,10 @@ export class World {
       const d = dist(s, t);
       if (d > s.def.range * 0.85) { s.destX = t.x; s.destY = t.y; } else s.destX = s.destY = null;
       s.targetId = t.id;
-      if (d <= s.def.range && s.cooldown <= 0) {
+      if (d <= s.def.range && s.cooldown <= 0 && t.kind === 'npc' && isBeast(t.def)) {
+        this.throwHarpoon(s, t, owner.id, s.def.dmg, this.combatOf(s));
+        s.cooldown = s.def.cooldown;
+      } else if (d <= s.def.range && s.cooldown <= 0) {
         const flight = d / AMMO.ferro.speed;
         this.pending.push({ t: flight, shooterId: owner.id, targetId: t.id, dmg: s.def.dmg, ammo: 'ferro', att: this.combatOf(s) });
         this.ev.near(s, { type: 'shot', from: s.id, to: t.id, x1: s.x, y1: s.y, x2: t.x, y2: t.y, flight, ammo: 'ferro' });
@@ -1931,45 +1949,72 @@ export class World {
     this.huntThink(s);
     s.destX = s.destY = null;
   }
+  /** Navio: navega sem rumo pelo mar todo; atacado, revida até quem atirou sumir de vista. */
   private huntThink(s: NpcShip) {
-    const def = s.def;
-    const farFromHome = dist(s, s.home) > LEASH;
+    const def = s.def, reach = Math.max(CHASE_MIN, def.aggro * 1.8);
     let target = s.targetId != null ? this.ships.get(s.targetId) : undefined;
-    if (!target || !this.preyFor(s, target) || dist(s, target) > def.aggro * 1.8 || farFromHome) {
+    if (!this.foeOf(s, target) || dist(s, target) > reach) {
+      if (s.targetId != null) { s.destX = s.destY = null; s.roaming = false; s.wanderT = 0; } // desistiu: volta a vagar
       target = undefined; s.targetId = null;
-      if (!farFromHome) {
-        let bestD = Infinity;
-        for (const o of this.ships.values()) {
-          if (!this.preyFor(s, o)) continue;
-          // quem atirou nela é percebido de mais longe (o canhão alcança além do faro da criatura)
-          const d = dist(s, o), reach = s.dmgBy.has(o.id) ? def.aggro * 1.8 : def.aggro;
-          if (d < reach && d < bestD) { target = o; bestD = d; }
-        }
-        if (target) s.targetId = target.id;
+      let best = reach;
+      for (const id of s.dmgBy.keys()) {
+        const o = this.ships.get(id);
+        if (this.foeOf(s, o) && dist(s, o) <= best) { target = o; best = dist(s, o); }
       }
+      if (target) s.targetId = target.id;
     }
-    if (target) {
-      const d = dist(s, target);
-      if (d > def.range * 0.8) { s.destX = target.x; s.destY = target.y; } else s.destX = s.destY = null;
-      if (d < def.range && s.cooldown <= 0) {
-        this.fire(s, target, def.burns ? 'brasa' : 'ferro', def.dmg);
-        s.cooldown = def.cooldown;
-      }
-    } else if (farFromHome) {
-      s.destX = s.home.x; s.destY = s.home.y; // desiste e volta
-      s.dmgBy.clear();
-      s.hp = Math.min(s.maxHp, s.hp + s.maxHp * 0.05 * DT);
-    } else {
-      s.wanderT -= DT;
-      if (s.wanderT <= 0) {
-        s.wanderT = rand(3, 7);
-        // passeia perto de casa sem sair da faixa da zona
-        for (let i = 0; i < 8; i++) {
-          const p = { x: s.home.x + rand(-300, 300), y: s.home.y + rand(-300, 300) };
-          if (this.validSpot(p, def)) { s.destX = p.x; s.destY = p.y; break; }
-        }
-      }
+    if (!target) { this.calmDown(s); this.roam(s); return; }
+    s.calmT = 0; s.roaming = false; s.wanderT = 0;
+    const d = dist(s, target);
+    if (d > def.range * 0.8) { s.destX = target.x; s.destY = target.y; } else s.destX = s.destY = null;
+    if (d < def.range && s.cooldown <= 0) {
+      this.fire(s, target, def.burns ? 'brasa' : 'ferro', def.dmg);
+      s.cooldown = def.cooldown;
     }
+  }
+  /** Sem levar tiro por um tempo, esquece quem atacou e recupera o casco (fora das expedições). */
+  private calmDown(s: NpcShip) {
+    if (!this.map.persistent || (s.hp >= s.maxHp && !s.dmgBy.size)) return;
+    if ((s.calmT += DT) < CALM) return;
+    s.dmgBy.clear();
+    s.hp = Math.min(s.maxHp, s.hp + s.maxHp * 0.05 * DT);
+  }
+  /** Sem rumo: o líder da frota cruza o mar de ponto em ponto; os outros o acompanham em cunha. */
+  private roam(s: NpcShip) {
+    if ((s.wanderT -= DT) > 0 && !(s.roaming && s.destX == null)) return;
+    const lead = this.leaderOf(s);
+    if (lead !== s) {
+      const slot = s.id - lead.id, side = slot % 2 ? 1 : -1, back = 60 + 45 * Math.abs(slot), a = lead.angle;
+      const g = { x: lead.x - Math.cos(a) * back - Math.sin(a) * side * 85, y: lead.y - Math.sin(a) * back + Math.cos(a) * side * 85 };
+      if (dist(s, g) > 45) { s.destX = g.x; s.destY = g.y; } else s.destX = s.destY = null;
+      s.wanderT = 0.5;
+      return;
+    }
+    if (s.roaming) { s.roaming = false; s.wanderT = rand(1, 3); return; } // chegou: uma pausa e outro rumo
+    const p = this.course(s);
+    if (!p) { s.wanderT = 2; return; }
+    s.destX = p.x; s.destY = p.y; s.roaming = true;
+    s.wanderT = dist(s, p) / Math.max(20, s.speed) * 1.6 + 5; // preso em algum canto: troca de rumo
+  }
+  private leaderOf(s: NpcShip): NpcShip {
+    if (s.fleet == null) return s;
+    let lead = s;
+    for (const o of this.ships.values()) if (o.kind === 'npc' && !o.dead && o.fleet === s.fleet && o.id < lead.id) lead = o;
+    return lead;
+  }
+  /** Ponto sorteado no mar todo, com caminho reto livre de ilhas e do porto. */
+  private course(s: Vec): Vec | null {
+    const blocks = [...this.map.islands.map((i) => ({ ...i, r: i.r + 70 })), ...(this.map.harbor ? [{ ...this.map.harbor, r: this.map.harbor.r + 120 }] : [])]
+      .filter((c) => dist(s, c) > c.r); // o que já está em volta do navio não conta
+    let spare: Vec | null = null;
+    for (let k = 0; k < 30; k++) {
+      const p = this.openSpot();
+      if (!p || dist(p, s) < 500) continue;
+      spare ??= p;
+      const dx = p.x - s.x, dy = p.y - s.y, len = dx * dx + dy * dy;
+      if (blocks.every((c) => { const t = clamp(((c.x - s.x) * dx + (c.y - s.y) * dy) / len, 0, 1); return Math.hypot(s.x + dx * t - c.x, s.y + dy * t - c.y) > c.r; })) return p;
+    }
+    return spare;
   }
 
   private move(s: Ship) {
@@ -2035,6 +2080,7 @@ export class World {
     if (!h.att) { this.damage(target, total, h.shooterId, h.ammo, from); return; }
     const dodge = this.combatOf(target).dodge, r = rollSalvo(total, h.att, dodge, this.rng);
     if (r.hits === 0) {
+      this.provoke(target, h.shooterId); // errou, mas foi um ataque
       if (target.kind === 'player' && !this.pvpBlocked(target, h.shooterId, from)) target.combatT = REPAIR.combatLock;
       // a parte da falha que vem da esquiva do alvo aparece como "Esquivou"
       // (a salva toda erra só se cada canhão errar)
@@ -2056,6 +2102,7 @@ export class World {
     if (target.dead || this.inPort(target)) return;
     if (target.kind === 'npc' && target.merc) return; // mercenários não afundam: vão embora quando o contrato acaba
     if (target.kind === 'player' && this.pvpBlocked(target, shooterId, from)) return; // regra de PvP vale até para tiros já no ar
+    if (target.kind === 'npc' && isBeast(target.def) && ammo && ammo !== 'arpao') return; // couro de monstro: só o arpão entra
     const fort = this.fortOf(target);
     if (fort) {
       const att = shooterId != null ? this.ships.get(shooterId) : undefined;
@@ -2077,7 +2124,7 @@ export class World {
     target.hp -= amount;
     if (target.kind === 'npc' && shooterId != null && this.ships.get(shooterId)?.kind === 'player') {
       target.dmgBy.set(shooterId, (target.dmgBy.get(shooterId) ?? 0) + Math.min(amount, target.hp + amount));
-      if (target.fleet != null) this.alertFleet(target, shooterId);
+      this.provoke(target, shooterId);
     }
     if (target.kind === 'player') {
       target.combatT = REPAIR.combatLock;
@@ -2098,6 +2145,14 @@ export class World {
     if (target.hp <= 0) this.sink(target, shooterId);
   }
 
+  /** Um capitão atacou este NPC: a frota toda passa a revidar. */
+  private provoke(target: Ship, shooterId: number | null) {
+    if (target.kind !== 'npc' || shooterId == null || this.ships.get(shooterId)?.kind !== 'player') return;
+    target.calmT = 0;
+    if (!target.def.pirate || target.merc) return;
+    if (!target.dmgBy.has(shooterId)) target.dmgBy.set(shooterId, 0);
+    if (target.fleet != null) this.alertFleet(target, shooterId);
+  }
   /** Atacaram um navio da frota: os companheiros perto vêm defender. */
   private alertFleet(hurt: NpcShip, shooterId: number) {
     for (const o of this.ships.values()) {
@@ -2130,26 +2185,17 @@ export class World {
   }
 
   // ---------- passagens entre mares ----------
-  /** Capitão dentro de uma passagem da borda: atravessa se tiver nível e não estiver em combate. */
-  private checkPassage(s: PlayerShip) {
-    const g = this.map.passages.find((p) => dist(s, p) < p.r);
-    if (!g) return;
+  /** Encostado na borda, o capitão pede para viajar ao mar vizinho: precisa de nível, prova e estar fora de combate. */
+  commandCross(s: PlayerShip) {
+    if (s.dead) return;
+    const g = passageAt(this.map, s);
+    if (!g) { this.ev.notify(s, 'Para viajar, encoste na borda do mar que leva a outro mapa.', 'bad'); return; }
     const why = seaBlock(g.to, s.level, s.missions.done)
-      ?? (s.combatT > 0 ? 'Em combate não dá para atravessar: espere o canhoneio acabar.' : null);
-    if (why) {
-      if (this.time >= (this.passNote.get(s.id) ?? 0)) { this.ev.notify(s, why, 'bad'); this.passNote.set(s.id, this.time + 4); }
-      // volta um pouco para dentro do mar
-      let dx = s.x - g.x, dy = s.y - g.y, d = Math.hypot(dx, dy);
-      if (d < 1) { dx = this.map.w / 2 - g.x; dy = this.map.h / 2 - g.y; d = Math.hypot(dx, dy); } // bem no centro: empurra para o meio do mar
-      s.x = g.x + dx / d * (g.r + 30); s.y = g.y + dy / d * (g.r + 30);
-      s.destX = s.destY = null;
-      return;
-    }
+      ?? (s.combatT > 0 ? 'Em combate não dá para viajar: espere o canhoneio acabar.' : null);
+    if (why) { this.ev.notify(s, why, 'bad'); return; }
     s.attacking = s.chase = false; s.targetId = null;
-    this.ev.travel?.(s, g.to, g.arrive);
+    this.ev.travel?.(s, g.to, arrivalAt(this.map, g, s));
   }
-  /** último aviso de passagem fechada (não repete a cada tick) */
-  private passNote = new Map<number, number>();
 
   // ---------- Mar das Brumas ----------
   /** expedição em andamento (só nas instâncias do mapa bônus) */
@@ -2390,25 +2436,21 @@ export class World {
     this.ev.progress(s);
   }
 
-  /** Criaturas das Brumas: caçam o capitão mais próximo, sem coleira nem medo. */
+  /** Navios das expedições: vagam e só revidam; miram quem mais os feriu (a postura de cerco atrai). */
   private arenaThink(s: NpcShip) {
-    let target: PlayerShip | undefined, best = Infinity, threat = 0;
-    // ameaça: mira quem mais a feriu (a postura de cerco atrai); ninguém feriu ainda, o mais perto
-    for (const o of this.ships.values()) {
-      if (o.kind !== 'player' || o.dead) continue;
-      const t = (s.dmgBy.get(o.id) ?? 0) * (o.siegeT > 0 ? BONUS_RULES.siegeThreat : 1);
+    let target: PlayerShip | undefined, threat = -1;
+    for (const id of s.dmgBy.keys()) {
+      const o = this.ships.get(id);
+      if (!this.foeOf(s, o)) continue;
+      const t = s.dmgBy.get(id)! * (o.siegeT > 0 ? BONUS_RULES.siegeThreat : 1);
       if (t > threat) { threat = t; target = o; }
     }
-    if (!target) for (const o of this.ships.values()) {
-      if (o.kind !== 'player' || o.dead) continue;
-      const d = dist(s, o);
-      if (d < best) { best = d; target = o; }
-    }
-    if (target) best = dist(s, target);
     s.targetId = target?.id ?? null;
-    if (!target) { s.destX = s.destY = null; return; }
-    if (best > s.def.range * 0.8) { s.destX = target.x; s.destY = target.y; } else s.destX = s.destY = null;
-    if (best < s.def.range && s.cooldown <= 0) {
+    if (!target) { this.roam(s); return; }
+    s.roaming = false; s.wanderT = 0;
+    const d = dist(s, target);
+    if (d > s.def.range * 0.8) { s.destX = target.x; s.destY = target.y; } else s.destX = s.destY = null;
+    if (d < s.def.range && s.cooldown <= 0) {
       this.fire(s, target, s.def.burns ? 'brasa' : 'ferro', s.def.dmg * BONUS_RULES.dmgMul);
       s.cooldown = s.def.cooldown;
     }
@@ -2686,8 +2728,8 @@ export class World {
     else {
       // pirata volta para perto da frota (se ela ainda navega); os outros, num ponto livre
       const mate = s.fleet != null ? [...this.ships.values()].find((o) => o.kind === 'npc' && o !== s && !o.dead && o.fleet === s.fleet) : undefined;
-      const p = mate?.kind === 'npc' ? this.nearSpot(mate.home, s.def, 110) : this.freeSpot(s.def);
-      s.x = p.x; s.y = p.y; s.home = p; s.dmgBy.clear(); s.heldT = 0;
+      const p = mate?.kind === 'npc' ? this.nearSpot(mate, s.def, 110) : this.freeSpot(s.def);
+      s.x = p.x; s.y = p.y; s.dmgBy.clear(); s.heldT = 0; s.destX = s.destY = null; s.wanderT = 0; s.roaming = false; s.calmT = 0;
     }
   }
 

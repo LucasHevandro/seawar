@@ -168,7 +168,7 @@ export function normalizePieces(raw: unknown): Pieces {
 /** Brilhos no mar: passar por cima dá uma peça de mapa (de um mapa liberado para o seu nível). */
 export const GLINT = {
   /** quantos brilhos boiam em cada mar permanente */
-  perSea: 4,
+  perSea: 7,
   /** distância para pegar */
   pickup: 70,
   /** segundos até um brilho novo aparecer depois de pego */
@@ -179,7 +179,7 @@ export const GLINT = {
 
 /** Destroços boiando: passar por cima recolhe ouro e o que sobrou no porão (mais nos mares de nível alto). */
 export const WRECK = {
-  perSea: 5,
+  perSea: 9,
   pickup: 80,
   respawn: [60, 120] as [number, number],
   /** ouro: base mais tanto por nível mínimo do mar */

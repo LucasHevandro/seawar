@@ -89,11 +89,11 @@ test('mapa de grupo: a Garganta Abissal pede três capitães do grupo no porto',
   assert.equal(BONUS_MAPS.fenda.minCrew, undefined);
 });
 
-test('mapa de grupo: as criaturas miram quem mais as fere, e a postura de cerco atrai', () => {
+test('mapa de grupo: os navios revidam em quem mais os fere, e a postura de cerco atrai', () => {
   const { world } = setup(MAPS.abismo);
   const tanque = captain(world), atirador = captain(world);
   Object.assign(tanque, { x: 1200, y: 1200 }); Object.assign(atirador, { x: 1300, y: 1200 });
-  const m = world.spawnMonster('tita', { x: 1250, y: 1500 });
+  const m = world.spawnMonster('incendiario', { x: 1250, y: 1500 });
   m.dmgBy.set(atirador.id, 100).set(tanque.id, 50);
   world.tick();
   assert.equal(m.targetId, atirador.id);
@@ -101,9 +101,9 @@ test('mapa de grupo: as criaturas miram quem mais as fere, e a postura de cerco 
   world.tick();
   assert.equal(m.targetId, tanque.id);
   m.dmgBy.clear(); tanque.siegeT = 0;
-  Object.assign(atirador, { x: 1250, y: 1450 }); // ninguém feriu: o mais perto
+  Object.assign(atirador, { x: 1250, y: 1450 }); // ninguém feriu: não ataca
   world.tick();
-  assert.equal(m.targetId, atirador.id);
+  assert.equal(m.targetId, null);
 });
 
 test('mapa de grupo: o kit de reparo conserta também os companheiros perto', () => {

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
+  AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
-  FORTS, FORT_KEYS, ZONES, IGNORE_GAP, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, levelCap, homeSea, type MapKey, type MissionKey, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
+  FORTS, FORT_KEYS, ZONES, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, levelCap, homeSea, type MapKey, type MissionKey, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
   RESPAWN_HP,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -308,7 +308,7 @@ test('cada criatura nasce na própria zona, na quantidade definida', () => {
       if (here) assert.ok(mine.length >= def.count * def.pirate.fleet[0] && mine.length <= def.count * def.pirate.fleet[1], k);
     } else if (def.fort) assert.equal(mine.length, here ? FORT_KEYS.filter((f) => FORTS[f].sea === 'principal').length : 0, k); // os fortes do mar usam a mesma criatura
     else assert.equal(mine.length, here ? def.count : 0, k);
-    for (const s of mine) assert.equal(zoneAt(s.x, s.y), MONSTERS[k].zone, `${k} em ${s.x},${s.y}`);
+    if (!def.pirate) for (const s of mine) assert.equal(zoneAt(s.x, s.y), MONSTERS[k].zone, `${k} em ${s.x},${s.y}`);
   }
   assert.ok(world.bossT > 0 && world.bossT < Infinity); // o chefão está agendado
 });
@@ -345,7 +345,7 @@ test('chefão: aparece por evento, divide a recompensa pelo dano e não renasce 
   const a = player(world, 'A'), b = player(world, 'B'), c = player(world, 'C');
   boss.dmgBy.set(a.id, 1500).set(b.id, 650).set(c.id, 50); // C não chega a 5%
   boss.hp = 1;
-  Object.assign(a, { x: 600, y: 1800 }); Object.assign(boss, { x: 800, y: 1800, home: { x: 800, y: 1800 } });
+  Object.assign(a, { x: 600, y: 1800 }); Object.assign(boss, { x: 800, y: 1800 });
   world.commandTarget(a, boss.id); a.chase = false;
   ticks(world, 1.5);
   assert.equal(boss.dead, true);
@@ -356,17 +356,79 @@ test('chefão: aparece por evento, divide a recompensa pelo dano e não renasce 
   assert.equal(world.ships.has(boss.id), false);
 });
 
-test('criatura de brasa incendeia e criatura longe de casa desiste', () => {
+test('monstro: parado, não revida e só o arpão o fere', () => {
+  const { world, notices } = setup();
+  const p = player(world);
+  Object.assign(p, { x: 600, y: 1800 });
+  const m = world.spawnMonster('brasa', { x: 800, y: 1800 });
+  m.hp = m.maxHp = 1e6;
+  ticks(world, 5);
+  world.commandTarget(p, m.id); p.chase = false;
+  ticks(world, 5);
+  assert.deepEqual([m.x, m.y, m.targetId], [800, 1800, null]);
+  assert.equal(p.hp, p.maxHp);
+  const hp = m.hp;
+  assert.ok(hp < m.maxHp, 'o arpão fere');
+  assert.ok(p.cooldown <= 0, 'os canhões ficam calados');
+  world.commandAttack(p, false);
+  ticks(world, 1);
+  const still = m.hp;
+  for (const src of ['ferro', 'brasa', 'foguete', 'mina'] as const) (world as unknown as { damage: (t: NpcShip, n: number, by: number, a: string) => void }).damage(m, 500, p.id, src);
+  assert.equal(m.hp, still);
+  const rockets = p.stock.foguete;
+  world.commandUse(p, 'foguete');
+  assert.match(notices.at(-1)!, /só o arpão/);
+  assert.equal(p.stock.foguete, rockets);
+  // deixado em paz, se recupera
+  ticks(world, 45);
+  assert.equal(m.hp, m.maxHp);
+  assert.equal(m.dmgBy.size, 0);
+});
+
+test('navio: só revida se atacado, persegue e desiste quando o capitão some', () => {
   const { world } = setup();
   const p = player(world);
-  Object.assign(p, { x: 300, y: 1800 }); // Mar Bravo, a zona da criatura
-  const m = world.spawnMonster('brasa', { x: 400, y: 1800 });
+  Object.assign(p, { x: 600, y: 1800 });
+  const [c] = world.spawnFleet('corsario', { x: 800, y: 1800 }, 1);
+  c!.hp = c!.maxHp = 1e6; c!.wanderT = 1e9;
+  ticks(world, 5);
+  assert.equal(c!.targetId, null);
+  assert.equal(p.hp, p.maxHp);
+  const harpoons = p.stock.arpao;
+  world.commandTarget(p, c!.id); p.chase = false;
   ticks(world, 2);
-  assert.ok(p.burnT > 0 || p.hp < p.maxHp);
-
-  m.home = { x: 300 + 2000, y: 1800 }; // longe demais de casa
+  assert.equal(c!.targetId, p.id);
+  assert.equal(p.stock.arpao, harpoons, 'arpão não vai em navio');
+  Object.assign(p, { x: 600, y: 5000 }); world.commandTarget(p, null);
   ticks(world, 0.2);
-  assert.equal(m.targetId, null);
+  assert.equal(c!.targetId, null);
+});
+
+test('navios vagam pelo mar todo, dentro do limite, fora do porto e das ilhas; monstros não saem do lugar', () => {
+  const { world } = setup(true);
+  const npcs = [...world.ships.values()].filter((s): s is NpcShip => s.kind === 'npc' && !s.def.fort);
+  const start = new Map(npcs.map((s) => [s.id, { x: s.x, y: s.y }])), zones = new Map<number, Set<string>>();
+  for (let i = 0; i < 240; i++) {
+    ticks(world, 1);
+    for (const s of npcs) {
+      if (!s.def.pirate) continue;
+      zones.set(s.id, (zones.get(s.id) ?? new Set()).add(zoneAt(s.x, s.y)));
+      assert.ok(s.x >= 40 && s.y >= 40 && s.x <= world.map.w - 40 && s.y <= world.map.h - 40);
+      assert.ok(!world.inPort(s), 'navio NPC no porto');
+    }
+  }
+  const moved = (s: NpcShip) => Math.hypot(s.x - start.get(s.id)!.x, s.y - start.get(s.id)!.y);
+  assert.ok(npcs.filter((s) => !s.def.pirate).every((s) => moved(s) === 0));
+  assert.ok([...zones.values()].filter((z) => z.size > 1).length > zones.size / 2, 'a maioria cruzou zonas');
+});
+
+test('monstros nascem afastados uns dos outros', () => {
+  for (const key of ['principal', 'correntes', 'eclipse'] as const) {
+    const sea = new World((setup().world as unknown as { ev: WorldEvents }).ev, true, MAPS[key]);
+    const m = [...sea.ships.values()].filter((s): s is NpcShip => s.kind === 'npc' && !s.def.pirate && !s.def.fort);
+    const near = m.map((a) => Math.min(...m.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+    assert.ok(Math.min(...near) > 220, `${key}: ${Math.min(...near)}`);
+  }
 });
 
 // ---------- estaleiro ----------
@@ -485,9 +547,9 @@ test('mina: arma, explode perto de inimigo, poupa o dono e dá a recompensa', ()
   world.commandUse(p, 'mina'); // recarga
   assert.equal(world.mines.length, 1);
   const mine = world.mines[0]!;
-  const npc = world.spawnMonster('serpe', { x: mine.x + 20, y: mine.y });
-  npc.hp = 1; npc.cooldown = 99; // não morde: assim só a mina pode ferir o dono
-  world.tick(); // ainda desarmada: o dono e a serpente estão perto, nada explode
+  const npc = world.spawnMonster('corsario', { x: mine.x + 20, y: mine.y });
+  npc.hp = 1; npc.cooldown = 99; npc.heldT = 99; // não atira: assim só a mina pode ferir o dono
+  world.tick(); // ainda desarmada: o dono e o pirata estão perto, nada explode
   assert.equal(world.mines.length, 1);
   ticks(world, MINE.arm + 0.2);
   assert.equal(world.mines.length, 0);
@@ -545,43 +607,6 @@ test('criaturas nascem espalhadas pela faixa da zona, não amontoadas', () => {
     const gap = Math.min(...list.map((a) => Math.min(...list.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y)))));
     assert.ok(gap > 150, `${k} amontoadas: ${gap}`);
   }
-});
-
-test('criatura fraca ignora capitão muito mais forte, mas revida se levar tiro', () => {
-  const { world } = setup();
-  const p = player(world, 'Veterano', xpForLevel(MONSTERS.serpe.level + IGNORE_GAP));
-  Object.assign(p, { x: 2000, y: 2000 - 700 });
-  const m = world.spawnMonster('serpe', { x: p.x + 150, y: p.y });
-  ticks(world, 3);
-  assert.equal(m.targetId, null);
-  assert.equal(p.hp, p.maxHp);
-  m.hp = m.maxHp = 10_000; // aguenta os tiros enquanto verificamos
-  Object.assign(m, { x: p.x + 150, y: p.y, destX: null, destY: null, wanderT: 99 }); // de volta ao alcance, parada
-  world.commandTarget(p, m.id); p.chase = false;
-  for (let i = 0; i < 5 * TICK_RATE && !m.dmgBy.has(p.id); i++) world.tick();
-  world.tick();
-  assert.equal(m.targetId, p.id); // levou tiro: revidou
-
-  // novato continua sendo caçado
-  const n = player(world, 'Novato');
-  Object.assign(n, { x: 2000, y: 2000 + 700 });
-  const m2 = world.spawnMonster('serpe', { x: n.x + 150, y: n.y });
-  ticks(world, 1);
-  assert.equal(m2.targetId, n.id);
-});
-
-test('criatura não persegue capitão para dentro de mar mais calmo', () => {
-  const { world } = setup();
-  const p = player(world);
-  const edge = ZONES.aberto.from;
-  Object.assign(p, { x: HARBOR.x + edge + 60, y: HARBOR.y });
-  const m = world.spawnMonster('abissal', { x: p.x + 150, y: p.y });
-  ticks(world, 0.5);
-  assert.equal(m.targetId, p.id);
-  Object.assign(p, { x: HARBOR.x + edge - 300, destX: null, destY: null }); // fugiu para as Águas Calmas
-  ticks(world, 4);
-  assert.equal(m.targetId, null);
-  assert.ok(Math.hypot(m.x - HARBOR.x, m.y - HARBOR.y) > edge - 200, 'a criatura entrou nas Águas Calmas');
 });
 
 // ---------- grupo de caça ----------
@@ -720,10 +745,10 @@ test('morteiro: cai no ponto mirado, fere a área e poupa quem atirou e o grupo'
   a.weapons.push('morteiro'); a.weapon = 'morteiro';
   Object.assign(a, { x: 2000, y: 2000 - 700 });
   const r = WEAPONS.morteiro.splash!;
-  const m1 = world.spawnMonster('serpe', { x: a.x + 300, y: a.y });
-  const m2 = world.spawnMonster('serpe', { x: a.x + 300 + r * 0.6, y: a.y });
-  const out = world.spawnMonster('serpe', { x: a.x + 300 + r + 60, y: a.y });
-  for (const m of [m1, m2, out]) { m.hp = m.maxHp = 5000; m.cooldown = 99; m.wanderT = 99; }
+  const m1 = world.spawnMonster('corsario', { x: a.x + 300, y: a.y });
+  const m2 = world.spawnMonster('corsario', { x: a.x + 300 + r * 0.6, y: a.y });
+  const out = world.spawnMonster('corsario', { x: a.x + 300 + r + 60, y: a.y });
+  for (const m of [m1, m2, out]) { m.hp = m.maxHp = 5000; m.cooldown = 99; m.heldT = 99; }
   Object.assign(ally, { x: m1.x, y: m1.y + 20 });
   world.commandTarget(a, m1.id); a.chase = false;
   ticks(world, 2.5);
@@ -932,33 +957,48 @@ test('prova de capitão trava o nível; ao receber, a experiência guardada entr
   assert.equal(levelCap(p.missions.done), MISSIONS.prova_tormenta.level);
 });
 
-test('passagem leva ao próximo mar só com nível, prova e fora de combate', () => {
+test('viagem: só pelo botão, encostado na borda, com nível, prova e fora de combate', () => {
   const { world, notices } = setup();
-  const trips: [PlayerShip, MapKey, { x: number; y: number }][] = [];
-  (world as unknown as { ev: { travel: unknown } }).ev.travel = (s: PlayerShip, to: MapKey, at: { x: number; y: number }) => trips.push([s, to, at]);
-  const gate = MAPS.principal.passages[0]!;
+  const trips: [string, MapKey, { x: number; y: number }][] = [];
+  (world as unknown as { ev: { travel: unknown } }).ev.travel = (s: PlayerShip, to: MapKey, at: { x: number; y: number }) => trips.push([s.name, to, at]);
+  const W = world.map.w, edge = { x: W - 60, y: 1200 }; // longe do marco: a borda leste inteira vale
   const novato = player(world, 'Novato', xpForLevel(6));
-  Object.assign(novato, { x: gate.x, y: gate.y });
-  world.tick();
-  assert.equal(trips.length, 0);
+  Object.assign(novato, edge); world.commandCross(novato);
   assert.match(notices.at(-1)!, /a partir do nível 10/);
-  assert.ok(Math.hypot(novato.x - gate.x, novato.y - gate.y) >= gate.r); // empurrado para fora
-
   const semProva = player(world, 'Quase', xpForLevel(10));
-  Object.assign(semProva, { x: gate.x, y: gate.y });
-  world.tick();
-  assert.equal(trips.length, 0);
+  Object.assign(semProva, edge); world.commandCross(semProva);
   assert.match(notices.at(-1)!, /Prova da Travessia/);
 
   const vet = veteran(world, 'Veterano', 12, ['prova_travessia']);
-  Object.assign(vet, { x: gate.x, y: gate.y, combatT: 3 });
-  world.tick();
-  assert.equal(trips.length, 0);
+  Object.assign(vet, { ...edge, combatT: 3 }); world.commandCross(vet);
   assert.match(notices.at(-1)!, /Em combate/);
-  Object.assign(vet, { x: gate.x, y: gate.y, combatT: 0 }); // foi empurrado; volta à passagem
-  world.tick();
-  assert.deepEqual(trips.map(([s, to]) => [s.name, to]), [['Veterano', 'correntes']]);
-  assert.deepEqual(trips[0]![2], gate.arrive);
+  vet.combatT = 0;
+  ticks(world, 2);
+  assert.equal(trips.length, 0, 'encostar não basta');
+  Object.assign(vet, { x: W - EDGE - 50 }); world.commandCross(vet);
+  assert.match(notices.at(-1)!, /encoste na borda/);
+  Object.assign(vet, { x: 60 }); world.commandCross(vet); // a oeste não há mar
+  assert.equal(trips.length, 0);
+  Object.assign(vet, edge); world.commandCross(vet);
+  assert.equal(trips.length, 1);
+  const [who, to, at] = trips[0]!, sea = MAPS.correntes;
+  assert.deepEqual([who, to], ['Veterano', 'correntes']);
+  assert.ok(at.x > EDGE && at.x < 400, 'chega na borda oposta, fora do alcance do botão');
+  assert.ok(Math.abs(at.y - 1200 / world.map.h * sea.h) < 1, 'na mesma altura');
+  // o mar acaba na borda
+  Object.assign(vet, { x: W - 60, y: 3200 }); world.commandMove(vet, W + 5000, 3200);
+  ticks(world, 5);
+  assert.ok(vet.x <= W - 40);
+});
+
+test('toda passagem tem volta pelo lado oposto', () => {
+  const back = { norte: 'sul', sul: 'norte', leste: 'oeste', oeste: 'leste' } as const;
+  for (const k of SEA_KEYS) for (const g of MAPS[k].passages) {
+    if (MAPS[k].raid) continue;
+    const other = MAPS[g.to].passages.find((q) => q.to === k)!;
+    assert.equal(passageSide(MAPS[g.to], other), back[passageSide(MAPS[k], g)], `${k} → ${g.to}`);
+    assert.equal(passageAt(MAPS[g.to], arrivalAt(MAPS[k], g, g)), null);
+  }
 });
 
 test('cada mar tem suas criaturas, longe do porto e das passagens', () => {
@@ -976,8 +1016,8 @@ test('cada mar tem suas criaturas, longe do porto e das passagens', () => {
     assert.equal(new Set(pirates.map((n) => n.fleet)).size, kinds.reduce((n, k) => n + (MONSTERS[k].pirate && !MONSTERS[k].admiral ? MONSTERS[k].count : 0), 0));
     for (const n of npcs) {
       assert.equal(n.def.sea, key);
-      assert.ok(Math.hypot(n.x - m.harbor!.x, n.y - m.harbor!.y) > m.harbor!.r + 300, `${n.name} perto do porto`);
-      for (const g of m.passages) assert.ok(Math.hypot(n.x - g.x, n.y - g.y) > g.r + 200, `${n.name} na passagem`);
+      assert.ok(Math.hypot(n.x - m.harbor!.x, n.y - m.harbor!.y) > m.harbor!.r + 200, `${n.name} perto do porto`);
+      if (!n.def.pirate) for (const g of m.passages) assert.ok(Math.hypot(n.x - g.x, n.y - g.y) > g.r + 200, `${n.name} na passagem`);
       assert.ok(n.x > 0 && n.y > 0 && n.x < m.w && n.y < m.h);
     }
     assert.equal(sea.bossT, Infinity); // o Leviatã só no mar inicial
@@ -1000,24 +1040,6 @@ test('fora do mar inicial o combate entre capitães vale em todo lugar, menos no
   assert.equal(homeSea('brumas', 30, ['prova_travessia', 'prova_tormenta']), 'principal');
 });
 
-test('criaturas não emboscam quem chega pela passagem', () => {
-  const { world } = setup();
-  const ev = (world as unknown as { ev: WorldEvents }).ev;
-  const sea = new World(ev, false, MAPS.correntes, world.shared);
-  const at = MAPS.principal.passages[0]!.arrive; // onde chega quem vem do Mar do Farol
-  const p = veteran(sea, 'Chegou', 11, ['prova_travessia']);
-  Object.assign(p, { x: at.x, y: at.y });
-  const eel = sea.spawnMonster('enguia', { x: at.x + 150, y: at.y });
-  ticks(sea, 10);
-  assert.equal(eel.targetId, null);
-  assert.equal(p.hp, p.maxHp);
-  // longe da passagem, a caça volta ao normal
-  Object.assign(p, { x: at.x + 600, y: at.y });
-  Object.assign(eel, { x: at.x + 750, y: at.y, home: { x: at.x + 750, y: at.y } });
-  ticks(sea, 10);
-  assert.equal(eel.targetId, p.id);
-});
-
 // ---------- caça de verdade ----------
 /** Capitão forte o bastante para as criaturas e piratas de nível baixo o deixarem em paz. */
 const strong = (w: World, name = 'Forte', level = 20) => {
@@ -1026,7 +1048,7 @@ const strong = (w: World, name = 'Forte', level = 20) => {
   return p;
 };
 
-test('arpão dispara sozinho contra criaturas, com recarga própria e gasto de estoque', () => {
+test('arpão dispara contra monstros, com recarga própria e gasto de estoque', () => {
   const { world } = setup();
   const p = strong(world);
   const m = world.spawnMonster('abissal', { x: 600 + 250, y: 1800 });
@@ -1036,14 +1058,17 @@ test('arpão dispara sozinho contra criaturas, com recarga própria e gasto de e
   world.tick();
   assert.equal(p.stock.arpao, start - 1);
   assert.ok(p.harpoonCd > HARPOON.cooldown - 0.2);
-  ticks(world, HARPOON.cooldown - 0.5);
+  ticks(world, HARPOON.cooldown - 0.4);
   assert.equal(p.stock.arpao, start - 1); // ainda na recarga
   ticks(world, 0.6);
   assert.equal(p.stock.arpao, start - 2);
   assert.ok(m.dmgBy.get(p.id)! > 0);
-  world.commandHarpoon(p, false);
+  world.commandAttack(p, false);
   ticks(world, HARPOON.cooldown + 1);
-  assert.equal(p.stock.arpao, start - 2); // recolhido: canhões continuam, arpão não
+  assert.equal(p.stock.arpao, start - 2); // parou de atacar
+  Object.assign(p, { x: HARBOR.x, y: HARBOR.y }); p.stock.arpao = 0;
+  world.tick();
+  assert.equal(p.stock.arpao, HARPOON.reserve); // o porto completa o mínimo
 });
 
 test('arpão não fere navios piratas e para quando acaba', () => {
@@ -1060,7 +1085,7 @@ test('arpão não fere navios piratas e para quando acaba', () => {
   world.commandTarget(p, m.id); p.chase = false;
   ticks(world, HARPOON.cooldown * 2 + 0.5);
   assert.equal(p.stock.arpao, 0);
-  assert.match(notices.join('|'), /Acabaram os arpões/);
+  assert.match(notices.join('|'), /Sem arpões no porão/);
 });
 
 test('frota pirata: navios nascem juntos e defendem o companheiro atacado', () => {
@@ -1096,7 +1121,7 @@ test('cota de piratas afundados traz o almirante; recompensa dividida pelo dano 
   assert.ok(escort.every((e) => e.fleet === adm.fleet && e.type === 'saqueador'));
   assert.equal(world.pirateSunk, 0);
   // dois capitães bateram; B afunda
-  Object.assign(adm, { x: 600 + 250, y: 1820, hp: 1, home: { x: 600 + 250, y: 1820 } });
+  Object.assign(adm, { x: 600 + 250, y: 1820, hp: 1 });
   adm.dmgBy.set(a.id, 1500); adm.dmgBy.set(b.id, 900);
   for (const e of escort) e.dead = true; // escolta fora da conta
   const gold = [a.gold, b.gold];

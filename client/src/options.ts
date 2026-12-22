@@ -12,7 +12,7 @@ type Tab = 'jogo' | 'tela' | 'graficos' | 'audio' | 'chat' | 'atalhos';
 let tab: Tab = 'jogo';
 /** Teclas agrupadas por assunto. */
 const KEY_GROUPS: [string, (a: KeyAction) => boolean][] = [
-  ['Combate', (a) => ['attack', 'target', 'repair', 'kit', 'harpoon', 'board'].includes(a)],
+  ['Combate', (a) => ['attack', 'target', 'repair', 'kit', 'board', 'cross'].includes(a)],
   ['Janelas', (a) => ['ship', 'skills', 'equip', 'workshop', 'shop', 'missions', 'world', 'career', 'league', 'clan'].includes(a)],
   ['Câmera, tela e som', (a) => ['center', 'zoomIn', 'zoomOut', 'hud', 'mute'].includes(a)],
   ['Barra de atalhos', (a) => /^slot\d$|^slot10$/.test(a)],

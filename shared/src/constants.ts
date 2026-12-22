@@ -5,18 +5,18 @@ import type { Bonus } from './progression.ts';
 export const TICK_RATE = 20;
 export const VIEW_RADIUS = 1100; // interest management: o servidor só envia o que está perto
 
-export const WORLD = { w: 4000, h: 4000 } as const;
+export const WORLD = { w: 6400, h: 6400 } as const;
 
 export interface Circle { x: number; y: number; r: number }
 
-export const HARBOR: Circle = { x: 2000, y: 2000, r: 260 }; // zona segura
+export const HARBOR: Circle = { x: 3200, y: 3200, r: 260 }; // zona segura
 
 // Ilhas fixas (bloqueiam navegação). A ordem define as chaves island_0..island_N dos sprites.
 export const ISLANDS: readonly Circle[] = [
-  { x: 1300, y: 1200, r: 180 }, { x: 2900, y: 1100, r: 230 },
-  { x: 900,  y: 2700, r: 260 }, { x: 3100, y: 3000, r: 200 },
-  { x: 2100, y: 3300, r: 150 }, { x: 600,  y: 700,  r: 140 },
-  { x: 3500, y: 2000, r: 170 }, { x: 1700, y: 2500, r: 110 },
+  { x: 2080, y: 1920, r: 180 }, { x: 4640, y: 1760, r: 230 }, { x: 1440, y: 4320, r: 260 }, { x: 4960, y: 4800, r: 200 },
+  { x: 3360, y: 5280, r: 150 }, { x: 960, y: 1120, r: 140 }, { x: 5600, y: 3200, r: 170 }, { x: 2720, y: 4000, r: 110 },
+  // repetem os tamanhos das primeiras, na mesma ordem (usam os mesmos sprites)
+  { x: 700, y: 5910, r: 180 }, { x: 480, y: 2760, r: 230 }, { x: 2610, y: 400, r: 260 }, { x: 5850, y: 6000, r: 200 }, { x: 5590, y: 420, r: 150 }, { x: 4050, y: 3650, r: 140 },
 ];
 
 export type AmmoKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'centelha' | 'lastro';
@@ -145,7 +145,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'geada', group: 'municao', name: 'Balas de geada', desc: 'Elemento gelo: muito mais dano em criaturas de fogo, menos nas de gelo. Deixam o alvo um pouco lento.', pack: 50, price: 90 },
   { key: 'centelha', group: 'municao', name: 'Balas de centelha', desc: 'Elemento raio: muito mais dano em criaturas de terra, menos nas de raio. Voam mais rápido.', pack: 50, price: 90 },
   { key: 'lastro', group: 'municao', name: 'Balas de lastro', desc: 'Elemento terra: muito mais dano em criaturas de raio, menos nas de terra.', pack: 50, price: 90 },
-  { key: 'arpao', group: 'municao', name: 'Arpões', desc: 'Disparados sozinhos contra criaturas, junto com os canhões (liga e desliga no botão Arpão). Não ferem navios.', pack: 25, price: 60 },
+  { key: 'arpao', group: 'municao', name: 'Arpões', desc: 'A única arma que fere os monstros do mar: ataque um e o navio dispara sozinho. Não ferem navios. O porto completa até 20 de graça.', pack: 25, price: 60 },
   { key: 'peconha', group: 'elite', name: 'Balas de peçonha', desc: 'Mais dano que o ferro e envenenam: o alvo segue perdendo casco mesmo fora do alcance.', pack: 50, price: 2, pearls: true },
   { key: 'sangria', group: 'elite', name: 'Balas sangradoras', desc: 'Mais dano que o ferro, e parte do dano causado volta como casco para você.', pack: 50, price: 2, pearls: true },
   { key: 'presa', group: 'elite', name: 'Balas de presa', desc: 'Serrilhadas para caça: 50% a mais de dano em criaturas (em navios valem como ferro reforçado).', pack: 50, price: 1, pearls: true },

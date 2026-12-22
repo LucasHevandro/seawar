@@ -22,7 +22,7 @@ const captain = (w: World, name: string, level = 55) =>
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** criatura parada, com casco de sobra para aguentar muitas salvas */
 function dummy(w: World, near: PlayerShip) {
-  const m = w.spawnMonster('abissal', { x: near.x + 250, y: near.y });
+  const m = w.spawnMonster('corsario', { x: near.x + 250, y: near.y });
   m.wanderT = 1e9; m.maxHp = m.hp = 1e8; m.def = { ...m.def, dmg: 0, speed: 0 };
   return m;
 }

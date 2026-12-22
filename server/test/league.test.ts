@@ -92,7 +92,7 @@ test('feitos dão pontos de liga: caça, missão e baú; a divisão nova é avis
   ticks(world, 2);
   assert.equal(league.points(p.accountId), LEAGUE.creature(MONSTERS.abissal));
   // missão
-  Object.assign(p, { x: 2040, y: 2040 });
+  Object.assign(p, { x: HARBOR.x + 40, y: HARBOR.y + 40 });
   world.commandMission(p, 'accept', 'primeira_cacada');
   p.missions.active.primeira_cacada = MISSIONS.primeira_cacada.goal.count;
   world.commandMission(p, 'claim', 'primeira_cacada');
@@ -202,7 +202,7 @@ test('Corrida das Pérolas: baús pelo mar, quem passa por cima pega', async () 
   const { world, events, captain, last } = env;
   events.startNow('perolas');
   assert.equal(world.chests.length, PEARL_RACE.chestsPerSea);
-  for (const c of world.chests) assert.ok(Math.hypot(c.x - 2000, c.y - 2000) > 260 + 200, 'longe do porto');
+  for (const c of world.chests) assert.ok(Math.hypot(c.x - HARBOR.x, c.y - HARBOR.y) > HARBOR.r + 200, 'longe do porto');
   const p = await captain('Pegador');
   const c = world.chests[0]!;
   Object.assign(p, { x: c.x, y: c.y }); // em cima do baú (ao lado poderia cair numa ilha e ser empurrado)

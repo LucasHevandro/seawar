@@ -16,8 +16,8 @@ import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { FORTS, FORT_KEYS, TOWERS } from '@seawar/shared';
-import { PATCH, ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, monsterIgnores, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
-import { toast, updateBonusCountdown, updateDock } from './hud.ts';
+import { PATCH, ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, isBeast, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
 import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state, renderPos } from './state.ts';
@@ -96,8 +96,10 @@ export function updateHud() {
   }
   updateEventBar();
   if (performance.now() - lastLeagueDraw > 1000) { lastLeagueDraw = performance.now(); renderLeague(); }
-  $('coords').textContent = `${Math.round(cam.x / 10)} : ${Math.round(cam.y / 10)}`;
-  updateZone(cam.x, cam.y, me.lvl);
+  const at = state.ships.get(state.myId!)?.next ?? cam; // o navio, não a câmera (que para na borda)
+  $('coords').textContent = `${Math.round(at.x / 10)} : ${Math.round(at.y / 10)}`;
+  updateZone(at.x, at.y, me.lvl);
+  updateEdge();
   updateMissionTracker();
   updateRun();
   updateBonusCountdown();
@@ -120,7 +122,7 @@ export function updateHud() {
     $('tKind').textContent = target.fo
       ? `Forte de clã · Nível ${target.lv ?? 1} · ${target.cl ? `dono [${target.cl}]${rel === 'mesmo' ? ' (seu clã)' : rel === 'alianca' ? ' (aliado)' : rel === 'guerra' ? ' (em guerra)' : ''}` : 'sem dono'}${target.sh ? ' · em trégua' : ''}`
       : target.k === 1
-      ? `${monsterOf(target)?.admiral ? 'Almirante pirata' : monsterOf(target)?.pirate ? 'Navio pirata' : target.b ? 'Chefão' : 'Criatura marinha'} · Nível ${target.lv ?? 1}${state.mapKey !== 'principal' ? ` · ${state.mapName}` : isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}${me && monsterIgnores(MONSTERS[target.m], me.lvl) ? ' · só reage se atacada' : ''}` : ''}`
+      ? `${monsterOf(target)?.admiral ? 'Almirante pirata' : monsterOf(target)?.pirate ? 'Navio pirata' : target.b ? 'Chefão' : 'Monstro marinho'} · Nível ${target.lv ?? 1}${state.mapKey !== 'principal' ? ` · ${state.mapName}` : isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}` : ''}${monsterOf(target) ? isBeast(monsterOf(target)!) ? ' · só arpão, não revida' : ' · só canhão, revida' : ''}`
       : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : rel === 'mesmo' ? ' · do seu clã' : rel === 'alianca' ? ' · clã aliado' : `${rel === 'guerra' ? ' · clã em guerra' : ''}${pvpLabel(target)}`}`;
     bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $('tWardBar').hidden = !target.mwd;
@@ -131,7 +133,7 @@ export function updateHud() {
       target.sh && '🛡️ escudo', target.sm && '🌫️ fumaça', target.rp && '🔨 reparando', target.sl && '⛓ lento', target.br && '🔥 em chamas',
       target.pz && '☠ envenenado', target.fz && '❄ preso no gelo'].filter(Boolean).join(' · ');
     const mon = monsterOf(target), friendly = isMate(target.id) || rel === 'mesmo' || rel === 'alianca';
-    $('tAttack').textContent = me.att ? '⏹ Parar' : '⚔ Atacar';
+    $('tAttack').textContent = me.att ? '⏹ Parar' : mon && isBeast(mon) ? '🔱 Arpoar' : '⚔ Atacar';
     $('tAttack').hidden = friendly && !me.att;
     $('tBoard').hidden = !(mon?.pirate && !mon.admiral);
     ($('tBoard') as HTMLButtonElement).disabled = target.hp >= target.mhp * BOARD.hpFrac;
@@ -159,11 +161,12 @@ function renderInspect(t: NonNullable<ReturnType<typeof state.ships.get>>['info'
   if (t.fo) {
     rows.push(['Torre', t.tw ? `${TOWERS[t.tw].icon} ${TOWERS[t.tw].name}` : 'nenhuma']);
   } else if (mon) {
-    rows.push(['Tipo', mon.boss ? 'Chefão' : mon.pirate ? 'Navio pirata' : 'Criatura marinha']);
-    rows.push(['Mordida / salva', `${mon.dmg} a cada ${mon.cooldown}s · alcance ${mon.range}`]);
+    rows.push(['Tipo', mon.boss ? 'Chefão' : mon.pirate ? 'Navio pirata' : 'Monstro marinho']);
+    if (isBeast(mon)) rows.push(['Como caçar', 'só arpão · não revida']);
+    else rows.push(['Salva', `${mon.dmg} a cada ${mon.cooldown}s · alcance ${mon.range}`]);
     rows.push(['Ouro', `${mon.gold[0]}–${mon.gold[1]}`]);
     rows.push(['XP', `${mon.xp[0]}–${mon.xp[1]}`]);
-    if (mon.burns) rows.push(['Cuidado', 'a mordida incendeia']);
+    if (mon.burns && !isBeast(mon)) rows.push(['Cuidado', 'a salva incendeia']);
   } else {
     const model = (SHIP_MODELS as Record<string, { name: string } | undefined>)[t.m];
     rows.push(['Navio', model?.name ?? t.m]);
@@ -396,7 +399,7 @@ function renderWorldMap() {
       const owner = clanState.forts[fk];
       return `<div class="wm-fort">🏰 ${FORTS[fk].name}: ${owner ? `<span class="flag sm" style="background:${escapeHtml(owner.color)}"></span> [${escapeHtml(owner.tag)}]${owner.tower ? ` ${TOWERS[owner.tower].icon}` : ''}` : 'sem dono'}</div>`;
     }).join('');
-    const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: atravesse pelas passagens nas bordas</span>';
+    const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: encoste na borda e viaje</span>';
     return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};grid-row:${m.grid![1] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
       <h4>${m.name}</h4><div class="wm-lv">Nível ${m.minLevel}+${m.prova ? ` · ${escapeHtml(missionDef(m.prova).name)}` : ''}</div>
       <div class="wm-fauna">${fauna}</div>${m.patches?.length ? `<div class="wm-coin">${m.patches[0]!.kind === 'algas' ? '🌿' : '❄'} ${PATCH[m.patches[0]!.kind].name}: ${m.patches[0]!.kind === 'algas' ? 'prendem o casco (-40% de velocidade)' : 'empurram o navio (+35% de velocidade)'}</div>` : ''}${m.coin ? `<div class="wm-coin"><span class="obsidian coin-${m.coin}"></span> ${COINS[m.coin].name[1]}: moeda do Mercado do porto</div>` : ''}${fortLine}${status}</div>`;
@@ -409,8 +412,8 @@ function renderWorldMap() {
       return `<div class="wm-bmap${me.lvl < d.minLevel ? ' locked' : ''}" style="background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
         <b>${d.icon} ${d.name}</b><div class="wm-lv">Nível ${d.minLevel}+ · ${d.waves.length} ondas · ${d.timeLimit / 60} min</div><small>${cost}</small></div>`;
     }).join('')}</div>
-    <p class="wm-note">Peças de mapa vêm dos brilhos dourados no mar (pontos amarelos na carta náutica). Com o mapa completo, abra pela barra (Mapa bônus) no porto: a partida leva ${BONUS_RULES.countdown}s, e sair também.</p>
-    <p class="wm-note">As passagens ficam nas bordas de cada mar (redemoinhos verdes na água e pontos na carta náutica). Não dá para atravessar em combate.</p>`;
+    <p class="wm-note">Peças de mapa vêm dos brilhos dourados no mar (pontos amarelos na carta náutica). Com o mapa completo, abra em Itens › Mapas bônus, no porto: a partida leva ${BONUS_RULES.countdown}s, e sair também.</p>
+    <p class="wm-note">Para mudar de mar, encoste na borda marcada na carta náutica e aperte o botão Viajar. Não dá para viajar em combate.</p>`;
 }
 let shipMore = false; // detalhes do resumo abertos
 function renderShipWindow() {

@@ -1,12 +1,14 @@
 // Caça de verdade: arpão (só contra criaturas), frotas piratas, almirantes e abordagem.
 
-/** Arpão: dispara sozinho junto com os canhões quando o alvo é uma criatura. Gasta 1 do estoque por tiro. */
+/** Arpão: a única arma contra monstros (e não fere navios). Gasta 1 do estoque por tiro. */
 export const HARPOON = {
   /** dano base (multiplicado pelo dano dos canhões do navio) */
-  dmg: 14,
+  dmg: 22,
   range: 330,
   /** segundos entre arpões, independente da recarga dos canhões */
-  cooldown: 3,
+  cooldown: 1.6,
+  /** o porto completa o porão até aqui, de graça: ninguém fica sem ter como caçar */
+  reserve: 20,
   speed: 700,
 } as const;
 

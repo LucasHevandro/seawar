@@ -1294,3 +1294,12 @@ body.tray-open #buffs { visibility: hidden; }
 @media (max-width: 1060px) { #resBar { max-width: 320px; } }
 #dock #toast { margin-bottom: 44px; z-index: 5; }
 @media (min-width: 1061px) { #targetFrame { top: 90px; } }
+
+/* ===================== Viagem na borda do mar ===================== */
+#edgeGo { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 52px; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 9px 24px; font: inherit; cursor: pointer; white-space: nowrap; color: #221809; background: linear-gradient(180deg, #d2b072, #a07c42); border: 1px solid #1a130b; box-shadow: inset 0 1px 0 #f0d9a066, 0 4px 12px #000a; }
+#edgeGo[hidden] { display: none; }
+#edgeGo b { font-size: 15px; } #edgeGo small { font-size: 12px; opacity: .85; white-space: normal; max-width: 340px; text-align: center; }
+#edgeGo:hover:not(:disabled) { filter: brightness(1.1); }
+#edgeGo:disabled { cursor: default; color: #d9c9a4; background: linear-gradient(180deg, #4a3826, #33261a); }
+#bonusCd:not([hidden]) ~ #edgeGo { margin-bottom: 96px; }

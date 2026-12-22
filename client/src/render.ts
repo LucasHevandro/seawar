@@ -6,9 +6,9 @@ import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
 import { engraveFilter, fillIcons, measureIcons } from './engrave.ts';
-import { REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, monsterIgnores, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { EDGE, HARPOON, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
-import { cam, canvas, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
+import { cam, canvas, clampCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
 import { clanRel, clanState } from './clan.ts';
 import { leagueState } from './league.ts';
@@ -178,7 +178,7 @@ export function prepareWorldArt() {
   harborFallback = state.harbor ? makeHarborSprite(state.harbor) : null;
 }
 /** Chave do sprite da ilha: os mares de instância têm arte própria (ou o desenho procedural). */
-const islandKey = (i: number) => state.mapKey === 'principal' ? `island_${i}` : `${state.mapKey}_island_${i}`;
+const islandKey = (i: number) => state.mapKey === 'principal' ? `island_${i % 8}` : `${state.mapKey}_island_${i}`;
 
 // ---------- mar ----------
 /** Fundo do mar em degradê (na tela inteira, antes do zoom). */
@@ -521,8 +521,6 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
   const mate = !isMe && ((info.k === 0 && isMate(info.id)) || rel === 'mesmo' || rel === 'alianca');
   const enemy = !isMe && rel === 'guerra';
   const hostile = !isMe && !mate && info.k === 0 && canAttack(s, pos);
-  // criatura que deixa você em paz (nível bem abaixo do seu): placa com 💤
-  const calm = info.k === 1 && isMonsterKey(info.m) && !!state.me && state.mapKey === 'principal' && monsterIgnores(MONSTERS[info.m], state.me.lvl);
   // pirata comum com pouco casco: dá para abordar
   const boardable = !!mon?.pirate && !mon.admiral && info.hp > 0 && info.hp < info.mhp * BOARD.hpFrac;
   const owner = info.fo ? (info.cl ? ` · [${info.cl}]${info.tw ? ` ${TOWERS[info.tw].icon}` : ''}` : ' · sem dono') : '';
@@ -532,7 +530,7 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
   const parts: [string, string][] = [];
   if (ui.names || info.k === 1) {
     if (info.lv) {
-      parts.push([`${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${calm ? '💤 ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${info.pe ? `${PETS[info.pe].icon} ` : ''}`, main]);
+      parts.push([`${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${info.pe ? `${PETS[info.pe].icon} ` : ''}`, main]);
       if (info.cl && !info.fo && ui.tags) parts.push([`[${info.cl}] `, tagColor]);
       if (info.dv && ui.titles) parts.push([`${DIVISIONS[info.dv].icon} `, DIVISIONS[info.dv].color]);
       parts.push([info.n, main]);
@@ -685,6 +683,23 @@ function drawShield(pos: { x: number; y: number }, size: number, now: number) {
   ctx.restore();
 }
 
+/** Borda do mar: faixa escura onde o mapa acaba; no lado que leva a outro mar, uma linha de rota. */
+function drawEdges(w: { w: number; h: number }, now: number) {
+  const sides: Record<Side, [number, number, number, number]> = { norte: [0, 0, w.w, 0], sul: [0, w.h, w.w, w.h], oeste: [0, 0, 0, w.h], leste: [w.w, 0, w.w, w.h] };
+  for (const [k, [x1, y1, x2, y2]] of Object.entries(sides) as [Side, [number, number, number, number]][]) {
+    const g = state.passages.find((p) => passageSide(w, p) === k), nx = k === 'oeste' ? 1 : k === 'leste' ? -1 : 0, ny = k === 'norte' ? 1 : k === 'sul' ? -1 : 0;
+    const band = ctx.createLinearGradient(x1, y1, x1 + nx * 90, y1 + ny * 90);
+    band.addColorStop(0, 'rgba(6,12,14,0.75)'); band.addColorStop(1, 'rgba(6,12,14,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(Math.min(x1, x1 + nx * 90, x2), Math.min(y1, y1 + ny * 90, y2), Math.abs(x2 - x1) || 90, Math.abs(y2 - y1) || 90);
+    if (!g) continue;
+    const open = !!state.me && !seaBlock(g.to, state.me.lvl, state.me.ms.done), q = EDGE;
+    ctx.strokeStyle = open ? 'rgba(150,200,170,0.4)' : 'rgba(170,170,175,0.25)'; ctx.lineWidth = 3;
+    ctx.setLineDash([26, 20]); ctx.lineDashOffset = -now / 60;
+    ctx.beginPath(); ctx.moveTo(x1 + nx * q, y1 + ny * q); ctx.lineTo(x2 + nx * q, y2 + ny * q); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
 /** Passagem para outro mar: redemoinho na água, boias e placa com o destino. */
 function drawPassage(g: Passage, now: number) {
   const open = !!state.me && !seaBlock(g.to, state.me.lvl, state.me.ms.done), to = MAPS[g.to];
@@ -817,7 +832,10 @@ function drawMinimap() {
   // passagens para os outros mares: seta na borda
   for (const g of state.passages) {
     const open = !!state.me && !seaBlock(g.to, state.me.lvl, state.me.ms.done);
-    mctx.fillStyle = open ? '#7ff0c8' : '#9a9aa8';
+    mctx.fillStyle = mctx.strokeStyle = open ? '#8fc0a4' : '#8a8a92';
+    const sd = passageSide(world, g); mctx.lineWidth = 3; mctx.beginPath();
+    if (sd === 'norte' || sd === 'sul') { const y = sd === 'norte' ? 1.5 : W - 1.5; mctx.moveTo(0, y); mctx.lineTo(W, y); } else { const x = sd === 'oeste' ? 1.5 : W - 1.5; mctx.moveTo(x, 0); mctx.lineTo(x, W); }
+    mctx.stroke();
     mctx.beginPath(); mctx.arc(g.x * k, g.y * k, 4.5, 0, TAU); mctx.fill();
     mctx.strokeStyle = '#0008'; mctx.lineWidth = 1; mctx.stroke();
   }
@@ -876,6 +894,7 @@ export function frame() {
   const mine = state.myId != null ? ships.get(state.myId) : undefined;
   if (cam.look) { cam.x += (cam.look.x - cam.x) * Math.min(1, dt * 8); cam.y += (cam.look.y - cam.y) * Math.min(1, dt * 8); }
   else if (mine) { const p = renderPos(mine, now); cam.x = p.x; cam.y = p.y; }
+  clampCam();
   cam.shake *= 0.88;
   if (!settings.gfx.shake) cam.shake = 0;
   cam.sx = Math.round(rnd(-cam.shake, cam.shake)); cam.sy = Math.round(rnd(-cam.shake, cam.shake));
@@ -888,8 +907,9 @@ export function frame() {
   if (world) {
     // --- plano do mar ---
     groundBegin();
-    ctx.strokeStyle = 'rgba(0,10,25,0.6)'; ctx.lineWidth = 80; ctx.strokeRect(-40, -40, world.w + 80, world.h + 80);
-    const ammo = me && state.ammo[me.ammo] ? ammoFor(me.ammo, me.wpn) : undefined;
+    drawEdges(world, now);
+    const hunted = me?.target != null ? ships.get(me.target)?.info : undefined; // caçando monstro, o círculo é o do arpão
+    const ammo = hunted && monsterOf(hunted) && isBeast(monsterOf(hunted)!) ? HARPOON : me && state.ammo[me.ammo] ? ammoFor(me.ammo, me.wpn) : undefined;
     if (mine && !mine.info.d && ammo) {
       const p = renderPos(mine, now);
       ctx.strokeStyle = 'rgba(255,230,170,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([6, 12]); ctx.lineDashOffset = -now / 60;

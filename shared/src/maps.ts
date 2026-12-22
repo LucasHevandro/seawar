@@ -1,12 +1,12 @@
 // Mapas: os mares permanentes, ligados por passagens nas bordas, e os mares de
-// instância (como o Mar das Brumas). Cada mar permanente exige um nível para entrar.
+// instância (como o Mar das Brumas). A viagem é um pedido do capitão encostado na borda. Cada mar permanente exige um nível para entrar.
 import { HARBOR, ISLANDS, WORLD, type Circle } from './constants.ts';
 import { missionDef, type MissionKey } from './missions.ts';
 import type { CoinKey } from './regions.ts';
 
 export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'sargaco' | 'degelo' | 'cinzas' | 'miragens' | 'eclipse' | 'motim' | 'brumas' | 'naufragios' | 'fenda' | 'abismo';
 
-/** Passagem na borda: entrar no círculo leva ao mar `to`, chegando em `arrive`. */
+/** Passagem: o lado do mar onde ela fica leva ao mar `to` (o círculo é só o marco na água). `arrive` é a chegada padrão. */
 export interface Passage { x: number; y: number; r: number; to: MapKey; arrive: { x: number; y: number } }
 
 /** Variante do mar: manchas que mudam a velocidade de quem passa (algas prendem o casco, o degelo empurra). */
@@ -56,7 +56,7 @@ export interface MapDef {
   grid?: [number, number];
 }
 
-const SEA_W = 3200, SEA_H = 3200, MID = 1600;
+const SEA_W = 5200, SEA_H = 5200, MID = 2600;
 
 export const MAPS: Record<MapKey, MapDef> = {
   principal: {
@@ -75,8 +75,9 @@ export const MAPS: Record<MapKey, MapDef> = {
     ],
     // recifes e bancos de areia
     islands: [
-      { x: 700, y: 700, r: 90 }, { x: 2500, y: 650, r: 110 }, { x: 2600, y: 2500, r: 85 }, { x: 750, y: 2550, r: 120 },
-      { x: 1600, y: 600, r: 60 }, { x: 1600, y: 2650, r: 70 }, { x: 1050, y: 1250, r: 55 }, { x: 2150, y: 1950, r: 65 },
+      { x: 1138, y: 1138, r: 90 }, { x: 4063, y: 1056, r: 110 }, { x: 4225, y: 4063, r: 85 }, { x: 1219, y: 4144, r: 120 },
+      { x: 2600, y: 975, r: 60 }, { x: 2600, y: 4306, r: 70 }, { x: 1706, y: 2031, r: 55 }, { x: 3494, y: 3169, r: 65 },
+      { x: 2110, y: 3170, r: 95 }, { x: 3160, y: 2010, r: 70 }, { x: 4650, y: 2130, r: 110 }, { x: 500, y: 3070, r: 60 }, { x: 3580, y: 4790, r: 85 }, { x: 660, y: 2010, r: 55 },
     ],
     water: ['#2c4f4c', '#23423f', '#193331'], chart: ['#557a6e', '#1d3430'], biome: 'tropical',
   },
@@ -90,8 +91,9 @@ export const MAPS: Record<MapKey, MapDef> = {
     ],
     // rochedos negros
     islands: [
-      { x: 600, y: 900, r: 100 }, { x: 2550, y: 800, r: 80 }, { x: 2450, y: 2450, r: 120 }, { x: 800, y: 2400, r: 90 },
-      { x: 1500, y: 550, r: 70 }, { x: 1950, y: 2700, r: 60 }, { x: 1100, y: 1900, r: 55 }, { x: 2200, y: 1250, r: 60 },
+      { x: 975, y: 1463, r: 100 }, { x: 4144, y: 1300, r: 80 }, { x: 3981, y: 3981, r: 120 }, { x: 1300, y: 3900, r: 90 },
+      { x: 2438, y: 894, r: 70 }, { x: 3169, y: 4388, r: 60 }, { x: 1788, y: 3088, r: 55 }, { x: 3575, y: 2031, r: 60 },
+      { x: 4400, y: 2880, r: 95 }, { x: 1430, y: 420, r: 70 }, { x: 530, y: 4770, r: 110 }, { x: 410, y: 3100, r: 60 }, { x: 3210, y: 3120, r: 85 }, { x: 2000, y: 1980, r: 55 },
     ],
     water: ['#2a3640', '#222d36', '#18212a'], chart: ['#56646e', '#1e262e'], biome: 'polar',
   },
@@ -105,12 +107,13 @@ export const MAPS: Record<MapKey, MapDef> = {
     ],
     // atóis baixos no meio de um mar de algas
     islands: [
-      { x: 650, y: 650, r: 85 }, { x: 2550, y: 620, r: 75 }, { x: 2500, y: 2550, r: 105 }, { x: 700, y: 2450, r: 90 },
-      { x: 1150, y: 2050, r: 55 }, { x: 2150, y: 1100, r: 60 }, { x: 600, y: 1550, r: 50 }, { x: 1700, y: 2750, r: 60 },
+      { x: 1056, y: 1056, r: 85 }, { x: 4144, y: 1008, r: 75 }, { x: 4063, y: 4144, r: 105 }, { x: 1138, y: 3981, r: 90 },
+      { x: 1869, y: 3331, r: 55 }, { x: 3494, y: 1788, r: 60 }, { x: 975, y: 2519, r: 50 }, { x: 2763, y: 4469, r: 60 },
+      { x: 2420, y: 820, r: 95 }, { x: 4260, y: 2820, r: 70 }, { x: 2090, y: 2050, r: 110 }, { x: 3030, y: 3240, r: 60 }, { x: 4790, y: 1890, r: 85 }, { x: 3400, y: 430, r: 55 },
     ],
     patches: [
-      { x: 1000, y: 1000, r: 260, kind: 'algas' }, { x: 2250, y: 1800, r: 300, kind: 'algas' }, { x: 1500, y: 2400, r: 220, kind: 'algas' },
-      { x: 2650, y: 1250, r: 180, kind: 'algas' }, { x: 420, y: 2050, r: 200, kind: 'algas' },
+      { x: 1625, y: 1625, r: 364, kind: 'algas' }, { x: 3656, y: 2925, r: 420, kind: 'algas' }, { x: 2438, y: 3900, r: 308, kind: 'algas' },
+      { x: 4306, y: 2031, r: 252, kind: 'algas' }, { x: 683, y: 3331, r: 280, kind: 'algas' },
     ],
     water: ['#2e4a3a', '#253e31', '#1a2f25'], chart: ['#5e7048', '#1e2c1c'],
   },
@@ -123,12 +126,13 @@ export const MAPS: Record<MapKey, MapDef> = {
     ],
     // geleiras partidas e icebergs
     islands: [
-      { x: 700, y: 700, r: 115 }, { x: 2450, y: 650, r: 95 }, { x: 2550, y: 2450, r: 120 }, { x: 650, y: 2550, r: 100 },
-      { x: 1050, y: 1550, r: 60 }, { x: 2200, y: 1600, r: 65 }, { x: 1600, y: 2700, r: 70 }, { x: 1900, y: 650, r: 50 },
+      { x: 1138, y: 1138, r: 115 }, { x: 3981, y: 1056, r: 95 }, { x: 4144, y: 3981, r: 120 }, { x: 1056, y: 4144, r: 100 },
+      { x: 1706, y: 2519, r: 60 }, { x: 3575, y: 2600, r: 65 }, { x: 2600, y: 4388, r: 70 }, { x: 3088, y: 1056, r: 50 },
+      { x: 4680, y: 2170, r: 95 }, { x: 530, y: 3140, r: 70 }, { x: 580, y: 2090, r: 110 }, { x: 2020, y: 440, r: 60 }, { x: 2220, y: 1630, r: 85 }, { x: 2440, y: 3330, r: 55 },
     ],
     patches: [
-      { x: 1000, y: 2050, r: 240, kind: 'degelo' }, { x: 2300, y: 1050, r: 250, kind: 'degelo' }, { x: 2700, y: 1900, r: 200, kind: 'degelo' },
-      { x: 1250, y: 900, r: 200, kind: 'degelo' },
+      { x: 1625, y: 3331, r: 336, kind: 'degelo' }, { x: 3738, y: 1706, r: 350, kind: 'degelo' }, { x: 4388, y: 3088, r: 280, kind: 'degelo' },
+      { x: 2031, y: 1463, r: 280, kind: 'degelo' },
     ],
     water: ['#34464e', '#2a3a42', '#1e2c33'], chart: ['#7a8a90', '#26343a'],
   },
@@ -141,8 +145,9 @@ export const MAPS: Record<MapKey, MapDef> = {
     ],
     // ilhas de basalto
     islands: [
-      { x: 700, y: 800, r: 110 }, { x: 2500, y: 700, r: 90 }, { x: 2550, y: 2500, r: 100 }, { x: 750, y: 2450, r: 120 },
-      { x: 1600, y: 520, r: 65 }, { x: 1600, y: 2720, r: 60 }, { x: 1120, y: 1500, r: 55 }, { x: 2120, y: 1720, r: 70 },
+      { x: 1138, y: 1300, r: 110 }, { x: 4063, y: 1138, r: 90 }, { x: 4144, y: 4063, r: 100 }, { x: 1219, y: 3981, r: 120 },
+      { x: 2600, y: 845, r: 65 }, { x: 2600, y: 4420, r: 60 }, { x: 1820, y: 2438, r: 55 }, { x: 3445, y: 2795, r: 70 },
+      { x: 420, y: 3130, r: 95 }, { x: 4720, y: 2090, r: 70 }, { x: 440, y: 4780, r: 110 }, { x: 410, y: 430, r: 60 }, { x: 2160, y: 3400, r: 85 }, { x: 2930, y: 1840, r: 55 },
     ],
     water: ['#2a2523', '#221d1b', '#171312'], chart: ['#5e4636', '#261a14'], biome: 'vulcanico',
   },
@@ -155,8 +160,9 @@ export const MAPS: Record<MapKey, MapDef> = {
     ],
     // dunas e oásis em ilhotas de areia dourada
     islands: [
-      { x: 650, y: 750, r: 115 }, { x: 2550, y: 700, r: 95 }, { x: 2500, y: 2450, r: 110 }, { x: 800, y: 2500, r: 100 },
-      { x: 1600, y: 500, r: 70 }, { x: 1550, y: 2750, r: 65 }, { x: 1050, y: 1650, r: 60 }, { x: 2200, y: 1500, r: 55 },
+      { x: 1056, y: 1219, r: 115 }, { x: 4144, y: 1138, r: 95 }, { x: 4063, y: 3981, r: 110 }, { x: 1300, y: 4063, r: 100 },
+      { x: 2600, y: 813, r: 70 }, { x: 2519, y: 4469, r: 65 }, { x: 1706, y: 2681, r: 60 }, { x: 3575, y: 2438, r: 55 },
+      { x: 400, y: 3250, r: 95 }, { x: 2940, y: 3360, r: 70 }, { x: 4750, y: 2090, r: 110 }, { x: 2350, y: 1870, r: 60 }, { x: 450, y: 4770, r: 85 }, { x: 4740, y: 3080, r: 55 },
     ],
     water: ['#33483f', '#2a3c35', '#1f2e29'], chart: ['#8a7a52', '#3a301e'], biome: 'deserto',
   },
@@ -166,19 +172,20 @@ export const MAPS: Record<MapKey, MapDef> = {
     passages: [{ x: 120, y: MID, r: 110, to: 'miragens', arrive: { x: SEA_W - 280, y: MID } }],
     // ruínas de um império afundado
     islands: [
-      { x: 750, y: 700, r: 105 }, { x: 2450, y: 750, r: 120 }, { x: 2600, y: 2400, r: 90 }, { x: 700, y: 2450, r: 115 },
-      { x: 1600, y: 550, r: 60 }, { x: 1650, y: 2700, r: 70 }, { x: 1150, y: 1350, r: 50 }, { x: 2100, y: 1900, r: 60 },
+      { x: 1219, y: 1138, r: 105 }, { x: 3981, y: 1219, r: 120 }, { x: 4225, y: 3900, r: 90 }, { x: 1138, y: 3981, r: 115 },
+      { x: 2600, y: 894, r: 60 }, { x: 2681, y: 4388, r: 70 }, { x: 1869, y: 2194, r: 50 }, { x: 3413, y: 3088, r: 60 },
+      { x: 2180, y: 3300, r: 95 }, { x: 820, y: 2710, r: 70 }, { x: 4360, y: 2680, r: 110 }, { x: 3160, y: 1940, r: 60 }, { x: 420, y: 4730, r: 85 }, { x: 4700, y: 440, r: 55 },
     ],
     water: ['#24222c', '#1c1a24', '#13121a'], chart: ['#55506a', '#1c1a26'], biome: 'ruinas',
   },
   motim: {
-    key: 'motim', name: 'Baía do Motim', w: 3000, h: 3000, harbor: { x: 1500, y: 2650, r: 200 }, spawn: { x: 1500, y: 2650 },
+    key: 'motim', name: 'Baía do Motim', w: 4200, h: 4200, harbor: { x: 2100, y: 3710, r: 200 }, spawn: { x: 2100, y: 3710 },
     persistent: true, raid: true, g: 'f', minLevel: 26, pvp: true,
-    passages: [{ x: 1500, y: 2880, r: 100, to: 'principal', arrive: { x: HARBOR.x + 330, y: HARBOR.y + 330 } }],
+    passages: [{ x: 2100, y: 4080, r: 100, to: 'principal', arrive: { x: HARBOR.x + 330, y: HARBOR.y + 330 } }],
     // recifes de uma baía fechada, com a saída ao sul
     islands: [
-      { x: 600, y: 600, r: 120 }, { x: 2400, y: 600, r: 120 }, { x: 1500, y: 1300, r: 140 }, { x: 600, y: 1900, r: 100 },
-      { x: 2400, y: 1900, r: 100 }, { x: 1000, y: 300, r: 60 }, { x: 2000, y: 300, r: 60 }, { x: 260, y: 1250, r: 70 }, { x: 2740, y: 1250, r: 70 },
+      { x: 840, y: 840, r: 120 }, { x: 3360, y: 840, r: 120 }, { x: 2100, y: 1820, r: 140 }, { x: 840, y: 2660, r: 100 },
+      { x: 3360, y: 2660, r: 100 }, { x: 1400, y: 420, r: 60 }, { x: 2800, y: 420, r: 60 }, { x: 364, y: 1750, r: 70 }, { x: 3836, y: 1750, r: 70 },
     ],
     water: ['#283632', '#202d2a', '#16211f'], chart: ['#625a42', '#262014'],
   },
@@ -222,6 +229,37 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#1a2228', '#141b20', '#0d1216'], chart: ['#3e5260', '#141c22'],
   },
 };
+// ---------- borda e viagem ----------
+/** distância da borda em que o botão de viajar aparece */
+export const EDGE = 150;
+export type Side = 'norte' | 'sul' | 'leste' | 'oeste';
+interface SeaBox { w: number; h: number }
+const sideDist = (m: SeaBox, p: { x: number; y: number }): Record<Side, number> => ({ norte: p.y, sul: m.h - p.y, leste: m.w - p.x, oeste: p.x });
+/** Lado do mar em que a passagem fica. */
+export function passageSide(m: SeaBox, g: Passage): Side {
+  const d = sideDist(m, g);
+  return (Object.keys(d) as Side[]).reduce((a, b) => (d[b] < d[a] ? b : a));
+}
+/** Passagem do lado em que o navio está encostado (qualquer ponto daquela borda vale). */
+export function passageAt(m: SeaBox & { passages: readonly Passage[] }, p: { x: number; y: number }): Passage | null {
+  const d = sideDist(m, p);
+  let best: Passage | null = null, bd = EDGE;
+  for (const g of m.passages) { const q = d[passageSide(m, g)]; if (q <= bd) { best = g; bd = q; } }
+  return best;
+}
+/** Onde se chega: na borda oposta do outro mar, na mesma altura em que se saiu. */
+export function arrivalAt(from: MapDef, g: Passage, p: { x: number; y: number }): { x: number; y: number } {
+  const to = MAPS[g.to];
+  if (from.raid) return g.arrive;
+  const inset = EDGE + 130, along = (v: number, a: number, b: number) => Math.min(b - 200, Math.max(200, v / a * b));
+  switch (passageSide(from, g)) {
+    case 'leste': return { x: inset, y: along(p.y, from.h, to.h) };
+    case 'oeste': return { x: to.w - inset, y: along(p.y, from.h, to.h) };
+    case 'sul': return { x: along(p.x, from.w, to.w), y: inset };
+    case 'norte': return { x: along(p.x, from.w, to.w), y: to.h - inset };
+  }
+}
+
 export const MAP_KEYS = Object.keys(MAPS) as MapKey[];
 export const SEA_KEYS = MAP_KEYS.filter((k) => MAPS[k].persistent);
 export const isMapKey = (k: unknown): k is MapKey => typeof k === 'string' && k in MAPS;

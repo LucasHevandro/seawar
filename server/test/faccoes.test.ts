@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  AMMO, ELEMENTS, ELEMENT_KEYS, ELEMENT_MUL, FACTIONS, FACTION_KEYS, MAPS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REP,
+import { AMMO,
+  ELEMENTS, ELEMENT_KEYS, ELEMENT_MUL, FACTIONS, FACTION_KEYS, MAPS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REP,
   START_STOCK, TICK_RATE, elementMul, factionHunting, missionDef, normalizeRep, repTier, xpForLevel,
 } from '@seawar/shared';
 import { AuthService } from '../src/auth.ts';
@@ -21,7 +21,6 @@ const captain = (w: World, level = 40) => {
     missions: { active: {}, done: ['prova_travessia', 'prova_tormenta', 'prova_cinzas'] }, gold: 100_000, kills: 0, deaths: 0, xp: xpForLevel(level),
     stock: { ...START_STOCK, geada: 500, centelha: 500, lastro: 500 }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, { x: 900, y: 900 });
-  p.harpoon = false; // só os canhões, para medir o dano da munição
   return p;
 };
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
@@ -34,7 +33,7 @@ function beast(w: World, key: Parameters<World['spawnMonster']>[0], near: Player
 /** dano de uma salva com a munição dada */
 function salvo(w: World, p: PlayerShip, m: NpcShip, ammo: 'geada' | 'centelha' | 'lastro') {
   w.commandAmmo(p, ammo);
-  p.cooldown = 0;
+  p.harpoonCd = 0; // monstro: a munição vai na ponta do arpão
   const before = m.hp;
   w.commandTarget(p, m.id);
   ticks(w, 1.2);
@@ -75,12 +74,12 @@ test('munição do elemento oposto fere mais; a do mesmo elemento, menos', () =>
   const { world } = setup();
   const p = captain(world);
   const m = beast(world, 'vulcanica', p); // fogo
-  const forte = salvo(world, p, m, 'geada') / AMMO.geada.dmg;
-  const neutra = salvo(world, p, m, 'lastro') / AMMO.lastro.dmg;
+  const forte = salvo(world, p, m, 'geada');
+  const neutra = salvo(world, p, m, 'lastro');
   assert.ok(Math.abs(forte / neutra - ELEMENT_MUL.strong) < 0.05, `forte/neutra = ${forte / neutra}`);
   const t = beast(world, 'cinzenta', p); // raio
-  const igual = salvo(world, p, t, 'centelha') / AMMO.centelha.dmg;
-  const contra = salvo(world, p, t, 'lastro') / AMMO.lastro.dmg;
+  const igual = salvo(world, p, t, 'centelha');
+  const contra = salvo(world, p, t, 'lastro');
   assert.ok(Math.abs(igual / contra - ELEMENT_MUL.same / ELEMENT_MUL.strong) < 0.05, `igual/contra = ${igual / contra}`);
 });
 
