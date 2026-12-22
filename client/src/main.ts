@@ -6,7 +6,7 @@ import { initCareer } from './career.ts';
 import { initMarket, setMarket } from './market.ts';
 import { cauldronResult } from './cauldron.ts';
 import { initAudio, play } from './audio.ts';
-import { applyLang } from './i18n.ts';
+import { applyLang, t } from './i18n.ts';
 initAudio();
 applyLang();
 import { initOficina } from './oficina.ts';
@@ -242,6 +242,11 @@ canvas.addEventListener('mousemove', (e) => {
   state.hoverId = pickShip(e.clientX, e.clientY);
   canvas.style.cursor = state.hoverId ? 'pointer' : 'crosshair';
 });
+/** Manda o navio navegar; quem estava saindo do jogo desistiu. */
+function sailTo(x: number, y: number) {
+  send({ type: 'move', x, y });
+  if (cancelLeave()) toast(t('Saída cancelada: você voltou a navegar.'));
+}
 canvas.addEventListener('mousedown', (e) => {
   if (state.myId == null || e.button !== 0) return;
   chatInput.blur();
@@ -249,7 +254,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (best != null) send({ type: 'target', id: best });
   else {
     const p = toWorld(e.clientX, e.clientY);
-    send({ type: 'move', x: p.x, y: p.y });
+    sailTo(p.x, p.y);
     if (settings.prefs.autoCenter && !settings.prefs.camFree) centerCamera();
     effects.push({ kind: 'marker', x: p.x, y: p.y, t0: performance.now(), dur: 700 });
   }
@@ -338,7 +343,7 @@ mini.addEventListener('mousedown', (e) => {
   const p = miniToWorld(e.clientX, e.clientY);
   // clique: navega até lá; Shift + clique: só leva a câmera para espiar
   if (e.shiftKey) { cam.look = p; document.body.classList.add('cam-free'); return; }
-  send({ type: 'move', x: Math.round(p.x), y: Math.round(p.y) });
+  sailTo(Math.round(p.x), Math.round(p.y));
   effects.push({ kind: 'marker', x: p.x, y: p.y, t0: performance.now(), dur: 700 });
 });
 export function centerCamera() { cam.look = null; document.body.classList.remove('cam-free'); }

@@ -30,7 +30,7 @@ async function shutdown() {
   console.log('Salvando progresso e desligando…');
   clearInterval(tickTimer); clearInterval(saveTimer); clearInterval(cleanupTimer);
   http.close();
-  try { await game.flush(); } finally { await repo.close(); process.exit(0); }
+  try { await game.flushAll(); } finally { await repo.close(); process.exit(0); }
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

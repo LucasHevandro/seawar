@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeShelf, normalizeCrew, normalizeDesigns, type StockKey } from '@seawar/shared';
-import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketRow, type Progress, type Repo } from './repo.ts';
+import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketRow, type Progress, type Repo, type Spot } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** XP dos níveis 11 e 21: quem já tinha isso antes das provas ganha a prova (migração 8) */
@@ -166,9 +166,18 @@ const MIGRATIONS: string[] = [
      PRIMARY KEY (season, account_id)
    );
    CREATE INDEX regatta_rank ON regatta_times(season, best_ms);`,
+  // 23: ponto do mar onde o capitão parou
+  `ALTER TABLE progress ADD COLUMN spot TEXT NOT NULL DEFAULT 'null';`,
 ];
 
 type Row = Record<string, unknown>;
+/** Ponto salvo, ou null se faltar ou estiver estragado. */
+function toSpot(v: unknown): Spot | null {
+  const s = parseJson(v) as Partial<Spot> | null;
+  if (!s || ![s.x, s.y, s.angle, s.hp, s.ward].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const part = (n: number) => Math.max(0, Math.min(1, n));
+  return s.hp! > 0 ? { x: s.x!, y: s.y!, angle: s.angle!, hp: part(s.hp!), ward: part(s.ward!) } : null;
+}
 const parseJson = (v: unknown): unknown => { try { return JSON.parse(String(v)); } catch { return {}; } };
 const toAccount = (r: Row): Account => ({
   id: Number(r.id), username: String(r.username), passHash: String(r.pass_hash), createdAt: Number(r.created_at),
@@ -244,7 +253,7 @@ export class SqliteRepo implements Repo {
     return { accountId, gold: Number(r.gold), kills: Number(r.kills), deaths: Number(r.deaths), xp: Number(r.xp), pvpKills: Number(r.pvp_kills) || 0,
              stock: normalizeStock(parseJson(r.stock)), upgrades: normalizeUpgrades(parseJson(r.upgrades)),
              ...fleetOf(r.fleet, r.ship_model), ...weaponsOf(r.weapons, r.weapon), missions, color: String(r.color),
-             sea: isMapKey(r.sea) && MAPS[r.sea].persistent ? r.sea : 'principal',
+             ...(isMapKey(r.sea) && MAPS[r.sea].persistent ? { sea: r.sea, spot: toSpot(r.spot) } : { sea: 'principal' as const, spot: null }),
              pearls: Math.max(0, Math.min(MAX_PEARLS, Math.floor(Number(r.pearls) || 0))),
              skills: normalizeSkills(parseJson(r.skills), playerLevel(Number(r.xp), missions.done), gear.forged),
              modules: normalizeModules(parseJson(r.modules)),
@@ -256,9 +265,9 @@ export class SqliteRepo implements Repo {
   }
 
   async saveProgress(p: Progress) {
-    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, weapons = ?, weapon = ?, sea = ?, pearls = ?, skills = ?, modules = ?, crystals = ?, gear = ?, coins = ?, pieces = ?, ach = ?, hires = ?, workshop = ?, rep = ?, trophies = ?, crew = ?, designs = ?, updated_at = ?
+    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, weapons = ?, weapon = ?, sea = ?, spot = ?, pearls = ?, skills = ?, modules = ?, crystals = ?, gear = ?, coins = ?, pieces = ?, ach = ?, hires = ?, workshop = ?, rep = ?, trophies = ?, crew = ?, designs = ?, updated_at = ?
                      WHERE account_id = ?`)
-      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.trophies ?? []), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), Date.now(), p.accountId);
+      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, JSON.stringify(p.spot ?? null), p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.trophies ?? []), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), Date.now(), p.accountId);
   }
 
   async createSession(tokenHash: string, accountId: number, expiresAt: number) {

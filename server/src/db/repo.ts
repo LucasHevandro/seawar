@@ -32,6 +32,8 @@ export interface Progress {
   weapon: WeaponKey;
   /** mar permanente onde o capitão estava (volta lá ao entrar) */
   sea: MapKey;
+  /** ponto do mar onde parou (ausente ou null = volta pelo porto, com o casco cheio) */
+  spot?: Spot | null;
   /** moeda rara */
   pearls: number;
   /** árvore de habilidades */
@@ -52,6 +54,9 @@ export interface Progress {
   /** oficina: conveses, gemas e mascotes (ausente = nada) */
   workshop?: Workshop;
 }
+
+/** Onde e como o navio ficou ao sair: posição, rumo e a parte (0 a 1) que restava do casco e da Couraça. */
+export interface Spot { x: number; y: number; angle: number; hp: number; ward: number }
 
 export interface ClanRow { id: number; name: string; tag: string; color: string; createdAt: number; gold: number; pearls: number; motd: string;
   /** experiência do clã e graus dos benefícios */

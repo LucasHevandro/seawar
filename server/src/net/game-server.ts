@@ -165,19 +165,25 @@ export class GameServer {
     for (const s of batch) await this.saveShip(s);
   }
 
-  /** Mar permanente do capitão (de uma instância, o mar de onde ele saiu). */
-  private homeOf(s: PlayerShip): MapKey {
-    const w = this.sea(s);
-    return (w.map.persistent ? w : this.origin.get(s) ?? this.world).map.key;
+  /** Ao desligar: grava todos os conectados, mesmo sem mudança de progresso, para guardar onde cada um está. */
+  async flushAll() {
+    for (const c of this.conns) if (c.ship) this.dirty.add(c.ship);
+    await this.flush();
   }
 
-  /** `sea`: passe o mar antes de tirar o navio do mundo (depois disso o mar dele se perde). */
-  private saveShip(s: PlayerShip, sea: MapKey = this.homeOf(s)) {
-    return this.repo.saveProgress(this.progressOf(s, sea));
+  /** Mar permanente do capitão (de uma instância, o porto do mar de onde ele saiu) e o ponto em que está. */
+  private homeOf(s: PlayerShip): Pick<Progress, 'sea' | 'spot'> {
+    const w = this.sea(s);
+    return { sea: (w.map.persistent ? w : this.origin.get(s) ?? this.world).map.key, spot: w.spotOf(s) };
   }
-  private progressOf(s: PlayerShip, sea: MapKey = this.homeOf(s)): Progress {
+
+  /** `home`: leia antes de tirar o navio do mundo (depois disso o mar dele se perde). */
+  private saveShip(s: PlayerShip, home = this.homeOf(s)) {
+    return this.repo.saveProgress(this.progressOf(s, home));
+  }
+  private progressOf(s: PlayerShip, home = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
-      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, sea, pearls: s.pearls, skills: cloneSkills(s.skills),
+      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, ...home, pearls: s.pearls, skills: cloneSkills(s.skills),
       modules: cloneModules(s.modules), crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, trophies: [...s.trophies], crew: cloneCrew(s.crew), designs: { owned: [...s.designs.owned], on: s.designs.on }, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
 
@@ -203,10 +209,10 @@ export class GameServer {
       clearTimeout(authTimer);
       this.conns.delete(c);
       if (c.ship) {
-        const s = c.ship, sea = this.homeOf(s);
+        const s = c.ship, home = this.homeOf(s);
         this.dropShip(s);
         this.dirty.delete(s);
-        this.saveShip(s, sea).catch((e) => console.error('[save]', e));
+        this.saveShip(s, home).catch((e) => console.error('[save]', e));
         this.clans.onLogout(s.accountId);
         this.league.onLogout(s.accountId);
       }
@@ -223,10 +229,10 @@ export class GameServer {
       if (other === c || other.ship?.accountId !== account.id) continue;
       const old = other.ship;
       other.ship = null;
-      const sea = this.homeOf(old);
+      const home = this.homeOf(old);
       this.dropShip(old);
       this.dirty.delete(old);
-      await this.saveShip(old, sea);
+      await this.saveShip(old, home);
       this.send(other.ws, { type: 'kicked', reason: 'Sua conta entrou em outra janela.' });
       other.ws.close(4004);
     }
@@ -236,6 +242,7 @@ export class GameServer {
     // volta ao mar onde estava, se ainda tiver nível para ele
     const sea = this.seas.get(homeSea(progress.sea, playerLevel(progress.xp, progress.missions.done), progress.missions.done)) ?? this.world;
     c.ship = sea.addPlayer({
+      spot: sea.map.key === progress.sea ? progress.spot : null,
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, weapons: progress.weapons, weapon: progress.weapon, missions: progress.missions, pvpKills: progress.pvpKills,
       gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
       stock: progress.stock, upgrades: progress.upgrades, pearls: progress.pearls, skills: progress.skills, modules: progress.modules,

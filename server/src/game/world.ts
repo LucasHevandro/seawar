@@ -1,5 +1,6 @@
 // Simulação autoritativa do mar. Não sabe nada de rede nem de banco:
 // avisa o que aconteceu pelos callbacks de WorldEvents.
+import type { Spot } from '../db/repo.ts';
 import {
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey, AMULET, SMOKE, BELL, RESPAWN_HP, FROST, PASSIVE, type PassiveKey,
@@ -125,6 +126,8 @@ export interface PlayerInit {
   ach?: AchState; hires?: Hires; workshop?: Workshop; rep?: Rep;
   trophies?: TrophyKey[]; crew?: CrewState; designs?: DesignState;
   clanId?: number | null; clanTag?: string | null;
+  /** volta a este ponto, com o casco como estava (ausente = nasce no porto) */
+  spot?: Spot | null;
 }
 
 const USE_NAME: Record<UseKey, { one: string; plural: string }> = {
@@ -400,9 +403,24 @@ export class World {
       ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, rep: { ...p.rep }, trophies: [...(p.trophies ?? [])], crew: cloneCrew(p.crew ?? {}),
       designs: { owned: [...(p.designs?.owned ?? [])], on: p.designs?.on ?? null }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), div: null, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
+    if (p.spot) this.resume(s, p.spot);
     this.ships.set(s.id, s);
     this.shared.players.set(s.id, s);
     return s;
+  }
+
+  /** Recoloca o navio onde ele parou; se o ponto virou terra ou píer, no lugar navegável mais próximo. */
+  private resume(s: PlayerShip, at: Spot) {
+    let p: Vec = { x: clamp(at.x, 40, this.map.w - 40), y: clamp(at.y, 40, this.map.h - 40) };
+    if (this.onDock(p) || this.map.islands.some((is) => dist(p, is) < is.r + 29)) p = this.shore(p, p);
+    s.x = p.x; s.y = p.y; s.angle = at.angle;
+    // o casco não volta cheio: senão bastaria reconectar no meio da luta para se reparar
+    s.hp = Math.max(1, Math.round(s.maxHp * at.hp)); s.ward = Math.round(s.maxWard * at.ward);
+  }
+  /** Onde e como o navio está, para ser salvo (null = afundado: volta pelo porto). */
+  spotOf(s: PlayerShip): Spot | null {
+    if (s.dead || !this.map.persistent) return null;
+    return { x: Math.round(s.x), y: Math.round(s.y), angle: +s.angle.toFixed(2), hp: s.hp / s.maxHp, ward: s.maxWard ? s.ward / s.maxWard : 0 };
   }
 
   /** Recalcula casco, velocidade e dano após subir de nível ou comprar melhoria. O casco ganho já vem reparado. */
