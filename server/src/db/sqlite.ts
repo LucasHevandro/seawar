@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as sqlite from 'node:sqlite';
 import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeShelf, normalizeCrew, normalizeDesigns, type StockKey } from '@seawar/shared';
-import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketRow, type Progress, type ReportRow, type Repo, type Spot } from './repo.ts';
+import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketFilter, type MarketRow, type Progress, type ReportRow, type Repo, type Spot } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** XP dos níveis 11 e 21: quem já tinha isso antes das provas ganha a prova (migração 8) */
@@ -178,6 +178,8 @@ const MIGRATIONS: string[] = [
      target INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, target_name TEXT NOT NULL, reason TEXT NOT NULL, context TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
    CREATE INDEX reports_open ON reports (done, id);
    CREATE TABLE mod_log (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, moderator TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL);`,
+  // 25: histórico de compras
+  `CREATE INDEX market_buyer ON market(buyer, done_at);`,
 ];
 
 type Row = Record<string, unknown>;
@@ -457,11 +459,12 @@ export class SqliteRepo implements Repo {
       return true;
     });
   }
-  async takeLeagueRewards(accountId: number) {
+  async takeLeagueRewards(accountId: number, credit?: (list: { pearls: number; text: string }[]) => Progress) {
     return this.tx(() => {
       const rows = (this.db.prepare('SELECT pearls, text FROM league_rewards WHERE account_id = ? ORDER BY id').all(accountId) as Row[])
         .map((r) => ({ pearls: Number(r.pearls), text: String(r.text) }));
       this.db.prepare('DELETE FROM league_rewards WHERE account_id = ?').run(accountId);
+      if (rows.length && credit) this.writeProgress(credit(rows));
       return rows;
     });
   }
@@ -494,8 +497,29 @@ export class SqliteRepo implements Repo {
     return { id: Number(r.id), seller: Number(r.seller), sellerName: String(r.seller_name), item: r.item as StockKey, qty: Number(r.qty), price: Number(r.price),
       createdAt: Number(r.created_at), state: r.state as MarketRow['state'], buyer: r.buyer == null ? null : Number(r.buyer) };
   }
-  async marketOpen(limit: number) {
-    return (this.db.prepare("SELECT * FROM market WHERE state = 'open' ORDER BY created_at DESC, id DESC LIMIT ?").all(limit) as Row[]).map((r) => this.marketRow(r));
+  async marketOpen(f: MarketFilter) {
+    const where = ["state = 'open'"], args: (string | number)[] = [];
+    if (f.item) { where.push('item = ?'); args.push(f.item); }
+    if (f.text) {
+      where.push(`(${f.text.items.length ? `item IN (${f.text.items.map(() => '?').join(', ')}) OR ` : ''}seller_name LIKE ? ESCAPE '\\')`);
+      args.push(...f.text.items, `%${f.text.seller.replace(/[\\%_]/g, '\\$&')}%`);
+    }
+    const cond = where.join(' AND '), order = f.sort === 'preco' ? 'price, id' : f.sort === 'unidade' ? 'CAST(price AS REAL) / qty, id' : 'created_at DESC, id DESC';
+    return {
+      rows: (this.db.prepare(`SELECT * FROM market WHERE ${cond} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...args, f.limit, f.offset ?? 0) as Row[]).map((r) => this.marketRow(r)),
+      total: Number((this.db.prepare(`SELECT COUNT(*) AS n FROM market WHERE ${cond}`).get(...args) as Row).n),
+    };
+  }
+  async marketGet(id: number) {
+    const r = this.db.prepare('SELECT * FROM market WHERE id = ?').get(id) as Row | undefined;
+    return r ? this.marketRow(r) : null;
+  }
+  async marketTrades(accountId: number, limit: number) {
+    return (this.db.prepare(`SELECT m.*, a.username AS buyer_name FROM market m LEFT JOIN accounts a ON a.id = m.buyer
+      WHERE m.buyer IS NOT NULL AND (m.seller = ? OR m.buyer = ?) ORDER BY m.done_at DESC, m.id DESC LIMIT ?`).all(accountId, accountId, limit) as Row[]).map((r) => {
+      const sold = Number(r.seller) === accountId;
+      return { at: Number(r.done_at), item: r.item as StockKey, qty: Number(r.qty), price: Number(r.price), sold, other: String((sold ? r.buyer_name : r.seller_name) ?? '?') };
+    });
   }
   async marketCount(seller: number) {
     return Number((this.db.prepare("SELECT COUNT(*) AS n FROM market WHERE seller = ? AND state = 'open'").get(seller) as Row).n);

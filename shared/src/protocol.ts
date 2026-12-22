@@ -10,7 +10,7 @@ import type { AchKey, AchState } from './achievements.ts';
 import type { HireKey, Hires } from './hires.ts';
 import type { DeckKey, GemId, GemKey, PetKey, PieceKey, Workshop } from './workshop.ts';
 import type { Rep } from './factions.ts';
-import type { MarketSnap } from './market.ts';
+import type { MarketSnap, MarketSort } from './market.ts';
 import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey, TrophyKey } from './trophies.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { ExtKey, GearState } from './gear.ts';
@@ -96,7 +96,8 @@ export type ClientMsg =
   | { type: 'clan'; action: 'tax'; rate: number }                              // imposto do clã (líder)
   | { type: 'clan'; action: 'mercs' }                                          // contrata a frota mercenária (cofre)
   | { type: 'league' }                                                        // pede a tabela da liga
-  | { type: 'market'; action: 'list' | 'collect' }                            // mercado dos capitães
+  | { type: 'market'; action: 'list'; q?: string; item?: StockKey; sort?: MarketSort; page?: number } // mercado dos capitães
+  | { type: 'market'; action: 'collect' }
   | { type: 'market'; action: 'sell'; item: StockKey; qty: number; price: number }
   | { type: 'market'; action: 'buy' | 'cancel'; id: number };
 
@@ -221,7 +222,10 @@ export const RARE_ME = ['stock', 'up', 'fleet', 'ms', 'wp', 'co', 'pc', 'ach', '
 export type RareMe = (typeof RARE_ME)[number];
 export type MeDelta = Omit<MeSnap, RareMe> & Partial<Pick<MeSnap, RareMe>>;
 
-export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }
+/** Capitão na carta: id, x, y e 1 se é do mesmo clã. */
+export type ChartMark = [id: number, x: number, y: number, clan?: 1];
+/** Um capitão deste mar, para o ranking (sem dizer onde ele está). */
+export interface RankEntry { id: number; n: string; k: number; c: string; pk: number; lv: number }
 
 export interface Welcome {
   type: 'welcome';
@@ -240,7 +244,8 @@ export type ServerMsg =
   | { type: 'auth_error'; reason: string }
   | { type: 'kicked'; reason: string }
   /** t: relógio do jogo no servidor (ms simulados), para o cliente mover tudo no ritmo certo */
-  | { type: 'snap'; t: number; ships: ShipWire[]; me: MeDelta; mines: MineSnap[]; mini?: MiniEntry[]; online?: number;
+  | { type: 'snap'; t: number; ships: ShipWire[]; me: MeDelta; mines: MineSnap[]; /** outros capitães na carta */
+      mini?: ChartMark[]; /** só quando muda */ rank?: RankEntry[]; online?: number;
       /** posição do chefão vivo (vem junto do minimapa; ausente = nenhum no mar) */
       boss?: [number, number];
       /** baús da Corrida das Pérolas por perto: [id, x, y] */

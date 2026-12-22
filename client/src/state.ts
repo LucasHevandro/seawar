@@ -4,7 +4,7 @@
 // inclinada (padrão 45°): o eixo y do mar é achatado por K = sin(inclinação) e
 // alturas (mastros, fumaça, balas no ar) sobem na tela por H = cos(inclinação).
 import { type CamKey, ZOOM, settings } from './settings.ts';
-import type { AmmoDef, AmmoKey, Circle, MeSnap, MineSnap, MiniEntry, ShipSnap, MapKey, Passage } from '@seawar/shared';
+import type { AmmoDef, AmmoKey, Circle, MeSnap, MineSnap, RankEntry, ChartMark, ShipSnap, MapKey, Passage } from '@seawar/shared';
 
 export interface Snap { x: number; y: number; a: number; t: number }
 /** `buf`: últimas posições recebidas, na hora do servidor. */
@@ -24,7 +24,9 @@ export const state = {
   ammo: {} as Record<AmmoKey, AmmoDef>,
   me: null as MeSnap | null,
   ships: new Map<number, ShipView>(),
-  mini: [] as MiniEntry[],
+  /** outros capitães na carta */
+  mini: [] as ChartMark[],
+  rank: [] as RankEntry[],
   /** minas na água por perto */
   mines: [] as MineSnap[],
   /** brilhos com peças de mapa por perto: [id, x, y] */

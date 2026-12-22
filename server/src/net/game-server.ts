@@ -2,13 +2,14 @@ import { RARE_ME, TICK_RATE, type MeDelta, type MeSnap, type RareMe } from '@sea
 // Liga a simulação (World) aos jogadores conectados e ao banco.
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { splitShip, cloneWorkshop, cloneCrew, cloneSkills, cloneModules, divisionOf,
+import { RADAR_RADIUS, splitShip, cloneWorkshop, cloneCrew, cloneSkills, cloneModules, divisionOf,
   isWeaponKey, isSkillKey, isModuleKey, FORTS,
   AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
-  type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
+  type ClientMsg, type ItemCooldowns, type MineSnap, type ChartMark, type RankEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
 import type { Account, Progress, Repo } from '../db/repo.ts';
+import { alertOwner } from '../alerta.ts';
 import { cleanChat } from '../filtro.ts';
 import { ModerationService, banText } from '../game/moderation.ts';
 import { config } from '../config.ts';
@@ -26,6 +27,12 @@ interface Conn { ws: WebSocket; ship: PlayerShip | null;
   /** respondeu ao último ping */
   alive: boolean;
   mutedUntil: number;
+  /** sessão com que entrou (para derrubar quando ela for encerrada) */
+  session: string;
+  /** ranking que este cliente já tem */
+  rank: string;
+  /** último aviso de excesso de comandos (ms) */
+  warned: number;
   /** o que este cliente já sabe de cada navio à vista */
   seen: Map<number, { live: string; rare: string }>;
   lastMsg: number; burst: number; lastChat: number;
@@ -33,6 +40,8 @@ interface Conn { ws: WebSocket; ship: PlayerShip | null;
   rare: Map<RareMe, string> }
 /** Conexão com mais que isto na fila está atrasada: pula snapshots até ela alcançar. */
 const MAX_BACKLOG = 64 * 1024;
+
+const mates = (a: PlayerShip, b: PlayerShip) => a.clanId != null && a.clanId === b.clanId;
 
 /** Quem cai lutando fica no mar até o combate esfriar, no máximo este tempo (ms). */
 const LINGER_MS = 30_000;
@@ -96,13 +105,17 @@ export class GameServer {
   constructor(private repo: Repo, private auth: AuthService) {
     for (const k of SEA_KEYS) this.seas.set(k, this.makeWorld(MAPS[k], true));
     this.world = this.seas.get('principal')!;
+    const order = (id: number, fn: () => Promise<void>) => this.inOrder(id, fn);
+    auth.revoked = (match) => {
+      for (const c of this.conns) if (c.ship && match(c.ship.accountId, c.session)) { this.send(c.ws, { type: 'kicked', reason: 'Sua sessão foi encerrada.' }); c.ws.close(4003); }
+    };
     this.clans = new ClanService(repo, {
       online: (id) => this.shipOf(id),
       byName: (name) => { return this.byName(name); },
       send: (p, msg) => this.sendTo(p, msg),
       broadcast: (msg) => this.broadcast(msg),
       progress: (p) => this.progressOf(p),
-      changed: (p) => this.dirty.add(p),
+      changed: (p) => this.dirty.add(p), order,
       fortOwner: (key, clan, shieldT, tower, lvl) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT, tower, lvl),
       mercs: (p, clan, n, sec) => this.sea(p).spawnMercs(p, clan, n, sec),
       restat: (p) => this.sea(p).clanChanged(p),
@@ -114,10 +127,11 @@ export class GameServer {
     this.league = new LeagueService(repo, {
       online: (id) => this.shipOf(id), onlineAll,
       send: (p, msg) => this.sendTo(p, msg), broadcast: (msg) => this.broadcast(msg), changed: (p) => this.dirty.add(p),
+      progress: (p) => this.progressOf(p), order,
     });
     this.market = new MarketService(repo, {
       online: (id) => this.shipOf(id), send: (p, msg) => this.sendTo(p, msg), changed: (p) => this.dirty.add(p),
-      progress: (p) => this.progressOf(p), inPort: (p) => this.sea(p).inPort(p),
+      progress: (p) => this.progressOf(p), inPort: (p) => this.sea(p).inPort(p), order,
     });
     this.moderation = new ModerationService(repo, config.admins, {
       send: (p, msg) => this.sendTo(p, msg), broadcast: (msg) => this.broadcast(msg),
@@ -169,7 +183,8 @@ export class GameServer {
   }
 
   private sendMap(s: PlayerShip, m: MapDef) {
-    this.connOf.get(s)?.seen.clear(); // o cliente esquece os navios do mar antigo
+    const c = this.connOf.get(s);
+    if (c) { c.seen.clear(); c.rank = ''; } // o cliente esquece os navios e o ranking do mar antigo
     this.sendTo(s, { type: 'map', key: m.key, name: m.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor, passages: m.passages });
   }
 
@@ -264,7 +279,7 @@ export class GameServer {
     for (const s of batch) {
       if (!this.seaOf.has(s)) continue; // saiu enquanto os outros eram gravados: a saída já gravou
       // a falha de um não pode levar a gravação dos outros junto
-      try { await this.saveShip(s); } catch (e) { this.safely('save', () => { throw e; }); if (this.seaOf.has(s)) this.dirty.add(s); }
+      try { await this.saveShip(s); } catch (e) { void alertOwner('save', 'falha ao gravar o progresso dos capitães.'); this.safely('save', () => { throw e; }); if (this.seaOf.has(s)) this.dirty.add(s); }
     }
     for (const id of [...this.unsaved.keys()]) {
       await this.inOrder(id, async () => {
@@ -292,15 +307,14 @@ export class GameServer {
     return { sea: (w.map.persistent ? w : this.origin.get(s) ?? this.world).map.key, spot: w.spotOf(s) };
   }
 
-  /** `home`: leia antes de tirar o navio do mundo (depois disso o mar dele se perde). */
-  private saveShip(s: PlayerShip, home = this.homeOf(s)) {
-    const p = this.progressOf(s, home);
-    return this.inOrder(s.accountId, () => this.repo.saveProgress(p));
+  /** Grava o capitão na vez dele, com o que ele tiver nessa hora: um retrato antigo desfaria uma compra feita no meio. */
+  private saveShip(s: PlayerShip) {
+    return this.inOrder(s.accountId, async () => { if (this.seaOf.has(s)) await this.repo.saveProgress(this.progressOf(s)); }); // se saiu, a saída já gravou
   }
-  /** Grava quem está saindo; se falhar, o retrato fica guardado para outra tentativa. */
+  /** Grava quem está saindo (`home` é lido antes de tirar o navio do mundo); se falhar, o retrato fica guardado para outra tentativa. */
   private async saveLeaving(s: PlayerShip, home: Pick<Progress, 'sea' | 'spot'>) {
     const p = this.progressOf(s, home);
-    try { await this.repo.saveProgress(p); } catch (e) { console.error('[save]', e); this.unsaved.set(s.accountId, p); }
+    try { await this.repo.saveProgress(p); } catch (e) { console.error('[save]', e); void alertOwner('save', 'falha ao gravar o progresso dos capitães.'); this.unsaved.set(s.accountId, p); }
   }
   private progressOf(s: PlayerShip, home = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
@@ -310,7 +324,7 @@ export class GameServer {
 
   // ---------- conexões ----------
   private onConnection(ws: WebSocket, ip: string) {
-    const c: Conn = { ws, ship: null, authing: false, ip, alive: true, mutedUntil: 0, seen: new Map(), lastMsg: 0, burst: 0, lastChat: 0, rare: new Map() };
+    const c: Conn = { ws, ship: null, authing: false, ip, alive: true, mutedUntil: 0, session: '', rank: '', warned: 0, seen: new Map(), lastMsg: 0, burst: 0, lastChat: 0, rare: new Map() };
     this.conns.add(c);
     // sem autenticar em 10s, cai
     const authTimer = setTimeout(() => { if (!c.ship) ws.close(4001, 'auth timeout'); }, 10_000);
@@ -319,7 +333,12 @@ export class GameServer {
     ws.on('pong', () => { c.alive = true; });
     ws.on('message', (raw) => {
       const now = Date.now();
-      if (now - c.lastMsg < 1000) { if (++c.burst > 30) return; } else { c.burst = 0; c.lastMsg = now; }
+      if (now - c.lastMsg < 1000) {
+        if (++c.burst > 30) {
+          if (c.ship && now - c.warned > 5000) { c.warned = now; this.send(ws, { type: 'notice', text: 'Muitos comandos de uma vez: alguns foram ignorados.', kind: 'bad' }); }
+          return;
+        }
+      } else { c.burst = 0; c.lastMsg = now; }
       let msg: ClientMsg;
       try { msg = JSON.parse(String(raw)); } catch { return; }
       if (!msg || typeof msg !== 'object') return;
@@ -378,6 +397,7 @@ export class GameServer {
   private async authenticate(c: Conn, token: unknown) {
     const account = await this.auth.accountForToken(token);
     if (!account) { this.send(c.ws, { type: 'auth_error', reason: 'Sessão inválida ou expirada. Entre de novo.' }); c.ws.close(4003); return; }
+    c.session = this.auth.sessionId(String(token));
     await this.inOrder(account.id, () => this.enter(c, account));
   }
 
@@ -513,7 +533,7 @@ export class GameServer {
       case 'clan': this.clanMsg(me, msg); break;
       case 'market': {
         const fail = (e: unknown) => console.error('[mercado]', e);
-        if (msg.action === 'list') this.market.sendSnap(me).catch(fail);
+        if (msg.action === 'list') this.market.search(me, msg).catch(fail);
         else if (msg.action === 'sell') this.market.sell(me, msg.item, Math.floor(Number(msg.qty)), Math.floor(Number(msg.price))).catch(fail);
         else if (msg.action === 'buy') this.market.buy(me, Math.floor(Number(msg.id))).catch(fail);
         else if (msg.action === 'cancel') this.market.cancel(me, Math.floor(Number(msg.id))).catch(fail);
@@ -536,7 +556,7 @@ export class GameServer {
   private clanMsg(me: PlayerShip, msg: Extract<ClientMsg, { type: 'clan' }>) {
     const cl = this.clans;
     switch (msg.action) {
-      case 'create': cl.create(me, String(msg.name ?? ''), String(msg.tag ?? ''), Number(msg.color)).catch((e) => console.error('[clã]', e)); break;
+      case 'create': this.inOrder(me.accountId, () => cl.create(me, String(msg.name ?? ''), String(msg.tag ?? ''), Number(msg.color))).catch((e) => console.error('[clã]', e)); break;
       case 'invite': cl.invite(me, String(msg.name ?? '')); break;
       case 'accept': case 'decline': cl.answer(me, msg.action === 'accept'); break;
       case 'leave': cl.leave(me); break;
@@ -576,17 +596,21 @@ export class GameServer {
     }
   }
 
+  /** A carta mostra quem é do grupo ou do clã em qualquer lugar; os outros, só de perto. */
+  private onChart(me: PlayerShip, p: PlayerShip) {
+    return World.distance(me, p) < RADAR_RADIUS || mates(me, p) || (me.partyId != null && me.partyId === p.partyId);
+  }
   private sendSnapshots() {
     // cada mar monta sua lista uma vez por tick
-    const lists = new Map<World, { ships: Ship[]; parts: Map<Ship, { live: string; rare: string }>; mini?: MiniEntry[]; boss?: [number, number] }>();
+    const lists = new Map<World, { ships: Ship[]; parts: Map<Ship, { live: string; rare: string }>; rank?: string; captains?: PlayerShip[]; boss?: [number, number] }>();
     const view = (w: World) => {
       let v = lists.get(w);
       if (v) return v;
       const ships = [...w.ships.values()];
       v = { ships, parts: new Map() };
       if (this.tickCount % 10 === 0) { // minimapa e ranking: 2x por segundo
-        v.mini = ships.filter((s): s is PlayerShip => s.kind === 'player')
-          .map((p) => ({ id: p.id, x: Math.round(p.x), y: Math.round(p.y), n: p.name, k: p.kills, c: p.color, pk: p.pvpKills, lv: p.level }));
+        v.captains = ships.filter((s): s is PlayerShip => s.kind === 'player');
+        v.rank = JSON.stringify(v.captains.map((p): RankEntry => ({ id: p.id, n: p.name, k: p.kills, c: p.color, pk: p.pvpKills, lv: p.level })));
         const b = ships.find((s) => s.kind === 'npc' && (s.def.boss || s.def.admiral || s.def.event) && !s.dead);
         if (b) v.boss = [Math.round(b.x), Math.round(b.y)];
       }
@@ -597,7 +621,7 @@ export class GameServer {
     for (const c of this.conns) {
       const me = c.ship;
       if (!me || c.ws.bufferedAmount > MAX_BACKLOG) continue;
-      const world = this.sea(me), { ships, parts, mini, boss } = view(world);
+      const world = this.sea(me), { ships, parts, rank, captains, boss } = view(world);
       const visible: string[] = [], now = new Set<number>();
       for (const s of ships) {
         if (World.distance(me, s) >= VIEW_RADIUS) continue;
@@ -622,12 +646,13 @@ export class GameServer {
               icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),
               pearls: me.pearls, sk: me.skills, mods: me.modules, lp: (me.div = divisionOf(this.league.points(me.accountId)), this.league.points(me.accountId)), pv: [...me.passives], ...(me.weapon === 'estandarte' ? { rl: Math.round(me.rally * 100) } : {}), ...(me.rallyT > 0 ? { ryt: Math.ceil(me.rallyT) } : {}), ...(me.siegeT > 0 ? { sgt: Math.ceil(me.siegeT) } : {}), cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, hi: me.hires, fr: me.rep, spd: Math.round(me.speed), tr: me.trophies, cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }),
-        ...(mini ? { mini, online, ...(boss ? { boss } : {}) } : {}),
+        ...(captains ? { online, ...(boss ? { boss } : {}), mini: captains.filter((p) => p !== me && this.onChart(me, p)).map((p): ChartMark => (mates(me, p) ? [p.id, Math.round(p.x), Math.round(p.y), 1] : [p.id, Math.round(p.x), Math.round(p.y)])) } : {}),
         ...(world.glints.length ? { glints: world.glints.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
         ...(world.wrecks.length ? { wrecks: world.wrecks.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
         ...(world.chests.length ? { chests: world.chests.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
       };
-      c.ws.send(`{"ships":[${visible.join(',')}],${JSON.stringify(rest).slice(1)}`);
+      const news = rank && rank !== c.rank ? `"rank":${c.rank = rank},` : '';
+      c.ws.send(`{"ships":[${visible.join(',')}],${news}${JSON.stringify(rest).slice(1)}`);
     }
   }
 }

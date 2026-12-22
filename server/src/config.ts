@@ -33,7 +33,9 @@ export const config = {
   /** Atrás de um proxy reverso (Nginx, Caddy, Railway…): usa o endereço que o proxy informa (veja net/ip.ts). */
   trustProxy: process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
   sessionDays: 30,
-  saveIntervalMs: 10_000,
+  saveIntervalMs: 5_000,
+  /** endereço que recebe avisos de problema grave (vazio = nenhum) */
+  alertWebhook: process.env.ALERT_WEBHOOK ?? '',
   /** Só em desenvolvimento: liga este evento ao subir o servidor (mare_dourada, kraken ou perolas), para testar. */
   eventNow: production ? undefined : process.env.SEAWAR_EVENT,
   /** Só em desenvolvimento: força a temporada (geada, regata, farol, brumas ou nenhuma). */

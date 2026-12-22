@@ -1,7 +1,7 @@
 // Mercado dos capitães. O servidor confere tudo e grava vendedor e comprador
 // na mesma transação do anúncio, para nenhum item nascer nem sumir.
 import {
-  MARKET, MAX_STOCK, listingBlock, marketNet,
+  MARKET, MAX_STOCK, SHOP_ITEMS, STOCK_KEYS, listingBlock, marketNet, tradable, type MarketSort,
   type MarketListing, type MarketPending, type MarketSnap, type ServerMsg, type StockKey,
 } from '@seawar/shared';
 import type { MarketRow, Progress, Repo } from '../db/repo.ts';
@@ -16,7 +16,12 @@ export interface MarketHooks {
   progress(p: PlayerShip): Progress;
   inPort(p: PlayerShip): boolean;
   now?(): number;
+  /** fila da conta: uma gravação por vez, na ordem dos pedidos */
+  order?(accountId: number, fn: () => Promise<void>): Promise<void>;
 }
+
+const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+interface Query { q: string; item?: StockKey; sort: MarketSort; page: number }
 
 const NAMES: Record<StockKey, string> = {
   corrente: 'balas de corrente', brasa: 'balas de brasa', peconha: 'balas de peçonha', sangria: 'balas sangradoras', presa: 'balas de presa',
@@ -31,15 +36,28 @@ export class MarketService {
   /** capitães com um pedido em andamento (evita clique duplo) */
   private busy = new Set<number>();
   private lastExpire = 0;
+  /** última busca de cada capitão: a lista volta igual depois de comprar ou vender */
+  private queries = new WeakMap<PlayerShip, Query>();
   constructor(private repo: Repo, private hooks: MarketHooks) {}
   private now() { return this.hooks.now?.() ?? Date.now(); }
   private say(p: PlayerShip, text: string, kind?: 'good' | 'bad') { this.hooks.send(p, { type: 'notice', text, ...(kind ? { kind } : {}) }); }
 
   async snap(p: PlayerShip): Promise<MarketSnap> {
-    const rows = await this.repo.marketOpen(MARKET.show);
+    const f = this.queries.get(p) ?? { q: '', sort: 'novo', page: 0 }, q = norm(f.q);
+    const text = q ? { items: STOCK_KEYS.filter((k) => norm(`${SHOP_ITEMS.find((i) => i.key === k)?.name ?? ''} ${NAMES[k]}`).includes(q)), seller: f.q } : undefined;
+    const find = (page: number) => this.repo.marketOpen({ limit: MARKET.show, offset: page * MARKET.show, sort: f.sort, item: f.item, text });
+    let page = f.page, { rows, total } = await find(page);
+    if (!rows.length && page > 0) { page = f.page = Math.max(0, Math.ceil(total / MARKET.show) - 1); ({ rows, total } = await find(page)); } // a página esvaziou
     const list: MarketListing[] = rows.map((r) => ({ id: r.id, seller: r.sellerName, item: r.item, qty: r.qty, price: r.price,
       until: r.createdAt + MARKET.days * 86400e3, ...(r.seller === p.accountId ? { mine: 1 as const } : {}) }));
-    return { list, pending: summary(await this.repo.marketPending(p.accountId)) };
+    return { list, total, page, pending: summary(await this.repo.marketPending(p.accountId)), history: await this.repo.marketTrades(p.accountId, MARKET.history) };
+  }
+  /** Lista com outra busca, ordem ou página. */
+  async search(p: PlayerShip, m: { q?: unknown; item?: unknown; sort?: unknown; page?: unknown }) {
+    const page = Math.floor(Number(m.page));
+    this.queries.set(p, { q: typeof m.q === 'string' ? m.q.trim().slice(0, 40) : '', sort: m.sort === 'preco' || m.sort === 'unidade' ? m.sort : 'novo',
+      page: page > 0 && page < 10_000 ? page : 0, ...(tradable(m.item) ? { item: m.item } : {}) });
+    await this.sendSnap(p);
   }
   async sendSnap(p: PlayerShip) { this.hooks.send(p, { type: 'market', market: await this.snap(p) }); }
 
@@ -47,7 +65,9 @@ export class MarketService {
   private async run(p: PlayerShip, fn: () => Promise<void>) {
     if (this.busy.has(p.accountId)) return;
     this.busy.add(p.accountId);
-    try { await fn(); await this.sendSnap(p); } finally { this.busy.delete(p.accountId); }
+    const order = this.hooks.order ?? ((_id: number, f: () => Promise<void>) => f());
+    // quem saiu do jogo enquanto esperava a vez não negocia mais
+    try { await order(p.accountId, async () => { if (this.hooks.online(p.accountId) === p) await fn(); }); await this.sendSnap(p); } finally { this.busy.delete(p.accountId); }
   }
 
   sell(p: PlayerShip, item: unknown, qty: number, price: number) {
@@ -70,8 +90,8 @@ export class MarketService {
   buy(p: PlayerShip, id: number) {
     return this.run(p, async () => {
       if (!this.hooks.inPort(p)) { this.say(p, 'O mercado fica no porto.', 'bad'); return; }
-      const row = (await this.repo.marketOpen(10_000)).find((r) => r.id === id);
-      if (!row) { this.say(p, 'Esse anúncio já não está aberto.', 'bad'); return; }
+      const row = Number.isInteger(id) ? await this.repo.marketGet(id) : null;
+      if (row?.state !== 'open') { this.say(p, 'Esse anúncio já não está aberto.', 'bad'); return; }
       if (row.seller === p.accountId) { this.say(p, 'Esse anúncio é seu: tire-o pela lista.', 'bad'); return; }
       if (p.gold < row.price) { this.say(p, `Faltam ${fmt(row.price - p.gold)} de ouro.`, 'bad'); return; }
       if (p.stock[row.item] + row.qty > MAX_STOCK) { this.say(p, 'Porão cheio para esse item.', 'bad'); return; }

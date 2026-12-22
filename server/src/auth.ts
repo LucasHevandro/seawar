@@ -40,7 +40,11 @@ export class AuthService {
   private fails = new Limiter(15, 10 * 60_000);
   /** conferido quando a conta não existe, para a resposta demorar o mesmo */
   private decoy = hashPassword(crypto.randomBytes(16).toString('hex'));
+  /** sessões que acabaram de ser encerradas: quem cuida das conexões fecha as que batem */
+  revoked: (match: (accountId: number, session: string) => boolean) => void = () => {};
   constructor(private repo: Repo) {}
+  /** Identifica a sessão de um token sem guardar o token. */
+  sessionId(token: string) { return hashToken(token); }
 
   validate(username: unknown, password: unknown): string | null {
     if (typeof username !== 'string' || !USERNAME_RE.test(username))
@@ -94,7 +98,7 @@ export class AuthService {
     if (ban) return { ok: false, error: ban };
     const recovery = newCode();
     await this.repo.setCredentials(account.id, { passHash: await hashPassword(password), recoveryHash: codeHash(recovery) });
-    await this.repo.deleteSessionsOf(account.id);
+    await this.dropSessions(account.id);
     return { ok: true, token: await this.newSession(account.id), account, recovery };
   }
 
@@ -105,7 +109,7 @@ export class AuthService {
     const invalid = this.validate(r.account.username, password);
     if (invalid) return { ok: false, error: invalid };
     await this.repo.setCredentials(r.account.id, { passHash: await hashPassword(password) });
-    await this.repo.deleteSessionsOf(r.account.id, hashToken(token));
+    await this.dropSessions(r.account.id, hashToken(token));
     return r;
   }
   /** Código de recuperação novo (o anterior deixa de valer). */
@@ -130,7 +134,21 @@ export class AuthService {
     return this.repo.findSession(hashToken(token), Date.now());
   }
 
-  async logout(token: string) { await this.repo.deleteSession(hashToken(token)); }
+  async logout(token: string) {
+    const h = hashToken(token);
+    await this.repo.deleteSession(h);
+    this.revoked((_id, session) => session === h);
+  }
+  /** Encerra as sessões da conta nos outros aparelhos. */
+  async logoutOthers(token: string): Promise<boolean> {
+    const account = await this.accountForToken(token);
+    if (account) await this.dropSessions(account.id, hashToken(token));
+    return !!account;
+  }
+  private async dropSessions(accountId: number, keep = '') {
+    await this.repo.deleteSessionsOf(accountId, keep);
+    this.revoked((id, session) => id === accountId && session !== keep);
+  }
 
   private async newSession(accountId: number) {
     const token = crypto.randomBytes(32).toString('base64url');

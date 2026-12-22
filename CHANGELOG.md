@@ -6,16 +6,21 @@
 - Código de recuperação no cadastro, "Esqueci a senha" na entrada e aba Conta nas opções. Senhas novas têm no mínimo 8 caracteres; as antigas continuam valendo.
 - Limite de erros de senha por conta e de conexões por endereço; o endereço do jogador não pode mais ser forjado.
 - Denúncias, silêncio, expulsão, banimento, filtro de ofensas e nomes reservados.
+- Sair da conta fecha o jogo aberto com ela, e dá para sair dos outros aparelhos de uma vez.
 - Pedidos inválidos não derrubam o servidor nem dão itens de graça.
 
 ### Mundo
 - Fechar a página em combate não salva mais o navio: ele fica no mar até a luta esfriar.
 - Quem volta retoma o mesmo navio, sem renascer.
+- A carta mostra capitães de fora do grupo e do clã só quando estão por perto; os do clã aparecem em verde.
+- Mercado com busca por item ou vendedor, ordem por preço, páginas e histórico dos seus negócios.
 
 ### Desempenho e operação
 - Artes em WebP (35 MB → 7,5 MB), arquivos comprimidos e guardados pelo navegador.
 - Tráfego do jogo cerca de 60% menor com muitos capitães juntos.
-- Cópia automática do banco a cada 12 horas.
+- Cópia automática do banco a cada 12 horas, progresso salvo a cada 5 segundos e avisos de falha por webhook.
+- Prêmio da liga entregue e gravado na mesma operação.
+- Verificação automática no GitHub (tipos, testes e build) e primeiros testes do cliente.
 
 ## 0.1.0 — primeira publicação
 

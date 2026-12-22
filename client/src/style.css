@@ -1416,3 +1416,4 @@ body:not(.playing) #exitBtn { display: none; }
 .acc-note { margin-top: 10px; color: #a9c08a; }
 .acc-note.bad { color: #d69a85; }
 #loginForm[hidden], #recoveryBox[hidden], #recCode[hidden], #forgotBtn[hidden] { display: none !important; }
+.mk-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 0; }

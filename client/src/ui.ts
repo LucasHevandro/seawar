@@ -468,7 +468,7 @@ function renderRanking() {
       <p class="shop-note">Todos os clãs do servidor: primeiro quem tem mais fortes, depois a experiência do clã.</p>`;
     if (Date.now() - clanListAt > 15000) { clanListAt = Date.now(); send({ type: 'clan', action: 'list' }); }
   } else {
-  const list = [...state.mini].sort((a, b) => (pvp ? b.pk - a.pk || b.k - a.k : b.k - a.k));
+  const list = [...state.rank].sort((a, b) => (pvp ? b.pk - a.pk || b.k - a.k : b.k - a.k));
   $live('rankBody').innerHTML = `${tabs}
     <table><tr><th>#</th><th>Capitão</th><th>Nível</th><th>${pvp ? 'Capitães' : 'Afundados'}</th></tr>${
     list.map((p, i) => `<tr${p.id === state.myId ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${escapeHtml(p.c)}"></span> ${escapeHtml(p.n)}</td><td>${p.lv}</td><td>${pvp ? p.pk : p.k}</td></tr>`).join('')}</table>

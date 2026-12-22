@@ -11,8 +11,10 @@ export const MARKET = {
   maxPrice: 10_000_000,
   /** dias até o anúncio vencer e os itens voltarem */
   days: 7,
-  /** anúncios mostrados na lista */
-  show: 60,
+  /** anúncios por página da lista */
+  show: 30,
+  /** negócios mostrados no histórico */
+  history: 20,
 } as const;
 
 /** Itens que não vão ao mercado. */
@@ -32,4 +34,8 @@ export function listingBlock(item: unknown, qty: number, price: number): string 
 export interface MarketListing { id: number; seller: string; item: StockKey; qty: number; price: number; mine?: 1; until: number }
 /** O que espera o vendedor no balcão. */
 export interface MarketPending { gold: number; items: Partial<Record<StockKey, number>>; sold: number }
-export interface MarketSnap { list: MarketListing[]; pending: MarketPending }
+/** novo: mais recentes; preco: menor preço; unidade: menor preço por unidade */
+export type MarketSort = 'novo' | 'preco' | 'unidade';
+/** Negócio fechado deste capitão, como vendedor (sold) ou comprador. */
+export interface MarketTrade { at: number; item: StockKey; qty: number; price: number; sold: boolean; other: string }
+export interface MarketSnap { list: MarketListing[]; pending: MarketPending; total: number; page: number; history: MarketTrade[] }

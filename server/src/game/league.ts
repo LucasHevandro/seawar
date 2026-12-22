@@ -4,7 +4,7 @@ import {
   REGATTA, MAPS, HARBOR, MEDAL_ICON, courseLength, fmtRace, regattaCourse, regattaMedal,
   type LeagueSnap, type ServerMsg,
 } from '@seawar/shared';
-import type { Repo } from '../db/repo.ts';
+import type { Progress, Repo } from '../db/repo.ts';
 import type { PlayerShip } from './world.ts';
 
 export interface LeagueHooks {
@@ -14,6 +14,10 @@ export interface LeagueHooks {
   broadcast(msg: ServerMsg): void;
   /** o capitão ganhou pérolas: salvar */
   changed(p: PlayerShip): void;
+  /** retrato para gravar junto com a entrega do prêmio */
+  progress?(p: PlayerShip): Progress;
+  /** fila da conta */
+  order?(accountId: number, fn: () => Promise<void>): Promise<void>;
 }
 
 /** "2026-12-14" → "14/12" */
@@ -108,17 +112,32 @@ export class LeagueService {
     if (!(await this.repo.closeSeason(season, rewards, this.now()))) return;
     const champ = table[0];
     if (champ) this.hooks.broadcast({ type: 'announce', kind: 'good', text: `🏆 A liga da semana de ${dayMonth(season)} terminou! Campeão: ${champ.name}, com ${champ.points} pontos.` });
-    for (const p of this.hooks.onlineAll()) await this.deliver(p);
+    for (const p of this.hooks.onlineAll()) await this.deliver(p).catch((e) => console.error('[liga]', e));
   }
 
   /** Entrega os prêmios guardados para este capitão. */
-  private async deliver(p: PlayerShip) {
-    const list = await this.repo.takeLeagueRewards(p.accountId);
+  private deliver(p: PlayerShip): Promise<void> {
+    return this.hooks.order ? this.hooks.order(p.accountId, () => this.pay(p)) : this.pay(p);
+  }
+  private async pay(p: PlayerShip) {
+    if (this.hooks.online(p.accountId) !== p) return; // saiu: fica para o próximo login
+    const { progress } = this.hooks, before = { pearls: p.pearls, insignia: p.coins.insignia };
+    const credit = (rows: { pearls: number }[]) => {
+      for (const r of rows) {
+        p.pearls = Math.min(MAX_PEARLS, p.pearls + r.pearls);
+        p.coins.insignia = Math.min(MAX_COINS, p.coins.insignia + r.pearls * INSIGNIA_PER_PEARL);
+      }
+    };
+    let list: { pearls: number; text: string }[];
+    // o prêmio some da fila e entra no capitão na mesma gravação: ou os dois, ou nenhum
+    try { list = await this.repo.takeLeagueRewards(p.accountId, progress && ((rows) => { credit(rows); return progress(p); })); } catch (e) {
+      p.pearls = before.pearls; p.coins.insignia = before.insignia;
+      throw e;
+    }
     if (!list.length) return;
+    if (!progress) credit(list);
     for (const r of list) {
-      p.pearls = Math.min(MAX_PEARLS, p.pearls + r.pearls);
       const ins = r.pearls * INSIGNIA_PER_PEARL;
-      p.coins.insignia = Math.min(MAX_COINS, p.coins.insignia + ins);
       this.hooks.send(p, { type: 'notice', text: `🏆 ${r.text} E mais ${coinName('insignia', ins)} para o Salão da Liga.`, kind: 'good' });
     }
     this.hooks.changed(p);

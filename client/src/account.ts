@@ -18,6 +18,8 @@ export function accountTab() {
     <h4>${t('Código de recuperação')}</h4>
     <p class="shop-note">${t('É o único jeito de voltar se você esquecer a senha. Um código novo cancela o anterior.')}</p>
     <button class="shop-btn" data-account="recovery">${t('Criar código novo')}</button>
+    <h4>${t('Outros aparelhos')}</h4>
+    <button class="shop-btn" data-account="logout-others">${t('Sair dos outros aparelhos')}</button>
     ${note ? `<p class="acc-note${note.bad ? ' bad' : ''}" role="status">${note.text}${note.code ? ` <b class="acc-code">${note.code}</b>` : ''}</p>` : ''}`;
 }
 export const clearAccountNote = () => { note = null; };
@@ -26,13 +28,13 @@ const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 const value = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
 export async function accountAction(action: string, redraw: () => void) {
   const current = value('accCurrent'), password = value('accNew');
-  if (!current) { note = { text: t('Escreva a senha atual.'), bad: true }; redraw(); return; }
+  if (!current && action !== 'logout-others') { note = { text: t('Escreva a senha atual.'), bad: true }; redraw(); return; }
   if (action === 'password' && password.length < PASSWORD_MIN) { note = { text: `${t('Mínimo de caracteres da senha nova')}: ${PASSWORD_MIN}.`, bad: true }; redraw(); return; }
   try {
     const r = await fetch(`/api/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` }, body: JSON.stringify({ current, password }) });
     const d = await r.json() as { ok: boolean; error?: string; recovery?: string };
     note = !d.ok ? { text: (d.error ?? 'Erro.').replace(/[&<>]/g, (c) => ESC[c]!), bad: true }
-      : d.recovery ? { text: t('Anote e guarde fora do jogo; ele não aparece de novo:'), code: d.recovery } : { text: t('Senha trocada.') };
+      : d.recovery ? { text: t('Anote e guarde fora do jogo; ele não aparece de novo:'), code: d.recovery } : { text: t(action === 'password' ? 'Senha trocada.' : 'Os outros aparelhos foram desconectados.') };
   } catch { note = { text: t('Sem conexão com o servidor.'), bad: true }; }
   redraw();
 }

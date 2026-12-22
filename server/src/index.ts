@@ -1,6 +1,7 @@
 import { TICK_RATE, isEventKey, isSeasonKey } from '@seawar/shared';
 import { startClock } from './clock.ts';
 import { backupIfDue } from './backup.ts';
+import { alertOwner } from './alerta.ts';
 import { AuthService } from './auth.ts';
 import { config } from './config.ts';
 import { SqliteRepo } from './db/sqlite.ts';
@@ -20,7 +21,7 @@ game.attach(http);
 const stopClock = startClock(1000 / TICK_RATE, () => game.tick());
 const saveTimer = setInterval(() => game.flush().catch((e) => console.error('[save]', e)), config.saveIntervalMs);
 const backup = () => backupIfDue(config.backupDir, (f) => repo.backup(f), config.backupEveryMs, config.backupKeep)
-  .then((f) => { if (f) console.log(`[cópia] ${f}`); }, (e) => console.error('[cópia]', e));
+  .then((f) => { if (f) console.log(`[cópia] ${f}`); }, (e) => { console.error('[cópia]', e); void alertOwner('copia', 'a cópia de segurança do banco falhou.'); });
 void backup();
 const backupTimer = setInterval(backup, 3_600_000);
 const cleanupTimer = setInterval(() => repo.deleteExpiredSessions(Date.now()), 3_600_000);
@@ -42,8 +43,9 @@ async function shutdown() {
 process.on('unhandledRejection', (e) => console.error('[promessa]', e));
 process.on('uncaughtException', (e) => {
   console.error('[erro fatal]', e);
-  setTimeout(() => process.exit(1), 5000).unref();
-  game.flushAll().catch((x) => console.error('[save]', x)).finally(() => process.exit(1));
+  setTimeout(() => process.exit(1), 8000).unref();
+  const told = alertOwner('fatal', 'erro fatal; o servidor gravou todos e vai reiniciar. Veja o registro.');
+  game.flushAll().catch((x) => console.error('[save]', x)).then(() => told).finally(() => process.exit(1));
 });
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

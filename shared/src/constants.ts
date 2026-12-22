@@ -3,6 +3,8 @@ import type { ElementKey } from './factions.ts';
 import type { Bonus } from './progression.ts';
 
 export const TICK_RATE = 20;
+/** Alcance da carta: capitães de fora do grupo e do clã só aparecem no minimapa até aqui. */
+export const RADAR_RADIUS = 2400;
 export const VIEW_RADIUS = 1100; // interest management: o servidor só envia o que está perto
 
 export const WORLD = { w: 6400, h: 6400 } as const;

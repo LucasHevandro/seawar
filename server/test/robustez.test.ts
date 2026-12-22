@@ -108,6 +108,6 @@ test('mercado: se o capitão não pôde ser gravado, o anúncio também não é'
   a.ship.stock.kit = 5;
   const p = (await g.repo.getProgress(a.id))!;
   await assert.rejects(g.repo.marketAdd({ seller: a.id, sellerName: 'Mercador', item: 'kit', qty: 2, price: 500, createdAt: 1 }, { ...p, gold: NaN }));
-  assert.equal((await g.repo.marketOpen(10)).length, 0);
+  assert.equal((await g.repo.marketOpen({ limit: 10 })).total, 0);
   await g.end();
 });

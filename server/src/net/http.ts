@@ -76,6 +76,11 @@ export function createHttpServer(auth: AuthService) {
         return json(res, 200, { ok: true });
       }
 
+      if (req.method === 'POST' && url.pathname === '/api/logout-others') {
+        const ok = await auth.logoutOthers((req.headers.authorization ?? '').replace(/^Bearer /, ''));
+        return json(res, ok ? 200 : 400, ok ? { ok } : { ok, error: 'Sessão inválida ou expirada. Entre de novo.' });
+      }
+
       // ----- saúde (para a hospedagem saber que o servidor está de pé) -----
       if (req.method === 'GET' && url.pathname === '/healthz') return json(res, 200, { ok: true });
 

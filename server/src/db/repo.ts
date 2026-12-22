@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey, TrophyKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
+import type { MarketSort, MarketTrade, MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey, TrophyKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -144,11 +144,15 @@ export interface Repo {
   /** Fecha a temporada e guarda os prêmios (false se já estava fechada). */
   closeSeason(season: string, rewards: { accountId: number; pearls: number; text: string }[], at: number): Promise<boolean>;
   /** Prêmios esperando o capitão (e apaga a fila). */
-  takeLeagueRewards(accountId: number): Promise<{ pearls: number; text: string }[]>;
+  /** Retira os prêmios guardados; `credit` os soma ao capitão e devolve o progresso dele, gravado na mesma transação. */
+  takeLeagueRewards(accountId: number, credit?: (list: { pearls: number; text: string }[]) => Progress): Promise<{ pearls: number; text: string }[]>;
 
   // ---------- mercado dos capitães ----------
   /** anúncios abertos, os mais novos primeiro */
-  marketOpen(limit: number): Promise<MarketRow[]>;
+  marketOpen(f: MarketFilter): Promise<{ rows: MarketRow[]; total: number }>;
+  marketGet(id: number): Promise<MarketRow | null>;
+  /** negócios fechados do capitão, os mais novos primeiro */
+  marketTrades(accountId: number, limit: number): Promise<MarketTrade[]>;
   /** quantos anúncios abertos o capitão tem */
   marketCount(seller: number): Promise<number>;
   /** Abre o anúncio e grava o vendedor (já sem os itens) na mesma transação. */
@@ -168,6 +172,12 @@ export interface Repo {
 }
 
 /** Anúncio: aberto, vendido (ouro esperando), devolvido (itens esperando) ou recolhido. */
+export interface MarketFilter {
+  limit: number; offset?: number; sort?: MarketSort; item?: StockKey;
+  /** busca: um destes itens, ou vendedor com este trecho no nome */
+  text?: { items: StockKey[]; seller: string };
+}
+
 export interface MarketRow {
   id: number; seller: number; sellerName: string; item: StockKey; qty: number; price: number;
   createdAt: number; state: 'open' | 'sold' | 'back' | 'done'; buyer: number | null;

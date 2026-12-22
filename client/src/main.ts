@@ -70,7 +70,8 @@ function handle(m: ServerMsg) {
       leagueState.chests = m.chests ?? [];
       state.glints = m.glints ?? [];
       state.wrecks = m.wrecks ?? [];
-      if (m.mini) { state.mini = m.mini; state.online = m.online ?? m.mini.length; state.boss = m.boss ?? null; }
+      if (m.rank) state.rank = m.rank;
+      if (m.mini) { state.mini = m.mini; state.online = m.online ?? state.rank.length; state.boss = m.boss ?? null; }
       const seen = new Set<number>();
       for (const w of m.ships) {
         const cur = state.ships.get(typeof w === 'number' ? w : w.id), s = joinShip(w, cur?.info);

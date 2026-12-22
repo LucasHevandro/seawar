@@ -187,7 +187,7 @@ export function drawMinimap() {
     for (const [px, py] of [[-1.8, -4.5], [-1.8, -2.4], [1.8, -2.4], [1.8, -4.5], [4, -4.5], [4, 4.5]] as const) g.lineTo(x + px, y + py);
     g.closePath(); g.fillStyle = clanState.forts[fk]?.color ?? '#e6dcc0'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2; g.stroke();
   }
-  for (const p of state.mini) if (p.id !== state.myId && !isMate(p.id)) dot(p.x, p.y, 2.7, RED);
+  for (const [id, x, y, clan] of state.mini) if (!isMate(id)) dot(x, y, 2.7, clan ? GREEN : RED);
   // companheiros de grupo: verdes e maiores, sempre atualizados (vêm em todo snapshot)
   for (const m of state.me?.pt ?? []) if (m.id !== state.myId && !m.d) dot(m.x, m.y, 3.4, GREEN);
   if (state.boss) { // chefão: caveira pulsando

@@ -58,11 +58,12 @@ O servidor decide tudo. O cliente só manda intenções (mover, mirar, trocar mu
 
 - O banco fica em `data/seawar.db` (fora do Git). Para começar do zero, apague a pasta `data/` com o servidor parado.
 - Senhas são guardadas com scrypt. O navegador guarda só um token de sessão (30 dias); o banco guarda o hash desse token.
-- O progresso (ouro, abates, naufrágios) é salvo a cada 10 segundos, ao desconectar e ao desligar o servidor (Ctrl+C).
+- O progresso (ouro, abates, naufrágios) é salvo a cada 5 segundos, ao desconectar e ao desligar o servidor (Ctrl+C).
 - Cada conta só pode estar conectada em uma janela. Ao entrar em outra, a anterior é desconectada e o navio continua de onde estava.
 - Quem cai ou fecha a página em combate deixa o navio no mar até a luta esfriar (no máximo 30 segundos).
 - No cadastro aparece um código de recuperação, a única forma de trocar uma senha esquecida (não há e-mail). Em Opções › Conta dá para trocar a senha e criar outro código.
-- **PostgreSQL depois:** todo acesso ao banco passa pela interface `Repo` (`server/src/db/repo.ts`). Basta escrever um `PostgresRepo` com os mesmos métodos e trocá-lo em `server/src/index.ts`.
+- **PostgreSQL depois:** todo acesso ao banco passa pela interface `Repo` (`server/src/db/repo.ts`): escreva um `PostgresRepo` com os mesmos métodos e troque em `server/src/index.ts`. As gravações de cada conta já passam por uma fila (`inOrder`), uma de cada vez. Falta fazer o mesmo por clã: com o SQLite as gravações são imediatas, mas num banco pela rede duas mudanças seguidas no mesmo cofre poderiam chegar fora de ordem.
+- **Limite atual:** o mundo inteiro vive na memória de um processo. Para crescer além dele, o caminho é um processo por mar, com um serviço comum para contas, clãs e mercado; hoje isso não existe.
 
 ## Variáveis de ambiente
 
@@ -76,6 +77,7 @@ O servidor decide tudo. O cliente só manda intenções (mover, mirar, trocar mu
 | `TRUST_PROXY` | — | `1` atrás de um proxy reverso: os limites por endereço usam o que o proxy informa (`X-Real-IP` no Railway; nos outros, o último de `X-Forwarded-For`) |
 | `ADMINS` | — | nomes dos capitães que moderam, separados por vírgula |
 | `BACKUP_DIR` | `backups/` ao lado do banco | pasta das cópias de segurança |
+| `ALERT_WEBHOOK` | — | endereço (Discord, Slack…) que recebe avisos de erro fatal, falha ao gravar e falha na cópia do banco |
 | `MAX_CONNS_PER_IP` | 12 | conexões de jogo por endereço |
 | `MAX_CONNS` | 500 | conexões de jogo no total |
 | `SEAWAR_EVENT` | — | **só desenvolvimento**: liga um evento ao subir (`mare_dourada`, `kraken` ou `perolas`) |

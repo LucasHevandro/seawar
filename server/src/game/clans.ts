@@ -24,6 +24,8 @@ export interface ClanHooks {
   progress(p: PlayerShip): Progress;
   /** o capitão mudou (ouro, pérolas, clã): salvar e atualizar */
   changed(p: PlayerShip): void;
+  /** fila da conta: uma gravação por vez */
+  order?(accountId: number, fn: () => Promise<void>): Promise<void>;
   /** dono (ou torre) de um forte mudou: avisa o mar dele */
   fortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT: number, tower: TowerKey | null, lvl: number): void;
   /** põe a frota mercenária ao lado do capitão (false se não deu: porto, mapa bônus) */
@@ -286,7 +288,7 @@ export class ClanService {
     const g = Math.min(intOf(gold), p.gold, CLAN.maxGold - c.gold), pr = Math.min(intOf(pearls), p.pearls, CLAN.maxPearls - c.pearls);
     if (g <= 0 && pr <= 0) return this.bad(p, 'Nada para depositar.');
     p.gold -= g; p.pearls -= pr; c.gold += g; c.pearls += pr;
-    this.saveClan(c, this.hooks.progress(p));
+    this.saveClan(c, p);
     this.hooks.changed(p);
     this.contrib(p.accountId, c, g, pr);
     this.log(c, `${p.name} depositou ${money(g, pr)}.`);
@@ -298,7 +300,7 @@ export class ClanService {
     const g = Math.min(intOf(gold), c.gold), pr = Math.min(intOf(pearls), c.pearls, MAX_PEARLS - p.pearls);
     if (g <= 0 && pr <= 0) return this.bad(p, 'Nada para sacar.');
     p.gold += g; p.pearls += pr; c.gold -= g; c.pearls -= pr;
-    this.saveClan(c, this.hooks.progress(p));
+    this.saveClan(c, p);
     this.hooks.changed(p);
     this.log(c, `${p.name} sacou ${money(g, pr)}.`);
     this.refresh(c);
@@ -615,8 +617,10 @@ export class ClanService {
   private bad(p: PlayerShip, text: string) { this.hooks.send(p, { type: 'notice', text, kind: 'bad' }); }
   private good(p: PlayerShip, text: string) { this.hooks.send(p, { type: 'notice', text, kind: 'good' }); }
   /** Grava o clã (e o capitão junto); se falhar, o tick tenta o clã de novo. */
-  private saveClan(c: Clan, progress?: Progress) {
-    this.repo.saveClan(c, progress).catch((e) => { console.error('[clã]', e); if (this.clans.get(c.id) === c) c.dirty = true; });
+  /** `p`: grava o capitão junto, com o que ele tiver na hora de gravar. */
+  private saveClan(c: Clan, p?: PlayerShip) {
+    const write = () => this.repo.saveClan(c, p && this.hooks.progress(p));
+    (p && this.hooks.order ? this.hooks.order(p.accountId, write) : write()).catch((e) => { console.error('[clã]', e); if (this.clans.get(c.id) === c) c.dirty = true; });
   }
   private save(op: Promise<unknown>) { op.catch((e) => console.error('[clã]', e)); }
 
