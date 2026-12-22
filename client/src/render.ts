@@ -27,34 +27,64 @@ const miniCanvas = document.getElementById('mini') as HTMLCanvasElement;
 const mctx = ctx2d(miniCanvas);
 
 // ---------- texturas ----------
-function makeWaterTile(size: number, seed: number, light: boolean) {
+/** Cristas de onda: só traços, o mar fica limpo. */
+function makeWaveTile(size: number, seed: number) {
+  const c = offscreen(size, size), g = ctx2d(c), r = seeded(seed);
+  g.lineCap = 'round';
+  for (let i = 0; i < 40; i++) {
+    const x = r() * size, y = r() * size, w = 8 + r() * 26;
+    g.strokeStyle = `rgba(190,200,190,${0.08 + r() * 0.14})`; g.lineWidth = 1 + r() * 2.4; // sem brilho
+    for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+      g.beginPath(); g.moveTo(x + ox - w, y + oy); g.quadraticCurveTo(x + ox, y + oy - 6, x + ox + w, y + oy); g.stroke();
+    }
+  }
+  return c;
+}
+/** Nuvens (sombras escuras ou reflexos claros sobre a água): só aparecem fora do campo de visão. */
+function makeCloudTile(size: number, seed: number, light: boolean) {
   const c = offscreen(size, size), g = ctx2d(c), r = seeded(seed);
   for (let i = 0; i < 80; i++) {
     const x = r() * size, y = r() * size, rad = 25 + r() * 80;
     for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
       const grd = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
       const a = light ? 0.04 + r() * 0.05 : 0.1 + r() * 0.1;
-      grd.addColorStop(0, light ? `rgba(160,180,170,${a})` : `rgba(5,12,12,${a * 0.6})`); // reflexo cinza de céu fechado
+      grd.addColorStop(0, light ? `rgba(160,180,170,${a})` : `rgba(5,12,12,${a * 1.2})`);
       grd.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grd; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
     }
   }
-  if (light) {
-    g.lineCap = 'round';
-    for (let i = 0; i < 40; i++) {
-      const x = r() * size, y = r() * size, w = 8 + r() * 26;
-      g.strokeStyle = `rgba(190,200,190,${0.08 + r() * 0.14})`; g.lineWidth = 1 + r() * 2.4; // cristas de onda, sem brilho
-      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
-        g.beginPath(); g.moveTo(x + ox - w, y + oy); g.quadraticCurveTo(x + ox, y + oy - 6, x + ox + w, y + oy); g.stroke();
-      }
-    }
-  }
   return c;
 }
-const waterDark = makeWaterTile(512, 7, false);
-const waterLight = makeWaterTile(384, 13, true);
-let patDark: CanvasPattern | null = null, patLight: CanvasPattern | null = null;
+const waves = makeWaveTile(384, 13), cloudDark = makeCloudTile(512, 7, false), cloudLight = makeCloudTile(384, 13, true);
+let patWaves: CanvasPattern | null = null, patClouds: [CanvasPattern | null, number, number][] | null = null;
 const glints = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), p: Math.random() * 10, s: 0.6 + Math.random() }));
+
+const CLOUD_SCALE = 4; // desenhadas pequenas e ampliadas: ficam macias e saem baratas
+const cloudCanvas = offscreen(1, 1), cloudCtx = ctx2d(cloudCanvas);
+/** Nuvens sobre a água, fora do que o navio enxerga (VIEW_RADIUS); ficam embaixo dos navios e das ilhas. */
+function drawClouds(eye: { x: number; y: number } | undefined, now: number) {
+  const W = Math.ceil(canvas.width / CLOUD_SCALE), H = Math.ceil(canvas.height / CLOUD_SCALE), K = proj.K, z = cam.zoom / CLOUD_SCALE;
+  const ex = W / 2 + ((eye?.x ?? 0) - cam.x) * z, ey = H / 2 + ((eye?.y ?? 0) - cam.y) * K * z, far = VIEW_RADIUS * z;
+  if (eye && Math.hypot(Math.max(ex, W - ex), Math.max(ey, H - ey) / K) < far * 0.85) return; // a tela toda está à vista
+  if (cloudCanvas.width !== W || cloudCanvas.height !== H) { cloudCanvas.width = W; cloudCanvas.height = H; }
+  const g = cloudCtx, t = settings.gfx.water ? now / 1000 : 0;
+  patClouds ??= [[g.createPattern(cloudDark, 'repeat'), 6, 4], [g.createPattern(cloudLight, 'repeat'), -14, 9]];
+  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+  for (const [pat, vx, vy] of patClouds) { // presas ao mar, deslizando devagar
+    if (!pat) continue;
+    const ox = t * vx - cam.x, oy = t * vy - cam.y, hw = W / 2 / z, hh = H / 2 / (z * K);
+    g.save(); g.translate(W / 2, H / 2); g.scale(z, z * K); g.translate(ox, oy);
+    g.fillStyle = pat; g.fillRect(-ox - hw, -oy - hh, hw * 2, hh * 2); g.restore();
+  }
+  if (eye) {
+    g.globalCompositeOperation = 'destination-out'; // limpa o campo de visão
+    g.save(); g.translate(ex, ey); g.scale(1, K);
+    const hole = g.createRadialGradient(0, 0, far * 0.85, 0, 0, far * 1.1);
+    hole.addColorStop(0, 'rgba(0,0,0,1)'); hole.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = hole; g.beginPath(); g.arc(0, 0, far * 1.1, 0, TAU); g.fill(); g.restore();
+  }
+  ctx.drawImage(cloudCanvas, 0, 0, W * CLOUD_SCALE, H * CLOUD_SCALE);
+}
 
 let vignette = offscreen(1, 1);
 function makeVignette() {
@@ -187,20 +217,18 @@ function drawWaterBase() {
 }
 /** Ondas, reflexos e brilhos do sol (no plano do mar, com o zoom). */
 function drawWater(now: number) {
-  patDark ??= ctx.createPattern(waterDark, 'repeat');
-  patLight ??= ctx.createPattern(waterLight, 'repeat');
+  patWaves ??= ctx.createPattern(waves, 'repeat');
   const t = now / 1000, K = proj.K;
   groundBegin(); // texturas no plano do mar: achatadas pela perspectiva
   const z = cam.zoom, x0 = cam.x - canvas.width / 2 / z - 600, y0 = cam.y - canvas.height / K / 2 / z - 600, w = canvas.width / z + 1200, h = canvas.height / K / z + 1200;
-  if (!settings.gfx.water) { // água parada: só a textura escura, sem movimento
-    if (patDark) { ctx.fillStyle = patDark; ctx.fillRect(x0, y0, w, h); }
+  if (!settings.gfx.water) { // água parada: só as cristas, sem movimento
+    if (patWaves) { ctx.fillStyle = patWaves; ctx.fillRect(x0, y0, w, h); }
     ctx.restore();
     return;
   }
-  if (patDark) { ctx.save(); ctx.translate(t * 6, t * 4); ctx.fillStyle = patDark; ctx.fillRect(x0 - t * 6, y0 - t * 4, w, h); ctx.restore(); }
-  if (patLight) {
+  if (patWaves) {
     ctx.save(); ctx.globalAlpha = 0.7 + Math.sin(t * 0.7) * 0.15; ctx.translate(-t * 14, t * 9);
-    ctx.fillStyle = patLight; ctx.fillRect(x0 + t * 14, y0 - t * 9, w, h); ctx.restore();
+    ctx.fillStyle = patWaves; ctx.fillRect(x0 + t * 14, y0 - t * 9, w, h); ctx.restore();
   }
   ctx.restore();
   for (const g of settings.gfx.glints ? glints : []) { // brilhos do sol
@@ -779,54 +807,6 @@ function drawSeason(kind: 'neve' | 'sol' | 'fogos' | 'nevoa', now: number) {
   }
 }
 
-/** Cor da névoa em cada mar. */
-const FOG_TINT: Partial<Record<string, string>> = {
-  brumas: '78,74,98', naufragios: '58,80,74', miragens: '112,96,68', eclipse: '42,36,64', cinzas: '62,55,52', fenda: '66,48,42', tormenta: '50,56,68', degelo: '98,110,118',
-};
-const fogTile = (() => { // nuvens que se repetem sem emenda
-  const size = 256, c = offscreen(size, size), g = ctx2d(c), r = seeded(29);
-  for (let i = 0; i < 46; i++) {
-    const x = r() * size, y = r() * size, rad = 40 + r() * 60, a = 0.03 + r() * 0.05, dark = i % 2 === 0;
-    for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
-      const grd = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
-      grd.addColorStop(0, dark ? `rgba(20,26,28,${a})` : `rgba(225,228,220,${a})`); grd.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = grd; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
-    }
-  }
-  return c;
-})();
-const FOG_SCALE = 4; // desenhada pequena e ampliada: fica macia e sai barata
-const fogCanvas = offscreen(1, 1), fogCtx = ctx2d(fogCanvas);
-let fogPat: CanvasPattern | null = null;
-/** Névoa do mar: cobre só o que o navio não enxerga. O servidor manda navios até VIEW_RADIUS; ela fecha um pouco antes. */
-function drawFog(eye: { x: number; y: number }, now: number) {
-  const W = Math.ceil(canvas.width / FOG_SCALE), H = Math.ceil(canvas.height / FOG_SCALE), K = proj.K, z = cam.zoom / FOG_SCALE;
-  const ex = W / 2 + (eye.x - cam.x) * z, ey = H / 2 + (eye.y - cam.y) * K * z, far = VIEW_RADIUS * z;
-  // a tela inteira está à vista: nada a desenhar
-  if (Math.hypot(Math.max(ex, W - ex), Math.max(ey, H - ey) / K) < far * 0.8) return;
-  if (fogCanvas.width !== W || fogCanvas.height !== H) { fogCanvas.width = W; fogCanvas.height = H; }
-  const g = fogCtx;
-  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
-  g.fillStyle = `rgba(${FOG_TINT[state.mapKey] ?? '66,76,76'},0.9)`; g.fillRect(0, 0, W, H);
-  fogPat ??= g.createPattern(fogTile, 'repeat');
-  if (fogPat) for (const [s, vx, vy] of settings.gfx.weather ? [[4.2, 14, 5], [2.6, -9, 7]] as const : []) { // presa ao mar, deslizando devagar
-    g.save();
-    g.translate(W / 2, H / 2); g.scale(z * s, z * s * K);
-    const ox = -cam.x / s + now / 1000 * vx / s, oy = -cam.y / s + now / 1000 * vy / s;
-    g.translate(ox, oy); g.fillStyle = fogPat;
-    const hw = W / 2 / (z * s), hh = H / 2 / (z * s * K);
-    g.fillRect(-ox - hw, -oy - hh, hw * 2, hh * 2);
-    g.restore();
-  }
-  g.globalCompositeOperation = 'destination-out'; // abre o campo de visão
-  g.save(); g.translate(ex, ey); g.scale(1, K);
-  const hole = g.createRadialGradient(0, 0, far * 0.8, 0, 0, far);
-  hole.addColorStop(0, 'rgba(0,0,0,1)'); hole.addColorStop(0.35, 'rgba(0,0,0,.8)'); hole.addColorStop(0.75, 'rgba(0,0,0,.22)'); hole.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = hole; g.beginPath(); g.arc(0, 0, far, 0, TAU); g.fill(); g.restore();
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(fogCanvas, 0, 0, W * FOG_SCALE, H * FOG_SCALE);
-}
-
 function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | null) {
   const sc = toScreen(x, y);
   if (Sprites.draw(ctx, key, sc.x, sc.y) || !fallback) return;
@@ -935,6 +915,7 @@ export function frame() {
   cam.sx = Math.round(rnd(-cam.shake, cam.shake)); cam.sy = Math.round(rnd(-cam.shake, cam.shake));
   updateParticles(dt);
   drawWaterBase();
+  if (world) drawClouds(mine && renderPos(mine, now), now);
   // o mundo é desenhado com escala (zoom) em volta do centro da tela
   ctx.save();
   ctx.translate(canvas.width / 2, canvas.height / 2); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-canvas.width / 2, -canvas.height / 2);
@@ -1001,7 +982,6 @@ export function frame() {
       const ss = leagueState.events.season?.active;
       if (ss && MAPS[state.mapKey].persistent) drawSeason(SEASONS[ss.key].weather, now);
     }
-    if (mine) drawFog(renderPos(mine, now), now);
     ctx.drawImage(vignette, 0, 0);
     drawMinimap();
   }

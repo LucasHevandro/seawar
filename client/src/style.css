@@ -1310,3 +1310,9 @@ body.tray-open #buffs { visibility: hidden; }
 /* atalho cujo item acabou: espaço vazio, só com a tecla */
 .qslot.empty > :not(.key) { display: none; }
 .tray-empty { margin: 10px 4px; font-size: 14px; opacity: .8; }
+
+/* ===================== Alvo à esquerda, embaixo do capitão e do ouro ===================== */
+#targetFrame { top: 122px; left: 10px; transform: none; z-index: 7; }
+#party { top: 122px; }
+#targetFrame:not([hidden]) ~ #party { top: 285px; }
+@media (max-width: 1060px) { #menu { z-index: 8; } } /* o menu aberto passa por cima do alvo */
