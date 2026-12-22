@@ -1343,3 +1343,19 @@ body.tray-open #buffs { visibility: hidden; }
 #eventBar .ev-row b { font-weight: normal; color: #f0dfb4; pointer-events: auto; cursor: help; }
 #eventBar .ev-when { color: #e8d2a0; white-space: nowrap; }
 #eventBar.live .ev-row b { color: #ffe9b8; }
+
+/* ===================== Carta náutica: pergaminho em cima, comandos numa linha embaixo ===================== */
+#miniwrap:not(.folded) { padding: 7px !important; }
+#miniwrap #mini { width: 204px; height: 204px; border: 0 !important; border-radius: 1px; filter: none; cursor: crosshair;
+  box-shadow: 0 0 0 1px #120c07, 0 0 0 3px #7a5c34, 0 0 0 4px #120c07, 0 3px 8px #000a !important; margin: 4px; }
+#miniwrap .title { margin: 7px 5px 0; font-size: 13px; align-items: baseline; }
+#miniwrap #coords { color: #d6bd8c; font-variant-numeric: tabular-nums; }
+#miniwrap .chart-foot { display: flex; align-items: center; gap: 3px; margin: 4px 4px 1px; }
+#miniwrap.folded .chart-foot { display: none; }
+#miniwrap #online { flex: 1; margin: 0; text-align: left; font-size: 12px; white-space: nowrap; opacity: 1; color: #cdbc99; }
+#miniwrap #camBtns { position: static; flex-direction: row; gap: 3px; }
+#miniwrap :is(#camBtns button, #worldBtn) { position: static; width: 24px; height: 22px; padding: 0; display: grid; place-items: center; border-radius: 2px; border: 1px solid #1a120a !important;
+  background: #00000040 !important; color: #dcc597; font-size: 14px; box-shadow: none; }
+#miniwrap :is(#camBtns button, #worldBtn):hover { background: #0000 !important; border-color: #b8955a !important; color: #ffe9b8; }
+#miniwrap #camBtns #camFreeBtn.on, body.cam-free #miniwrap #centerBtn { border-color: #d8c08c !important; color: #ffe9b8; }
+@media (max-width: 1060px) { #miniwrap #mini { width: 172px; height: 172px; } #miniwrap #online { font-size: 11px; } #resBar { top: var(--rb-top, 246px); } }

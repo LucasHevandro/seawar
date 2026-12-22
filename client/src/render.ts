@@ -1,4 +1,4 @@
-// Desenho do mundo: mar, objetos em pé (ordenados por profundidade), efeitos e minimapa.
+// Desenho do mundo: mar, objetos em pé (ordenados por profundidade) e efeitos (a carta náutica fica em minimap.ts).
 import {
   TAU, ctx2d, drawSerpent, drawShipBody, makeHarborSprite, makeIslandSprite, offscreen, rnd, seeded, type StaticSprite,
 } from './art.ts';
@@ -6,11 +6,12 @@ import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
 import { engraveFilter, fillIcons, measureIcons } from './engrave.ts';
-import { EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
+import { drawMinimap } from './minimap.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
-import { clanRel, clanState } from './clan.ts';
+import { clanRel } from './clan.ts';
 import { leagueState } from './league.ts';
 import { settings } from './settings.ts';
 import { missionMark } from './missions.ts';
@@ -22,9 +23,6 @@ const SINK_MS = 2600;
 
 const SHIP_SCALE = 1.35 * 1.4; // arte procedural (fallback sem sprites)
 export const BODY_LIFT = 34;    // centro visual do navio fica acima da linha d'água
-
-const miniCanvas = document.getElementById('mini') as HTMLCanvasElement;
-const mctx = ctx2d(miniCanvas);
 
 // ---------- texturas ----------
 /** Cristas de onda: só traços, o mar fica limpo. */
@@ -811,93 +809,6 @@ function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | 
   const sc = toScreen(x, y);
   if (Sprites.draw(ctx, key, sc.x, sc.y) || !fallback) return;
   groundBegin(); ctx.drawImage(fallback.canvas, x - fallback.ox, y - fallback.oy); ctx.restore();
-}
-
-function drawMinimap() {
-  const world = state.world, harbor = state.harbor, [c0, c1] = MAPS[state.mapKey].chart;
-  if (!world) return;
-  const W = miniCanvas.width, k = W / world.w;
-  const grd = mctx.createRadialGradient(W / 2, W / 2, 10, W / 2, W / 2, W * 0.7);
-  grd.addColorStop(0, c0); grd.addColorStop(1, c1);
-  mctx.fillStyle = grd; mctx.fillRect(0, 0, W, W);
-  mctx.strokeStyle = 'rgba(255,255,255,0.07)'; mctx.lineWidth = 1;
-  for (let i = 1; i < 8; i++) { const p = i * W / 8; mctx.beginPath(); mctx.moveTo(p, 0); mctx.lineTo(p, W); mctx.moveTo(0, p); mctx.lineTo(W, p); mctx.stroke(); }
-  for (const z of MAPS[state.mapKey].patches ?? []) { // algas e correntes de degelo
-    mctx.fillStyle = z.kind === 'algas' ? 'rgba(80,105,60,0.5)' : 'rgba(190,205,205,0.3)';
-    mctx.beginPath(); mctx.arc(z.x * k, z.y * k, z.r * k, 0, TAU); mctx.fill();
-  }
-  for (const is of state.islands) {
-    mctx.fillStyle = '#b0a080'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(3, is.r * k + 1.5), 0, TAU); mctx.fill();
-    mctx.fillStyle = '#56663e'; mctx.beginPath(); mctx.arc(is.x * k, is.y * k, Math.max(2, is.r * k - 1), 0, TAU); mctx.fill();
-  }
-  // anéis das zonas (a cor marca onde o mar começa a ficar perigoso)
-  mctx.lineWidth = 2; mctx.setLineDash([5, 3]);
-  if (harbor && state.mapKey === 'principal') for (const z of ZONE_KEYS) {
-    const r = ZONES[z].from;
-    if (!r) continue;
-    mctx.strokeStyle = ZONES[z].color + 'dd';
-    mctx.beginPath(); mctx.arc(harbor.x * k, harbor.y * k, r * k, 0, TAU); mctx.stroke();
-  }
-  mctx.lineWidth = 1;
-  if (harbor) {
-    mctx.strokeStyle = '#ffd166'; mctx.setLineDash([3, 2]);
-    mctx.beginPath(); mctx.arc(harbor.x * k, harbor.y * k, harbor.r * k, 0, TAU); mctx.stroke();
-  }
-  mctx.setLineDash([]);
-  // passagens para os outros mares: seta na borda
-  for (const g of state.passages) {
-    const open = !!state.me && !seaBlock(g.to, state.me.lvl, state.me.ms.done);
-    mctx.fillStyle = mctx.strokeStyle = open ? '#8fc0a4' : '#8a8a92';
-    const sd = passageSide(world, g); mctx.lineWidth = 3; mctx.beginPath();
-    if (sd === 'norte' || sd === 'sul') { const y = sd === 'norte' ? 1.5 : W - 1.5; mctx.moveTo(0, y); mctx.lineTo(W, y); } else { const x = sd === 'oeste' ? 1.5 : W - 1.5; mctx.moveTo(x, 0); mctx.lineTo(x, W); }
-    mctx.stroke();
-    mctx.beginPath(); mctx.arc(g.x * k, g.y * k, 4.5, 0, TAU); mctx.fill();
-    mctx.strokeStyle = '#0008'; mctx.lineWidth = 1; mctx.stroke();
-  }
-  mctx.strokeStyle = 'rgba(255,255,255,0.5)';
-  const vw = canvas.width / cam.zoom, vh = canvas.height / proj.K / cam.zoom;
-  mctx.strokeRect((cam.x - vw / 2) * k, (cam.y - vh / 2) * k, vw * k, vh * k);
-  for (const p of state.mini) {
-    if (p.id === state.myId || isMate(p.id)) continue;
-    mctx.fillStyle = '#ff6b6b'; mctx.beginPath(); mctx.arc(p.x * k, p.y * k, 2.5, 0, TAU); mctx.fill();
-  }
-  // companheiros de grupo: verdes e maiores, sempre atualizados (vêm em todo snapshot)
-  for (const m of state.me?.pt ?? []) {
-    if (m.id === state.myId || m.d) continue;
-    mctx.fillStyle = '#8fb07a'; mctx.strokeStyle = '#0b2a10'; mctx.lineWidth = 1.5;
-    mctx.beginPath(); mctx.arc(m.x * k, m.y * k, 3.6, 0, TAU); mctx.fill(); mctx.stroke();
-  }
-  const rg = state.me?.rg; // regata: linha até a próxima boia e as que faltam
-  if (rg) {
-    mctx.strokeStyle = '#c9a866'; mctx.lineWidth = 1; mctx.setLineDash([3, 3]); mctx.beginPath();
-    rg.pts.slice(rg.i).forEach((b, j) => (j ? mctx.lineTo(b.x * k, b.y * k) : mctx.moveTo(b.x * k, b.y * k))); mctx.stroke(); mctx.setLineDash([]);
-    rg.pts.forEach((b, i) => { if (i < rg.i) return; mctx.fillStyle = i === rg.i ? '#c9a866' : '#ff6b5a'; mctx.beginPath(); mctx.arc(b.x * k, b.y * k, i === rg.i ? 3.5 : 2.5, 0, TAU); mctx.fill(); });
-  }
-  for (const [, x, y] of state.wrecks) { // destroços por perto
-    mctx.fillStyle = '#c08a4a'; mctx.fillRect(x * k - 1.5, y * k - 1.5, 3, 3);
-  }
-  for (const [, x, y] of state.glints) { // brilhos por perto
-    mctx.fillStyle = '#c9a866'; mctx.beginPath(); mctx.arc(x * k, y * k, 2, 0, TAU); mctx.fill();
-  }
-  for (const [, x, y] of leagueState.chests) { // baús por perto
-    mctx.fillStyle = '#fffaf0'; mctx.beginPath(); mctx.arc(x * k, y * k, 2.2, 0, TAU); mctx.fill();
-  }
-  for (const fk of FORT_KEYS) { // fortes deste mar: quadrado na cor do dono
-    const f = FORTS[fk];
-    if (f.sea !== state.mapKey) continue;
-    const o = clanState.forts[fk];
-    mctx.fillStyle = o?.color ?? '#d8d2c2'; mctx.strokeStyle = '#000c'; mctx.lineWidth = 1.5;
-    mctx.fillRect(f.at.x * k - 4, f.at.y * k - 4, 8, 8); mctx.strokeRect(f.at.x * k - 4, f.at.y * k - 4, 8, 8);
-  }
-  if (state.boss) { // chefão: caveira pulsando
-    const [bx, by] = state.boss, pulse = 5 + Math.sin(performance.now() / 180) * 1.5;
-    mctx.fillStyle = 'rgba(255,90,60,0.35)'; mctx.beginPath(); mctx.arc(bx * k, by * k, pulse + 3, 0, TAU); mctx.fill();
-    mctx.font = '11px system-ui'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
-    mctx.fillStyle = '#fff'; mctx.fillText('☠', bx * k, by * k + 1);
-  }
-  const mine = state.myId != null ? state.ships.get(state.myId) : undefined, me = mine ? mine.next : { x: cam.x, y: cam.y };
-  mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000';
-  mctx.beginPath(); mctx.arc(me.x * k, me.y * k, 3.5, 0, TAU); mctx.fill(); mctx.stroke();
 }
 
 // ---------- quadro ----------

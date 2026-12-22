@@ -15,6 +15,7 @@ import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx, telePillar, 
 import { connect, disconnect, send } from './net.ts';
 import { BODY_LIFT, frame, prepareWorldArt, resize, sinking, sizeOf } from './render.ts';
 import { combatLog, underAttack } from './ui.ts';
+import { miniToWorld } from './minimap.ts';
 import { Sprites } from './sprites.ts';
 import { cam, camHeld, canvas, proj, renderPos, setZoom, state, toScreen, toWorld, unzoom } from './state.ts';
 import { ZOOM, settings } from './settings.ts';
@@ -327,7 +328,7 @@ const mini = document.getElementById('mini') as HTMLCanvasElement;
 mini.addEventListener('mousedown', (e) => {
   const w = state.world;
   if (!w || e.button !== 0) return;
-  const r = mini.getBoundingClientRect(), p = { x: (e.clientX - r.left) * (w.w / r.width), y: (e.clientY - r.top) * (w.h / r.height) };
+  const p = miniToWorld(e.clientX, e.clientY);
   // clique: navega até lá; Shift + clique: só leva a câmera para espiar
   if (e.shiftKey) { cam.look = p; document.body.classList.add('cam-free'); return; }
   send({ type: 'move', x: Math.round(p.x), y: Math.round(p.y) });

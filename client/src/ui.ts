@@ -104,7 +104,7 @@ export function updateHud() {
   updateRun();
   updateBonusCountdown();
   renderMissions();
-  $('online').textContent = `${state.online} capitão(ães) no mar`;
+  $('online').textContent = `${state.online} ${t('no mar')}`; $('online').title = t('Capitães neste jogo agora');
   const target = me.target != null ? state.ships.get(me.target)?.info : undefined;
   $('targetFrame').hidden = !target;
   updateInviteButton(me.target, target?.k === 0);

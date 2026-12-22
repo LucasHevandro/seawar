@@ -48,6 +48,7 @@ function applySaved() {
 /** Coluna da direita: carta náutica, evento e missões, um embaixo do outro, cada um com a altura que tiver. */
 function stackRight() {
   const fixed = (id: string) => { const p = el(id); return p && p.offsetHeight && !p.style.top ? p.offsetTop + p.offsetHeight : 0; }; // movido pelo jogador: não conta
+  document.documentElement.style.setProperty('--rb-top', `${Math.max(fixed('miniwrap'), 4) + 6}px`);
   const top = Math.max(fixed('miniwrap'), innerWidth <= 1060 ? fixed('resBar') : 0, 4) + 6;
   document.documentElement.style.setProperty('--ev-top', `${top}px`);
   const ev = el('eventBar');
