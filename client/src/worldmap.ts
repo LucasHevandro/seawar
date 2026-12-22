@@ -1,4 +1,5 @@
 // Mapa-múndi: carta das rotas em cima (clique num mar para escolher) e a ficha do mar escolhido embaixo.
+import { esc } from './dom.ts';
 import {
   ADMIRAL, BONUS_KEYS, BONUS_MAPS, BONUS_RULES, COINS, FORTS, FORT_KEYS, MAPS, MONSTERS, MONSTER_KEYS, PATCH, SEA_KEYS, TOWERS,
   missionDef, passageSide, piecesNeeded, seaBlock, type MapKey, type MeSnap,
@@ -8,7 +9,6 @@ import { seaSeal } from './minimap.ts';
 import { state } from './state.ts';
 
 const body = document.getElementById('worldBody') as HTMLElement;
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const SEAS = SEA_KEYS.filter((k) => MAPS[k].grid); // a Baía do Motim (raide) não entra na carta
 const COLS = Math.max(...SEAS.map((k) => MAPS[k].grid![0])) + 1, ROWS = Math.max(...SEAS.map((k) => MAPS[k].grid![1])) + 1;
 const short = (k: MapKey) => MAPS[k].name.replace(/^Mar d[aeo]s? /, '');

@@ -1,260 +1,340 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Seawar</title>
-<meta name="description" content="Seawar: combate naval em tempo real no navegador. Cace criaturas marinhas, enfrente frotas piratas e outros capitães.">
-<meta name="theme-color" content="#2b190b">
-<meta property="og:title" content="Seawar">
-<meta property="og:description" content="Combate naval em tempo real no navegador.">
-<meta property="og:image" content="/brand/emblema.svg">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="manifest" href="/manifest.webmanifest">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seawar</title>
+  <meta name="description"
+    content="Seawar: combate naval em tempo real no navegador. Cace criaturas marinhas, enfrente frotas piratas e outros capitães.">
+  <meta name="theme-color" content="#2b190b">
+  <meta property="og:title" content="Seawar">
+  <meta property="og:description" content="Combate naval em tempo real no navegador.">
+  <meta property="og:image" content="/brand/emblema.svg">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
 </head>
+
 <body>
-<div id="login" hidden>
-  <!-- cenário: céu de fim de tarde, farol varrendo o mar e um navio cruzando o horizonte -->
-  <div class="lg-scene" aria-hidden="true">
-    <div class="lg-sky"></div>
-    <div class="lg-sun"></div>
-    <div class="lg-stars"></div>
-    <svg class="lg-ship" viewBox="0 0 120 70"><path d="M38 6V52M58 12V52M22 20V52" stroke="#1a0f08" stroke-width="2.4"/><path d="M38 9Q52 18 38 28ZM38 30Q55 39 38 49ZM58 15Q69 22 58 31ZM58 33Q71 40 58 48ZM22 23Q31 29 22 36ZM22 38Q32 43 22 49Z" fill="#1a0f08"/><path d="M8 50H104Q100 58 92 63H20Q12 58 8 50Z" fill="#1a0f08"/><path d="M104 50L116 44" stroke="#1a0f08" stroke-width="2"/></svg>
-    <div class="lg-sea">
-      <div class="lg-wave w1"></div><div class="lg-wave w2"></div><div class="lg-wave w3"></div>
+  <div id="login" hidden>
+    <!-- cenário: céu de fim de tarde, farol varrendo o mar e um navio cruzando o horizonte -->
+    <div class="lg-scene" aria-hidden="true">
+      <div class="lg-sky"></div>
+      <div class="lg-sun"></div>
+      <div class="lg-stars"></div>
+      <svg class="lg-ship" viewBox="0 0 120 70">
+        <path d="M38 6V52M58 12V52M22 20V52" stroke="#1a0f08" stroke-width="2.4" />
+        <path
+          d="M38 9Q52 18 38 28ZM38 30Q55 39 38 49ZM58 15Q69 22 58 31ZM58 33Q71 40 58 48ZM22 23Q31 29 22 36ZM22 38Q32 43 22 49Z"
+          fill="#1a0f08" />
+        <path d="M8 50H104Q100 58 92 63H20Q12 58 8 50Z" fill="#1a0f08" />
+        <path d="M104 50L116 44" stroke="#1a0f08" stroke-width="2" />
+      </svg>
+      <div class="lg-sea">
+        <div class="lg-wave w1"></div>
+        <div class="lg-wave w2"></div>
+        <div class="lg-wave w3"></div>
+      </div>
+      <div class="lg-beam"></div>
+      <div class="lg-lighthouse-glow"></div>
+      <svg class="lg-lighthouse" viewBox="0 0 160 260">
+        <path d="M0 260V214Q30 196 60 202Q96 190 160 214V260Z" fill="#120a05" />
+        <path d="M58 204L66 96H94L102 204Z" fill="#e9e2d0" />
+        <path d="M61 170H99L100 184H60ZM64 132H96L97 146H63Z" fill="#b0302a" />
+        <rect x="62" y="84" width="36" height="12" fill="#2b190b" />
+        <rect x="67" y="64" width="26" height="20" fill="#ffd166" />
+        <path d="M62 64L80 46L98 64Z" fill="#2b190b" />
+        <circle cx="80" cy="74" r="6" fill="#fff6d8" />
+      </svg>
     </div>
-    <div class="lg-beam"></div>
-    <div class="lg-lighthouse-glow"></div>
-    <svg class="lg-lighthouse" viewBox="0 0 160 260"><path d="M0 260V214Q30 196 60 202Q96 190 160 214V260Z" fill="#120a05"/><path d="M58 204L66 96H94L102 204Z" fill="#e9e2d0"/><path d="M61 170H99L100 184H60ZM64 132H96L97 146H63Z" fill="#b0302a"/><rect x="62" y="84" width="36" height="12" fill="#2b190b"/><rect x="67" y="64" width="26" height="20" fill="#ffd166"/><path d="M62 64L80 46L98 64Z" fill="#2b190b"/><circle cx="80" cy="74" r="6" fill="#fff6d8"/></svg>
-  </div>
-  <div class="lg-card">
-    <img class="lg-emblem" src="/brand/emblema.svg" alt="" width="132" height="132">
-    <h1 class="lg-wordmark" aria-label="Seawar"><span>SEA</span><span class="w">WAR</span></h1>
-    <p class="lg-tagline">Combate naval em tempo real</p>
-  <form id="loginForm" class="panel">
-    <div class="auth-tabs"><button type="button" id="tabLogin" class="on">Entrar</button><button type="button" id="tabRegister">Criar conta</button></div>
-    <input id="username" maxlength="16" placeholder="Nome do capitão" autocomplete="username" required>
-    <input id="password" type="password" maxlength="128" placeholder="Senha" autocomplete="current-password" required>
-    <input id="recCode" maxlength="24" placeholder="Código de recuperação" autocomplete="off" hidden>
-    <p id="authHint"></p>
-    <p id="authError" role="alert"></p>
-    <button id="authSubmit" class="btn-gold">ZARPAR</button>
-    <button type="button" id="forgotBtn" class="link">Esqueci a senha</button>
-  </form>
-  <div id="recoveryBox" class="panel" hidden>
-    <h3>Código de recuperação</h3>
-    <p>Anote e guarde fora do jogo. É o único jeito de voltar se você esquecer a senha, e ele não aparece de novo.</p>
-    <b id="recoveryCode" class="acc-code"></b>
-    <button type="button" id="recoveryCopy" class="shop-btn">Copiar</button>
-    <button type="button" id="recoveryOk" class="btn-gold">JÁ GUARDEI</button>
-  </div>
-    <div class="lg-lang"><button type="button" data-loginlang="pt">Português</button><span>·</span><button type="button" data-loginlang="en">English</button></div>
-  </div>
-  <footer class="lg-foot">Seawar · v0.1.0</footer>
-</div>
-
-<canvas id="c"></canvas>
-<div id="film" aria-hidden="true"></div>
-
-<div id="captain" class="panel ui">
-  <div id="portrait">🏴‍☠️</div>
-  <div class="info">
-    <div class="name"><span id="capFlag" class="flag"></span> <span id="capName"></span> <span id="capDiv" title="Divisão da liga nesta temporada"></span></div>
-    <div class="lvl-line">Nível <b id="capLvl">1</b> <span id="capSpeed" title="Velocidade agora / máxima"></span></div>
-    <div class="row"><span>☠ <b id="kills">0</b> afundados</span><span id="skPts" title="Pontos de habilidade livres"></span></div>
-  </div>
-</div>
-
-<div id="resBar" class="panel ui">
-  <span title="Ouro"><span class="coin"></span> <b id="gold">0</b></span>
-  <span title="Pérolas: moeda rara"><span class="pearl"></span> <b id="pearls">0</b></span>
-  <span title="Cristais: níveis de canhão, extensões, conveses e forja de pontos"><span class="crystal"></span> <b id="crystals">0</b></span>
-  <span id="resCoins"></span>
-  <span id="resPieces" title="Peças de mapa bônus"></span>
-  <span id="lgPts" title="Pontos de liga nesta temporada"></span>
-  <button id="muteBtn" title="Silenciar ou ligar o som (N)">🔊</button>
-  <button id="fullBtn" title="Tela cheia">⛶</button>
-  <button id="lockBtn" title="Travar ou soltar o HUD (arrastar os painéis)">🔒</button>
-</div>
-
-<nav id="menu" class="panel ui">
-  <button data-open="navio" data-key="ship" id="skillBtn"><span>⛵</span>Navio</button>
-  <button data-open="loja" data-key="shop" id="shopBtn"><span>⚖</span>Loja</button>
-  <button data-open="missoes" data-key="missions"><span>📜</span>Missões</button>
-  <button data-open="mundo" data-key="world"><span>🗺️</span>Mapa</button>
-  <button data-open="carreira" data-key="career"><span>🎖</span>Carreira</button>
-  <button data-open="cla" data-key="clan"><span>🏴</span>Clã</button>
-  <button data-open="opcoes"><span>⚙</span>Opções</button>
-</nav>
-
-<div id="eventBar" class="panel ui" hidden></div>
-
-<div id="targetFrame" class="panel ui" hidden>
-  <span class="t-kind" id="tKind"></span><span class="t-name" id="tName"></span>
-  <div class="bar hp red"><div id="tHp"></div><span id="tHpText"></span></div>
-  <div class="bar ward" id="tWardBar" hidden><div id="tWard"></div><span id="tWardText"></span></div>
-  <div id="tFx"></div>
-  <div id="tActs">
-    <button id="tAttack" title="Atacar ou parar">⚔ Atacar</button>
-    <button id="tBoard" title="Abordar o navio pirata">🪝 Abordar</button>
-    <button id="tInspect" title="Ver detalhes do alvo">🔍 Inspecionar</button>
-  </div>
-  <div id="tInfo" hidden></div>
-  <button id="tInvite" hidden>⚓ Convidar para o grupo</button>
-  <button id="tClan" hidden>🏴 Convidar ao clã</button>
-  <button id="tReport" hidden>⚑ Denunciar</button>
-</div>
-
-<div id="party" class="panel ui" hidden></div>
-
-<div id="partyInvite" class="panel ui" hidden>
-  <div id="piText"></div>
-  <div class="pi-actions"><button id="piYes">Aceitar</button><button id="piNo">Recusar</button></div>
-</div>
-
-<div id="clanInvite" class="panel ui" hidden>
-  <div id="clText"></div>
-  <div class="pi-actions"><button id="ciYes">Aceitar</button><button id="ciNo">Recusar</button></div>
-</div>
-
-<div id="miniwrap" class="panel ui">
-  <canvas id="mini" width="200" height="200" title="Clique: navegar até lá · Shift + clique: mover só a câmera"></canvas>
-  <div class="title"><span>CARTA NÁUTICA</span><span id="zone"></span><span id="coords"></span></div>
-  <div class="chart-foot"><div id="online"></div>
-    <div id="camBtns"><button id="zoomInBtn" title="Aproximar (roda do mouse)">+</button><button id="zoomOutBtn" title="Afastar (roda do mouse)">−</button><button id="centerBtn" title="Voltar a câmera ao navio">⌖</button><button id="camFreeBtn" title="Soltar ou prender a câmera">✥</button></div>
-    <button id="worldBtn" data-open="mundo" title="Mapa-múndi">🌐</button></div>
-  <div id="runPanel" hidden></div>
-</div>
-
-<div id="chat" class="panel ui">
-  <div id="chatTabs" title="Dois cliques numa aba abrem o canal numa janela separada">
-    <button data-tab="todos" class="on">Todos</button>
-    <button data-tab="geral">Geral</button>
-    <button data-tab="grupo">Grupo</button>
-    <button data-tab="mapa" title="Só quem está neste mar (/m texto)">Mapa</button>
-    <button data-tab="cla">Clã</button>
-    <button data-tab="privado" title="/p Nome texto · /r responde">Privado</button>
-    <button data-tab="sistema">Sistema</button>
-    <button data-tab="combate">Combate</button>
-  </div>
-  <div id="chatLog"></div>
-  <input id="chatInput" maxlength="140" placeholder="Enter para conversar…">
-</div>
-
-<div id="missionPanel" class="panel ui" hidden>
-  <div class="mp-head">📜 Missões ativas</div>
-  <div id="missionTracker" title="Missões ativas (abre a janela Missões)"></div>
-</div>
-
-<div id="quickbar2" class="panel ui" title="Segunda barra: arraste itens para cá · botão direito remove · teclas em Opções › Teclas">
-  <div id="gearSets" title="Conjuntos de munição, canhão e passivos"></div>
-</div>
-
-<div id="alertEdge"></div>
-
-<div id="dock" class="ui">
-  <div id="toast" hidden></div>
-  <div id="bonusCd" hidden></div>
-  <button id="edgeGo" hidden></button>
-  <div id="tray" class="panel" hidden>
-    <header><b id="trayTitle"></b><small>Clique para usar · arraste para a barra de atalhos</small></header>
-    <div id="trayItems"></div>
-  </div>
-  <div id="buffs"></div>
-  <div id="dockStats" class="panel">
-    <div class="stat-col">
-      <div class="bar sbar hp" title="Casco e, embaixo em azul, a Couraça: segura parte de cada dano e se recupera fora de combate"><div id="dHp"></div><i id="dWard"></i><label>Casco</label><span id="dHpText"></span></div>
-      <div class="bar sbar xp"><div id="dXp"></div><label>Experiência</label><span id="dXpText"></span></div>
+    <div class="lg-card">
+      <img class="lg-emblem" src="/brand/emblema.svg" alt="" width="132" height="132">
+      <h1 class="lg-wordmark" aria-label="Seawar"><span>SEA</span><span class="w">WAR</span></h1>
+      <p class="lg-tagline">Combate naval em tempo real</p>
+      <form id="loginForm" class="panel">
+        <div class="auth-tabs"><button type="button" id="tabLogin" class="on">Entrar</button><button type="button"
+            id="tabRegister">Criar conta</button></div>
+        <input id="username" maxlength="16" placeholder="Nome do capitão" autocomplete="username" required>
+        <input id="password" type="password" maxlength="128" placeholder="Senha" autocomplete="current-password"
+          required>
+        <input id="recCode" maxlength="24" placeholder="Código de recuperação" autocomplete="off" hidden>
+        <p id="authHint"></p>
+        <p id="authError" role="alert"></p>
+        <button id="authSubmit" class="btn-gold">ZARPAR</button>
+        <button type="button" id="forgotBtn" class="link">Esqueci a senha</button>
+      </form>
+      <div id="recoveryBox" class="panel" hidden>
+        <h3>Código de recuperação</h3>
+        <p>Anote e guarde fora do jogo. É o único jeito de voltar se você esquecer a senha, e ele não aparece de novo.
+        </p>
+        <b id="recoveryCode" class="acc-code"></b>
+        <button type="button" id="recoveryCopy" class="shop-btn">Copiar</button>
+        <button type="button" id="recoveryOk" class="btn-gold">JÁ GUARDEI</button>
+      </div>
+      <div class="lg-lang"><button type="button" data-loginlang="pt">Português</button><span>·</span><button
+          type="button" data-loginlang="en">English</button></div>
     </div>
-    <div id="lvlBadge" title="Nível do capitão"><small>NÍVEL</small><b id="dLvl">1</b></div>
-    <div class="stat-col">
-      <div class="bar sbar reload"><div id="dCd"></div><label id="dCdName">Canhões</label><span id="dCdText"></span></div>
-      <div class="bar sbar repair"><div id="dRep"></div><label>Reparo</label><span id="dRepText"></span></div>
+    <footer class="lg-foot">Seawar · v0.2.0</footer>
+  </div>
+
+  <canvas id="c"></canvas>
+  <div id="film" aria-hidden="true"></div>
+
+  <div id="captain" class="panel ui">
+    <div id="portrait">🏴‍☠️</div>
+    <div class="info">
+      <div class="name"><span id="capFlag" class="flag"></span> <span id="capName"></span> <span id="capDiv"
+          title="Divisão da liga nesta temporada"></span></div>
+      <div class="lvl-line">Nível <b id="capLvl">1</b> <span id="capSpeed" title="Velocidade agora / máxima"></span>
+      </div>
+      <div class="row"><span>☠ <b id="kills">0</b> afundados</span><span id="skPts"
+          title="Pontos de habilidade livres"></span></div>
     </div>
   </div>
-  <div id="quickbar" class="panel" title="Atalhos: teclas 1 a 0 · arraste itens para cá · botão direito remove"></div>
-  <div id="mainbar" class="panel">
-    <div class="group" id="actionBtns"></div>
-    <div class="sep"></div>
-    <div class="group" id="catBtns"></div>
+
+  <div id="resBar" class="panel ui">
+    <span title="Ouro"><span class="coin"></span> <b id="gold">0</b></span>
+    <span title="Pérolas: moeda rara"><span class="pearl"></span> <b id="pearls">0</b></span>
+    <span title="Cristais: níveis de canhão, extensões, conveses e forja de pontos"><span class="crystal"></span> <b
+        id="crystals">0</b></span>
+    <span id="resCoins"></span>
+    <span id="resPieces" title="Peças de mapa bônus"></span>
+    <span id="lgPts" title="Pontos de liga nesta temporada"></span>
+    <button id="muteBtn" title="Silenciar ou ligar o som (N)">🔊</button>
+    <button id="fullBtn" title="Tela cheia">⛶</button>
+    <button id="lockBtn" title="Travar ou soltar o HUD (arrastar os painéis)">🔒</button>
   </div>
-</div>
 
-<section id="win-navio" class="window panel wide" hidden>
-  <header><h3>⛵ Navio</h3><button class="close">✕</button></header>
-  <div class="body" id="shipBody"></div>
-</section>
-<section id="win-liga" class="window panel wide" hidden>
-  <header><h3>🎖 Carreira</h3><button class="close">✕</button></header>
-  <div class="body" id="leagueBody"></div>
-</section>
-<section id="win-progresso" class="window panel wide" hidden>
-  <header><h3>⛵ Navio</h3><button class="close">✕</button></header>
-  <div class="body" id="progressBody"></div>
-</section>
-<section id="win-mundo" class="window panel wide" hidden>
-  <header><h3>🌐 Mapa-múndi</h3><button class="close">✕</button></header>
-  <div class="body" id="worldBody"></div>
-</section>
-<section id="win-ranking" class="window panel wide" hidden>
-  <header><h3>🎖 Carreira</h3><button class="close">✕</button></header>
-  <div class="body" id="rankBody"></div>
-</section>
-<section id="win-missoes" class="window panel wide" hidden>
-  <header><h3>📜 Missões</h3><button class="close">✕</button></header>
-  <div class="body" id="missionsBody"></div>
-</section>
-<section id="win-cla" class="window panel wide" hidden>
-  <header><h3>🏴 Clã</h3><button class="close">✕</button></header>
-  <div class="body" id="clanBody"></div>
-</section>
-<section id="win-carreira" class="window panel wide" hidden>
-  <header><h3>🎖 Carreira</h3><button class="close">✕</button></header>
-  <div class="body" id="careerBody"></div>
-</section>
-<section id="win-oficina" class="window panel wide" hidden>
-  <header><h3>⛵ Navio</h3><button class="close">✕</button></header>
-  <div class="body" id="oficinaBody"></div>
-</section>
-<section id="win-loja" class="window panel wide" hidden>
-  <header><h3>⚖ Loja do porto</h3><button class="close">✕</button></header>
-  <div class="body" id="shopBody"></div>
-</section>
-<section id="win-mercado" class="window panel wide" hidden>
-  <header><h3>⚖ Loja do porto</h3><button class="close">✕</button></header>
-  <div class="body" id="marketBody"></div>
-</section>
-<section id="win-caldeirao" class="window panel wide" hidden>
-  <header><h3>⚖ Loja do porto</h3><button class="close">✕</button></header>
-  <div class="body" id="cauldronBody"></div>
-</section>
-<section id="win-opcoes" class="window panel wide" hidden>
-  <header><h3>⚙ Opções</h3><button class="close">✕</button></header>
-  <div class="body"><div id="optionsBody"></div>
-    <button id="logoutBtn" class="btn-gold" style="margin-top:12px;width:100%">Sair da conta</button>
-    <p class="opt-brand"><img src="/brand/emblema.svg" alt="" width="22" height="22"> Seawar · v0.1.0</p></div>
-</section>
+  <nav id="menu" class="panel ui">
+    <button data-open="navio" data-key="ship" id="skillBtn"><span>⛵</span>Navio</button>
+    <button data-open="loja" data-key="shop" id="shopBtn"><span>⚖</span>Loja</button>
+    <button data-open="missoes" data-key="missions"><span>📜</span>Missões</button>
+    <button data-open="mundo" data-key="world"><span>🗺️</span>Mapa</button>
+    <button data-open="carreira" data-key="career"><span>🎖</span>Carreira</button>
+    <button data-open="cla" data-key="clan"><span>🏴</span>Clã</button>
+    <button data-open="opcoes"><span>⚙</span>Opções</button>
+  </nav>
 
-<button id="exitBtn" class="panel ui" title="Sair do jogo">🚪 <span>Sair</span></button>
-<!-- contagem para sair: não cobre o mar, o navio ainda pode se defender -->
-<div id="leaving" class="panel ui" role="alertdialog" aria-labelledby="leaveTitle" hidden>
-  <h3 id="leaveTitle">Saindo do jogo</h3>
-  <p><span>Desconectando em</span> <b id="leaveCount">10</b> <span>segundos</span></p>
-  <div class="lv-track"><i id="leaveBar"></i></div>
-  <small>Seu navio continua no mar até o fim da contagem. Navegar ou entrar em combate cancela a saída.</small>
-  <button id="leaveCancel" class="btn-gold">Cancelar (Esc)</button>
-</div>
-<div id="left" role="dialog" aria-modal="true" aria-labelledby="leftTitle" hidden>
-  <div class="panel">
-    <img src="/brand/emblema.svg" alt="" width="72" height="72">
-    <h3 id="leftTitle">Você saiu do jogo</h3>
-    <p id="leftNote" aria-live="polite"></p>
-    <div><button id="reconnectBtn" class="btn-gold">Reconectar</button><button id="closeBtn" class="btn-gold">Fechar</button></div>
+  <div id="eventBar" class="panel ui" hidden></div>
+
+  <div id="targetFrame" class="panel ui" hidden>
+    <span class="t-kind" id="tKind"></span><span class="t-name" id="tName"></span>
+    <div class="bar hp red">
+      <div id="tHp"></div><span id="tHpText"></span>
+    </div>
+    <div class="bar ward" id="tWardBar" hidden>
+      <div id="tWard"></div><span id="tWardText"></span>
+    </div>
+    <div id="tFx"></div>
+    <div id="tActs">
+      <button id="tAttack" title="Atacar ou parar">⚔ Atacar</button>
+      <button id="tBoard" title="Abordar o navio pirata">🪝 Abordar</button>
+      <button id="tInspect" title="Ver detalhes do alvo">🔍 Inspecionar</button>
+    </div>
+    <div id="tInfo" hidden></div>
+    <button id="tInvite" hidden>⚓ Convidar para o grupo</button>
+    <button id="tClan" hidden>🏴 Convidar ao clã</button>
+    <button id="tReport" hidden>⚑ Denunciar</button>
   </div>
-</div>
 
-<div id="dead"><div>☠ Naufragou!<small>Voltando ao porto em <span id="deadTimer"></span>s…</small></div></div>
+  <div id="party" class="panel ui" hidden></div>
 
-<script type="module" src="/src/main.ts"></script>
+  <div id="partyInvite" class="panel ui" hidden>
+    <div id="piText"></div>
+    <div class="pi-actions"><button id="piYes">Aceitar</button><button id="piNo">Recusar</button></div>
+  </div>
+
+  <div id="clanInvite" class="panel ui" hidden>
+    <div id="clText"></div>
+    <div class="pi-actions"><button id="ciYes">Aceitar</button><button id="ciNo">Recusar</button></div>
+  </div>
+
+  <div id="miniwrap" class="panel ui">
+    <canvas id="mini" width="200" height="200"
+      title="Clique: navegar até lá · Shift + clique: mover só a câmera"></canvas>
+    <div class="title"><span>CARTA NÁUTICA</span><span id="zone"></span><span id="coords"></span></div>
+    <div class="chart-foot">
+      <div id="online"></div>
+      <div id="camBtns"><button id="zoomInBtn" title="Aproximar (roda do mouse)">+</button><button id="zoomOutBtn"
+          title="Afastar (roda do mouse)">−</button><button id="centerBtn"
+          title="Voltar a câmera ao navio">⌖</button><button id="camFreeBtn"
+          title="Soltar ou prender a câmera">✥</button></div>
+      <button id="worldBtn" data-open="mundo" title="Mapa-múndi">🌐</button>
+    </div>
+    <div id="runPanel" hidden></div>
+  </div>
+
+  <div id="chat" class="panel ui">
+    <div id="chatTabs" title="Dois cliques numa aba abrem o canal numa janela separada">
+      <button data-tab="todos" class="on">Todos</button>
+      <button data-tab="geral">Geral</button>
+      <button data-tab="grupo">Grupo</button>
+      <button data-tab="mapa" title="Só quem está neste mar (/m texto)">Mapa</button>
+      <button data-tab="cla">Clã</button>
+      <button data-tab="privado" title="/p Nome texto · /r responde">Privado</button>
+      <button data-tab="sistema">Sistema</button>
+      <button data-tab="combate">Combate</button>
+    </div>
+    <div id="chatLog"></div>
+    <input id="chatInput" maxlength="140" placeholder="Enter para conversar…">
+  </div>
+
+  <div id="missionPanel" class="panel ui" hidden>
+    <div class="mp-head">📜 Missões ativas</div>
+    <div id="missionTracker" title="Missões ativas (abre a janela Missões)"></div>
+  </div>
+
+  <div id="quickbar2" class="panel ui"
+    title="Segunda barra: arraste itens para cá · botão direito remove · teclas em Opções › Teclas">
+    <div id="gearSets" title="Conjuntos de munição, canhão e passivos"></div>
+  </div>
+
+  <div id="alertEdge"></div>
+
+  <div id="dock" class="ui">
+    <div id="toast" hidden></div>
+    <div id="bonusCd" hidden></div>
+    <button id="edgeGo" hidden></button>
+    <div id="tray" class="panel" hidden>
+      <header><b id="trayTitle"></b><small>Clique para usar · arraste para a barra de atalhos</small></header>
+      <div id="trayItems"></div>
+    </div>
+    <div id="buffs"></div>
+    <div id="dockStats" class="panel">
+      <div class="stat-col">
+        <div class="bar sbar hp"
+          title="Casco e, embaixo em azul, a Couraça: segura parte de cada dano e se recupera fora de combate">
+          <div id="dHp"></div><i id="dWard"></i><label>Casco</label><span id="dHpText"></span>
+        </div>
+        <div class="bar sbar xp">
+          <div id="dXp"></div><label>Experiência</label><span id="dXpText"></span>
+        </div>
+      </div>
+      <div id="lvlBadge" title="Nível do capitão"><small>NÍVEL</small><b id="dLvl">1</b></div>
+      <div class="stat-col">
+        <div class="bar sbar reload">
+          <div id="dCd"></div><label id="dCdName">Canhões</label><span id="dCdText"></span>
+        </div>
+        <div class="bar sbar repair">
+          <div id="dRep"></div><label>Reparo</label><span id="dRepText"></span>
+        </div>
+      </div>
+    </div>
+    <div id="quickbar" class="panel" title="Atalhos: teclas 1 a 0 · arraste itens para cá · botão direito remove"></div>
+    <div id="mainbar" class="panel">
+      <div class="group" id="actionBtns"></div>
+      <div class="sep"></div>
+      <div class="group" id="catBtns"></div>
+    </div>
+  </div>
+
+  <section id="win-navio" class="window panel wide" hidden>
+    <header>
+      <h3>⛵ Navio</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="shipBody"></div>
+  </section>
+  <section id="win-liga" class="window panel wide" hidden>
+    <header>
+      <h3>🎖 Carreira</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="leagueBody"></div>
+  </section>
+  <section id="win-progresso" class="window panel wide" hidden>
+    <header>
+      <h3>⛵ Navio</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="progressBody"></div>
+  </section>
+  <section id="win-mundo" class="window panel wide" hidden>
+    <header>
+      <h3>🌐 Mapa-múndi</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="worldBody"></div>
+  </section>
+  <section id="win-ranking" class="window panel wide" hidden>
+    <header>
+      <h3>🎖 Carreira</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="rankBody"></div>
+  </section>
+  <section id="win-missoes" class="window panel wide" hidden>
+    <header>
+      <h3>📜 Missões</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="missionsBody"></div>
+  </section>
+  <section id="win-cla" class="window panel wide" hidden>
+    <header>
+      <h3>🏴 Clã</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="clanBody"></div>
+  </section>
+  <section id="win-carreira" class="window panel wide" hidden>
+    <header>
+      <h3>🎖 Carreira</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="careerBody"></div>
+  </section>
+  <section id="win-oficina" class="window panel wide" hidden>
+    <header>
+      <h3>⛵ Navio</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="oficinaBody"></div>
+  </section>
+  <section id="win-loja" class="window panel wide" hidden>
+    <header>
+      <h3>⚖ Loja do porto</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="shopBody"></div>
+  </section>
+  <section id="win-mercado" class="window panel wide" hidden>
+    <header>
+      <h3>⚖ Loja do porto</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="marketBody"></div>
+  </section>
+  <section id="win-caldeirao" class="window panel wide" hidden>
+    <header>
+      <h3>⚖ Loja do porto</h3><button class="close">✕</button>
+    </header>
+    <div class="body" id="cauldronBody"></div>
+  </section>
+  <section id="win-opcoes" class="window panel wide" hidden>
+    <header>
+      <h3>⚙ Opções</h3><button class="close">✕</button>
+    </header>
+    <div class="body">
+      <div id="optionsBody"></div>
+      <button id="logoutBtn" class="btn-gold" style="margin-top:12px;width:100%">Sair da conta</button>
+      <p class="opt-brand"><img src="/brand/emblema.svg" alt="" width="22" height="22"> Seawar · v0.2.0</p>
+    </div>
+  </section>
+
+  <button id="exitBtn" class="panel ui" title="Sair do jogo">🚪 <span>Sair</span></button>
+  <!-- contagem para sair: não cobre o mar, o navio ainda pode se defender -->
+  <div id="leaving" class="panel ui" role="alertdialog" aria-labelledby="leaveTitle" hidden>
+    <h3 id="leaveTitle">Saindo do jogo</h3>
+    <p><span>Desconectando em</span> <b id="leaveCount">10</b> <span>segundos</span></p>
+    <div class="lv-track"><i id="leaveBar"></i></div>
+    <small>Seu navio continua no mar até o fim da contagem. Navegar ou entrar em combate cancela a saída.</small>
+    <button id="leaveCancel" class="btn-gold">Cancelar (Esc)</button>
+  </div>
+  <div id="left" role="dialog" aria-modal="true" aria-labelledby="leftTitle" hidden>
+    <div class="panel">
+      <img src="/brand/emblema.svg" alt="" width="72" height="72">
+      <h3 id="leftTitle">Você saiu do jogo</h3s>
+        <p id="leftNote" aria-live="polite"></p>
+        <div><button id="reconnectBtn" class="btn-gold">Reconectar</button><button id="closeBtn"
+            class="btn-gold">Fechar</button></div>
+    </div>
+  </div>
+
+  <div id="dead">
+    <div>☠ Naufragou!<small>Voltando ao porto em <span id="deadTimer"></span>s…</small></div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
 </body>
+
 </html>

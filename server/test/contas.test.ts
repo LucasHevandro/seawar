@@ -128,3 +128,25 @@ test('arquivos: texto comprimido, imagem versionada para sempre e 304 quando nad
   srv.close(); srv.closeAllConnections();
   await fs.promises.rm(dir, { recursive: true, force: true });
 });
+
+test('páginas: endereço inválido é 400, e os cabeçalhos de segurança vão junto', async () => {
+  const g = await startServer(), dist = config.clientDist, dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'seawar-'));
+  await fs.promises.writeFile(path.join(dir, 'index.html'), '<!doctype html>');
+  Object.assign(config, { clientDist: dir });
+  for (const bad of ['/%E0%A4%A', '/%00', '//']) assert.equal((await raw(g.port, bad)).status, 400, bad);
+  assert.equal((await raw(g.port, '/..%2f..%2fpackage.json')).status, 404); // não sai da pasta do cliente
+  const ok = await raw(g.port, '/', { 'x-forwarded-proto': 'https' });
+  assert.equal(ok.status, 200);
+  assert.match(String(ok.headers['content-security-policy']), /default-src 'self'/);
+  assert.equal(ok.headers['strict-transport-security'], undefined); // só atrás de um proxy de verdade
+  config.trustProxy = true;
+  assert.ok((await raw(g.port, '/', { 'x-forwarded-proto': 'https' })).headers['strict-transport-security']);
+  config.trustProxy = false;
+  Object.assign(config, { clientDist: dist });
+  await g.end();
+  await fs.promises.rm(dir, { recursive: true, force: true });
+});
+/** Pedido sem o navegador arrumar o endereço antes. */
+const raw = (port: number, p: string, headers: Record<string, string> = {}) => new Promise<{ status: number; headers: http.IncomingHttpHeaders }>((ok, no) => {
+  http.get({ host: '127.0.0.1', port, path: p, headers }, (r) => { r.resume(); ok({ status: r.statusCode!, headers: r.headers }); }).on('error', no);
+});

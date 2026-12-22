@@ -15,11 +15,16 @@
 - A carta mostra capitães de fora do grupo e do clã só quando estão por perto; os do clã aparecem em verde.
 - Mercado com busca por item ou vendedor, ordem por preço, páginas e histórico dos seus negócios.
 
+### Interface
+- Inglês completo: janelas, itens, missões, criaturas, avisos do servidor e nomes no mar. Só o que os capitães escrevem fica como veio.
+
 ### Desempenho e operação
 - Artes em WebP (35 MB → 7,5 MB), arquivos comprimidos e guardados pelo navegador.
 - Tráfego do jogo cerca de 60% menor com muitos capitães juntos.
 - Cópia automática do banco a cada 12 horas, progresso salvo a cada 5 segundos e avisos de falha por webhook.
 - Prêmio da liga entregue e gravado na mesma operação.
+- Regras do mar divididas por assunto em `server/src/game/world/`.
+- Endereço inválido responde 400; páginas com CSP e, sob HTTPS, HSTS.
 - Verificação automática no GitHub (tipos, testes e build) e primeiros testes do cliente.
 
 ## 0.1.0 — primeira publicação

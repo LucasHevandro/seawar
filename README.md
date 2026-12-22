@@ -39,7 +39,7 @@ O Vite repassa `/api`, `/ws` e `/dev` para o servidor. O servidor reinicia sozin
 ```
 shared/   constantes do jogo e protocolo de mensagens (usados pelos dois lados)
 server/   servidor autoritativo
-  src/game/world.ts      simulação: movimento, tiros, dano, IA das serpentes (20 ticks/s)
+  src/game/world.ts      o passo da simulação (20 ticks/s); as regras ficam em src/game/world/, um arquivo por assunto
   src/net/game-server.ts WebSocket: autenticação, snapshots por área de visão, chat
   src/net/http.ts        API de contas, arquivos estáticos, gravação de sprites (dev)
   src/auth.ts            senhas (scrypt) e sessões (token)

@@ -1,12 +1,12 @@
 // Caldeirão das Marés (janela): o capitão joga pérolas e a roleta gira até o prêmio sorteado.
 // O sorteio é do servidor; aqui a roleta só anima até parar no que já saiu.
+import { esc } from './dom.ts';
 import { CAULDRON, CAULDRON_KEYS, CAULDRON_PRIZES, cauldronCost, type CauldronPrize } from '@seawar/shared';
 import { send } from './net.ts';
 import { pearlOk } from './settings.ts';
 import { state } from './state.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 /** prêmios do último lance (a lista aparece quando a roleta para) */
 let last: CauldronPrize[] = [];

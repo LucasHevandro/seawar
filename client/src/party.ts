@@ -1,10 +1,10 @@
 // Grupo de caça no cliente: painel dos companheiros, convite recebido e botão de convidar no alvo.
+import { esc } from './dom.ts';
 import { PARTY } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** `id` é um companheiro de grupo (e não eu)? */
 export const isMate = (id: number) => id !== state.myId && !!state.me?.pt?.some((m) => m.id === id);

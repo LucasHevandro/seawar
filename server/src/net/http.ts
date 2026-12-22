@@ -34,7 +34,11 @@ const SECURITY = {
   'Referrer-Policy': 'same-origin',
   'X-Frame-Options': 'SAMEORIGIN',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  // só o próprio jogo: nenhum código, imagem ou conexão de fora
+  'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
 } as const;
+/** Quem chegou por HTTPS volta sempre por HTTPS. */
+const HSTS = { 'Strict-Transport-Security': 'max-age=15552000' } as const;
 
 // a ferramenta de sprites olha o endereço da conexão, nunca X-Forwarded-For (que qualquer um pode mandar)
 const isLocal = (req: http.IncomingMessage) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '');
@@ -44,7 +48,8 @@ const ACCOUNT_API = new Set(['/api/register', '/api/login', '/api/recover', '/ap
 export function createHttpServer(auth: AuthService) {
   return http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url ?? '/', 'http://localhost');
+      let url: URL;
+      try { url = new URL(req.url ?? '/', 'http://localhost'); } catch { res.writeHead(400); return res.end('endereço inválido'); }
 
       // ----- contas -----
       if (req.method === 'POST' && ACCOUNT_API.has(url.pathname)) {
@@ -98,10 +103,13 @@ export function createHttpServer(auth: AuthService) {
       // ----- cliente compilado (produção). Em dev o Vite serve o cliente. -----
       if (req.method === 'GET' || req.method === 'HEAD') {
         const root = config.clientDist;
-        const rel = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
+        let rel = '/index.html';
+        try { if (url.pathname !== '/') rel = decodeURIComponent(url.pathname); } catch { rel = '\0'; }
+        if (rel.includes('\0')) { res.writeHead(400, SECURITY); return res.end('endereço inválido'); }
+        const headers = config.trustProxy && req.headers['x-forwarded-proto'] === 'https' ? { ...SECURITY, ...HSTS } : SECURITY;
         const file = path.join(root, path.normalize(rel));
         if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
-        if (await sendFile(req, res, file, url.searchParams.has('v'), SECURITY)) return;
+        if (await sendFile(req, res, file, url.searchParams.has('v'), headers)) return;
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end(config.production ? '404' : '404 — em desenvolvimento, abra o cliente pelo Vite (npm run dev → http://localhost:5173)');
       }

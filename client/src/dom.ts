@@ -23,3 +23,7 @@ export function live(el: HTMLElement) {
   return l;
 }
 export const $live = (id: string) => live(document.getElementById(id)!);
+
+const HTML: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/** Texto de fora (nomes, mensagens) dentro de HTML: sem isto, um nome viraria código na página. */
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => HTML[c]!);

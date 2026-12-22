@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { MARKET, RADAR_RADIUS, type MarketSnap, type RankEntry } from '@seawar/shared';
+import { MARKET, PVP, RADAR_RADIUS, type MarketSnap, type RankEntry } from '@seawar/shared';
 import { alertOwner } from '../src/alerta.ts';
 import { config } from '../src/config.ts';
 import { startServer, until, wait, type Client } from './apoio.ts';
@@ -103,4 +103,14 @@ test('aviso ao dono: um por assunto a cada 10 minutos, e só com endereço confi
   assert.equal(got.length, 2);
   config.alertWebhook = '';
   srv.close(); srv.closeAllConnections();
+});
+
+test('abates antigos entre capitães são esquecidos quando deixam de contar', async () => {
+  const g = await startServer(), w = g.game.world, recent = (w as unknown as { pvpRecent: Map<string, number> }).pvpRecent;
+  g.game.tick();
+  recent.set('1:2', w.time); recent.set('3:4', w.time - PVP.repeatCooldown);
+  w.shared.time += 61;
+  g.game.tick();
+  assert.deepEqual([...recent.keys()], ['1:2']);
+  await g.end();
 });

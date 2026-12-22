@@ -1,5 +1,6 @@
 // Clã no cliente: janela (fundar, membros, cofre, diplomacia, fortes, diário), convite recebido
 // e as relações usadas pelo desenho (aliado, inimigo de guerra).
+import { esc } from './dom.ts';
 import {
   CLAN, CLAN_COLORS, FORTS, FORT_KEYS, FORT, MAPS, RANK_NAME, clanNameError, clanTagError, isOfficer,
   CLAN_XP, CLAN_MAX_LEVEL, PERKS, PERK_KEYS, PERK_MAX, TOWERS, TOWER_KEYS, clanLevel, clanNextXp, bonusText, towerCost,
@@ -12,7 +13,6 @@ import { t as tr } from './i18n.ts';
 import { state } from './state.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const fmt = (n: number) => n.toLocaleString('pt-BR');
 const coin = (n: number) => `<span class="coin"></span> ${fmt(n)}`;
 const pearl = (n: number) => `<span class="pearl"></span> ${fmt(n)}`;

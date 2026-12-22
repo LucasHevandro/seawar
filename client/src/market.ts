@@ -1,5 +1,6 @@
 // Mercado dos capitães (janela): anúncios abertos, vender do porão e o balcão.
 // O servidor confere porto, estoque, ouro e preço; aqui só mostramos e pedimos.
+import { esc } from './dom.ts';
 import { MARKET, SHOP_ITEMS, STOCK_KEYS, marketNet, tradable, type MarketSnap, type MarketSort, type StockKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
@@ -9,7 +10,6 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const fmt = (n: number) => n.toLocaleString('pt-BR');
 const coin = (n: number) => `<span class="coin"></span> ${fmt(n)}`;
 const nameOf = (k: StockKey) => SHOP_ITEMS.find((i) => i.key === k)?.name ?? k;
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 let snap: MarketSnap | null = null;
 

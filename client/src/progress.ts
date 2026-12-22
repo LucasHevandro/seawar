@@ -1,5 +1,6 @@
 // Janela "Habilidades e módulos": árvore de habilidades (um ponto por nível) e encaixes do navio em uso.
 // Só redesenha quando algo muda, para os cliques não se perderem entre um snapshot e outro.
+import { esc } from './dom.ts';
 import {
   BRANCHES, BRANCH_KEYS, MODULES, MODULE_KEYS, MODULE_SLOTS, SHIP_MODELS, SKILLS, SKILL_KEYS,
   bonusOf, bonusText, branchPoints, fittedCount, respecCost, skillBlock, skillPoints, spentPoints,
@@ -19,7 +20,6 @@ let picked: ModuleKey | null = null;
 /** Extensão escolhida para encaixar. */
 let pickedExt: ExtKey | null = null;
 const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 export function renderProgress(force = false) {
   const me = state.me;

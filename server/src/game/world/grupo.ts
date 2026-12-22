@@ -1,0 +1,284 @@
+// Grupos de caça, regras de combate entre capitães e a divisão das recompensas.
+import {
+  BOARD, BOSS_SHARE_MIN, CRYSTAL, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_STOCK, MODULES, MODULE_KEYS, PARTY, PIRATE_MODULE, PIRATE_PEARL, PVP, RAID,
+  REP, SEASON, SEASONS, factionHunting, levelCap, levelForXp, partyShare, playerLevel, pvpBlock, pvpReward, repTier, splitReward, type DesignKey,
+  type PartyMember,
+} from '@seawar/shared';
+import { STOCK_NAME, cap, dist, rand, type Vec, type PlayerShip, type NpcShip, type Ship } from './comum.ts';
+import { Loja } from './loja.ts';
+
+export abstract class Grupo extends Loja {
+
+  // ---------- grupo de caça ----------
+
+  /** Capitães do grupo de `s` (só ele, se estiver sozinho). */
+  partyOf(s: PlayerShip): PlayerShip[] {
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
+    if (!party) return [s];
+    return party.members.map((id) => this.shared.players.get(id)).filter((o): o is PlayerShip => o?.kind === 'player');
+  }
+  /** `o` é do mesmo grupo que o capitão `ownerId`? */
+  protected allyOf(ownerId: number, o: Ship) {
+    const owner = this.shared.players.get(ownerId);
+    if (owner?.kind !== 'player' || o.kind !== 'player') return false;
+    const rel = this.shared.clanRel(owner.clanId, o.clanId);
+    return (owner.partyId != null && owner.partyId === o.partyId) || rel === 'mesmo' || rel === 'alianca';
+  }
+  /** Regras de PvP mais a do grupo: companheiro não se ataca. */
+  protected pvpWhy(att: PlayerShip, vic: PlayerShip, from: Vec = att) {
+    if (att.partyId != null && att.partyId === vic.partyId) return `${vic.name} é do seu grupo.`;
+    const rel = this.shared.clanRel(att.clanId, vic.clanId);
+    if (rel === 'mesmo') return `${vic.name} é do seu clã.`;
+    if (rel === 'alianca') return `${vic.name} é de um clã aliado.`;
+    if (rel === 'pacto') return `${vic.name} é de um clã com quem vocês têm pacto de não agressão.`;
+    if (rel === 'guerra') { // clãs em guerra se enfrentam até nas Águas Calmas (o porto continua protegido)
+      if (this.map.key !== 'principal' && !this.map.pvp) return 'Aqui capitães não se enfrentam.';
+      return pvpBlock({ ...att, x: -1e5, y: -1e5 }, { ...vic, x: -1e5, y: -1e5 });
+    }
+    if (this.map.key === 'principal') return pvpBlock(att, vic, from);
+    if (!this.map.pvp) return 'Aqui capitães não se enfrentam.';
+    // nos outros mares só o nível protege (o porto já protege à parte)
+    return pvpBlock({ ...att, x: -1e5, y: -1e5 }, { ...vic, x: -1e5, y: -1e5 });
+  }
+  protected tellParty(partyId: number, text: string, kind?: 'bad' | 'good', except?: PlayerShip) {
+    const party = this.shared.parties.get(partyId);
+    if (!party) return;
+    for (const id of party.members) {
+      const m = this.shared.players.get(id);
+      if (m?.kind === 'player' && m !== except) this.ev.notify(m, text, kind);
+    }
+  }
+
+  commandPartyInvite(s: PlayerShip, targetId: number) {
+    const t = this.ships.get(targetId);
+    if (!t || t.kind !== 'player' || t === s) return;
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
+    if (party && party.leader !== s.id) { this.ev.notify(s, 'Só o líder do grupo pode convidar.', 'bad'); return; }
+    if (t.partyId != null && t.partyId === s.partyId) { this.ev.notify(s, `${t.name} já está no seu grupo.`); return; }
+    if (t.partyId != null) { this.ev.notify(s, `${t.name} já está em outro grupo.`, 'bad'); return; }
+    if (party && party.members.length >= PARTY.max) { this.ev.notify(s, `O grupo já tem ${PARTY.max} capitães.`, 'bad'); return; }
+    const mine = this.shared.invites.get(t.id) ?? new Map<number, number>();
+    if ((mine.get(s.id) ?? 0) > this.time) { this.ev.notify(s, `Convite para ${t.name} ainda aguardando resposta.`); return; }
+    mine.set(s.id, this.time + PARTY.inviteTtl);
+    this.shared.invites.set(t.id, mine);
+    this.ev.to(t, { type: 'partyInvite', from: s.id, name: s.name });
+    this.ev.notify(s, `Convite enviado para ${t.name}.`);
+  }
+
+  commandPartyAnswer(s: PlayerShip, fromId: number, accept: boolean) {
+    const mine = this.shared.invites.get(s.id), until = mine?.get(fromId);
+    mine?.delete(fromId);
+    const from = this.shared.players.get(fromId);
+    if (until == null || until < this.time || !from || from.kind !== 'player') {
+      if (accept) this.ev.notify(s, 'O convite venceu.', 'bad');
+      return;
+    }
+    if (!accept) { this.ev.notify(from, `${s.name} recusou o convite.`); return; }
+    if (s.partyId != null) { this.ev.notify(s, 'Saia do seu grupo antes de entrar em outro.', 'bad'); return; }
+    let party = from.partyId != null ? this.shared.parties.get(from.partyId) : undefined;
+    if (party && party.leader !== from.id) { this.ev.notify(s, 'Quem convidou não lidera mais o grupo.', 'bad'); return; }
+    if (party && party.members.length >= PARTY.max) { this.ev.notify(s, 'O grupo ficou cheio.', 'bad'); return; }
+    if (!party) {
+      party = { id: this.shared.nextPartyId++, leader: from.id, members: [from.id] };
+      this.shared.parties.set(party.id, party);
+      from.partyId = party.id;
+    }
+    party.members.push(s.id);
+    s.partyId = party.id;
+    this.shared.invites.delete(s.id); // entrou: os outros convites caem
+    // companheiros que se miravam param de atirar
+    for (const m of this.partyOf(s)) {
+      const t = m.targetId != null ? this.shared.players.get(m.targetId) : undefined;
+      if (t?.kind === 'player' && t.partyId === party.id) { m.targetId = null; m.attacking = m.chase = false; }
+    }
+    this.tellParty(party.id, `${s.name} entrou no grupo.`, 'good', s);
+    this.ev.notify(s, `Você entrou no grupo de ${from.name}. A recompensa das criaturas é dividida entre quem estiver perto.`, 'good');
+  }
+
+  commandPartyLeave(s: PlayerShip) {
+    if (s.partyId == null) return;
+    this.leaveParty(s, 'saiu do grupo');
+    this.ev.notify(s, 'Você saiu do grupo.');
+  }
+
+  commandPartyKick(s: PlayerShip, id: number) {
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
+    const t = this.shared.players.get(id);
+    if (!party || party.leader !== s.id || !t || t.kind !== 'player' || t.partyId !== party.id || t === s) return;
+    this.leaveParty(t, 'foi retirado do grupo');
+    this.ev.notify(t, `${s.name} tirou você do grupo.`, 'bad');
+  }
+
+  protected leaveParty(s: PlayerShip, why: string) {
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
+    s.partyId = null;
+    if (!party) return;
+    party.members = party.members.filter((id) => id !== s.id);
+    if (party.members.length <= 1) { // sozinho não é grupo
+      for (const id of party.members) {
+        const m = this.shared.players.get(id);
+        if (m?.kind === 'player') { m.partyId = null; this.ev.notify(m, `${s.name} ${why}. O grupo se desfez.`); }
+      }
+      this.shared.parties.delete(party.id);
+      return;
+    }
+    let text = `${s.name} ${why}.`;
+    if (party.leader === s.id) {
+      party.leader = party.members[0]!;
+      text += ` ${this.shared.players.get(party.leader)?.name ?? '?'} agora lidera o grupo.`;
+    }
+    this.tellParty(party.id, text);
+  }
+
+  /** O grupo de `s` como o cliente vê (undefined fora de grupo). */
+  partySnap(s: PlayerShip): PartyMember[] | undefined {
+    const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
+    if (!party) return undefined;
+    return this.partyOf(s).map((m) => ({ id: m.id, n: m.name, c: m.color, lv: m.level, hp: Math.ceil(m.hp), mhp: m.maxHp,
+      x: Math.round(m.x), y: Math.round(m.y), lead: m.id === party.leader ? 1 : 0, d: m.dead ? 1 : 0, ...(this.ships.get(m.id) === m ? {} : { o: 1 as const }) }));
+  }
+
+  /** Abate de capitão: recompensa pelo nível da vítima, uma vez a cada PVP.repeatCooldown pelo mesmo adversário. */
+  private pruneT = 0;
+  /** Esquece os abates que já não contam para o intervalo (uma vez por minuto). */
+  protected prunePvp() {
+    if (this.time < this.pruneT) return;
+    this.pruneT = this.time + 60;
+    for (const [k, at] of this.pvpRecent) if (this.time - at >= PVP.repeatCooldown) this.pvpRecent.delete(k);
+  }
+  protected rewardPvp(killer: PlayerShip, victim: PlayerShip) {
+    const key = `${killer.accountId}:${victim.accountId}`, last = this.pvpRecent.get(key);
+    this.ev.notify(victim, `Você foi afundado pelo capitão ${killer.name}.`, 'bad');
+    if (last != null && this.time - last < PVP.repeatCooldown) {
+      this.ev.notify(killer, `Você afundou ${victim.name} de novo. Sem recompensa por enquanto (${Math.ceil((PVP.repeatCooldown - (this.time - last)) / 60)} min).`);
+      return;
+    }
+    this.pvpRecent.set(key, this.time);
+    const r = pvpReward(victim.level);
+    killer.gold += r.gold;
+    killer.pvpKills++;
+    this.checkAch(killer);
+    this.ev.score?.(killer, LEAGUE.pvp(victim.level));
+    this.ev.notify(killer, `Você afundou o capitão ${victim.name}: ${r.gold} de ouro, ${r.xp} XP.`, 'good');
+    this.gainXp(killer, r.xp);
+    this.ev.progress(killer);
+  }
+
+  /**
+   * Recompensa de uma criatura. Normal: tudo para quem afundou (ou, se ninguém, para quem mais bateu).
+   * Chefão: ouro e XP divididos pelo dano de cada um (mínimo BOSS_SHARE_MIN), e cada um rola o saque.
+   */
+  protected rewardMonster(s: NpcShip, killer: PlayerShip | undefined, boarded = false) {
+    const def = s.def;
+    const shares = new Map<PlayerShip, number>();
+    /** quem rola o saque (no chefão, todos) */
+    let looter: PlayerShip | null = null;
+    const present = (id: number) => { const p = this.ships.get(id); return p?.kind === 'player' ? p : undefined; };
+    if (splitReward(def)) {
+      const total = [...s.dmgBy.values()].reduce((a, b) => a + b, 0);
+      for (const [id, dmg] of s.dmgBy) {
+        const p = present(id);
+        if (p && total > 0 && dmg / total >= BOSS_SHARE_MIN) shares.set(p, dmg);
+      }
+      const sum = [...shares.values()].reduce((a, b) => a + b, 0);
+      for (const [p, dmg] of shares) shares.set(p, dmg / sum);
+    } else {
+      let who = killer;
+      if (!who) {
+        const top = [...s.dmgBy].sort((a, b) => b[1] - a[1])[0];
+        who = top ? present(top[0]) : undefined;
+      }
+      if (who) {
+        // grupo: quem está perto divide, com bônus por companheiro
+        const crew = this.partyOf(who).filter((p) => !p.dead && this.ships.get(p.id) === p && dist(p, s) <= PARTY.shareRange);
+        const each = partyShare(crew.length);
+        for (const p of crew) shares.set(p, each);
+        looter = who;
+      }
+    }
+    const mul = boarded ? BOARD.bonus : 1; // navio tomado: o porão inteiro
+    const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1) * mul * this.shared.goldMul);
+    const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1) * mul);
+    // almirante: o módulo raro vai para quem mais bateu
+    const top = def.admiral ? [...shares].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
+    for (const [p, share] of shares) {
+      const g = Math.max(1, Math.round(gold * share * (1 + p.bonus.gold))), x = Math.max(1, Math.round(xp * share * (1 + p.bonus.xp)));
+      const tax = this.shared.clanTax?.(p.accountId, g) ?? 0;
+      p.gold += g - tax;
+      const parts = [`${g - tax} de ouro${tax ? ` (+${tax} ao cofre do clã)` : ''}`, `${x} XP`];
+      for (const drop of boarded ? [...def.loot, ...def.loot] : def.loot) {
+        if (looter && p !== looter) break;
+        if (Math.random() >= drop.chance * (1 + p.bonus.loot)) continue;
+        const qty = Math.min(Math.floor(rand(drop.min, drop.max + 1)), MAX_STOCK - p.stock[drop.item]);
+        if (qty <= 0) continue;
+        p.stock[drop.item] += qty;
+        parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
+      }
+      if (def.pearls) parts.push(this.addPearls(p, Math.floor(rand(def.pearls[0], def.pearls[1] + 1))));
+      const coin = MAPS[def.sea ?? this.map.key].coin;
+      const prey = def.element ? factionHunting(def.element) : null;
+      const coinMul = (boarded ? 2 : 1) * (prey ? 1 + REP.coin[repTier(p.rep[prey] ?? 0)] : 1);
+      if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * coinMul)));
+      if (prey) parts.push(this.addRep(p, prey, REP.perKill(def.level)));
+      // fichas de festa: o Kraken paga a todos; na Maré Dourada, às vezes, quem saqueia
+      if (def.season && this.shared.season) parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, Math.floor(rand(SEASON.boss[0], SEASON.boss[1] + 1))));
+      else if (def.event) parts.push(this.addCoins(p, 'ficha', Math.floor(rand(FESTA.kraken[0], FESTA.kraken[1] + 1))));
+      else if (this.shared.goldMul > 1 && p === looter && !def.fort && Math.random() < FESTA.tide) parts.push(this.addCoins(p, 'ficha', 1));
+      // temporada: quem saqueia pode levar a moeda dela (mais chance nas presas de nível alto)
+      if (this.shared.season && !def.season && !def.fort && p === looter && Math.random() < SEASON.drop + SEASON.dropPerLevel * def.level)
+        parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, 1 + Math.floor(def.level / 20)));
+      if (def.season && this.shared.season && Math.random() < 0.1) { const got = this.addDesign(p, SEASONS[this.shared.season].design); if (got) parts.push(got); }
+      if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
+      else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.level))) parts.push(this.addCrystals(p, 1));
+      { // gemas: chefões e almirantes dão uma a cada um; o resto, às vezes, a quem saqueia
+        const gem = splitReward(def) ? this.randomGem(p, Math.random() < 0.3 ? 2 : 1)
+          : p === looter && !def.fort && Math.random() < (def.pirate ? GEM.pirate : GEM.creature(def.level)) ? this.randomGem(p, 1) : null;
+        if (gem) parts.push(gem);
+      }
+      if (p === looter && def.pirate && !def.admiral) { // pirata comum: às vezes uma pérola ou um módulo
+        if (Math.random() < PIRATE_PEARL * (boarded ? 2 : 1)) parts.push(this.addPearls(p, 1));
+        if (Math.random() < PIRATE_MODULE * (boarded ? 2 : 1)) {
+          const common = MODULE_KEYS.filter((k) => !MODULES[k].rare), got = this.addModule(p, common[Math.floor(Math.random() * common.length)]!);
+          if (got) parts.push(got);
+        }
+      }
+      if (def.admiral && Math.random() < RAID.medalDrop && p.stock.medalhao < MAX_STOCK) { p.stock.medalhao++; parts.push('1 Medalhão do Motim'); }
+      { // designs: o superchefe do raide (garantido para quem mais bateu) e os almirantes
+        const dz: DesignKey | null = s.type === 'rei_motim' ? 'motim' : def.admiral ? 'capitania' : null;
+        const best = [...shares].sort((a, b) => b[1] - a[1])[0]?.[0];
+        if (dz && (Math.random() < DESIGN_DROP[dz as keyof typeof DESIGN_DROP] || (dz === 'motim' && p === best))) { const got = this.addDesign(p, dz); if (got) parts.push(got); }
+      }
+      if (p === top) {
+        const rare = MODULE_KEYS.filter((k) => MODULES[k].rare), got = this.addModule(p, rare[Math.floor(Math.random() * rare.length)]!);
+        if (got) parts.push(got);
+      }
+      this.ev.notify(p, `${p === looter || !looter ? (boarded && p === looter ? 'Porão tomado' : 'Saque') : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
+      this.missionProgress(p, s);
+      if (!def.fort) this.bumpAch(p, def.admiral ? 'almirantes' : def.boss || def.event ? 'chefoes' : def.pirate ? 'piratas' : 'criaturas');
+      this.ev.score?.(p, splitReward(def) ? LEAGUE.boss : LEAGUE.creature(def));
+      this.gainXp(p, x); // depois do saque, para o aviso de nível novo aparecer por último
+      this.ev.progress(p);
+    }
+    if (splitReward(def)) {
+      const who = [...shares.keys()].map((p) => p.name);
+      this.ev.broadcast({ type: 'announce', kind: 'good',
+        text: who.length ? `O ${def.name} afundou! Glória a ${who.join(', ')}.` : `O ${def.name} afundou.` });
+    }
+    s.dmgBy.clear();
+  }
+
+  protected gainXp(s: PlayerShip, amount: number) {
+    const before = levelForXp(s.xp);
+    s.xp += amount;
+    if (s.clanId != null && amount > 0) this.ev.clanXp?.(s, amount);
+    const lvl = playerLevel(s.xp, s.missions.done), cap = levelCap(s.missions.done);
+    if (before <= cap && levelForXp(s.xp) > cap) { // chegou no teto: avisa uma vez
+      this.ev.notify(s, `Você já tem experiência para passar do nível ${cap}, mas precisa da Prova de capitão. Pegue no quadro de missões do porto. A experiência fica guardada.`, 'bad');
+    }
+    if (lvl === s.level) return;
+    s.level = lvl;
+    this.refreshStats(s);
+    this.ev.notify(s, `Nível ${lvl}! O casco ficou mais resistente (${s.maxHp}).`, 'good');
+    this.checkAch(s);
+  }
+}

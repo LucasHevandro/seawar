@@ -49,7 +49,7 @@ export function renderOptions() {
     ${check('gfx', 'pets', 'Mascotes', 'o mascote a bordo segue o navio no mar')}`;
   if (tab === 'jogo') body = `
     <div class="opt-quality">${t('Idioma')} <button class="shop-btn${settings.lang === 'pt' ? ' on' : ''}" data-lang="pt">Português</button><button class="shop-btn${settings.lang === 'en' ? ' on' : ''}" data-lang="en">English</button>
-      <small>${settings.lang === 'en' ? 'menus and labels; server messages stay in Portuguese' : 'menus e rótulos; mensagens do servidor ficam em português'}</small></div>
+      <small>${settings.lang === 'en' ? 'the whole game; what captains write stays as written' : 'o jogo todo; o que os capitães escrevem fica como veio'}</small></div>
     ${check('prefs', 'confirmPearls', 'Confirmar gastos de pérolas', 'pergunta antes de gastar pérolas na loja e na oficina')}
     ${check('prefs', 'alertAttack', 'Aviso de ataque', 'borda vermelha e aviso quando o navio começa a levar tiros')}
     <h4>Câmera</h4>

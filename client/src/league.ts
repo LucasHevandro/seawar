@@ -1,4 +1,5 @@
 // Liga e eventos no cliente: janela da liga (tecla L), quadro do evento sob a carta náutica e baús da Corrida das Pérolas.
+import { esc } from './dom.ts';
 import {
   REGATTA, MEDAL_ICON, fmtRace, regattaMedal, regattaTimes, DIVISIONS, DIVISION_KEYS, EVENTS, SEASONS, LEAGUE, PODIUM_PEARLS, divisionOf, eventSlots,
   type EventsSnap, type LeagueSnap,
@@ -8,7 +9,6 @@ import { state } from './state.ts';
 import { t } from './i18n.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pearl = (n: number) => `<span class="pearl"></span> ${n}`;
 /** hora de Brasília "HH:MM" */
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });

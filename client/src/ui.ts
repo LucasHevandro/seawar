@@ -11,7 +11,7 @@ import { leagueState, openLeague, renderLeague, updateEventBar } from './league.
 import { fmtRace, EVENTS, HIRES, PERKS, PETS, bonusText, type HireKey, type PerkKey } from '@seawar/shared';
 import { keyLabel, onSettings, settings, saveSettings, type ChatShowKey, type KeyAction } from './settings.ts';
 import { renderOptions } from './options.ts';
-import { $live, live } from './dom.ts';
+import { $live, live, esc } from './dom.ts';
 import { t } from './i18n.ts';
 import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
@@ -39,7 +39,6 @@ const AMMO_INFO: Record<AmmoKey, { label: string; icon: string; desc: string }> 
   lastro:   { label: 'Lastro', icon: 'ball-stone', desc: 'Terra: forte contra raio.' },
 };
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const bar = (el: HTMLElement, frac: number) => live(el).css('width', (Math.max(0, Math.min(1, frac)) * 100).toFixed(1) + '%');
 
 let lastZone: ZoneKey | null = null;
@@ -119,7 +118,7 @@ export function updateHud() {
     const rel = clanRel(target.ci);
     // sigla do clã na cor da diplomacia, como no mar
     const tagCls = rel === 'mesmo' || rel === 'alianca' ? 'ally' : rel === 'guerra' ? 'war' : '';
-    const nameHtml = (target.cl && !target.fo ? `<span class="t-tag ${tagCls}">[${escapeHtml(target.cl)}]</span> ` : '') + escapeHtml(target.n) + (target.ti ? ` <span class="t-title">«${escapeHtml(target.ti)}»</span>` : '');
+    const nameHtml = (target.cl && !target.fo ? `<span class="t-tag ${tagCls}">[${esc(target.cl)}]</span> ` : '') + esc(target.n) + (target.ti ? ` <span class="t-title">«${esc(target.ti)}»</span>` : '');
     $live('tName').innerHTML = nameHtml;
     $live('tKind').textContent = target.fo
       ? `Forte de clã · Nível ${target.lv ?? 1} · ${target.cl ? `dono [${target.cl}]${rel === 'mesmo' ? ' (seu clã)' : rel === 'alianca' ? ' (aliado)' : rel === 'guerra' ? ' (em guerra)' : ''}` : 'sem dono'}${target.sh ? ' · em trégua' : ''}`
@@ -172,8 +171,8 @@ function renderInspect(t: NonNullable<ReturnType<typeof state.ships.get>>['info'
   } else {
     const model = (SHIP_MODELS as Record<string, { name: string } | undefined>)[t.m];
     rows.push(['Navio', model?.name ?? t.m]);
-    if (t.cl) rows.push(['Clã', `[${escapeHtml(t.cl)}]`]);
-    if (t.ti) rows.push(['Título', escapeHtml(t.ti)]);
+    if (t.cl) rows.push(['Clã', `[${esc(t.cl)}]`]);
+    if (t.ti) rows.push(['Título', esc(t.ti)]);
     if (t.pe) rows.push(['Mascote', `${PET_DEFS[t.pe].icon} ${PET_DEFS[t.pe].name}`]);
   }
   if (dist != null) rows.push(['Distância', String(dist)]);
@@ -203,7 +202,7 @@ function updateBuffs(mine: { sh?: 1; sm?: 1; sl: 0 | 1; br: 0 | 1; pz?: 1; fz?: 
   if (mine.br) out.push({ i: '🔥', t: 'Em chamas', bad: true });
   if (mine.pz) out.push({ i: '☠', t: 'Envenenado', bad: true });
   if (mine.fz) out.push({ i: '❄', t: 'Preso no gelo', bad: true });
-  const html = out.map((b) => `<span class="buff${b.bad ? ' bad' : ''}" title="${escapeHtml(b.t)}">${b.i}${b.c ? `<small>${b.c}</small>` : ''}</span>`).join('');
+  const html = out.map((b) => `<span class="buff${b.bad ? ' bad' : ''}" title="${esc(b.t)}">${b.i}${b.c ? `<small>${b.c}</small>` : ''}</span>`).join('');
   if (html !== lastBuffs) { $('buffs').innerHTML = html; lastBuffs = html; }
 }
 
@@ -222,7 +221,7 @@ function openChatFloat(tab: string, label: string) {
   const w = document.createElement('div');
   w.className = 'panel ui chat-float'; w.dataset.tab = tab;
   w.style.left = `${380 + floats.size * 30}px`; w.style.bottom = `${250 + floats.size * 30}px`;
-  w.innerHTML = `<div class="cf-head"><b>${escapeHtml(label)}</b><button title="Devolver ao chat">✕</button></div><div class="cf-log"></div>`;
+  w.innerHTML = `<div class="cf-head"><b>${esc(label)}</b><button title="Devolver ao chat">✕</button></div><div class="cf-log"></div>`;
   const log = w.querySelector<HTMLElement>('.cf-log')!;
   for (const d of $('chatLog').children) if ((d as HTMLElement).dataset.tab === tab) log.appendChild(d.cloneNode(true));
   w.querySelector('button')!.onclick = () => { w.remove(); floats.delete(tab); };
@@ -396,7 +395,7 @@ function renderShipWindow() {
   }).join('');
   const line = (n: string, v: string | number, tip = '') => `<div class="stat"${tip ? ` title="${tip}"` : ''}><span>${n}</span><b>${v}</b></div>`;
   $live('shipBody').innerHTML = `
-    <div class="ship-head"><span class="flag" style="background:${escapeHtml(mine.c ?? '#888')}"></span><div><b>${model.name}</b><br><small>${model.desc}</small></div></div>
+    <div class="ship-head"><span class="flag" style="background:${esc(mine.c ?? '#888')}"></span><div><b>${model.name}</b><br><small>${model.desc}</small></div></div>
     <div class="ship-cols"><div>
       ${line('Casco', `${mine.hp} / ${mine.mhp}`)}
       ${line('Couraça', `${mine.wd ?? 0} / ${mine.mwd ?? 0}`, `Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate`)}
@@ -443,7 +442,7 @@ function updateRun() {
     : r.st === 'pausa' ? `Próxima onda em <b>${r.next}s</b>`
     : `Criaturas restantes: <b>${r.left}</b>`;
   live(el).innerHTML = `<div class="run-head"><span>${BONUS_MAPS[r.k].icon} Onda ${r.wave}/${r.waves}</span><span title="Tempo restante">⏳ ${mmss}</span></div>
-    <div class="run-name">${r.wave ? escapeHtml(r.name) : 'O mar se agita…'}</div><div class="run-line">${line}</div>
+    <div class="run-name">${r.wave ? esc(r.name) : 'O mar se agita…'}</div><div class="run-line">${line}</div>
     <div class="run-pips">${Array.from({ length: r.waves }, (_, i) => `<i class="${i < r.wave - (r.st === 'onda' ? 1 : 0) ? 'done' : i === r.wave - 1 && r.st === 'onda' ? 'on' : ''}"></i>`).join('')}</div>`;
 }
 
@@ -464,14 +463,14 @@ function renderRanking() {
   if (rankMode === 'clas') {
     const mine = clanState.clan?.id;
     $live('rankBody').innerHTML = `${tabs}<table><tr><th>#</th><th>Clã</th><th>Nível</th><th>Fortes</th><th>Membros</th></tr>${
-      clanState.list.map((c, i) => `<tr${c.id === mine ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${escapeHtml(c.color)}"></span> <b>[${escapeHtml(c.tag)}]</b> ${escapeHtml(c.name)}</td><td>${c.lvl}</td><td>${c.forts}</td><td>${c.members}</td></tr>`).join('')}</table>
+      clanState.list.map((c, i) => `<tr${c.id === mine ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${esc(c.color)}"></span> <b>[${esc(c.tag)}]</b> ${esc(c.name)}</td><td>${c.lvl}</td><td>${c.forts}</td><td>${c.members}</td></tr>`).join('')}</table>
       <p class="shop-note">Todos os clãs do servidor: primeiro quem tem mais fortes, depois a experiência do clã.</p>`;
     if (Date.now() - clanListAt > 15000) { clanListAt = Date.now(); send({ type: 'clan', action: 'list' }); }
   } else {
   const list = [...state.rank].sort((a, b) => (pvp ? b.pk - a.pk || b.k - a.k : b.k - a.k));
   $live('rankBody').innerHTML = `${tabs}
     <table><tr><th>#</th><th>Capitão</th><th>Nível</th><th>${pvp ? 'Capitães' : 'Afundados'}</th></tr>${
-    list.map((p, i) => `<tr${p.id === state.myId ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${escapeHtml(p.c)}"></span> ${escapeHtml(p.n)}</td><td>${p.lv}</td><td>${pvp ? p.pk : p.k}</td></tr>`).join('')}</table>
+    list.map((p, i) => `<tr${p.id === state.myId ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${esc(p.c)}"></span> ${esc(p.n)}</td><td>${p.lv}</td><td>${pvp ? p.pk : p.k}</td></tr>`).join('')}</table>
     <p class="shop-note">${pvp ? `Conta só abates com recompensa: fora das Águas Calmas, a partir do nível ${PVP.minLevel}, o mesmo adversário uma vez a cada ${PVP.repeatCooldown / 60} min.` : 'Criaturas e capitães afundados. Mostra quem está no mar agora.'}</p>`;
   }
   $('rankBody').querySelectorAll<HTMLButtonElement>('[data-rank]').forEach((b) => {

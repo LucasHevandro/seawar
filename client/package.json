@@ -1,13 +1,13 @@
 {
   "name": "@seawar/client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "tsx --test --test-timeout=60000 test/*.test.ts",
+    "test": "tsx --test --test-force-exit --test-timeout=60000 test/*.test.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

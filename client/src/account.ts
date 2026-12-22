@@ -1,5 +1,6 @@
 // Aba Conta das opções: trocar a senha, criar outro código de recuperação e sair dos outros aparelhos.
 import { PASSWORD_MIN } from '@seawar/shared';
+import { esc } from './dom.ts';
 import { getToken } from './auth.ts';
 import { t } from './i18n.ts';
 
@@ -24,7 +25,6 @@ export function accountTab() {
 }
 export const clearAccountNote = () => { note = null; };
 
-const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 const value = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
 export async function accountAction(action: string, redraw: () => void) {
   const current = value('accCurrent'), password = value('accNew');
@@ -33,7 +33,7 @@ export async function accountAction(action: string, redraw: () => void) {
   try {
     const r = await fetch(`/api/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` }, body: JSON.stringify({ current, password }) });
     const d = await r.json() as { ok: boolean; error?: string; recovery?: string };
-    note = !d.ok ? { text: (d.error ?? 'Erro.').replace(/[&<>]/g, (c) => ESC[c]!), bad: true }
+    note = !d.ok ? { text: esc(d.error ?? 'Erro.'), bad: true }
       : d.recovery ? { text: t('Anote e guarde fora do jogo; ele não aparece de novo:'), code: d.recovery } : { text: t(action === 'password' ? 'Senha trocada.' : 'Os outros aparelhos foram desconectados.') };
   } catch { note = { text: t('Sem conexão com o servidor.'), bad: true }; }
   redraw();
