@@ -1,7 +1,7 @@
 // Simulação autoritativa do mar. Não sabe nada de rede nem de banco:
 // avisa o que aconteceu pelos callbacks de WorldEvents.
 import type { Spot } from '../db/repo.ts';
-import {
+import { isExtKey, isWeaponKey,
   AMMO, HARBOR, ISLANDS, MAX_PACKS_PER_BUY, MAX_STOCK, REPAIR, REPAIR_KIT, SHIP_MODELS, SHOP_ITEMS, TICK_RATE,
   MINE, NO_COOLDOWNS, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isAmmoKey, AMULET, SMOKE, BELL, RESPAWN_HP, FROST, PASSIVE, type PassiveKey,
   type ItemCooldowns, type UseKey,
@@ -1360,8 +1360,9 @@ export class World {
     }
     if (!this.inPort(s)) return no('Armeiro e estaleiro só atendem no porto.');
     if (msg.action === 'weaponUp') {
-      const k = msg.key as WeaponKey, w = WEAPONS[k];
-      if (!w) return;
+      const k = msg.key;
+      if (!isWeaponKey(k)) return;
+      const w = WEAPONS[k];
       if (!s.weapons.includes(k)) return no(`Você ainda não tem: ${w.name}.`);
       const cur = g.wl[k] ?? 0, c = weaponUpCost(k, cur);
       if (!c) return no(`${w.name} já está no nível máximo (${WEAPON_UP.max}).`);
@@ -1376,8 +1377,9 @@ export class World {
       return;
     }
     if (msg.action === 'extBuy') {
-      const k = msg.key as ExtKey, d = EXTENSIONS[k];
-      if (!d) return;
+      const k = msg.key;
+      if (!isExtKey(k)) return;
+      const d = EXTENSIONS[k];
       if ((g.ext.owned[k] ?? 0) >= MAX_EXT) return no('Você já tem peças demais desse tipo.');
       if (s.level < d.level) return no(`${d.name} pede capitão nível ${d.level}.`);
       const price = priceWith(d.gold, s.bonus);
@@ -1396,8 +1398,8 @@ export class World {
       if (!slots[i]) return;
       slots[i] = null;
     } else if (msg.action === 'extFit') {
-      const k = msg.key as ExtKey;
-      if (!EXTENSIONS[k]) return;
+      const k = msg.key;
+      if (!isExtKey(k)) return;
       const free = (g.ext.owned[k] ?? 0) - extFitted(g, k) + (slots[i] === k ? 1 : 0);
       if (free <= 0) return no(`Nenhuma ${EXTENSIONS[k].name} livre: tire de outro navio ou compre outra.`);
       slots[i] = k;

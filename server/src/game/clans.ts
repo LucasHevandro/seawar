@@ -275,7 +275,7 @@ export class ClanService {
     const c = this.officerClan(p);
     if (!c) return;
     c.motd = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, CLAN.motdMax);
-    this.save(this.repo.saveClan(c));
+    this.saveClan(c);
     this.refresh(c);
   }
 
@@ -286,7 +286,7 @@ export class ClanService {
     const g = Math.min(intOf(gold), p.gold, CLAN.maxGold - c.gold), pr = Math.min(intOf(pearls), p.pearls, CLAN.maxPearls - c.pearls);
     if (g <= 0 && pr <= 0) return this.bad(p, 'Nada para depositar.');
     p.gold -= g; p.pearls -= pr; c.gold += g; c.pearls += pr;
-    this.save(this.repo.saveClan(c, this.hooks.progress(p)));
+    this.saveClan(c, this.hooks.progress(p));
     this.hooks.changed(p);
     this.contrib(p.accountId, c, g, pr);
     this.log(c, `${p.name} depositou ${money(g, pr)}.`);
@@ -298,7 +298,7 @@ export class ClanService {
     const g = Math.min(intOf(gold), c.gold), pr = Math.min(intOf(pearls), c.pearls, MAX_PEARLS - p.pearls);
     if (g <= 0 && pr <= 0) return this.bad(p, 'Nada para sacar.');
     p.gold += g; p.pearls += pr; c.gold -= g; c.pearls -= pr;
-    this.save(this.repo.saveClan(c, this.hooks.progress(p)));
+    this.saveClan(c, this.hooks.progress(p));
     this.hooks.changed(p);
     this.log(c, `${p.name} sacou ${money(g, pr)}.`);
     this.refresh(c);
@@ -433,7 +433,7 @@ export class ClanService {
     if (lvl < need) return this.bad(p, `${d.name} grau ${cur + 1} pede clã nível ${need} (o seu é ${lvl}).`);
     if (c.gold < cost.gold || c.pearls < cost.pearls) return this.bad(p, `O cofre não tem ${money(cost.gold, cost.pearls)}.`);
     c.gold -= cost.gold; c.pearls -= cost.pearls; c.perks[perk] = cur + 1;
-    this.save(this.repo.saveClan(c));
+    this.saveClan(c);
     this.log(c, `${p.name} comprou ${d.name} grau ${cur + 1} por ${money(cost.gold, cost.pearls)}.`);
     this.tell(c, `Benefício do clã: ${d.name} grau ${cur + 1}.`, 'good');
     for (const id of c.members.keys()) { const s = this.hooks.online(id); if (s) this.hooks.restat?.(s); }
@@ -450,7 +450,7 @@ export class ClanService {
     const cost = towerCost(key);
     if (c.gold < cost.gold || c.pearls < cost.pearls) return this.bad(p, `O cofre não tem ${money(cost.gold, cost.pearls)}.`);
     c.gold -= cost.gold; c.pearls -= cost.pearls; f.tower = tower; f.towerLvl = 1; // torre nova começa no nível 1
-    this.save(this.repo.saveClan(c));
+    this.saveClan(c);
     this.save(this.repo.setFort({ key, ...f }));
     const shield = Math.max(0, FORT.shield - (this.now() - f.since) / 1000);
     this.hooks.fortOwner(key, { id: c.id, tag: c.tag, color: c.color }, shield, tower, 1);
@@ -471,7 +471,7 @@ export class ClanService {
     if (!cost) return this.bad(p, `A torre do ${name} já está no nível ${TOWER.maxLevel}.`);
     if (c.gold < cost.gold || c.pearls < cost.pearls) return this.bad(p, `O cofre não tem ${money(cost.gold, cost.pearls)}.`);
     c.gold -= cost.gold; c.pearls -= cost.pearls; f.towerLvl++;
-    this.save(this.repo.saveClan(c));
+    this.saveClan(c);
     this.save(this.repo.setFort({ key, ...f }));
     const shield = Math.max(0, FORT.shield - (this.now() - f.since) / 1000);
     this.hooks.fortOwner(key, { id: c.id, tag: c.tag, color: c.color }, shield, f.tower, f.towerLvl);
@@ -498,7 +498,7 @@ export class ClanService {
       done.push(`${FORTS[k].name} (nv ${f.towerLvl})`);
     }
     if (!done.length) return this.bad(p, `O cofre não paga nenhuma melhoria: a mais barata custa ${money(list[0]!.cost.gold, list[0]!.cost.pearls)}.`);
-    this.save(this.repo.saveClan(c));
+    this.saveClan(c);
     this.log(c, `${p.name} melhorou ${done.length} torre${done.length === 1 ? '' : 's'} por ${money(gold, pearls)}: ${done.join(', ')}.`);
     this.refresh(c);
     this.hooks.broadcast(this.listMsg());
@@ -515,7 +515,7 @@ export class ClanService {
     if (!Number.isFinite(r) || r < 0 || r > max) return this.bad(p, `O imposto vai de 0 a ${max}% (${TAX.base}% mais 1 por forte do clã).`);
     if (r === c.tax) return;
     c.tax = r;
-    this.save(this.repo.saveClan(c));
+    this.saveClan(c);
     this.log(c, `${p.name} mudou o imposto para ${r}%.`);
     this.tell(c, `Imposto do clã: ${r}% do ouro de caça vai para o cofre.`, 'good');
     this.refresh(c);
@@ -544,7 +544,7 @@ export class ClanService {
     if (!this.hooks.mercs?.(p, { tag: c.tag, color: c.color }, MERC.ships, MERC.minutes * 60)) return this.bad(p, 'Os mercenários só zarpam ao seu lado em mar aberto (fora do porto e dos mapas bônus).');
     c.gold -= MERC.gold; c.pearls -= MERC.pearls;
     this.mercAt.set(c.id, now + MERC.cooldown * 60_000);
-    this.save(this.repo.saveClan(c));
+    this.saveClan(c);
     this.log(c, `${p.name} contratou a frota mercenária por ${money(MERC.gold, MERC.pearls)}.`);
     this.good(p, `${MERC.ships} navios mercenários escoltam você por ${MERC.minutes} min e atiram no seu alvo.`);
     this.refresh(c);
@@ -553,7 +553,7 @@ export class ClanService {
   /** Chamado uma vez por segundo: renda dos fortes, XP do clã e convites vencidos. */
   tick() {
     const now = this.now(), every = FORT.incomeEvery * 1000;
-    for (const c of this.clans.values()) if (c.dirty) { c.dirty = false; this.save(this.repo.saveClan(c)); this.refresh(c); }
+    for (const c of this.clans.values()) if (c.dirty) { c.dirty = false; this.saveClan(c); this.refresh(c); }
     for (const [id, g] of this.contribQ) this.save(this.repo.addClanContrib(id, g, 0));
     this.contribQ.clear();
     for (const [k, v] of this.invites) if (v.until < now) this.invites.delete(k);
@@ -564,7 +564,7 @@ export class ClanService {
       const n = Math.floor((now - f.paidAt) / every), inc = FORTS[key].income, mul = 1 + towerFx(f.tower, f.towerLvl).income;
       const g = Math.min(Math.round(inc.gold * mul) * n, CLAN.maxGold - c.gold), pr = Math.min(Math.round(inc.pearls * mul) * n, CLAN.maxPearls - c.pearls);
       c.gold += g; c.pearls += pr; f.paidAt += n * every;
-      this.save(this.repo.saveClan(c));
+      this.saveClan(c);
       this.save(this.repo.setFort({ key, ...f }));
       this.log(c, `O ${FORTS[key].name} rendeu ${money(g, pr)} ao cofre.`);
       this.refresh(c);
@@ -614,6 +614,10 @@ export class ClanService {
   }
   private bad(p: PlayerShip, text: string) { this.hooks.send(p, { type: 'notice', text, kind: 'bad' }); }
   private good(p: PlayerShip, text: string) { this.hooks.send(p, { type: 'notice', text, kind: 'good' }); }
+  /** Grava o clã (e o capitão junto); se falhar, o tick tenta o clã de novo. */
+  private saveClan(c: Clan, progress?: Progress) {
+    this.repo.saveClan(c, progress).catch((e) => { console.error('[clã]', e); if (this.clans.get(c.id) === c) c.dirty = true; });
+  }
   private save(op: Promise<unknown>) { op.catch((e) => console.error('[clã]', e)); }
 
   /** Membros online do clã do capitão (chat do clã). */

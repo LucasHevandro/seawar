@@ -53,7 +53,7 @@ export const AMMO: Record<AmmoKey, AmmoDef> = {
   lastro:   { dmg: 12, range: 340, cooldown: 1.6, speed: 560, element: 'terra' },
 };
 export const AMMO_KEYS = Object.keys(AMMO) as AmmoKey[];
-export const isAmmoKey = (k: unknown): k is AmmoKey => typeof k === 'string' && k in AMMO;
+export const isAmmoKey = (k: unknown): k is AmmoKey => typeof k === 'string' && Object.hasOwn(AMMO, k);
 
 // ---------- navios ----------
 export type ShipModelKey = 'sloop' | 'escuna' | 'bergantim' | 'fragata' | 'galeao';
@@ -89,7 +89,7 @@ export const SHIP_MODELS: Record<ShipModelKey, ShipModelDef> = {
   galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 380, speed: 132, dmg: 1.5, cannons: 24, dodge: 0.03, dr: 0.1, ward: 0.45, level: 22, price: 12000, scale: 1.5, crew: 36 },
 };
 export const SHIP_KEYS = Object.keys(SHIP_MODELS) as ShipModelKey[];
-export const isShipKey = (k: unknown): k is ShipModelKey => typeof k === 'string' && k in SHIP_MODELS;
+export const isShipKey = (k: unknown): k is ShipModelKey => typeof k === 'string' && Object.hasOwn(SHIP_MODELS, k);
 export const START_MODEL: ShipModelKey = 'sloop';
 /** Navios do capitão vindos do banco: só modelos conhecidos, sem repetição, sempre com a chalupa. */
 export function normalizeFleet(raw: unknown): ShipModelKey[] {
@@ -315,7 +315,7 @@ export const WEAPON_FX = {
   cometa: { elite: 0.2 },
 } as const;
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
-export const isWeaponKey = (k: unknown): k is WeaponKey => typeof k === 'string' && k in WEAPONS;
+export const isWeaponKey = (k: unknown): k is WeaponKey => typeof k === 'string' && Object.hasOwn(WEAPONS, k);
 export const START_WEAPON: WeaponKey = 'bronze';
 /** Segundos sem disparar depois de trocar de arma. */
 export const WEAPON_SWAP_DELAY = 3;

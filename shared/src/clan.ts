@@ -85,7 +85,7 @@ export const FORTS: Record<FortKey, FortDef> = {
   penumbra: { name: 'Forte da Penumbra', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 1298, y: 3831 }, income: { gold: 4200, pearls: 9 } },
 };
 export const FORT_KEYS = Object.keys(FORTS) as FortKey[];
-export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && v in FORTS;
+export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && Object.hasOwn(FORTS, v);
 
 export const FORT = {
   /** segundos de trégua depois de trocar de dono (não leva dano) */
@@ -108,7 +108,7 @@ export const TOWERS: Record<TowerKey, TowerDef> = {
   neutra: { name: 'Feitoria', icon: '⚖', desc: 'O forte rende 60% mais ouro e pérolas ao cofre.', income: 0.6 },
 };
 export const TOWER_KEYS = Object.keys(TOWERS) as TowerKey[];
-export const isTowerKey = (v: unknown): v is TowerKey => typeof v === 'string' && v in TOWERS;
+export const isTowerKey = (v: unknown): v is TowerKey => typeof v === 'string' && Object.hasOwn(TOWERS, v);
 /** Níveis das torres: cada nível acima do 1 soma metade do efeito base. */
 export const TOWER = { maxLevel: 5, step: 0.5 } as const;
 export const towerMul = (lvl: number) => 1 + TOWER.step * (Math.max(1, Math.min(TOWER.maxLevel, lvl)) - 1);
@@ -181,7 +181,7 @@ export const PERKS: Record<PerkKey, PerkDef> = {
     level: [3, 6, 10], cost: [{ gold: 25000, pearls: 8 }, { gold: 70000, pearls: 25 }, { gold: 200000, pearls: 80 }] },
 };
 export const PERK_KEYS = Object.keys(PERKS) as PerkKey[];
-export const isPerkKey = (v: unknown): v is PerkKey => typeof v === 'string' && v in PERKS;
+export const isPerkKey = (v: unknown): v is PerkKey => typeof v === 'string' && Object.hasOwn(PERKS, v);
 export type ClanPerks = Partial<Record<PerkKey, number>>;
 export function normalizePerks(raw: unknown): ClanPerks {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out: ClanPerks = {};

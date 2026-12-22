@@ -33,5 +33,12 @@ async function shutdown() {
   http.close();
   try { await game.flushAll(); } finally { await repo.close(); process.exit(0); }
 }
+// Uma promessa sem dono só é registrada; um erro fora de controle grava todo mundo e sai (a hospedagem religa).
+process.on('unhandledRejection', (e) => console.error('[promessa]', e));
+process.on('uncaughtException', (e) => {
+  console.error('[erro fatal]', e);
+  setTimeout(() => process.exit(1), 5000).unref();
+  game.flushAll().catch((x) => console.error('[save]', x)).finally(() => process.exit(1));
+});
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

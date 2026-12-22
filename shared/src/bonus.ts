@@ -147,7 +147,7 @@ const ART = { m: { o: 'o', do: 'do', no: 'no' }, f: { o: 'a', do: 'da', no: 'na'
 /** "o Mar das Brumas", "da Fenda Vulcânica", "no Cemitério de Naufrágios"… */
 export const bonusName = (k: BonusMapKey, prep: 'o' | 'do' | 'no' = 'o') => `${ART[BONUS_MAPS[k].g][prep]} ${BONUS_MAPS[k].name}`;
 export const BONUS_KEYS = Object.keys(BONUS_MAPS) as BonusMapKey[];
-export const isBonusKey = (k: unknown): k is BonusMapKey => typeof k === 'string' && k in BONUS_MAPS;
+export const isBonusKey = (k: unknown): k is BonusMapKey => typeof k === 'string' && Object.hasOwn(BONUS_MAPS, k);
 /** Mapas montados com peças (os que aparecem nos brilhos). */
 export const PIECE_MAPS = BONUS_KEYS.filter((k) => 'pieces' in BONUS_MAPS[k].cost);
 export const piecesNeeded = (k: BonusMapKey) => { const c = BONUS_MAPS[k].cost; return 'pieces' in c ? c.pieces : 0; };

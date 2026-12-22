@@ -63,8 +63,8 @@ export const PIECES: Record<PieceKey, PieceDef> = {
   turno_noite: { name: 'Turno da noite', deck: 'tripulacao', stat: 'xp', per: 0.012 },
 };
 export const PIECE_KEYS = Object.keys(PIECES) as PieceKey[];
-export const isPieceKey = (k: unknown): k is PieceKey => typeof k === 'string' && k in PIECES;
-export const isDeckKey = (k: unknown): k is DeckKey => typeof k === 'string' && k in DECKS;
+export const isPieceKey = (k: unknown): k is PieceKey => typeof k === 'string' && Object.hasOwn(PIECES, k);
+export const isDeckKey = (k: unknown): k is DeckKey => typeof k === 'string' && Object.hasOwn(DECKS, k);
 export const piecesOf = (d: DeckKey) => PIECE_KEYS.filter((k) => PIECES[k].deck === d);
 
 export const slotUpCost = (cur: number) => cur >= DECK.max ? null : { gold: DECK.slotGold[cur]!, crystals: DECK.slotCrystals[cur]!, level: DECK.slotLevel(cur) };
@@ -81,7 +81,7 @@ export const GEMS: Record<GemKey, { name: string; color: string; stat: BonusKey;
   agua_marinha: { name: 'Água-marinha', color: '#58c8e0', stat: 'speed', per: 0.01 },
 };
 export const GEM_KEYS = Object.keys(GEMS) as GemKey[];
-export const isGemKey = (k: unknown): k is GemKey => typeof k === 'string' && k in GEMS;
+export const isGemKey = (k: unknown): k is GemKey => typeof k === 'string' && Object.hasOwn(GEMS, k);
 export const GEM = {
   maxLevel: 6,
   /** força de cada nível (vezes o `per` da gema) */
@@ -120,7 +120,7 @@ export const PETS: Record<PetKey, { name: string; icon: string; desc: string; bo
   tartaruga: { name: 'Tartaruga anciã', icon: '🐢', desc: 'Dá sorte ao casco que a carrega.', bonus: { hp: 0.03 }, pearls: 30, level: 14 },
 };
 export const PET_KEYS = Object.keys(PETS) as PetKey[];
-export const isPetKey = (k: unknown): k is PetKey => typeof k === 'string' && k in PETS;
+export const isPetKey = (k: unknown): k is PetKey => typeof k === 'string' && Object.hasOwn(PETS, k);
 
 // ---------- estado ----------
 export interface Workshop {

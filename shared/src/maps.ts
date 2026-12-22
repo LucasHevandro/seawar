@@ -262,7 +262,7 @@ export function arrivalAt(from: MapDef, g: Passage, p: { x: number; y: number })
 
 export const MAP_KEYS = Object.keys(MAPS) as MapKey[];
 export const SEA_KEYS = MAP_KEYS.filter((k) => MAPS[k].persistent);
-export const isMapKey = (k: unknown): k is MapKey => typeof k === 'string' && k in MAPS;
+export const isMapKey = (k: unknown): k is MapKey => typeof k === 'string' && Object.hasOwn(MAPS, k);
 const SEA_ART = { m: { o: 'o', O: 'O', do: 'do', no: 'no', ao: 'ao' }, f: { o: 'a', O: 'A', do: 'da', no: 'na', ao: 'à' } } as const;
 /** "no Mar das Cinzas", "na Baía do Motim"… */
 export const seaName = (k: MapKey, prep: 'o' | 'O' | 'do' | 'no' | 'ao') => `${SEA_ART[MAPS[k].g ?? 'm'][prep]} ${MAPS[k].name}`;

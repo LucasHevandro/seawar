@@ -644,7 +644,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
 };
 export const MONSTER_KEYS = Object.keys(MONSTERS) as MonsterKey[];
-export const isMonsterKey = (k: unknown): k is MonsterKey => typeof k === 'string' && k in MONSTERS;
+export const isMonsterKey = (k: unknown): k is MonsterKey => typeof k === 'string' && Object.hasOwn(MONSTERS, k);
 
 /** O chefão volta entre `min` e `max` segundos depois de afundar (e no início do servidor). */
 export const BOSS_RESPAWN = { min: 6 * 60, max: 10 * 60, firstMin: 90, firstMax: 180 } as const;

@@ -32,7 +32,7 @@ export const ACHIEVEMENTS = {
 } satisfies Record<string, AchDef>;
 export type AchKey = keyof typeof ACHIEVEMENTS;
 export const ACH_KEYS = Object.keys(ACHIEVEMENTS) as AchKey[];
-export const isAchKey = (k: unknown): k is AchKey => typeof k === 'string' && k in ACHIEVEMENTS;
+export const isAchKey = (k: unknown): k is AchKey => typeof k === 'string' && Object.hasOwn(ACHIEVEMENTS, k);
 export const achDef = (k: AchKey): AchDef => ACHIEVEMENTS[k];
 
 export interface AchState {

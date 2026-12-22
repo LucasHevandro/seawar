@@ -26,7 +26,7 @@ export const SEASONS: Record<SeasonKey, SeasonDef> = {
     from: [10, 20], to: [11, 10], coin: 'vela', boss: 'galeao_afogado', design: 'casco_afogado', weather: 'nevoa' },
 };
 export const SEASON_KEYS = Object.keys(SEASONS) as SeasonKey[];
-export const isSeasonKey = (k: unknown): k is SeasonKey => typeof k === 'string' && k in SEASONS;
+export const isSeasonKey = (k: unknown): k is SeasonKey => typeof k === 'string' && Object.hasOwn(SEASONS, k);
 /** Moedas de temporada (as outras moedas não vencem). */
 export const SEASON_COINS = SEASON_KEYS.map((k) => SEASONS[k].coin);
 export const seasonOfCoin = (c: CoinKey) => SEASON_KEYS.find((k) => SEASONS[k].coin === c) ?? null;

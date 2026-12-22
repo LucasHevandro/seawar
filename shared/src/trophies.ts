@@ -21,7 +21,7 @@ export const TROPHIES: Record<TrophyKey, TrophyDef> = {
   astrolabio: { name: 'Astrolábio de Ouro', icon: '🧭', desc: 'Chegue ao nível 60.', measure: 'nivel', goal: 60, bonus: { xp: 0.05 } },
 };
 export const TROPHY_KEYS = Object.keys(TROPHIES) as TrophyKey[];
-export const isTrophyKey = (k: unknown): k is TrophyKey => typeof k === 'string' && k in TROPHIES;
+export const isTrophyKey = (k: unknown): k is TrophyKey => typeof k === 'string' && Object.hasOwn(TROPHIES, k);
 /** Estantes: 3 de início, mais uma no nível 40 e outra no 55. */
 export const shelvesFor = (level: number) => 3 + (level >= 40 ? 1 : 0) + (level >= 55 ? 1 : 0);
 export interface TrophyProgress { stats: Record<AchStat, number>; pvp: number; level: number }
@@ -45,7 +45,7 @@ export const CAPTAINS: Record<CaptainKey, CaptainDef> = {
   otavio: { name: 'Otávio das Cartas', icon: '📜', desc: 'Conhece as rotas das pérolas: duas pérolas a mais por viagem.', level: 32, pearls: 25, perk: 'pearls' },
 };
 export const CAPTAIN_KEYS = Object.keys(CAPTAINS) as CaptainKey[];
-export const isCaptainKey = (k: unknown): k is CaptainKey => typeof k === 'string' && k in CAPTAINS;
+export const isCaptainKey = (k: unknown): k is CaptainKey => typeof k === 'string' && Object.hasOwn(CAPTAINS, k);
 
 export type ExpeditionKey = 'costa' | 'recifes' | 'cinzas' | 'eclipse';
 export interface ExpeditionDef {
@@ -69,7 +69,7 @@ export const EXPEDITIONS: Record<ExpeditionKey, ExpeditionDef> = {
   eclipse: { name: 'Rota do Eclipse', icon: '🌑', hours: 12, level: 50, capLevel: 7, gold: [20000, 30000], pearls: [4, 7], coin: { key: 'estilha', n: [15, 25] }, gem: 0.5, xp: 100 },
 };
 export const EXPEDITION_KEYS = Object.keys(EXPEDITIONS) as ExpeditionKey[];
-export const isExpeditionKey = (k: unknown): k is ExpeditionKey => typeof k === 'string' && k in EXPEDITIONS;
+export const isExpeditionKey = (k: unknown): k is ExpeditionKey => typeof k === 'string' && Object.hasOwn(EXPEDITIONS, k);
 export const CREW = {
   maxLevel: 10,
   /** experiência por nível do capitão contratado */
@@ -114,7 +114,7 @@ export const DESIGNS: Record<DesignKey, DesignDef> = {
   capitania: { name: 'Bandeira Capitânia', desc: 'O vermelho e preto dos almirantes piratas.', from: 'almirantes piratas', tint: '#7a1010', filter: 'contrast(1.25) saturate(1.3) brightness(0.9)', glow: '#ff4a4a' },
 };
 export const DESIGN_KEYS = Object.keys(DESIGNS) as DesignKey[];
-export const isDesignKey = (k: unknown): k is DesignKey => typeof k === 'string' && k in DESIGNS;
+export const isDesignKey = (k: unknown): k is DesignKey => typeof k === 'string' && Object.hasOwn(DESIGNS, k);
 /** Chance de cada fonte soltar o design dela. */
 export const DESIGN_DROP = { motim: 0.25, abismo: 0.3, brasa: 0.15, capitania: 0.05 } as const;
 export interface DesignState { owned: DesignKey[]; on: DesignKey | null }

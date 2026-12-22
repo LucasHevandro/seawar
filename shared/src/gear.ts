@@ -55,7 +55,7 @@ export const EXTENSIONS: Record<ExtKey, ExtDef> = {
   oficina_bordo:   { name: 'Oficina de bordo',   icon: '🧰', desc: 'Carpinteiros e madeira sobressalente.', bonus: { repair: 0.3 }, gold: 800, crystals: 0, level: 2 },
 };
 export const EXT_KEYS = Object.keys(EXTENSIONS) as ExtKey[];
-export const isExtKey = (k: unknown): k is ExtKey => typeof k === 'string' && k in EXTENSIONS;
+export const isExtKey = (k: unknown): k is ExtKey => typeof k === 'string' && Object.hasOwn(EXTENSIONS, k);
 /** Encaixes de extensão de cada navio. */
 export const EXT_SLOTS: Record<ShipModelKey, number> = { sloop: 2, escuna: 2, bergantim: 3, fragata: 4, galeao: 5 };
 export const MAX_EXT = 9;

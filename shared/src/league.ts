@@ -83,7 +83,7 @@ export const EVENTS: Record<EventKey, EventDef> = {
   perolas: { name: 'Corrida das Pérolas', icon: '💎', desc: 'Baús de pérolas boiam pelos mares. Passe por cima para pegar.', minutes: 15, hours: [18, 22] },
 };
 export const EVENT_KEYS = Object.keys(EVENTS) as EventKey[];
-export const isEventKey = (v: unknown): v is EventKey => typeof v === 'string' && v in EVENTS;
+export const isEventKey = (v: unknown): v is EventKey => typeof v === 'string' && Object.hasOwn(EVENTS, v);
 
 /** Baús da Corrida das Pérolas. */
 export const PEARL_RACE = { chestsPerSea: 10, pickup: 55, pearls: [1, 3] as [number, number] } as const;

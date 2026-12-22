@@ -8,14 +8,17 @@ import { cloneWorkshop, cloneCrew, cloneSkills, cloneModules, divisionOf,
   type ClientMsg, type ItemCooldowns, type MineSnap, type MiniEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
-import type { Progress, Repo } from '../db/repo.ts';
+import type { Account, Progress, Repo } from '../db/repo.ts';
 import { ClanService } from '../game/clans.ts';
 import { EventService } from '../game/events.ts';
 import { LeagueService } from '../game/league.ts';
 import { MarketService } from '../game/market.ts';
 import { World, newShared, type PlayerShip, type Ship, type WorldEvents } from '../game/world.ts';
 
-interface Conn { ws: WebSocket; ship: PlayerShip | null; lastMsg: number; burst: number; lastChat: number;
+interface Conn { ws: WebSocket; ship: PlayerShip | null;
+  /** já mandou o token (um pedido de entrada por conexão) */
+  authing: boolean;
+  lastMsg: number; burst: number; lastChat: number;
   /** últimas partes raras de `me` enviadas (em JSON) */
   rare: Map<RareMe, string> }
 /** Conexão com mais que isto na fila está atrasada: pula snapshots até ela alcançar. */
@@ -23,6 +26,9 @@ const MAX_BACKLOG = 64 * 1024;
 
 /** Recargas com uma casa decimal, para o snapshot ficar pequeno. */
 const cds = (c: ItemCooldowns) => Object.fromEntries(USE_KEYS.map((k) => [k, +c[k].toFixed(1)])) as ItemCooldowns;
+
+/** Moedas que um pedido nunca pode deixar inválidas. */
+const WALLET = ['gold', 'pearls', 'crystals'] as const;
 
 const TICK_MS = 1000 / TICK_RATE;
 /** Tira do snapshot as partes raras iguais às que o cliente já tem. */
@@ -45,6 +51,12 @@ export class GameServer {
   private shared = newShared();
   private conns = new Set<Conn>();
   private dirty = new Set<PlayerShip>();
+  /** quem saiu e a gravação falhou: tenta de novo a cada `flush`, e vale mais que o banco se ele voltar antes */
+  private unsaved = new Map<number, Progress>();
+  /** fila por conta: entrar, sair e gravar acontecem um de cada vez */
+  private queues = new Map<number, Promise<unknown>>();
+  /** último aviso de erro de cada parte, para não encher o log */
+  private lastErr = new Map<string, number>();
   private tickCount = 0;
 
   /** mares permanentes, ligados pelas passagens */
@@ -158,33 +170,67 @@ export class GameServer {
   }
 
   // ---------- ciclo ----------
+  /** Roda uma parte do jogo; se ela falhar, registra o erro (no máximo um a cada 10 s) e o resto continua. */
+  private safely(part: string, fn: () => void) {
+    try { fn(); } catch (e) {
+      const now = Date.now();
+      if (now - (this.lastErr.get(part) ?? 0) < 10_000) return;
+      this.lastErr.set(part, now);
+      console.error(`[${part}]`, e);
+    }
+  }
+  /** Um de cada vez para a mesma conta. */
+  private inOrder<T>(accountId: number, fn: () => Promise<T>): Promise<T> {
+    const p = (this.queues.get(accountId) ?? Promise.resolve()).then(fn, fn);
+    this.queues.set(accountId, p);
+    const done = () => { if (this.queues.get(accountId) === p) this.queues.delete(accountId); };
+    p.then(done, done);
+    return p;
+  }
+
   tick() {
-    for (const w of this.seas.values()) w.tick();
+    for (const w of this.seas.values()) this.safely(`mar ${w.map.key}`, () => w.tick());
     for (const w of [...this.instances]) {
-      w.tick();
+      this.safely(`mar ${w.map.key}`, () => w.tick());
       if (![...w.ships.values()].some((o) => o.kind === 'player')) this.instances.delete(w);
     }
     this.tickCount++;
     if (this.tickCount % 20 === 0) {
-      this.clans.tick();
-      this.events.tick();
+      this.safely('clã', () => this.clans.tick());
+      this.safely('eventos', () => this.events.tick());
       this.league.tick().catch((e) => console.error('[liga]', e));
       this.market.tick().catch((e) => console.error('[mercado]', e));
     }
-    this.sendSnapshots();
+    this.safely('snapshot', () => this.sendSnapshots());
   }
 
   /** Grava no banco o progresso que mudou. Chamado a cada poucos segundos e ao desligar. */
   async flush() {
     const batch = [...this.dirty];
     this.dirty.clear();
-    for (const s of batch) await this.saveShip(s);
+    for (const s of batch) {
+      if (!this.seaOf.has(s)) continue; // saiu enquanto os outros eram gravados: a saída já gravou
+      // a falha de um não pode levar a gravação dos outros junto
+      try { await this.saveShip(s); } catch (e) { this.safely('save', () => { throw e; }); if (this.seaOf.has(s)) this.dirty.add(s); }
+    }
+    for (const id of [...this.unsaved.keys()]) {
+      await this.inOrder(id, async () => {
+        const p = this.unsaved.get(id);
+        if (!p) return;
+        await this.repo.saveProgress(p);
+        this.unsaved.delete(id);
+      }).catch((e) => this.safely('save', () => { throw e; }));
+    }
   }
 
   /** Ao desligar: grava todos os conectados, mesmo sem mudança de progresso, para guardar onde cada um está. */
   async flushAll() {
     for (const c of this.conns) if (c.ship) this.dirty.add(c.ship);
-    await this.flush();
+    for (let i = 0; i < 3; i++) {
+      await this.flush();
+      if (!this.dirty.size && !this.unsaved.size) return;
+    }
+    console.error(`[save] ${this.dirty.size + this.unsaved.size} capitães ficaram sem gravar ao desligar`);
   }
 
   /** Mar permanente do capitão (de uma instância, o porto do mar de onde ele saiu) e o ponto em que está. */
@@ -195,7 +241,13 @@ export class GameServer {
 
   /** `home`: leia antes de tirar o navio do mundo (depois disso o mar dele se perde). */
   private saveShip(s: PlayerShip, home = this.homeOf(s)) {
-    return this.repo.saveProgress(this.progressOf(s, home));
+    const p = this.progressOf(s, home);
+    return this.inOrder(s.accountId, () => this.repo.saveProgress(p));
+  }
+  /** Grava quem está saindo; se falhar, o retrato fica guardado para outra tentativa. */
+  private async saveLeaving(s: PlayerShip, home: Pick<Progress, 'sea' | 'spot'>) {
+    const p = this.progressOf(s, home);
+    try { await this.repo.saveProgress(p); } catch (e) { console.error('[save]', e); this.unsaved.set(s.accountId, p); }
   }
   private progressOf(s: PlayerShip, home = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
@@ -205,10 +257,12 @@ export class GameServer {
 
   // ---------- conexões ----------
   private onConnection(ws: WebSocket) {
-    const c: Conn = { ws, ship: null, lastMsg: 0, burst: 0, lastChat: 0, rare: new Map() };
+    const c: Conn = { ws, ship: null, authing: false, lastMsg: 0, burst: 0, lastChat: 0, rare: new Map() };
     this.conns.add(c);
     // sem autenticar em 10s, cai
     const authTimer = setTimeout(() => { if (!c.ship) ws.close(4001, 'auth timeout'); }, 10_000);
+    // sem isto, um quadro inválido (ou grande demais) viraria erro sem dono e derrubaria o servidor
+    ws.on('error', () => ws.terminate());
     ws.on('message', (raw) => {
       const now = Date.now();
       if (now - c.lastMsg < 1000) { if (++c.burst > 30) return; } else { c.burst = 0; c.lastMsg = now; }
@@ -216,10 +270,17 @@ export class GameServer {
       try { msg = JSON.parse(String(raw)); } catch { return; }
       if (!msg || typeof msg !== 'object') return;
       if (!c.ship) {
-        if (msg.type === 'auth') this.authenticate(c, msg.token).finally(() => clearTimeout(authTimer));
+        if (msg.type !== 'auth' || c.authing) return;
+        c.authing = true;
+        this.authenticate(c, msg.token)
+          .catch((e) => { console.error('[entrada]', e); ws.close(4500); })
+          .finally(() => clearTimeout(authTimer));
         return;
       }
-      this.handle(c, c.ship, msg, now);
+      const me = c.ship, before = WALLET.map((k) => me[k]);
+      this.safely(`mensagem ${String(msg.type).slice(0, 20)}`, () => this.handle(c, me, msg, now));
+      // rede de segurança: conta nenhuma pode deixar o capitão com um valor que não é número
+      WALLET.forEach((k, i) => { if (!Number.isFinite(me[k])) { me[k] = before[i]!; console.error(`[carteira] ${k} inválido depois de ${String(msg.type).slice(0, 20)} (${me.name})`); } });
     });
     ws.on('close', () => {
       clearTimeout(authTimer);
@@ -228,7 +289,8 @@ export class GameServer {
         const s = c.ship, home = this.homeOf(s);
         this.dropShip(s);
         this.dirty.delete(s);
-        this.saveShip(s, home).catch((e) => console.error('[save]', e));
+        c.ship = null;
+        this.inOrder(s.accountId, () => this.saveLeaving(s, home));
         this.clans.onLogout(s.accountId);
         this.league.onLogout(s.accountId);
       }
@@ -238,6 +300,11 @@ export class GameServer {
   private async authenticate(c: Conn, token: unknown) {
     const account = await this.auth.accountForToken(token);
     if (!account) { this.send(c.ws, { type: 'auth_error', reason: 'Sessão inválida ou expirada. Entre de novo.' }); c.ws.close(4003); return; }
+    await this.inOrder(account.id, () => this.enter(c, account));
+  }
+
+  /** Põe o capitão no mar. Só pela fila da conta: duas entradas ao mesmo tempo criariam dois navios. */
+  private async enter(c: Conn, account: Account) {
     if (c.ws.readyState !== WebSocket.OPEN) return;
     // a mesma conta conectada em outro lugar: salva e derruba a conexão antiga
     // antes de ler o progresso, para a nova não carregar dados velhos
@@ -248,13 +315,13 @@ export class GameServer {
       const home = this.homeOf(old);
       this.dropShip(old);
       this.dirty.delete(old);
-      await this.saveShip(old, home);
+      await this.saveLeaving(old, home);
       this.send(other.ws, { type: 'kicked', reason: 'Sua conta entrou em outra janela.' });
       other.ws.close(4004);
     }
-    if (c.ws.readyState !== WebSocket.OPEN) return;
-    const progress = await this.repo.getProgress(account.id);
+    const kept = this.unsaved.get(account.id), progress = kept ?? await this.repo.getProgress(account.id);
     if (!progress) { c.ws.close(4500); return; }
+    if (c.ws.readyState !== WebSocket.OPEN) return; // fechou enquanto o banco respondia
     // volta ao mar onde estava, se ainda tiver nível para ele
     const sea = this.seas.get(homeSea(progress.sea, playerLevel(progress.xp, progress.missions.done), progress.missions.done)) ?? this.world;
     c.ship = sea.addPlayer({
@@ -265,6 +332,7 @@ export class GameServer {
       crystals: progress.crystals, gear: progress.gear, coins: progress.coins, pieces: progress.pieces, ach: progress.ach, hires: progress.hires, workshop: progress.workshop, rep: progress.rep, trophies: progress.trophies, crew: progress.crew, designs: progress.designs,
     });
     this.seaOf.set(c.ship, sea);
+    if (kept) { this.unsaved.delete(account.id); this.dirty.add(c.ship); } // agora quem grava é o navio
     this.clans.onLogin(c.ship);
     this.shared.season = this.events.season();
     sea.convertSeasonCoins(c.ship);

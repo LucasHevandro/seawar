@@ -181,7 +181,7 @@ export const MISSIONS = {
 
 export type MissionKey = keyof typeof MISSIONS;
 export const MISSION_KEYS = Object.keys(MISSIONS) as MissionKey[];
-export const isMissionKey = (k: unknown): k is MissionKey => typeof k === 'string' && k in MISSIONS;
+export const isMissionKey = (k: unknown): k is MissionKey => typeof k === 'string' && Object.hasOwn(MISSIONS, k);
 export const missionDef = (k: MissionKey): MissionDef => MISSIONS[k];
 
 /** Quantas missões ao mesmo tempo. */

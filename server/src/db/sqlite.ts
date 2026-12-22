@@ -264,7 +264,9 @@ export class SqliteRepo implements Repo {
              trophies: normalizeShelf(parseJson(r.trophies)), crew: normalizeCrew(parseJson(r.crew)), designs: normalizeDesigns(parseJson(r.designs)) };
   }
 
-  async saveProgress(p: Progress) {
+  async saveProgress(p: Progress) { this.writeProgress(p); }
+  /** Síncrono de propósito: dentro de uma transação, o erro precisa subir para desfazer tudo. */
+  private writeProgress(p: Progress) {
     this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, weapons = ?, weapon = ?, sea = ?, spot = ?, pearls = ?, skills = ?, modules = ?, crystals = ?, gear = ?, coins = ?, pieces = ?, ach = ?, hires = ?, workshop = ?, rep = ?, trophies = ?, crew = ?, designs = ?, updated_at = ?
                      WHERE account_id = ?`)
       .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, JSON.stringify(p.spot ?? null), p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.trophies ?? []), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), Date.now(), p.accountId);
@@ -326,7 +328,7 @@ export class SqliteRepo implements Repo {
           .run(c.name, c.tag, c.color, c.createdAt, c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks), c.tax);
         const id = Number(res.lastInsertRowid);
         this.db.prepare('INSERT OR REPLACE INTO clan_members (account_id, clan_id, rank, joined_at) VALUES (?, ?, ?, ?)').run(founder.accountId, id, 'lider', c.createdAt);
-        void this.saveProgress(founder);
+        this.writeProgress(founder);
         return id;
       });
     } catch (e) {
@@ -337,7 +339,7 @@ export class SqliteRepo implements Repo {
   async saveClan(c: ClanRow, progress?: Progress) {
     this.tx(() => {
       this.db.prepare('UPDATE clans SET gold = ?, pearls = ?, motd = ?, xp = ?, perks = ?, tax = ? WHERE id = ?').run(c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks), c.tax, c.id);
-      if (progress) void this.saveProgress(progress);
+      if (progress) this.writeProgress(progress);
     });
   }
   async deleteClan(id: number) {
@@ -455,7 +457,7 @@ export class SqliteRepo implements Repo {
     return this.tx(() => {
       const res = this.db.prepare('INSERT INTO market (seller, seller_name, item, qty, price, created_at) VALUES (?, ?, ?, ?, ?, ?)')
         .run(row.seller, row.sellerName, row.item, row.qty, row.price, row.createdAt);
-      void this.saveProgress(seller);
+      this.writeProgress(seller);
       return Number(res.lastInsertRowid);
     });
   }
@@ -464,7 +466,7 @@ export class SqliteRepo implements Repo {
       const r = this.db.prepare("SELECT * FROM market WHERE id = ? AND state = 'open'").get(id) as Row | undefined;
       if (!r) return null;
       this.db.prepare("UPDATE market SET state = 'sold', buyer = ?, done_at = ? WHERE id = ?").run(buyer.accountId, at, id);
-      void this.saveProgress(buyer);
+      this.writeProgress(buyer);
       return this.marketRow(r);
     });
   }
@@ -486,7 +488,7 @@ export class SqliteRepo implements Repo {
       return this.tx(() => {
       const up = this.db.prepare("UPDATE market SET state = 'done' WHERE id = ? AND seller = ? AND state IN ('sold', 'back')");
       for (const id of ids) if (up.run(id, seller).changes === 0) throw new Error('market_changed');
-      void this.saveProgress(progress);
+      this.writeProgress(progress);
       return true;
       });
     } catch (e) { if ((e as Error).message === 'market_changed') return false; throw e; }

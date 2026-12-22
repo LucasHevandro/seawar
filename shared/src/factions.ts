@@ -11,7 +11,7 @@ export const ELEMENTS: Record<ElementKey, ElementDef> = {
   terra: { name: 'Terra', icon: '⛰️', color: '#b8905a', opposite: 'raio' },
 };
 export const ELEMENT_KEYS = Object.keys(ELEMENTS) as ElementKey[];
-export const isElementKey = (k: unknown): k is ElementKey => typeof k === 'string' && k in ELEMENTS;
+export const isElementKey = (k: unknown): k is ElementKey => typeof k === 'string' && Object.hasOwn(ELEMENTS, k);
 
 /** Multiplicadores de dano da munição elemental contra o elemento do alvo. */
 export const ELEMENT_MUL = { strong: 1.6, same: 0.6 } as const;
@@ -32,7 +32,7 @@ export const FACTIONS: Record<FactionKey, FactionDef> = {
   pedra: { name: 'Pacto da Pedra Funda', element: 'terra', desc: 'Mineiros do fundo do mar; aterram as feras de raio.' },
 };
 export const FACTION_KEYS = Object.keys(FACTIONS) as FactionKey[];
-export const isFactionKey = (k: unknown): k is FactionKey => typeof k === 'string' && k in FACTIONS;
+export const isFactionKey = (k: unknown): k is FactionKey => typeof k === 'string' && Object.hasOwn(FACTIONS, k);
 /** A facção que paga reputação por afundar uma criatura deste elemento. */
 export const factionHunting = (e: ElementKey): FactionKey =>
   FACTION_KEYS.find((k) => FACTIONS[k].element === ELEMENTS[e].opposite)!;

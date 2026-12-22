@@ -73,7 +73,7 @@ export const SKILLS: Record<SkillKey, SkillDef> = {
   abordador:      { name: 'Abordador',       branch: 'comercio',   stat: 'board',    per: 0.05, max: 3, req: 5 },
 };
 export const SKILL_KEYS = Object.keys(SKILLS) as SkillKey[];
-export const isSkillKey = (k: unknown): k is SkillKey => typeof k === 'string' && k in SKILLS;
+export const isSkillKey = (k: unknown): k is SkillKey => typeof k === 'string' && Object.hasOwn(SKILLS, k);
 
 export type SkillRanks = Partial<Record<SkillKey, number>>;
 export interface SkillState {
@@ -154,7 +154,7 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
   casco_de_teca:   { name: 'Casco de teca',      icon: '🌳', desc: 'Peça rara: casco e lastro.', rare: true, bonus: { hp: 0.1, dr: 0.03 }, pearls: 12 },
 };
 export const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
-export const isModuleKey = (k: unknown): k is ModuleKey => typeof k === 'string' && k in MODULES;
+export const isModuleKey = (k: unknown): k is ModuleKey => typeof k === 'string' && Object.hasOwn(MODULES, k);
 /** Encaixes de módulo de cada navio. */
 export const MODULE_SLOTS: Record<ShipModelKey, number> = { sloop: 1, escuna: 2, bergantim: 2, fragata: 3, galeao: 4 };
 /** Chance de um pirata comum soltar um módulo comum (almirantes sempre soltam um raro). */

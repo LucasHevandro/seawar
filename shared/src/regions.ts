@@ -32,7 +32,7 @@ export const COINS: Record<CoinKey, CoinDef> = {
     desc: 'Lasca de metal negro que não reflete luz. Só as criaturas do Mar do Eclipse soltam, e só o Mercado do Eclipse aceita.' },
 };
 export const COIN_KEYS = Object.keys(COINS) as CoinKey[];
-export const isCoinKey = (k: unknown): k is CoinKey => typeof k === 'string' && k in COINS;
+export const isCoinKey = (k: unknown): k is CoinKey => typeof k === 'string' && Object.hasOwn(COINS, k);
 export const MAX_COINS = 99999;
 export type Coins = Record<CoinKey, number>;
 export const NO_COINS: Coins = { obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0 };
@@ -103,6 +103,6 @@ export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
   selo_perolas: { name: 'Bolsa de pérolas', desc: '4 pérolas.', coin: 'selo', price: 40, give: { pearls: 4 } },
 };
 export const REGION_OFFER_KEYS = Object.keys(REGION_SHOP) as RegionOfferKey[];
-export const isRegionOfferKey = (k: unknown): k is RegionOfferKey => typeof k === 'string' && k in REGION_SHOP;
+export const isRegionOfferKey = (k: unknown): k is RegionOfferKey => typeof k === 'string' && Object.hasOwn(REGION_SHOP, k);
 /** Moeda aceita no porto deste mar (null = mar sem mercado regional). */
 export const seaCoin = (sea: MapKey): CoinKey | null => COIN_KEYS.find((k) => COINS[k].sea === sea) ?? null;

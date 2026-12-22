@@ -24,7 +24,7 @@ export const HIRES: Record<HireKey, HireDef> = {
   intendente: { name: 'Intendente', icon: '📦', desc: 'Cuida do porão: mais ouro e mais saque nas caçadas.', bonus: { gold: 0.1, loot: 0.06 }, level: 15, gold: 9000, pearls: 5 },
 };
 export const HIRE_KEYS = Object.keys(HIRES) as HireKey[];
-export const isHireKey = (k: unknown): k is HireKey => typeof k === 'string' && k in HIRES;
+export const isHireKey = (k: unknown): k is HireKey => typeof k === 'string' && Object.hasOwn(HIRES, k);
 /** Contratos: oficial → fim do contrato (ms do relógio real). */
 export type Hires = Partial<Record<HireKey, number>>;
 export function normalizeHires(raw: unknown, now: number): Hires {
