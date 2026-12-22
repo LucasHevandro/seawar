@@ -6,6 +6,7 @@ import { initCareer } from './career.ts';
 import { initMarket, setMarket } from './market.ts';
 import { cauldronResult } from './cauldron.ts';
 import { initAudio, play } from './audio.ts';
+import { onPhone, showPhoneNotice } from './celular.ts';
 import { applyLang, t } from './i18n.ts';
 initAudio();
 startEngrave(); // emojis viram ícones gravados em latão; antes do idioma, que traduz o texto já sem eles
@@ -382,7 +383,10 @@ initOficina();
 initLayout();
 initOptions();
 resize();
-requestAnimationFrame(frame);
-Sprites.load().then(() => {
-  if (Sprites.projection?.elevation) { proj.setElevation(Sprites.projection.elevation); resize(); }
-}).finally(() => start());
+if (onPhone()) showPhoneNotice();
+else {
+  requestAnimationFrame(frame);
+  Sprites.load().then(() => {
+    if (Sprites.projection?.elevation) { proj.setElevation(Sprites.projection.elevation); resize(); }
+  }).finally(() => start());
+}

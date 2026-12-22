@@ -217,14 +217,15 @@ export class SqliteRepo implements Repo {
     if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
     this.db = new sqlite.DatabaseSync(file);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-    this.migrate();
+    this.migrate(file);
   }
 
-  private migrate() {
+  private migrate(file: string) {
     this.db.exec('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)');
     const row = this.db.prepare('SELECT version FROM schema_version').get() as Row | undefined;
     let version = row ? Number(row.version) : 0;
     if (!row) this.db.prepare('INSERT INTO schema_version (version) VALUES (0)').run();
+    if (version > 0 && version < MIGRATIONS.length && file !== ':memory:') this.copyBefore(`${file}.antes-v${version}`);
     while (version < MIGRATIONS.length) {
       this.db.exec('BEGIN');
       try {
@@ -234,6 +235,14 @@ export class SqliteRepo implements Repo {
         this.db.exec('COMMIT');
       } catch (e) { this.db.exec('ROLLBACK'); throw e; }
     }
+  }
+
+  /** Cópia do banco como estava antes de uma versão nova mexer nele: é a volta, se algo der errado. */
+  private copyBefore(to: string) {
+    if (fs.existsSync(to)) return;
+    fs.rmSync(`${to}.parcial`, { force: true });
+    this.db.prepare('VACUUM INTO ?').run(`${to}.parcial`);
+    fs.renameSync(`${to}.parcial`, to);
   }
 
   async createAccount(username: string, passHash: string, p: Omit<Progress, 'accountId'>): Promise<Account> {

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { IncomingMessage } from 'node:http';
 import { AuthService } from '../src/auth.ts';
 import { backupIfDue } from '../src/backup.ts';
@@ -149,4 +150,17 @@ test('páginas: endereço inválido é 400, e os cabeçalhos de segurança vão 
 /** Pedido sem o navegador arrumar o endereço antes. */
 const raw = (port: number, p: string, headers: Record<string, string> = {}) => new Promise<{ status: number; headers: http.IncomingHttpHeaders }>((ok, no) => {
   http.get({ host: '127.0.0.1', port, path: p, headers }, (r) => { r.resume(); ok({ status: r.statusCode!, headers: r.headers }); }).on('error', no);
+});
+
+test('banco de versão anterior: guarda uma cópia antes de atualizar', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seawar-')), file = path.join(dir, 'seawar.db');
+  new SqliteRepo(file).close();
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.includes('antes')), [], 'banco novo não precisa de cópia');
+  // volta ao estado de antes da última migração não é possível em SQL genérico: basta ver que a cópia sai antes do erro
+  const db = new DatabaseSync(file), v = Number(db.prepare('SELECT version FROM schema_version').get()!.version);
+  db.prepare('UPDATE schema_version SET version = ?').run(v - 1); db.close();
+  try { new SqliteRepo(file).close(); } catch { /* a migração repetida pode falhar; a cópia já existe */ }
+  const copy = new DatabaseSync(path.join(dir, `seawar.db.antes-v${v - 1}`));
+  assert.equal(Number(copy.prepare('SELECT version FROM schema_version').get()!.version), v - 1);
+  copy.close();
 });

@@ -17,6 +17,7 @@
 - Mercado com busca por item ou vendedor, ordem por preço, páginas e histórico dos seus negócios.
 
 ### Interface
+- Por enquanto o jogo é só para computador: no celular aparece um aviso no lugar da entrada.
 - Inglês completo: janelas, itens, missões, criaturas, avisos do servidor e nomes no mar. Só o que os capitães escrevem fica como veio.
 - O chat acompanha as mensagens novas até você rolar para cima; painel do grupo não fica mais atrás do alvo nem do menu.
 - Com a janela do mercado aberta, o vendedor vê a venda e pode recolher o ouro na hora.
@@ -25,6 +26,7 @@
 - Artes em WebP (35 MB → 7,5 MB), arquivos comprimidos e guardados pelo navegador.
 - Tráfego do jogo cerca de 60% menor com muitos capitães juntos.
 - Cópia automática do banco a cada 12 horas, progresso salvo a cada 5 segundos (sem travar o mar) e avisos de falha por webhook.
+- Antes de atualizar o banco, o servidor guarda uma cópia dele ao lado (`seawar.db.antes-vN`).
 - Prêmio da liga entregue e gravado na mesma operação.
 - Regras do mar divididas por assunto em `server/src/game/world/`.
 - Endereço inválido responde 400; páginas com CSP e, sob HTTPS, HSTS.

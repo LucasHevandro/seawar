@@ -123,7 +123,7 @@ PORT=3000 DB_FILE=/caminho/seawar.db npm start
 
 1. **HTTPS**: ponha um proxy reverso (Caddy, Nginx ou o da hospedagem) na frente, com certificado. O cliente usa `wss://` sozinho quando a página abre em `https://`. O proxy precisa repassar o WebSocket em `/ws` (cabeçalhos `Upgrade` e `Connection`).
 2. **`TRUST_PROXY=1`** quando houver proxy, para o limite de tentativas de login valer por jogador e não para todos juntos.
-3. **Backup do banco**: o servidor faz uma cópia a cada 12 horas em `backups/` e guarda as 14 últimas (veja abaixo). Elas ficam no mesmo disco: de vez em quando, baixe uma para outro lugar.
+3. **Backup do banco**: o servidor faz uma cópia a cada 12 horas em `backups/` e guarda as 14 últimas (veja abaixo). Antes de uma versão nova mudar o banco, ele também guarda `seawar.db.antes-vN`. Elas ficam no mesmo disco: de vez em quando, baixe uma para outro lugar.
 4. **Uma instância só**: o mundo vive na memória de um processo. Não rode duas cópias apontando para o mesmo banco.
 5. **Moderação**: crie a sua conta e ponha o nome dela em `ADMINS`.
 6. A ferramenta de sprites (`/dev/save-asset`) fica desligada em produção e só aceita pedidos da própria máquina em desenvolvimento.
