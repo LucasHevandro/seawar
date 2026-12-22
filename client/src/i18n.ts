@@ -1,6 +1,7 @@
 // Idioma: o jogo é escrito em português. Em inglês, um tradutor observa a página e troca cada texto
 // que aparece, inclusive os avisos do servidor e os nomes desenhados no mar. Só as mensagens
 // escritas por capitães ficam como vieram. O dicionário (en.json) só é baixado por quem usa inglês.
+import { HAS } from './engrave.ts';
 import { settings } from './settings.ts';
 import { makeTranslator } from './traduzir.ts';
 
@@ -13,6 +14,9 @@ export function t(pt: string): string { return active() ? en!(pt) : pt; }
 /** O que já foi traduzido na página, para poder voltar ao português. */
 const texts = new Map<Text, { pt: string; en: string }>();
 const attrs = new Map<Element, Map<string, { pt: string; en: string }>>();
+/** Textos com ícone: o gravador os refaz em pedaços, então o original fica no elemento inteiro. */
+const withIcon = new Map<Element, { pt: string; en: string }>();
+const letters = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, '');
 const NAMES = ['title', 'placeholder', 'aria-label'];
 /** Falas de capitães e o que o jogador digita não se traduzem. */
 const untouched = (el: Element | null) => !el || !!el.closest('.msg:not(.sys):not(.cb), textarea, script, style, [data-raw]');
@@ -22,7 +26,10 @@ function doText(n: Text) {
   if (texts.get(n)?.en === v || untouched(n.parentElement)) return; // foi o próprio tradutor que escreveu
   const r = en!(v);
   if (r === v) texts.delete(n);
-  else { texts.set(n, { pt: v, en: r }); n.nodeValue = r; }
+  else {
+    if (HAS.test(v) && n.parentElement?.childNodes.length === 1) withIcon.set(n.parentElement, { pt: v, en: letters(r) });
+    texts.set(n, { pt: v, en: r }); n.nodeValue = r;
+  }
 }
 function doAttr(el: Element, name: string) {
   const v = el.getAttribute(name), known = attrs.get(el);
@@ -51,6 +58,7 @@ const watcher = new MutationObserver((list) => {
 /** Esquece o que já saiu da página. */
 function forget() {
   for (const n of texts.keys()) if (!n.isConnected) texts.delete(n);
+  for (const el of withIcon.keys()) if (!el.isConnected) withIcon.delete(el);
   for (const el of attrs.keys()) if (!el.isConnected) attrs.delete(el);
 }
 
@@ -76,7 +84,8 @@ export async function applyLang() {
     watcher.disconnect();
     for (const [n, x] of texts) if (n.nodeValue === x.en) n.nodeValue = x.pt;
     for (const [el, m] of attrs) for (const [name, x] of m) if (el.getAttribute(name) === x.en) el.setAttribute(name, x.pt);
-    texts.clear(); attrs.clear();
+    for (const [el, x] of withIcon) if (letters(el.textContent ?? '') === x.en) el.textContent = x.pt;
+    texts.clear(); attrs.clear(); withIcon.clear();
     return;
   }
   if (!en) {

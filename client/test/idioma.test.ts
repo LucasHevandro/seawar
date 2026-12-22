@@ -35,3 +35,34 @@ test('todo nome e descrição dos dados do jogo tem inglês', () => {
   for (const [k, v] of Object.entries(shared)) if (typeof v !== 'function') visit(v, k);
   assert.deepEqual([...missing], []);
 });
+
+test('cada frase do dicionário, preenchida, sai inteira em inglês', () => {
+  const wrong: string[] = [];
+  for (const [pt, e] of Object.entries(dict)) {
+    for (const v of pt.includes('{}') ? ['7', 'Zyx_9'] : ['']) {
+      if (v && /\p{L}\{\}\{\}/u.test(pt)) continue; // o primeiro campo é só o "s" do plural
+      const got = en(pt.replaceAll('{}', v)), want = e.replaceAll('{}', v);
+      if (got !== want && /\p{L}{3}/u.test(pt)) wrong.push(`${pt.replaceAll('{}', v)} => ${got}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('todo texto fixo da página tem inglês', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->|<(script|style|svg|title)[\s\S]*?<\/\1>/g, '');
+  const found = [...html.matchAll(/>([^<]+)</g), ...html.matchAll(/(?:title|placeholder|aria-label)="([^"]+)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim());
+  const same = new Set(['SEA', 'WAR', 'Seawar', 'Português', 'English', 'Chat']);
+  const left = [...new Set(found)].filter((s) => /\p{L}{3}/u.test(s) && !same.has(s) && !/^Seawar ·/.test(s) && !(s in dict && dict[s] === s) && en(s) === s);
+  assert.deepEqual(left, []);
+});
+
+test('casos que já saíram misturados', () => {
+  assert.equal(en('⚓ Bem-vindo a bordo, capitão Conferente. Boa caçada!'), '⚓ Welcome aboard, Captain Conferente. Good hunting!');
+  assert.equal(en('Bala de ferro\nSólida. Maior dano.'), 'Iron shot\nSolid. Highest damage.');
+  assert.equal(en('Caíram 3 marujos e 2 sabres.'), 'Lost 3 sailors and 2 sabers.');
+  assert.equal(en('Casco 1170 / 1170 · Couraça (faixa azul) 527 / 527: segura parte de cada dano e se recupera fora de combate'), 'Hull 1170 / 1170 · Plating (blue bar) 527 / 527: absorbs part of each hit and recovers out of combat');
+  assert.equal(en('Vela triangular extra: pega vento de través. +5% velocidade. Nível 3.'), 'Extra triangular sail: catches crosswinds. +5% speed. Level 3.');
+  assert.equal(en('+25% de moeda regional nas presas · contrato «Vigília: apagar o fogo» liberado'), '+25% regional coins from its prey · contract «Vigil: put out the fire» unlocked');
+  assert.equal(en('O percurso é o mesmo para todos até a liga virar.'), 'The course is the same for everyone until the league turns.');
+  assert.equal(en('Texto que o dicionário não conhece de jeito nenhum'), 'Texto que o dicionário não conhece de jeito nenhum');
+});

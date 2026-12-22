@@ -8,6 +8,7 @@ import { cauldronResult } from './cauldron.ts';
 import { initAudio, play } from './audio.ts';
 import { applyLang, t } from './i18n.ts';
 initAudio();
+startEngrave(); // emojis viram ícones gravados em latão; antes do idioma, que traduz o texto já sem eles
 applyLang();
 import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
@@ -380,7 +381,6 @@ initMarket();
 initOficina();
 initLayout();
 initOptions();
-startEngrave(); // emojis viram ícones gravados em latão
 resize();
 requestAnimationFrame(frame);
 Sprites.load().then(() => {

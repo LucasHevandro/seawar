@@ -4,7 +4,7 @@
 import { iconForEmoji } from './icons.ts';
 
 const EMOJI = /(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E|\u20E3|\u200D\p{Extended_Pictographic}\uFE0F?)*)/gu;
-const HAS = /\p{Extended_Pictographic}/u;
+export const HAS = /\p{Extended_Pictographic}/u;
 /** Filtro de canvas que transforma um emoji em silhueta clara cor de latão. */
 export const engraveFilter = 'brightness(0) invert(0.82) sepia(0.55) saturate(0.7)';
 export const hasEmoji = (t: string) => HAS.test(t);
