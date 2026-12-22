@@ -61,6 +61,9 @@ export class MarketService {
   }
   async sendSnap(p: PlayerShip) { this.hooks.send(p, { type: 'market', market: await this.snap(p) }); }
 
+  /** O balcão mudou sem o capitão pedir (venda, vencimento): atualiza a janela de quem já abriu o mercado. */
+  private async refresh(p: PlayerShip) { if (this.queries.has(p)) await this.sendSnap(p); }
+
   /** Um pedido por vez para cada capitão; depois manda a lista nova. */
   private async run(p: PlayerShip, fn: () => Promise<void>) {
     if (this.busy.has(p.accountId)) return;
@@ -104,7 +107,9 @@ export class MarketService {
       this.hooks.changed(p);
       this.say(p, `Comprado de ${row.sellerName}: ${itemText(row.item, row.qty)} por ${fmt(row.price)} de ouro.`, 'good');
       const seller = this.hooks.online(row.seller);
-      if (seller) this.say(seller, `💰 ${p.name} comprou ${itemText(row.item, row.qty)}. Recolha ${fmt(marketNet(row.price))} de ouro no mercado do porto.`, 'good');
+      if (!seller) return;
+      this.say(seller, `💰 ${p.name} comprou ${itemText(row.item, row.qty)}. Recolha ${fmt(marketNet(row.price))} de ouro no mercado do porto.`, 'good');
+      await this.refresh(seller);
     });
   }
 
@@ -146,7 +151,9 @@ export class MarketService {
     this.lastExpire = now;
     for (const id of new Set(await this.repo.marketExpire(now - MARKET.days * 86400e3))) {
       const p = this.hooks.online(id);
-      if (p) this.say(p, `Um anúncio seu venceu depois de ${MARKET.days} dias: os itens esperam no balcão do mercado.`);
+      if (!p) continue;
+      this.say(p, `Um anúncio seu venceu depois de ${MARKET.days} dias: os itens esperam no balcão do mercado.`);
+      await this.refresh(p);
     }
   }
 }

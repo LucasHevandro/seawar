@@ -280,6 +280,7 @@ export class GameServer {
       if (!this.seaOf.has(s)) continue; // saiu enquanto os outros eram gravados: a saída já gravou
       // a falha de um não pode levar a gravação dos outros junto
       try { await this.saveShip(s); } catch (e) { void alertOwner('save', 'falha ao gravar o progresso dos capitães.'); this.safely('save', () => { throw e; }); if (this.seaOf.has(s)) this.dirty.add(s); }
+      await new Promise<void>((r) => setImmediate(r)); // cada gravação espera o disco: entre uma e outra, o mar anda
     }
     for (const id of [...this.unsaved.keys()]) {
       await this.inOrder(id, async () => {

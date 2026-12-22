@@ -72,7 +72,10 @@ export class ModerationService {
     } else if (c === 'desbanir') {
       await this.repo.setBan(target.id, 0, '');
       this.say(p, `${target.username} pode entrar de novo.`, 'good');
-    } else this.say(p, `${await this.repo.closeReports(target.id)} denúncias contra ${target.username} encerradas.`, 'good');
+    } else {
+      const closed = await this.repo.closeReports(target.id);
+      this.say(p, closed === 1 ? `1 denúncia contra ${target.username} encerrada.` : `${closed} denúncias contra ${target.username} encerradas.`, 'good');
+    }
     await this.log(p, c, target.username, rest.join(' '));
   }
 

@@ -66,3 +66,23 @@ test('casos que já saíram misturados', () => {
   assert.equal(en('O percurso é o mesmo para todos até a liga virar.'), 'The course is the same for everyone until the league turns.');
   assert.equal(en('Texto que o dicionário não conhece de jeito nenhum'), 'Texto que o dicionário não conhece de jeito nenhum');
 });
+
+test('nomes de mares e mapas com artigo, em qualquer aviso, saem em inglês', () => {
+  const { BONUS_KEYS, MAP_KEYS, bonusName, seaName } = shared, up = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+  const left: string[] = [];
+  const check = (s: string) => { const r = en(s); if (/[ãõçáéíóú]|\b([oa]|[dn][oa]s?|ao|em|Mar|Baía|Fenda) /i.test(r.replace(/\ba (?=party|map)/g, ''))) left.push(`${s} => ${r}`); };
+  for (const k of BONUS_KEYS) {
+    const o = bonusName(k), d = bonusName(k, 'do');
+    for (const s of [`🌫️ Partida para ${o} em `, `🌫️ Deixando ${o} em `, `Deixando ${o} em 5s.`, `${up(o)} se abre a partir do porto.`, `Só o líder do grupo abre ${o}.`,
+      `Ana parte para ${o} em 15s: quem estiver no porto vai junto.`, `Você saiu do porto: a partida para ${o} foi cancelada.`, `Você deixou ${o}.`,
+      `O tempo acabou: ${o} engoliu a expedição.`, `Toda a frota afundou ${bonusName(k, 'no')}.`, `Faltam peças: você tem 2/6 do mapa ${d}. Elas vêm dos brilhos no mar.`, `1 peça ${d}`]) check(s);
+  }
+  for (const k of MAP_KEYS) {
+    for (const s of [`Viajar para ${seaName(k, 'o')}`, `Você está ${seaName(k, 'no')}.`, `O Kraken chegou ${seaName(k, 'ao')} com sua escolta! Os piratas querem vingança.`,
+      `A Baleia das Lanternas subiu no Mar Bravo ${seaName(k, 'do')}! Siga a ☠ na carta náutica.`]) check(s);
+  }
+  assert.deepEqual(left, []);
+  assert.equal(en('19:39:33 Serpe Coralina levou 40 de dano.'), '19:39:33 Coral Serpent took 40 damage.');
+  assert.equal(en('A Baleia das Lanternas subiu no Mar Bravo do Mar do Farol! Siga a ☠ na carta náutica.'), 'The Lantern Whale rose in the Rough Sea of the Lighthouse Sea! Follow the ☠ on the sea chart.');
+  assert.equal(en('🏰 [VDF] Vigias do Farol tomou o Forte do Farol de [ABC]!'), '🏰 [VDF] Vigias do Farol took the Lighthouse Fort from [ABC]!');
+});

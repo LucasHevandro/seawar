@@ -67,6 +67,9 @@ const REF = SALVO_REF;
 
 export interface SalvoResult { dmg: number; hits: number; crits: number; guns: number }
 
+/** A salva inteira conta como crítica? Com muitos canhões quase sempre uma bala é, e o aviso perderia o sentido. */
+export const bigCrit = (r: Pick<SalvoResult, 'hits' | 'crits'>) => r.crits > 0 && r.crits * 3 >= r.hits;
+
 /**
  * Rola uma salva de `total` de dano (o valor médio contra o alvo de referência),
  * dividida pelos canhões do atirador. `rnd` permite testes determinísticos.

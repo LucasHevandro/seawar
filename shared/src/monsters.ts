@@ -663,3 +663,5 @@ export function monsterBand(zone: ZoneKey): { lo: number; hi: number } {
   return { lo: Math.max(z.from + 80, HARBOR.r + 250), hi: Math.min(z.to - 80, 4600) };
 }
 
+/** Nome com o artigo, para começar uma frase: "O Kraken", "A Baleia das Lanternas". */
+export const withArticle = (name: string) => `${/^(Baleia|Tartaruga|Rainha|Serpe|Hidra|Enguia|Orca|Fera|Sombra|Nau|Devoradora|Água)/.test(name) ? 'A' : 'O'} ${name}`;

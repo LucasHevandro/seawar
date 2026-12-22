@@ -1,5 +1,6 @@
 // Fortes, frotas piratas, almirantes, chefões, mercenários e como cada um decide o que fazer.
 import {
+  withArticle,
   ADMIRAL, AMMO, BONUS_RULES, FORT, FORTS, HARPOON, LEAGUE, MERC, MONSTERS, MONSTER_KEYS, PVP, ZONES, isBeast, isFriendlyRel, seaName, towerFx,
   type FortKey, type MonsterDef, type MonsterKey, type TowerKey,
 } from '@seawar/shared';
@@ -157,7 +158,7 @@ export abstract class Inimigos extends Movimento {
   protected spawnBoss() {
     const boss = this.spawnMonster(this.map.raid ? 'rei_motim' : 'leviata');
     const where = this.map.key === 'principal' ? `no ${ZONES[boss.def.zone].name}` : seaName(this.map.key, 'no');
-    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `O ${boss.name} emergiu ${where}! Siga a ☠ na carta náutica e junte a frota.` });
+    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `${withArticle(boss.name)} emergiu ${where}! Siga a ☠ na carta náutica e junte a frota.` });
   }
 
   /** Navios só brigam com quem atirou neles (ou na frota) e está fora do porto. */

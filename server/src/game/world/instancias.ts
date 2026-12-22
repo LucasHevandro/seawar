@@ -82,7 +82,7 @@ export abstract class Instancias extends Inimigos {
       const def = this.bonusDef;
       if (!def || s.dead) return;
       s.bonusCd = { k: 'sair', m: def.key, t: n };
-      this.ev.notify(s, `Saindo ${bonusName(def.key, 'do')} em ${n}s.`);
+      this.ev.notify(s, `Deixando ${bonusName(def.key)} em ${n}s.`);
       return;
     }
     const why = this.bonusBlock(s, key);

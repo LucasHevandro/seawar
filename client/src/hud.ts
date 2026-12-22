@@ -508,7 +508,7 @@ export function updateBonusCountdown() {
   const c = state.me?.bc, el = $('bonusCd');
   live(el).hidden = !c;
   if (!c) return;
-  const what = c.k === 'entrar' ? `Partida para ${bonusName(c.m)}` : `Saindo ${bonusName(c.m, 'do')}`;
+  const what = c.k === 'entrar' ? `Partida para ${bonusName(c.m)}` : `Deixando ${bonusName(c.m)}`;
   const text = `${BONUS_MAPS[c.m].icon} ${what} em <b>${c.t}s</b>${c.k === 'entrar' ? ' · fique no porto' : ''}`;
   if (el.dataset.text !== text) { el.dataset.text = text; el.innerHTML = `<span>${text}</span><button id="bonusCdX" title="Cancelar">✕</button>`; }
 }

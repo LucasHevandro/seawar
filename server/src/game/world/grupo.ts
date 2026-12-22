@@ -1,5 +1,6 @@
 // Grupos de caça, regras de combate entre capitães e a divisão das recompensas.
 import {
+  withArticle,
   BOARD, BOSS_SHARE_MIN, CRYSTAL, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_STOCK, MODULES, MODULE_KEYS, PARTY, PIRATE_MODULE, PIRATE_PEARL, PVP, RAID,
   REP, SEASON, SEASONS, factionHunting, levelCap, levelForXp, partyShare, playerLevel, pvpBlock, pvpReward, repTier, splitReward, type DesignKey,
   type PartyMember,
@@ -262,7 +263,7 @@ export abstract class Grupo extends Loja {
     if (splitReward(def)) {
       const who = [...shares.keys()].map((p) => p.name);
       this.ev.broadcast({ type: 'announce', kind: 'good',
-        text: who.length ? `O ${def.name} afundou! Glória a ${who.join(', ')}.` : `O ${def.name} afundou.` });
+        text: who.length ? `${withArticle(def.name)} afundou! Glória a ${who.join(', ')}.` : `${withArticle(def.name)} afundou.` });
     }
     s.dmgBy.clear();
   }

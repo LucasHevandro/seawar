@@ -244,11 +244,21 @@ function chatAppend(node: HTMLElement) {
     while (log.children.length > 120) log.firstChild!.remove();
     log.scrollTop = log.scrollHeight;
   }
-  const log = $('chatLog'), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  const log = $('chatLog');
   applyFilter(node);
   log.appendChild(node);
   while (log.children.length > 120) log.firstChild!.remove();
-  if (stick) log.scrollTop = log.scrollHeight;
+  if (chatPinned) log.scrollTop = log.scrollHeight;
+}
+/** O chat acompanha as mensagens novas até o jogador rolar para cima; mudar o tamanho da janela não conta como rolar. */
+let chatPinned = true;
+function followChat() {
+  const log = $('chatLog');
+  let width = log.clientWidth, height = log.clientHeight;
+  log.addEventListener('scroll', () => {
+    if (log.clientWidth === width && log.clientHeight === height) chatPinned = log.scrollTop + log.clientHeight >= log.scrollHeight - 24;
+  });
+  new ResizeObserver(() => { width = log.clientWidth; height = log.clientHeight; if (chatPinned) log.scrollTop = log.scrollHeight; }).observe(log);
 }
 /** Canal para onde vai o que o jogador digita: a aba Grupo fala com o grupo; "/g texto" também. */
 export function chatTarget(raw: string): { text: string; ch?: ChatChannel; to?: string } {
@@ -479,6 +489,7 @@ function renderRanking() {
 }
 
 export function initUi(onLogout: () => void) {
+  followChat();
   $('missionTracker').onclick = () => openWindow('missoes');
   $('tAttack').onclick = () => send({ type: 'attack', on: !state.me?.att });
   $('tBoard').onclick = () => send({ type: 'board' });
@@ -501,7 +512,7 @@ export function initUi(onLogout: () => void) {
       chatTab = b.dataset.tab!;
       document.querySelectorAll('#chatTabs button').forEach((x) => { x.classList.toggle('on', x === b); if (x === b) x.classList.remove('ping'); });
       for (const d of $('chatLog').children) applyFilter(d as HTMLElement);
-      $('chatLog').scrollTop = $('chatLog').scrollHeight;
+      chatPinned = true; $('chatLog').scrollTop = $('chatLog').scrollHeight;
     };
   });
   $('logoutBtn').onclick = onLogout;

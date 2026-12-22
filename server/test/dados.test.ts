@@ -114,3 +114,27 @@ test('abates antigos entre capitães são esquecidos quando deixam de contar', a
   assert.deepEqual([...recent.keys()], ['1:2']);
   await g.end();
 });
+
+test('salvar muitos capitães não para o servidor: a vez volta entre um e outro', async () => {
+  const g = await startServer(), save = g.repo.saveProgress.bind(g.repo);
+  for (const n of ['Ana_1', 'Bia_2', 'Caio_3']) await g.join(n);
+  const order: string[] = [];
+  g.repo.saveProgress = async (p) => { order.push('grava'); setImmediate(() => order.push('mar')); return save(p); };
+  const dirty = (g.game as unknown as { dirty: Set<unknown> }).dirty;
+  for (const p of g.players()) dirty.add(p);
+  await g.game.flush();
+  g.repo.saveProgress = save;
+  assert.deepEqual(order, ['grava', 'mar', 'grava', 'mar', 'grava', 'mar']);
+  await g.end();
+});
+
+test('mercado: quem está com a janela aberta vê a venda no balcão na hora', async () => {
+  const g = await startServer(), a = await g.join('Vende_1'), b = await g.join('Compra_1');
+  a.ship.stock.kit = 3; b.ship.gold = 5000;
+  await a.send({ type: 'market', action: 'list' }, { type: 'market', action: 'sell', item: 'kit', qty: 3, price: 1000 });
+  const pending = () => a.got.filter((m) => m.type === 'market').at(-1)?.market.pending.gold;
+  await until(() => pending() === 0 && a.ship.stock.kit === 0, 'anúncio aberto');
+  await b.send({ type: 'market', action: 'buy', id: 1 });
+  await until(() => pending() === 950, 'balcão atualizado');
+  await g.end();
+});

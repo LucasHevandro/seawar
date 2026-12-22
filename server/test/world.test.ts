@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
-  FORTS, FORT_KEYS, ZONES, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, levelCap, homeSea, type MapKey, type MissionKey, COMBAT, WARD, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
+  FORTS, FORT_KEYS, ZONES, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, levelCap, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, hpForLevel, levelForXp, xpForLevel, zoneAt,
   RESPAWN_HP,
 } from '@seawar/shared';
 import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -1463,4 +1463,17 @@ test('parar segura o navio onde está, sem deslizar nem perseguir', () => {
   for (let i = 0; i < 20; i++) world.tick();
   assert.deepEqual({ x: s.x, y: s.y }, at);
   assert.equal(s.destX, null);
+});
+
+test('aviso de crítico: uma bala basta num canhão só, mas não numa salva grande', () => {
+  assert.equal(bigCrit({ hits: 1, crits: 1 }), true);
+  assert.equal(bigCrit({ hits: 12, crits: 2 }), false);
+  assert.equal(bigCrit({ hits: 12, crits: 4 }), true);
+  assert.equal(bigCrit({ hits: 5, crits: 0 }), false);
+});
+
+test('avisos usam o artigo certo no nome da criatura', () => {
+  assert.equal(withArticle('Baleia das Lanternas'), 'A Baleia das Lanternas');
+  assert.equal(withArticle('Kraken'), 'O Kraken');
+  assert.equal(withArticle('Rainha do Abismo'), 'A Rainha do Abismo');
 });

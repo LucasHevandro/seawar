@@ -210,7 +210,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#26393a', '#1e2f30', '#152223'], chart: ['#46605a', '#162424'],
   },
   fenda: {
-    key: 'fenda', name: 'Fenda Vulcânica', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
+    key: 'fenda', name: 'Fenda Vulcânica', g: 'f', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
     persistent: false, minLevel: 30, pvp: false, passages: [], coin: 'obsidiana', // o Senhor da Fenda solta obsidiana
     // cones de lava esfriada
     islands: [

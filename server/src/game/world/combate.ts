@@ -1,7 +1,7 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
   ADMIRAL, AMMO, BOARD, HARPOON, PASSIVE, RAID, REP, REPAIR, SHIELD, SMOKE, WEAPON_FX, absorb, boardChance, boardCrew, boardDefense, boardPower,
-  elementMul, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, rollSalvo, splitReward, type AmmoDef, type AmmoKey,
+  elementMul, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, splitReward, type AmmoDef, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
 import { DT, SPECIAL_AMMO_NAME, dist, type Vec, type PlayerShip, type NpcShip, type Ship, type HitSource, type PendingHit } from './comum.ts';
@@ -190,7 +190,7 @@ export abstract class Combate extends Grupo {
       this.ev.near(target, { type: 'hit', id: target.id, dmg: 0, ammo: h.ammo, miss: 1, ...(dodged ? { dg: 1 as const } : {}) });
       return;
     }
-    this.damage(target, r.dmg, h.shooterId, h.ammo, from, r.crits > 0);
+    this.damage(target, r.dmg, h.shooterId, h.ammo, from, bigCrit(r));
   }
 
   protected pvpBlocked(target: PlayerShip, shooterId: number | null, from?: Vec) {

@@ -3,10 +3,16 @@
 // (nome de item, de mar…) é traduzido também; nomes de capitães e números passam iguais.
 /** Ícone ou marca na frente do texto. */
 const ICON = /^[^\p{L}\p{N}[({+\-«"]+/u;
-interface Model { literal: string; weight: number; weak: boolean; re: RegExp; en: string[] }
+interface Model { seg: string[]; literal: string; weight: number; weak: boolean; re: RegExp; en: string[] }
 const LETTER = /\p{L}/u;
 /** Cara de nome de capitão: uma palavra só, com maiúscula, algarismo ou _. */
 const NAME = /^(?=.*[A-Z0-9_])[A-Za-z0-9_]+$/;
+
+/** Nome próprio com artigo na frente: "a Fenda Vulcânica", "no Mar das Cinzas". */
+const ARTICLE = /^([oa]|[dn][oa]|ao|à) (?=\p{Lu})/iu;
+const THE: Record<string, string> = { o: 'the', a: 'the', do: 'of the', da: 'of the', no: 'in the', na: 'in the', ao: 'to the', à: 'to the' };
+/** Horário na frente das linhas do registro de combate. */
+const CLOCK = /^\d\d:\d\d:\d\d /;
 
 const SENTENCE = /(?<=[.!?]) /, count = (s: string) => s.split('{}').length;
 /** O dicionário e, com menos prioridade, os pedaços em que a página mostra uma frase:
@@ -30,7 +36,7 @@ export function makeTranslator(dict: Record<string, string>) {
     if (!pt.includes('{}')) { if (!exact.has(pt)) exact.set(pt, en); continue; }
     const seg = pt.split('{}'), out = en.split('{}');
     const literal = seg.reduce((a, b) => (b.trim().length > a.trim().length ? b : a), '');
-    if (seg.some((s) => LETTER.test(s))) models.push({ literal, weight: seg.join('').length, en: out,
+    if (seg.some((s) => LETTER.test(s))) models.push({ seg, literal, weight: seg.join('').length, en: out,
       weak: seg.join('').replace(/[^\p{L}]/gu, '').length < 6,
       re: new RegExp(`^${seg.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).reduce((a, s, i) => a + (s === '' && i < seg.length - 1 && /\p{L}$/u.test(seg[i - 1]!) ? '(s?)' : seg[i] === '' && i < seg.length - 1 ? '([\\d.,]+|[\\s\\S]*?)' : '([\\s\\S]*?)') + s)}$`) });
     // na página, o campo pode ser um elemento (um ícone, um <b>) e a frase chega em pedaços
@@ -47,6 +53,10 @@ export function makeTranslator(dict: Record<string, string>) {
     // "velocidade" e "Velocidade" são a mesma palavra
     const c = s[0]!, up = c.toUpperCase(), low = c.toLowerCase(), other = exact.get((c === up ? low : up) + s.slice(1));
     if (other !== undefined && up !== low) return (c === up ? other[0]!.toUpperCase() : other[0]!.toLowerCase()) + other.slice(1);
+    const clock = CLOCK.exec(s)?.[0];
+    if (clock) { const r = core(s.slice(clock.length), depth); return r === null ? null : clock + r; }
+    const art = ARTICLE.exec(s), named = art && exact.get(s.slice(art[0].length));
+    if (art && named) { const the = THE[art[1]!.toLowerCase()]!; return `${art[1] === art[1]!.toLowerCase() ? the : the[0]!.toUpperCase() + the.slice(1)} ${named}`; }
     const tail = /^(.+) \(([^()]+)\)$/.exec(s); // "Kit de reparo (6)"
     if (tail && /^[\d.,/]+$/.test(tail[2]!)) { const r = core(tail[1]!, depth); if (r !== null) return `${r} (${tail[2]})`; }
     // ícone na frente: "⚓ Bem-vindo a bordo…" vale o mesmo modelo que sem ele
@@ -89,6 +99,15 @@ export function makeTranslator(dict: Record<string, string>) {
   };
   /** Monta a frase; recusa o modelo quando sobra num campo algo que não é número, nome nem texto conhecido. */
   const fill = (m: Model, f: RegExpExecArray, depth: number): string | null => {
+    // campos vizinhos ("no {} {}"): o corte certo é o que deixa um nome conhecido no primeiro
+    for (let i = 1; i < f.length - 1; i++) {
+      if (m.seg[i] !== ' ' || !LETTER.test(f[i]!) || exact.has(f[i]!)) continue;
+      const words = `${f[i]} ${f[i + 1]}`.split(' ');
+      for (let k = 1; k < words.length; k++) {
+        const a = words.slice(0, k).join(' '), b = words.slice(k).join(' ');
+        if (exact.has(a) && field(b, depth) !== b) { f[i] = a; f[i + 1] = b; break; }
+      }
+    }
     let out = m.en[0]!;
     for (let i = 1; i < f.length; i++) {
       const raw = f[i]!, r = field(raw, depth);

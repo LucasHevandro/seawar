@@ -6,6 +6,7 @@ import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
 import { engraveFilter, fillIcons, iconsReady, measureIcons } from './engrave.ts';
+import { t } from './i18n.ts';
 import { EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
@@ -557,7 +558,7 @@ function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, no
 /** Tabuinhas já desenhadas: o texto quase nunca muda, e escrevê-lo com sombra a cada quadro é caro. */
 const boards = new Map<string, { c: HTMLCanvasElement; w: number }>();
 function nameBoard(parts: [string, string][], boss: boolean) {
-  const label = parts.map((p) => p[0]).join(''), key = `${settings.lang}|${boss}|${parts.map((p) => p.join('~')).join('|')}`, old = boards.get(key);
+  const label = parts.map((p) => p[0]).join(''), key = `${t('Nv 1')}|${boss}|${parts.map((p) => p.join('~')).join('|')}`, old = boards.get(key);
   if (old) return old;
   const isz = boss ? 14 : 12, h = 18;
   const setFont = (g: CanvasRenderingContext2D) => {

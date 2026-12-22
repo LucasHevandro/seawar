@@ -1206,6 +1206,7 @@ canvas#c { filter: sepia(.14) saturate(.85) contrast(1.04) brightness(1.07); }
 #menu button { position: relative; min-width: 74px; }
 #menu button[data-hint]::after { content: attr(data-hint); position: absolute; top: 2px; right: 5px; font-size: 10px; line-height: 1; color: #a8916a; font-variant-caps: normal; }
 #menu button.on { background: linear-gradient(0deg, #00000055, #00000022) !important; border-bottom: 2px solid #cfae72 !important; color: #f0dfb4; }
+#menu button[data-hint] { padding-right: 17px !important; } /* a tecla não cobre o fim do nome ("Missions") */
 /* abas do assunto, coladas no cabeçalho (que fica preso no topo da janela) */
 .window header { flex-wrap: wrap; row-gap: 6px; z-index: 6; }
 .window header:has(.win-tabs) { padding-bottom: 0 !important; }
@@ -1295,7 +1296,7 @@ body.tray-open #buffs { visibility: hidden; }
 /* ===================== Alvo à esquerda, embaixo do capitão e do ouro ===================== */
 #targetFrame { top: 122px; left: 10px; transform: none; z-index: 7; }
 #party { top: 122px; }
-#targetFrame:not([hidden]) ~ #party { top: 285px; }
+#targetFrame:not([hidden]) ~ #party { top: 336px; } /* abaixo dos convites e do botão de denúncia */
 @media (max-width: 1060px) { #menu { z-index: 8; } } /* o menu aberto passa por cima do alvo */
 /* o botão de recolher não é item do menu: fica no canto, como nos outros painéis; recolhido, o painel todo reabre */
 #menu .fold { position: absolute; top: -9px; right: -9px; min-width: 0; width: 18px; height: 18px; padding: 0 !important; font-size: 12px; justify-content: center; background: #6a4b30 !important; }
@@ -1403,7 +1404,7 @@ body:not(.playing) #exitBtn { display: none; }
 #left .btn-gold { margin: 0; padding: 10px; font-size: 16px; }
 #left #closeBtn { background: var(--grain), linear-gradient(180deg, #4e3824, #2e2014) !important; color: #e8d2a0 !important; text-shadow: 0 1px 0 #000; }
 /* janela estreita: o menu fica em bloco à esquerda, e o alvo vai logo abaixo dele */
-@media (max-width: 1060px) { #targetFrame { top: 200px; } #targetFrame:not([hidden]) ~ #party { top: 366px; } }
+@media (max-width: 1060px) { #targetFrame, #party { top: 200px; } #targetFrame:not([hidden]) ~ #party { top: 414px; } }
 
 /* conta: código de recuperação e formulários */
 #login #recoveryBox { padding: 20px 28px; width: 360px; text-align: center; }
