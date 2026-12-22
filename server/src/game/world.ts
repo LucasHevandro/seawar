@@ -151,7 +151,7 @@ export interface NpcShip extends ShipBase {
   calmT: number;
   /** dano recebido de cada jogador (divide a recompensa do chefão) */
   dmgBy: Map<number, number>;
-  /** frota pirata (navios da mesma frota se defendem e renascem juntos) */
+  /** almirante e escolta: navegam juntos e se defendem (os outros navios andam sozinhos: null) */
   fleet: number | null;
   /** escolta de almirante: não renasce */
   temp: boolean;
@@ -959,15 +959,13 @@ export class World {
     this.ev.fortTaken?.(f.key, winner, team);
   }
 
-  /** Frota pirata: o líder nasce num ponto livre e os outros em volta dele. */
+  /** Navios piratas de um tipo: cada um nasce longe dos outros e segue a própria rota (em `at`, nos testes, nascem perto). */
   spawnFleet(type: MonsterKey, at?: Vec, size?: number): NpcShip[] {
     const def = MONSTERS[type], [lo, hi] = def.pirate?.fleet ?? [1, 1];
-    const n = size ?? Math.floor(rand(lo, hi + 1)), c = at ?? this.freeSpot(def), id = this.shared.nextId++;
-    const out: NpcShip[] = [];
+    const n = size ?? Math.floor(rand(lo, hi + 1)), out: NpcShip[] = [];
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, p = i === 0 ? c : this.nearSpot(c, def, 110);
-      const m = this.spawnMonster(type, p);
-      m.fleet = id; m.angle = a;
+      const m = this.spawnMonster(type, at ? (i === 0 ? at : this.nearSpot(at, def, 110)) : this.freeSpot(def));
+      if (def.admiral) m.fleet = m.id; // a escolta entra nesta frota
       out.push(m);
     }
     return out;
@@ -1979,7 +1977,7 @@ export class World {
     s.dmgBy.clear();
     s.hp = Math.min(s.maxHp, s.hp + s.maxHp * 0.05 * DT);
   }
-  /** Sem rumo: o líder da frota cruza o mar de ponto em ponto; os outros o acompanham em cunha. */
+  /** Sem rumo: cruza o mar de ponto em ponto, cada navio na sua rota. Só a escolta acompanha o almirante, em cunha. */
   private roam(s: NpcShip) {
     if ((s.wanderT -= DT) > 0 && !(s.roaming && s.destX == null)) return;
     const lead = this.leaderOf(s);
@@ -2145,7 +2143,7 @@ export class World {
     if (target.hp <= 0) this.sink(target, shooterId);
   }
 
-  /** Um capitão atacou este NPC: a frota toda passa a revidar. */
+  /** Um capitão atacou este NPC: ele passa a revidar (e, com almirante, a escolta também). */
   private provoke(target: Ship, shooterId: number | null) {
     if (target.kind !== 'npc' || shooterId == null || this.ships.get(shooterId)?.kind !== 'player') return;
     target.calmT = 0;
@@ -2726,9 +2724,7 @@ export class World {
     s.dead = false; s.hp = s.kind === 'player' ? Math.ceil(s.maxHp * RESPAWN_HP) : s.maxHp; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.vx = s.vy = 0;
     if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) }); }
     else {
-      // pirata volta para perto da frota (se ela ainda navega); os outros, num ponto livre
-      const mate = s.fleet != null ? [...this.ships.values()].find((o) => o.kind === 'npc' && o !== s && !o.dead && o.fleet === s.fleet) : undefined;
-      const p = mate?.kind === 'npc' ? this.nearSpot(mate, s.def, 110) : this.freeSpot(s.def);
+      const p = this.freeSpot(s.def);
       s.x = p.x; s.y = p.y; s.dmgBy.clear(); s.heldT = 0; s.destX = s.destY = null; s.wanderT = 0; s.roaming = false; s.calmT = 0;
     }
   }

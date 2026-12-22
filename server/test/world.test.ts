@@ -303,8 +303,7 @@ test('cada criatura nasce na própria zona, na quantidade definida', () => {
     // as criaturas dos outros mares vivem lá, não no mar inicial; piratas vêm em frotas
     const def = MONSTERS[k], here = (def.sea ?? 'principal') === 'principal';
     if (def.pirate) {
-      const fleets = new Set(mine.map((s) => s.kind === 'npc' && s.fleet));
-      assert.equal(fleets.size, here ? def.count : 0, k);
+      if (!here) assert.equal(mine.length, 0, k);
       if (here) assert.ok(mine.length >= def.count * def.pirate.fleet[0] && mine.length <= def.count * def.pirate.fleet[1], k);
     } else if (def.fort) assert.equal(mine.length, here ? FORT_KEYS.filter((f) => FORTS[f].sea === 'principal').length : 0, k); // os fortes do mar usam a mesma criatura
     else assert.equal(mine.length, here ? def.count : 0, k);
@@ -1013,7 +1012,7 @@ test('cada mar tem suas criaturas, longe do porto e das passagens', () => {
     assert.ok(kinds.length >= 3);
     const solo = kinds.filter((k) => !MONSTERS[k].pirate), pirates = npcs.filter((n) => n.def.pirate);
     assert.equal(npcs.length - pirates.length, solo.reduce((n, k) => n + MONSTERS[k].count, 0));
-    assert.equal(new Set(pirates.map((n) => n.fleet)).size, kinds.reduce((n, k) => n + (MONSTERS[k].pirate && !MONSTERS[k].admiral ? MONSTERS[k].count : 0), 0));
+    assert.ok(pirates.length >= kinds.reduce((n, k) => n + (MONSTERS[k].pirate && !MONSTERS[k].admiral ? MONSTERS[k].count * MONSTERS[k].pirate!.fleet[0] : 0), 0));
     for (const n of npcs) {
       assert.equal(n.def.sea, key);
       assert.ok(Math.hypot(n.x - m.harbor!.x, n.y - m.harbor!.y) > m.harbor!.r + 200, `${n.name} perto do porto`);
@@ -1088,19 +1087,22 @@ test('arpão não fere navios piratas e para quando acaba', () => {
   assert.match(notices.join('|'), /Sem arpões no porão/);
 });
 
-test('frota pirata: navios nascem juntos e defendem o companheiro atacado', () => {
+test('navios piratas: cada um nasce longe, segue a própria rota e reage sozinho', () => {
   const { world } = setup();
   const p = strong(world);
-  const fleet = world.spawnFleet('corsario', { x: 600 + 360, y: 1800 }, 3);
-  assert.equal(fleet.length, 3);
-  assert.equal(new Set(fleet.map((s) => s.fleet)).size, 1);
-  for (const s of fleet) assert.ok(Math.hypot(s.x - fleet[0]!.x, s.y - fleet[0]!.y) < 200);
-  for (const s of fleet) { s.hp = s.maxHp = 1e6; s.x = Math.max(s.x, 600 + 300); s.wanderT = 1e9; } // sem passear: o líder fica no alcance
+  const ships = [...world.spawnFleet('corsario', undefined, 3), ...world.spawnFleet('saqueador', undefined, 3)];
+  const gaps = () => ships.flatMap((a, i) => ships.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)));
+  assert.ok(Math.min(...gaps()) > 400, 'nasceram juntos');
   ticks(world, 1);
-  assert.ok(fleet.every((s) => s.targetId == null)); // capitão forte: deixam em paz
-  world.commandTarget(p, fleet[0]!.id); p.chase = false;
+  const goals = new Set(ships.map((s) => `${s.destX},${s.destY}`));
+  assert.equal(goals.size, ships.length, 'rotas iguais');
+  // lado a lado, só o atacado reage
+  const [a, b] = world.spawnFleet('corsario', { x: 600 + 250, y: 1800 }, 2);
+  for (const s of [a!, b!]) { s.hp = s.maxHp = 1e6; s.wanderT = 1e9; }
+  world.commandTarget(p, a!.id); p.chase = false;
   ticks(world, 1);
-  for (const s of fleet.slice(1)) assert.equal(s.targetId, p.id);
+  assert.equal(a!.targetId, p.id);
+  assert.equal(b!.targetId, null);
 });
 
 test('cota de piratas afundados traz o almirante; recompensa dividida pelo dano e sem renascer', () => {

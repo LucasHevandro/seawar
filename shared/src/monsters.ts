@@ -64,7 +64,7 @@ export interface MonsterDef {
   xp: [number, number];
   loot: LootDrop[];
   boss?: boolean;
-  /** navio pirata: casco pintado desta cor; `count` passa a ser o número de frotas, cada uma com `fleet` navios */
+  /** navio pirata: casco pintado desta cor; nascem `count` × `fleet` navios, cada um na sua rota */
   pirate?: { color: string; fleet: [number, number] };
   /** almirante: surge depois da cota de piratas afundados, com escolta deste tipo; recompensa dividida pelo dano */
   admiral?: { escort: MonsterKey };
@@ -488,8 +488,8 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     loot: [{ item: 'bilhete', chance: 0.4, min: 1, max: 1 }],
     sprite: 'serpent', hue: 350, scale: 2.4,
   },
-  // ---------- frotas piratas (navios: canhões de longo alcance, andam em grupo) ----------
-  // cada navio bate bem menos que uma criatura do mesmo nível: a frota inteira entra na briga
+  // ---------- frotas piratas (navios: canhões de longo alcance, cada um na sua rota) ----------
+  // cada navio bate bem menos que uma criatura do mesmo nível: é comum brigar com mais de um
   // (medido para o navio típico do nível: um bergantim nível 9 vence 3 corsários com 1/3 do casco)
   corsario: {
     name: 'Corsário do Recife', level: 6, zone: 'aberto', count: 2, pirate: { color: '#262626', fleet: [2, 3] },
