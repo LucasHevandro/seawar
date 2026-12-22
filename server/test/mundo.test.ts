@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BONUS_MAPS, BONUS_RULES, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REGION_SHOP, START_STOCK, TICK_RATE,
-  levelCap, piecesNeeded, seaBlock, xpForLevel, type BonusMapKey, type MapKey,
+  piecesNeeded, seaBlock, xpForRank, type BonusMapKey, type MapKey,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -21,10 +22,9 @@ function setup(map: MapKey = 'principal', populate = false) {
   return { world, notices, exits, entered, inst };
 }
 let acc = 1;
-const ALL_PROVAS = ['prova_travessia', 'prova_tormenta', 'prova_cinzas'] as const;
-const captain = (w: World, level = 32, provas: readonly string[] = ALL_PROVAS) => {
+const captain = (w: World, rank = 32) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: [...provas] as never }, gold: 1000, kills: 0, deaths: 0, xp: xpForLevel(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: doneFor(rank) }, gold: 1000, kills: 0, deaths: 0, xp: xpForRank(rank), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   const h = w.map.harbor;
   if (h) Object.assign(p, { x: h.x, y: h.y });
   return p;
@@ -33,16 +33,11 @@ const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TIC
 type Hit = { damage: (t: NpcShip | PlayerShip, n: number, by: number | null, at: null) => void };
 const hit = (w: World, t: NpcShip | PlayerShip, n: number, by: number | null) => (w as unknown as Hit).damage(t, n, by, null);
 
-test('Mar das Cinzas: passagem da Tormenta, nível 30 e Prova das Cinzas; o nível trava no 30 sem a prova', () => {
+test('Mar das Cinzas: passagem da Tormenta, a partir do nível 6', () => {
   assert.ok(MAPS.tormenta.passages.some((g) => g.to === 'cinzas'));
   assert.ok(MAPS.cinzas.passages.some((g) => g.to === 'tormenta'));
-  assert.match(seaBlock('cinzas', 29, ALL_PROVAS)!, /nível 30/);
-  assert.match(seaBlock('cinzas', 30, ['prova_travessia', 'prova_tormenta'])!, /Prova das Cinzas/);
-  assert.equal(seaBlock('cinzas', 30, ALL_PROVAS), null);
-  assert.equal(levelCap(['prova_travessia', 'prova_tormenta']), 30);
-  const { world } = setup();
-  const p = captain(world, 35, ['prova_travessia', 'prova_tormenta']);
-  assert.equal(p.level, 30);
+  assert.match(seaBlock('cinzas', 5)!, /nível 6/);
+  assert.equal(seaBlock('cinzas', 6), null);
 });
 
 test('Mar das Cinzas: criaturas, piratas e forte próprios; almirante e chefes de mapa bônus não nascem soltos', () => {
@@ -51,7 +46,7 @@ test('Mar das Cinzas: criaturas, piratas e forte próprios; almirante e chefes d
   const types = new Set(npcs.map((n) => n.type));
   for (const k of ['cinzenta', 'vulcanica', 'tita', 'incendiario', 'forte_cinzas']) assert.ok(types.has(k as never), k);
   for (const k of ['alm_cinzas', 'afogado', 'senhor_fenda']) assert.ok(!types.has(k as never), k);
-  for (const k of MONSTER_KEYS) if (MONSTERS[k].sea === 'cinzas' && !MONSTERS[k].fort) assert.ok(MONSTERS[k].level >= 30, k);
+  for (const k of MONSTER_KEYS) if (MONSTERS[k].sea === 'cinzas' && !MONSTERS[k].fort) assert.ok(MONSTERS[k].power >= 30, k);
   assert.equal(world.glints.length, GLINT.perSea);
 });
 
@@ -98,7 +93,7 @@ test('brilhos: dão peça de um mapa liberado para o nível, voltam depois; sem 
   const { world, notices } = setup();
   world.spawnGlints(2);
   assert.equal(world.glints.length, 2);
-  const novato = captain(world, 3, []);
+  const novato = captain(world, 3);
   const g0 = world.glints[0]!, gold = novato.gold;
   Object.assign(novato, { x: g0.x, y: g0.y });
   ticks(world, 0.1);
@@ -106,7 +101,7 @@ test('brilhos: dão peça de um mapa liberado para o nível, voltam depois; sem 
   assert.ok(novato.gold > gold);
   assert.match(notices.at(-1)!, /punhado de moedas/);
 
-  const cap = captain(world, 15, ['prova_travessia']); // só o Cemitério (12+) está liberado
+  const cap = captain(world, 15); // só o Cemitério (nível 3) está liberado
   const g1 = world.glints[0]!;
   Object.assign(cap, { x: g1.x, y: g1.y });
   ticks(world, 0.1);
@@ -121,12 +116,12 @@ test('brilhos: dão peça de um mapa liberado para o nível, voltam depois; sem 
 
 test('mapa bônus de peças: pede o mapa completo, conta 15s no porto e leva o grupo; sair do porto cancela', () => {
   const { world, notices, entered } = setup();
-  const p = captain(world, 15, ['prova_travessia']);
+  const p = captain(world, 15);
   const need = piecesNeeded('naufragios');
   world.commandBonus(p, 'enter', 'naufragios');
   assert.match(notices.at(-1)!, /Faltam peças: você tem 0\/6/);
   world.commandBonus(p, 'enter', 'fenda');
-  assert.match(notices.at(-1)!, /nível 30/);
+  assert.match(notices.at(-1)!, /nível 6/);
 
   p.pieces.naufragios = need;
   world.commandBonus(p, 'enter', 'naufragios');
@@ -158,7 +153,7 @@ test('mapa bônus de peças: pede o mapa completo, conta 15s no porto e leva o g
 
 test('Cemitério de Naufrágios: ondas de piratas, o Capitão Afogado no fim e baú com cristais', () => {
   const { world, notices, exits, inst } = setup();
-  const a = captain(world, 15, ['prova_travessia']);
+  const a = captain(world, 15);
   const sea = inst('naufragios');
   world.detach(a.id); sea.attach(a); sea.startRun([a]);
   a.hp = a.maxHp = 1e6;
@@ -205,7 +200,7 @@ test('Fenda Vulcânica: o baú paga obsidiana; sair pede contagem', () => {
   assert.ok(b.coins.obsidiana >= coins + BONUS_MAPS.fenda.chest.coins!.n[0]);
 });
 
-test('moedas e peças ficam salvas; quem já passou do nível 30 não perde nível com a prova nova', async () => {
+test('moedas e peças ficam salvas', async () => {
   const repo = new SqliteRepo(':memory:');
   const auth = new AuthService(repo);
   const reg = await auth.register('Vidreiro', 'navegar1');

@@ -196,7 +196,7 @@ export abstract class Oficina extends Tesouros {
   protected cauldronPrize(s: PlayerShip, k: CauldronPrizeKey): string {
     const r = (a: number, b: number) => Math.floor(rand(a, b + 1));
     switch (k) {
-      case 'ouro': { const g = r(800, 2500) + s.level * 60; s.gold += g; return `${g} de ouro`; }
+      case 'ouro': { const g = r(800, 2500) + s.rank * 60; s.gold += g; return `${g} de ouro`; }
       case 'cristais': { const c = r(3, 8); s.crystals += c; return `${c} cristais`; }
       case 'kit': { const q = Math.min(r(2, 4), MAX_STOCK - s.stock.kit); s.stock.kit += q; return `${q} kits de reparo`; }
       case 'elite': {

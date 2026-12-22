@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthService, hashPassword, verifyPassword } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
-import { START_STOCK, spentPoints, xpForLevel } from '@seawar/shared';
+import { START_STOCK, spentPoints, xpForRank } from '@seawar/shared';
 
 test('hash de senha confere só com a senha certa', async () => {
   const h = await hashPassword('segredo123');
@@ -127,7 +127,7 @@ test('pérolas, habilidades e módulos são salvos; o banco não aceita mais que
   assert.equal(p.pearls, 0);
   assert.deepEqual(p.skills, { ranks: {}, respecs: 0 });
   assert.deepEqual(p.modules, { owned: {}, fit: {} });
-  await repo.saveProgress({ ...p, xp: xpForLevel(4), pearls: 7, skills: { ranks: { mercador: 2 }, respecs: 1 },
+  await repo.saveProgress({ ...p, xp: xpForRank(4), pearls: 7, skills: { ranks: { mercador: 2 }, respecs: 1 },
     modules: { owned: { leme_bronze: 1 }, fit: { sloop: ['leme_bronze'] } } });
   const q = (await repo.getProgress(reg.account.id))!;
   assert.equal(q.pearls, 7);

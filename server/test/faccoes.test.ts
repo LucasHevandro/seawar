@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AMMO,
   ELEMENTS, ELEMENT_KEYS, ELEMENT_MUL, FACTIONS, FACTION_KEYS, MAPS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REP,
-  START_STOCK, TICK_RATE, elementMul, factionHunting, missionDef, normalizeRep, repTier, xpForLevel,
+  START_STOCK, TICK_RATE, elementMul, factionHunting, missionDef, normalizeRep, repTier, xpForRank,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -21,7 +22,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, level = 40) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: ['prova_travessia', 'prova_tormenta', 'prova_cinzas'] }, gold: 100_000, kills: 0, deaths: 0, xp: xpForLevel(level),
+    missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level),
     stock: { ...START_STOCK, geada: 500, centelha: 500, lastro: 500 }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, { x: 900, y: 900 });
   return p;
@@ -92,7 +93,7 @@ test('afundar uma criatura elemental dá reputação à facção que a caça, co
   p.rep.geada = REP.tiers[2] - 1;
   const m = beast(world, 'vulcanica', p, 1);
   salvo(world, p, m, 'lastro');
-  assert.equal(p.rep.geada, REP.tiers[2] - 1 + REP.perKill(MONSTERS.vulcanica.level));
+  assert.equal(p.rep.geada, REP.tiers[2] - 1 + REP.perKill(MONSTERS.vulcanica.power));
   assert.ok(notices.some((n) => /Vigília da Geada: agora você é Aliado/.test(n)));
   assert.equal(p.rep.pedra, undefined);
 });

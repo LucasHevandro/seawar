@@ -16,7 +16,7 @@ export const REGATTA = {
   medal: { ouro: 165, prata: 135, bronze: 105 },
   limitSpeed: 55,
   /** ouro na chegada (sempre) */
-  gold: 300, goldPerLevel: 15,
+  gold: 300, goldPerRank: 15,
   /** pérolas quando melhora a própria marca da semana, pela medalha */
   pearls: { ouro: 4, prata: 2, bronze: 1 },
   /** prêmio dos três primeiros da semana, em pérolas */

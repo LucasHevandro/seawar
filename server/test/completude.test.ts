@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { patchMul, MONSTERS, MONSTER_KEYS, MISSIONS, MISSION_KEYS, type MonsterKey, BELL, HARBOR, MODULE_SLOTS, normalizeModules, normalizeSkills, spentPoints, MAPS, NO_UPGRADES, RESPAWN_HP, SEA_KEYS, START_STOCK, USE_COOLDOWN, xpForLevel, type ServerMsg } from '@seawar/shared';
+import { patchMul, MONSTERS, MONSTER_KEYS, MISSIONS, MISSION_KEYS, type MonsterKey, BELL, HARBOR, MODULE_SLOTS, normalizeModules, normalizeSkills, spentPoints, MAPS, NO_UPGRADES, RESPAWN_HP, SEA_KEYS, START_STOCK, USE_COOLDOWN, xpForRank, type ServerMsg } from '@seawar/shared';
 import { World, newShared, type WorldEvents } from '../src/game/world.ts';
 
 function setup() {
@@ -11,7 +11,7 @@ function setup() {
 }
 let acc = 1;
 const captain = (w: World, lvl = 20) => w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-  missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: xpForLevel(lvl), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+  missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(lvl), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 
 test('placa do navio leva a divisão da liga do capitão', () => {
   const { world } = setup();

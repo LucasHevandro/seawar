@@ -1,7 +1,7 @@
 // Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
 import { play } from './audio.ts';
-import { MAPS, RAID, AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piecesNeeded, isBonusKey, BOARD, HARPOON, isBeast, passageAt, seaBlock, seaName, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey,
+import { MAPS, levelPath, RAID, AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piecesNeeded, isBonusKey, BOARD, HARPOON, isBeast, passageAt, seaBlock, seaName, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpGoal, type AmmoKey,
   AMMO, AMULET, SMOKE, BELL, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, MONSTERS, type MonsterKey, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
@@ -64,7 +64,7 @@ function weaponSub(k: WeaponKey) {
 const ITEMS: ItemDef[] = [
   { id: 'act:attack', name: 'Atacar', desc: `Ataca o alvo ({attack}): canhões contra navios, arpão contra monstros (alcance ${HARPOON.range}, 1 arpão por tiro).`, icon: ICON.attack, cat: 'action', use: () => send({ type: 'attack', on: true }) },
   { id: 'act:stop', name: 'Parar', desc: 'Para de disparar, mantendo o alvo ({attack}).', icon: ICON.stop, cat: 'action', use: () => send({ type: 'attack', on: false }) },
-  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco; pedindo a até ${BOARD.approach} de distância, o navio encosta sozinho. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (nível + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
+  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco; pedindo a até ${BOARD.approach} de distância, o navio encosta sozinho. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (posto + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
     icon: emoji('🏴‍☠️'), cat: 'action', use: () => send({ type: 'board' }) },
   { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate ({repair}).`, icon: ICON.repair, cat: 'action', use: () => send({ type: 'repair' }) },
   ...AMMO_KEYS.map((k): ItemDef => ({
@@ -403,11 +403,12 @@ export function updateDock() {
   $live('dHpText').textContent = `${mine.hp} / ${mine.mhp}`;
   live($('dHp').parentElement!).title = `Casco ${mine.hp} / ${mine.mhp}${mine.mwd ? ` · Couraça (faixa azul) ${mine.wd ?? 0} / ${mine.mwd}: segura parte de cada dano e se recupera fora de combate` : ''}`;
 
-  const base = xpForLevel(me.lvl), next = xpForLevel(me.lvl + 1), capped = me.lvl < levelForXp(me.xp);
-  bar('dXp', capped ? 1 : (me.xp - base) / (next - base));
-  $live('dXpText').textContent = capped ? `Prova de capitão! (+${me.xp - base} guardada)` : `${Math.floor((me.xp - base) / (next - base) * 100)}%`;
-  live($('dXp').parentElement!).title = `Experiência: ${me.xp - base} de ${next - base} para o nível ${me.lvl + 1}`;
-  live($('dXp').parentElement!).cls('capped', capped);
+  const base = me.lvl > 1 ? xpGoal(me.lvl - 1) : 0, path = levelPath(me.lvl, me.xp, me.ms.done), ended = me.ms.done.includes(path.pirate);
+  const pct = Math.max(0, me.xp - base) / (path.goal - base);
+  bar('dXp', Math.min(1, pct));
+  $live('dXpText').textContent = ended ? 'Jornada completa' : path.open ? 'Missão pirata liberada!' : path.xpOk ? `Meta alcançada · missões ${path.need.length - path.missing.length}/${path.need.length}` : `${Math.floor(pct * 100)}%`;
+  live($('dXp').parentElement!).title = `Experiência: ${me.xp} · meta do nível ${me.lvl}: ${path.goal} (o que passar da meta continua contando)\nMissões do nível: ${path.need.length - path.missing.length} de ${path.need.length}\nPosto ${me.rk}: cada posto dá um ponto de habilidade e mais casco`;
+  live($('dXp').parentElement!).cls('capped', path.open && !ended);
   $live('dLvl').textContent = String(me.lvl);
   $live('capLvl').textContent = String(me.lvl);
   if (lastLvl && me.lvl > lastLvl) { const b = $('lvlBadge'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); play('level'); }
@@ -464,7 +465,7 @@ export function updateDock() {
   live(repBtn).data('wait', ` ${Math.ceil(me.combat)}s`);
   for (const k of AMMO_KEYS) setOn(`[data-item="ammo:${k}"]`, me.ammo === k);
   for (const k of PASSIVE_KEYS) setOn(`[data-item="pas:${k}"]`, me.pv.includes(k));
-  if (brdBtn) live(brdBtn).title = `Abordar (${keyLabel(settings.keys.board)}) · valor de abordagem ${me.bp}: nível ${me.lvl} + ${Math.min(me.stock.marujo, SHIP_MODELS[me.model].crew)} marujos (de ${SHIP_MODELS[me.model].crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, SHIP_MODELS[me.model].crew)} sabres`;
+  if (brdBtn) live(brdBtn).title = `Abordar (${keyLabel(settings.keys.board)}) · valor de abordagem ${me.bp}: posto ${me.rk} + ${Math.min(me.stock.marujo, SHIP_MODELS[me.model].crew)} marujos (de ${SHIP_MODELS[me.model].crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, SHIP_MODELS[me.model].crew)} sabres`;
   document.querySelectorAll<HTMLElement>('[data-item^="ammo:"] .cdmask').forEach((m) => { live(m).css('transform', `scaleY(${cdFrac})`); });
   for (const k of USE_KEYS) {
     document.querySelectorAll<HTMLElement>(`[data-item="item:${k}"] .cdmask`).forEach((m) => { live(m).css('transform', `scaleY(${me.icd[k] / USE_COOLDOWN[k]})`); });
@@ -496,7 +497,7 @@ export function updateEdge() {
   const g = me && s && !s.info.d && state.world ? passageAt({ ...state.world, passages: state.passages }, s.next) : null;
   live(el).hidden = !g;
   if (!g || !me) return;
-  const why = seaBlock(g.to, me.lvl, me.ms.done) ?? (me.combat > 0 ? `Em combate: espere ${Math.ceil(me.combat)}s` : null), key = settings.keys.cross;
+  const why = seaBlock(g.to, me.lvl) ?? (me.combat > 0 ? `Em combate: espere ${Math.ceil(me.combat)}s` : null), key = settings.keys.cross;
   const html = `<b>Viajar para ${seaName(g.to, 'o')}</b><small>${why ?? (key ? `tecla ${keyLabel(key)}` : 'clique para partir')}</small>`;
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
   live(el).disabled = !!why;

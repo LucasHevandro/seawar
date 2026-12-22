@@ -1,14 +1,49 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as sqlite from 'node:sqlite';
-import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, xpForLevel, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeShelf, normalizeCrew, normalizeDesigns, type StockKey } from '@seawar/shared';
+import { START_MODEL, START_WEAPON, isShipKey, isWeaponKey, normalizeWeapons, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, rankFor, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, NO_GEAR, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeShelf, normalizeCrew, normalizeDesigns, type StockKey } from '@seawar/shared';
 import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketFilter, type MarketRow, type Progress, type ReportRow, type Repo, type Spot } from './repo.ts';
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
+/** Curva de experiência de antes da versão 26 (60 níveis). Só para as migrações: não muda mais. */
+const oldXp = (lvl: number) => Math.round(100 * Math.pow(lvl - 1, 1.5));
 /** XP dos níveis 11 e 21: quem já tinha isso antes das provas ganha a prova (migração 8) */
-const xp11 = xpForLevel(11), xp21 = xpForLevel(21);
+const xp11 = oldXp(11), xp21 = oldXp(21);
 /** XP do nível 31: quem já tinha isso antes da Prova das Cinzas ganha a prova (migração 13) */
-const xp31 = xpForLevel(31);
+const xp31 = oldXp(31);
+/**
+ * Migração 26: de 60 níveis para 8, um por mar. Cada linha é um nível novo: o nível antigo em que o mar dele abria,
+ * a prova que ele pedia, a meta de experiência do nível anterior e o que se cumpre nele. Quem já tinha o mar aberto chega ao nível
+ * com as missões dos anteriores cumpridas; a experiência vai para a escala nova mantendo o mesmo posto.
+ */
+const STAGES26: { from: number; prova?: string; goal: number; done: string[] }[] = [
+  { from: 1, goal: 0, done: [] },
+  { from: 10, prova: 'prova_travessia', goal: 3000, done: ['primeira_cacada', 'mar_aberto', 'fogo_horizonte', 'pirata_farol'] },
+  { from: 15, goal: 13_000, done: ['cardume_correntes', 'guarda_recifes', 'muitas_cabecas', 'pirata_correntes'] },
+  { from: 20, prova: 'prova_tormenta', goal: 27_000, done: ['redes_presas', 'casco_contra_casco', 'mar_de_algas', 'pirata_sargaco'] },
+  { from: 25, goal: 57_000, done: ['rugido_trovao', 'fome_negra', 'derrubar_colossos', 'pirata_tormenta'] },
+  { from: 30, prova: 'prova_cinzas', goal: 95_000, done: ['dentes_gelo', 'lanca_narval', 'aguas_degelo', 'pirata_degelo'] },
+  { from: 40, prova: 'prova_miragens', goal: 140_000, done: ['serpes_cinza', 'coracao_vulcao', 'pele_obsidiana', 'pirata_cinzas'] },
+  { from: 50, prova: 'prova_eclipse', goal: 230_000, done: ['luz_na_areia', 'carapaca_dourada', 'dissipar_espiritos', 'pirata_miragens'] },
+];
+function levels26(): string {
+  const missions = "CASE WHEN json_valid(missions) THEN missions ELSE '{}' END", has = (k: string) => `instr(coalesce(json_extract(missions, '$.done'), '[]'), '"${k}"') > 0`;
+  const out = [`UPDATE progress SET missions = json_set(${missions}, '$.done', json(coalesce(json_extract(${missions}, '$.done'), '[]')));`];
+  let open = '1';
+  for (const s of STAGES26.slice(1)) {
+    // a trava antiga: sem a prova de um mar, os seguintes também não abriam
+    open += ` AND xp >= ${oldXp(s.from)}${s.prova ? ` AND ${has(s.prova)}` : ''}`;
+    const add = s.done.reduce((q, k) => `json_insert(${q}, '$[#]', '${k}')`, "json(json_extract(missions, '$.done'))");
+    out.push(`UPDATE progress SET missions = json_set(missions, '$.done', ${add}) WHERE ${open};`);
+  }
+  // experiência: cada trecho entre dois mares vai para o trecho novo, na mesma proporção (1,2 cobre o arredondamento da curva antiga)
+  const cases = STAGES26.map((s, i) => {
+    const a = oldXp(s.from), next = STAGES26[i + 1], b = oldXp(next?.from ?? 60), to = next?.goal ?? 380_000;
+    return [a, `WHEN xp >= ${a} THEN ${s.goal} + CAST(ceil((xp - ${a} + 1.2) * ${(to - s.goal) / (b - a)}) AS INTEGER)`] as const;
+  }).reverse().map(([, sql]) => sql).join(' ');
+  out.push(`UPDATE progress SET xp = CASE ${cases} ELSE xp END WHERE xp > 0;`);
+  return out.join('\n');
+}
 
 const MIGRATIONS: string[] = [
   `CREATE TABLE accounts (
@@ -180,6 +215,8 @@ const MIGRATIONS: string[] = [
    CREATE TABLE mod_log (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, moderator TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL);`,
   // 25: histórico de compras
   `CREATE INDEX market_buyer ON market(buyer, done_at);`,
+  // 26: 8 níveis, um por mar (missão pirata para subir)
+  levels26(),
 ];
 
 type Row = Record<string, unknown>;
@@ -278,7 +315,7 @@ export class SqliteRepo implements Repo {
              ...fleetOf(r.fleet, r.ship_model), ...weaponsOf(r.weapons, r.weapon), missions, color: String(r.color),
              ...(isMapKey(r.sea) && MAPS[r.sea].persistent ? { sea: r.sea, spot: toSpot(r.spot) } : { sea: 'principal' as const, spot: null }),
              pearls: Math.max(0, Math.min(MAX_PEARLS, Math.floor(Number(r.pearls) || 0))),
-             skills: normalizeSkills(parseJson(r.skills), playerLevel(Number(r.xp), missions.done), gear.forged),
+             skills: normalizeSkills(parseJson(r.skills), rankFor(playerLevel(missions.done), Number(r.xp)), gear.forged),
              modules: normalizeModules(parseJson(r.modules)),
              crystals: Math.max(0, Math.min(MAX_CRYSTALS, Math.floor(Number(r.crystals) || 0))), gear,
              coins: normalizeCoins(parseJson(r.coins)), pieces: normalizePieces(parseJson(r.pieces)),

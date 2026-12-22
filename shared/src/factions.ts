@@ -50,7 +50,7 @@ export const REP = {
   dmgTier: 3, dmg: 0.05,
   max: 50000,
   /** reputação por criatura afundada */
-  perKill: (level: number) => Math.max(1, Math.round(level / 4)),
+  perKill: (power: number) => Math.max(1, Math.round(power / 4)),
 } as const;
 export function repTier(points: number): number {
   let t = 0;

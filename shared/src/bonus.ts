@@ -61,7 +61,7 @@ export const BONUS_RULES = {
 
 export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
   brumas: {
-    key: 'brumas', name: 'Mar das Brumas', g: 'm', icon: '🌫️', minLevel: 5, cost: { ticket: 'bilhete' }, timeLimit: 8 * 60,
+    key: 'brumas', name: 'Mar das Brumas', g: 'm', icon: '🌫️', minLevel: 2, cost: { ticket: 'bilhete' }, timeLimit: 8 * 60,
     win: 'As Brumas se abrem!',
     waves: [
       { name: 'Vultos na névoa', monsters: [['serpe', 4]] },
@@ -82,7 +82,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
     },
   },
   naufragios: {
-    key: 'naufragios', name: 'Cemitério de Naufrágios', g: 'm', icon: '☠', minLevel: 12, cost: { pieces: 6 }, timeLimit: 9 * 60,
+    key: 'naufragios', name: 'Cemitério de Naufrágios', g: 'm', icon: '☠', minLevel: 3, cost: { pieces: 6 }, timeLimit: 9 * 60,
     win: 'O Cemitério se cala!',
     waves: [
       { name: 'Velas rasgadas', monsters: [['corsario', 4]] },
@@ -103,7 +103,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
     },
   },
   fenda: {
-    key: 'fenda', name: 'Fenda Vulcânica', g: 'f', icon: '🌋', minLevel: 30, cost: { pieces: 6 }, timeLimit: 10 * 60,
+    key: 'fenda', name: 'Fenda Vulcânica', g: 'f', icon: '🌋', minLevel: 6, cost: { pieces: 6 }, timeLimit: 10 * 60,
     win: 'A Fenda esfria!', waveCoin: { key: 'selo', n: 3 },
     waves: [
       { name: 'Fumaça no horizonte', monsters: [['trovao', 4]] },
@@ -123,7 +123,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
     },
   },
   abismo: {
-    key: 'abismo', name: 'Garganta Abissal', g: 'f', icon: '🌀', minLevel: 35, cost: { pieces: 8 }, timeLimit: 12 * 60,
+    key: 'abismo', name: 'Garganta Abissal', g: 'f', icon: '🌀', minLevel: 6, cost: { pieces: 8 }, timeLimit: 12 * 60,
     win: 'A Garganta se fecha!', minCrew: 3, waveCoin: { key: 'selo', n: 4 },
     waves: [
       { name: 'Olhos no escuro', monsters: [['cinzenta', 4], ['devoradora', 2]] },
@@ -168,7 +168,7 @@ export function normalizePieces(raw: unknown): Pieces {
 /** Brilhos no mar: passar por cima dá uma peça de mapa (de um mapa liberado para o seu nível). */
 export const GLINT = {
   /** quantos brilhos boiam em cada mar permanente */
-  perSea: 7,
+  perSea: 11,
   /** distância para pegar */
   pickup: 70,
   /** segundos até um brilho novo aparecer depois de pego */
@@ -179,11 +179,11 @@ export const GLINT = {
 
 /** Destroços boiando: passar por cima recolhe ouro e o que sobrou no porão (mais nos mares de nível alto). */
 export const WRECK = {
-  perSea: 9,
+  perSea: 14,
   pickup: 80,
   respawn: [60, 120] as [number, number],
   /** ouro: base mais tanto por nível mínimo do mar */
-  gold: [120, 260] as [number, number], goldPerLevel: 18,
+  gold: [120, 260] as [number, number], goldPerLevel: 110,
   /** chance de cada achado */
   kit: 0.35, marujo: 0.3, ammo: 0.3,
 } as const;

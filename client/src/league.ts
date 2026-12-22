@@ -92,7 +92,7 @@ export function renderLeague() {
     <div class="lg-bar"><div style="width:${Math.round(frac * 100)}%"></div><span>${nextKey ? `${to - pts} pontos para ${DIVISIONS[nextKey].icon} ${DIVISIONS[nextKey].name}` : 'Divisão máxima!'}</span></div>
     <h4>Prêmios no fim da temporada</h4>
     <div class="lg-divs">${DIVISION_KEYS.map((k) => `<div class="${k === div ? 'on' : ''}"><b style="color:${DIVISIONS[k].color}">${DIVISIONS[k].icon} ${DIVISIONS[k].name}</b><small>${DIVISIONS[k].min}+ pts</small><span>${pearl(DIVISIONS[k].pearls)}</span></div>`).join('')}</div>
-    <p class="shop-note">Pódio: mais ${PODIUM_PEARLS.join(', ')} pérolas para 1º, 2º e 3º. Pontos: criaturas (1 ou mais pelo nível; piratas valem 50% a mais), chefões, almirantes e o Kraken (${LEAGUE.boss}), capitães (${LEAGUE.pvp(5)}+), fortes (${LEAGUE.fort}), Brumas (${LEAGUE.brumas}), missões (${LEAGUE.mission}) e baús (${LEAGUE.chest}). Quem estiver fora do jogo na virada recebe o prêmio ao entrar.</p>
+    <p class="shop-note">Pódio: mais ${PODIUM_PEARLS.join(', ')} pérolas para 1º, 2º e 3º. Pontos: criaturas (1 ou mais pela força; piratas valem 50% a mais), chefões, almirantes e o Kraken (${LEAGUE.boss}), capitães (${LEAGUE.pvp(5)}+), fortes (${LEAGUE.fort}), Brumas (${LEAGUE.brumas}), missões (${LEAGUE.mission}) e baús (${LEAGUE.chest}). Quem estiver fora do jogo na virada recebe o prêmio ao entrar.</p>
     <h4>Classificação</h4>
     ${top ? `<table><tr><th>#</th><th>Capitão</th><th>Divisão</th><th>Pontos</th></tr>${top}</table>` : '<p class="shop-note">Ninguém pontuou ainda nesta temporada.</p>'}
     ${regattaHtml(l)}

@@ -3,7 +3,7 @@ import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, EXT_SLOTS, FACTIONS, FORGE, LEAGUE, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, MODULES, MODULE_SLOTS, PRESET_NAMES, PRESET_NAME_MAX, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_SHEETS, UPGRADES, WEAPONS, WEAPON_SWAP_DELAY, WEAPON_UP, bonusOf, bonusText, coinName, extFitted,
-  fittedCount, forgeCost, isExtKey, isRegionOfferKey, isWeaponKey, missionDef, priceWith, repTier, respecCost, seasonOfCoin, shipStats, skillBlock,
+  fittedCount, forgeCost, isExtKey, isRegionOfferKey, isWeaponKey, missionBlock, missionDef, priceWith, repTier, respecCost, seasonOfCoin, shipStats, skillBlock,
   spentPoints, upgradeMax, weaponUpCost, type BonusMapKey, type CoinKey, type EquipPreset, type FactionKey, type MissionKey, type ModuleKey,
   type ShipModelKey, type SkillKey, type StockKey, type UpgradeKey, type WeaponKey,
 } from '@seawar/shared';
@@ -71,7 +71,7 @@ export abstract class Loja extends Oficina {
     }
     if (action === 'learn') {
       if (!key || !SKILLS[key]) return;
-      const why = skillBlock(s.skills, s.level, key, s.gear.forged);
+      const why = skillBlock(s.skills, s.rank, key, s.gear.forged);
       if (why) { this.ev.notify(s, why, 'bad'); return; }
       const d = SKILLS[key], r = (s.skills.ranks[key] ?? 0) + 1;
       s.skills.ranks[key] = r;
@@ -275,7 +275,8 @@ export abstract class Loja extends Oficina {
     if (action === 'accept') {
       if (prog != null) return;
       if (ms.done.includes(id)) { this.ev.notify(s, 'Você já cumpriu esta missão.', 'bad'); return; }
-      if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
+      const why = missionBlock(id, s.level, s.xp, ms.done);
+      if (why) { this.ev.notify(s, why, 'bad'); return; }
       if (def.faction && repTier(s.rep[def.faction] ?? 0) < REP.contracts) {
         this.ev.notify(s, `${def.name}: requer ser ${REP.names[REP.contracts]} da ${FACTIONS[def.faction].name}.`, 'bad'); return;
       }
@@ -304,6 +305,7 @@ export abstract class Loja extends Oficina {
     if (def.reward.rep && def.faction) parts.push(this.addRep(s, def.faction, def.reward.rep));
     this.ev.notify(s, `Recompensa de "${def.name}": ${parts.join(', ')}.`, 'good');
     this.ev.score?.(s, LEAGUE.mission);
+    if (def.pirata) this.levelUp(s);
     this.gainXp(s, def.reward.xp);
     this.ev.progress(s);
   }
@@ -313,7 +315,8 @@ export abstract class Loja extends Oficina {
     for (const id of Object.keys(p.missions.active) as MissionKey[]) {
       const def = missionDef(id), g = def.goal, cur = p.missions.active[id]!;
       if (cur >= g.count) continue;
-      const counts = g.kind === 'boss' ? !!victim.def.boss : g.kind === 'admiral' ? !!victim.def.admiral : g.kind === 'pirate' ? !!victim.def.pirate
+      if ('sea' in g && g.sea && g.sea !== this.map.key) continue;
+      const counts = g.kind === 'boss' ? !!victim.def.boss : g.kind === 'admiral' ? !!victim.def.admiral : g.kind === 'pirate' ? !!victim.def.pirate && !victim.merc
         : g.element ? victim.def.element === g.element : g.monster ? g.monster === victim.type : !victim.def.pirate; // "criaturas" não conta navios
       if (!counts) continue;
       p.missions.active[id] = cur + 1;
@@ -377,7 +380,7 @@ export abstract class Loja extends Oficina {
     const frac = s.hp / s.maxHp;
     s.model = model; s.def = def;
     s.bonus = bonusOf(s.skills, s.modules, model, s.gear, s.weapon, this.extraBonus(s)); // cada navio tem os próprios módulos e extensões
-    const st = shipStats(def, s.level, s.upgrades, s.bonus);
+    const st = shipStats(def, s.rank, s.upgrades, s.bonus);
     s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
     s.hp = Math.max(1, Math.round(st.maxHp * frac));
     s.maxWard = st.maxWard; s.ward = Math.min(s.ward, s.maxWard);

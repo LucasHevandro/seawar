@@ -427,7 +427,7 @@ export class GameServer {
     if (!progress) { c.ws.close(4500); return; }
     if (c.ws.readyState !== WebSocket.OPEN) return; // fechou enquanto o banco respondia
     // volta ao mar onde estava, se ainda tiver nível para ele
-    const sea = this.seas.get(homeSea(progress.sea, playerLevel(progress.xp, progress.missions.done), progress.missions.done)) ?? this.world;
+    const sea = this.seas.get(homeSea(progress.sea, playerLevel(progress.missions.done))) ?? this.world;
     const ship = sea.addPlayer({
       spot: sea.map.key === progress.sea ? progress.spot : null,
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, weapons: progress.weapons, weapon: progress.weapon, missions: progress.missions, pvpKills: progress.pvpKills,
@@ -642,7 +642,7 @@ export class GameServer {
           .map((m): MineSnap => [m.id, Math.round(m.x), Math.round(m.y), m.owner === me.id ? 1 : 0]),
         me: onlyChanged(c, { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, target: me.targetId,
               cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
-              xp: me.xp, lvl: me.level, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
+              xp: me.xp, lvl: me.level, rk: me.rank, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),

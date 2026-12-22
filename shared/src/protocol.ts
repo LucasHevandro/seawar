@@ -173,6 +173,7 @@ export interface MeSnap {
   respawn: number; // segundos para voltar (0 = vivo)
   xp: number;      // XP total
   lvl: number;
+  rk: number; // posto: degrau dentro do nível (pontos de habilidade e casco)
   att: 0 | 1;      // atacando o alvo
   rep: 0 | 1;      // reparando
   combat: number;  // segundos até poder reparar (0 = fora de combate)
@@ -214,7 +215,7 @@ export interface MeSnap {
   sgt?: number;          // segundos de postura de cerco
   cr: number;            // cristais
   gear: GearState;       // níveis das armas, extensões e pontos forjados
-  bp: number;            // valor de abordagem (nível + marujos + sabres)
+  bp: number;            // valor de abordagem (posto + marujos + sabres)
 }
 
 /** Partes grandes de `me` que quase nunca mudam: só vêm no snapshot em que mudaram. */

@@ -84,7 +84,7 @@ function trophiesHtml() {
   const me = state.me!, shelf = me.tr ?? [], max = shelvesFor(me.lvl), prog = { stats: me.ach.stats, pvp: me.pk, level: me.lvl };
   const slots = Array.from({ length: 5 }, (_, i) => {
     const k = shelf[i];
-    if (i >= max) return `<div class="tr-slot locked" title="Abre no nível ${i === 3 ? 40 : 55}">🔒<small>nível ${i === 3 ? 40 : 55}</small></div>`;
+    if (i >= max) return `<div class="tr-slot locked" title="Abre no nível ${i === 3 ? 7 : 8}">🔒<small>nível ${i === 3 ? 7 : 8}</small></div>`;
     return k ? `<div class="tr-slot on" title="${TROPHIES[k].name}">${TROPHIES[k].icon}<small>${TROPHIES[k].name}</small></div>` : '<div class="tr-slot">—<small>vazia</small></div>';
   }).join('');
   const rows = TROPHY_KEYS.map((k: TrophyKey) => {
@@ -96,7 +96,7 @@ function trophiesHtml() {
       <div class="shop-buy">${!ok ? '<small class="cl-need">bloqueado</small>' : on ? `<button class="shop-btn on" data-trophy="${k}" data-on="0">Tirar da estante</button>`
         : `<button class="shop-btn" data-trophy="${k}" data-on="1" ${shelf.length < max ? '' : 'disabled'}>Pôr na estante</button>`}</div></div>`;
   }).join('');
-  return `<p class="shop-note">Marcos de longo prazo viram troféus. Cada troféu na estante dá um bônus permanente. ${max} estantes agora (mais uma no nível 40 e outra no 55).</p>
+  return `<p class="shop-note">Marcos de longo prazo viram troféus. Cada troféu na estante dá um bônus permanente. ${max} estantes agora (mais uma no nível 7 e outra no 8).</p>
     <div class="tr-shelf">${slots}</div>${rows}`;
 }
 

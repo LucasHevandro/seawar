@@ -1,7 +1,7 @@
 // Fortes, frotas piratas, almirantes, chefões, mercenários e como cada um decide o que fazer.
 import {
   withArticle,
-  ADMIRAL, AMMO, BONUS_RULES, FORT, FORTS, HARPOON, LEAGUE, MERC, MONSTERS, MONSTER_KEYS, PVP, ZONES, isBeast, isFriendlyRel, seaName, towerFx,
+  ADMIRAL, AMMO, BONUS_RULES, FORT, FORTS, HARPOON, LEAGUE, MERC, MONSTERS, MONSTER_KEYS, ZONES, isBeast, isFriendlyRel, seaName, towerFx,
   type FortKey, type MonsterDef, type MonsterKey, type TowerKey,
 } from '@seawar/shared';
 import { DT, CALM, CHASE_MIN, dist, rand, type Vec, type PlayerShip, type NpcShip, type Ship, type Fort } from './comum.ts';
@@ -43,7 +43,6 @@ export abstract class Inimigos extends Movimento {
   fortWhy(att: PlayerShip, f: Fort): string | null {
     const name = FORTS[f.key].name;
     if (att.clanId == null) return 'Só capitães de clã atacam fortes.';
-    if (att.level < PVP.minLevel) return `Fortes só a partir do nível ${PVP.minLevel}.`;
     const rel = f.owner != null ? this.shared.clanRel(att.clanId, f.owner) : null;
     if (rel === 'mesmo') return `O ${name} é do seu clã.`;
     if (rel === 'alianca') return `O ${name} é de um clã aliado.`;
@@ -51,7 +50,7 @@ export abstract class Inimigos extends Movimento {
     if (f.shieldT > 0) return `O ${name} está em trégua por mais ${Math.ceil(f.shieldT / 60)} min.`;
     return null;
   }
-  /** O forte atira em quem o atacou e, se tiver dono, nos clãs em guerra com ele. */
+  /** O forte atira em quem o atacou e, se tiver dono, nos clãs em guerra com ele (só nos mares de combate livre). */
   protected fortThink(s: NpcShip, f: Fort) {
     if (f.shieldT > 0) f.shieldT = Math.max(0, f.shieldT - DT);
     f.quietT += DT;
@@ -66,7 +65,7 @@ export abstract class Inimigos extends Movimento {
       if (!o || o.kind !== 'player' || o.dead || this.inPort(o) || dist(s, o) > range) return false;
       const rel = f.owner != null ? this.shared.clanRel(o.clanId, f.owner) : null;
       if (isFriendlyRel(rel)) return false;
-      return s.dmgBy.has(o.id) || rel === 'guerra';
+      return s.dmgBy.has(o.id) || (rel === 'guerra' && this.map.pvp); // no mar inicial, só revida
     };
     let t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!hostile(t)) {

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DECK, GEM, MAPS, NO_UPGRADES, PETS, PIECES, START_STOCK, gemId, newWorkshop, normalizeWorkshop, workshopBonus, xpForLevel,
+  DECK, GEM, MAPS, NO_UPGRADES, PETS, PIECES, START_STOCK, gemId, newWorkshop, normalizeWorkshop, workshopBonus, xpForRank,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -16,7 +17,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, level = 30) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: ['prova_travessia', 'prova_tormenta', 'prova_cinzas'] }, gold: 500_000, kills: 0, deaths: 0, xp: xpForLevel(level),
+    missions: { active: {}, done: doneFor(level) }, gold: 500_000, kills: 0, deaths: 0, xp: xpForRank(level),
     stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 200, crystals: 500 });
   const h = w.map.harbor!;
   Object.assign(p, { x: h.x, y: h.y });
@@ -58,11 +59,11 @@ test('conveses: abrir o encaixe, comprar, subir e encaixar a peça; vale o menor
 test('conveses: o encaixe pede nível do capitão e não passa do 8', () => {
   const { world, last } = setup();
   const p = captain(world, 10);
-  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 }); // 6
-  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 }); // 10
-  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 }); // 14: não
+  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 });
+  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 });
+  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 }); // pede o nível 3
   assert.equal(p.ws.slots.proa[0], 2);
-  assert.match(last(), /pede capitão nível 14/);
+  assert.match(last(), /pede capitão nível 3/);
   const q = captain(world, 50);
   for (let i = 0; i < DECK.max + 1; i++) cmd(world, q, { action: 'slotUp', deck: 'proa', slot: 0 });
   assert.equal(q.ws.slots.proa[0], DECK.max);
@@ -100,9 +101,9 @@ test('gemas: comprar, fundir 3 em 1, encaixar no navio e no mascote', () => {
 
 test('mascotes: nível, pérolas, sem repetir; o bônus próprio vale a bordo', () => {
   const { world, last } = setup();
-  const p = captain(world, 9);
-  cmd(world, p, { action: 'petBuy', pet: 'macaco' });
-  assert.match(last(), /pede capitão nível 10/);
+  const p = captain(world, 10);
+  cmd(world, p, { action: 'petBuy', pet: 'tartaruga' });
+  assert.match(last(), /pede capitão nível 3/);
   const xp0 = p.bonus.xp;
   cmd(world, p, { action: 'petBuy', pet: 'papagaio' });
   assert.ok(near(p.bonus.xp, xp0 + PETS.papagaio.bonus.xp!));

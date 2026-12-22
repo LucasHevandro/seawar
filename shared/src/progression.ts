@@ -92,27 +92,27 @@ export const cloneSkills = (s: SkillState): SkillState => ({ ranks: { ...s.ranks
 /** Pontos de uma folha guardada (a em uso vem de ranks). */
 export const sheetRanks = (s: SkillState, i: number): SkillRanks => (i === (s.sheet ?? 0) ? s.ranks : s.sheets?.[i] ?? {});
 
-/** Um ponto por nível acima do 1, mais os forjados com cristais. */
-export const skillPoints = (level: number, forged = 0) => Math.max(0, level - 1) + forged;
+/** Um ponto por posto acima do 1, mais os forjados com cristais. */
+export const skillPoints = (rank: number, forged = 0) => Math.max(0, rank - 1) + forged;
 export const spentPoints = (r: SkillRanks) => SKILL_KEYS.reduce((n, k) => n + (r[k] ?? 0), 0);
 export const branchPoints = (r: SkillRanks, b: BranchKey) => SKILL_KEYS.reduce((n, k) => n + (SKILLS[k].branch === b ? r[k] ?? 0 : 0), 0);
 
 /** Por que este ponto não pode ser comprado agora (null = pode). */
-export function skillBlock(st: SkillState, level: number, k: SkillKey, forged = 0): string | null {
+export function skillBlock(st: SkillState, rank: number, k: SkillKey, forged = 0): string | null {
   const d = SKILLS[k], cur = st.ranks[k] ?? 0;
   if (cur >= d.max) return `${d.name} já está no máximo.`;
-  if (spentPoints(st.ranks) >= skillPoints(level, forged)) return 'Sem pontos livres: cada nível dá um ponto (e a forja de cristais, mais alguns).';
+  if (spentPoints(st.ranks) >= skillPoints(rank, forged)) return 'Sem pontos livres: a experiência rende pontos ao longo do nível (e a forja de cristais, mais alguns).';
   if (branchPoints(st.ranks, d.branch) < d.req) return `${d.name} libera com ${d.req} pontos em ${BRANCHES[d.branch].name}.`;
   return null;
 }
 
-/** Habilidades vindas do banco: só chaves conhecidas, dentro do máximo e dos pontos do nível. */
-export function normalizeSkills(raw: unknown, level: number, forged = 0): SkillState {
+/** Habilidades vindas do banco: só chaves conhecidas, dentro do máximo e dos pontos do posto. */
+export function normalizeSkills(raw: unknown, rank: number, forged = 0): SkillState {
   const o = (raw && typeof raw === 'object' ? raw : {}) as { ranks?: unknown; respecs?: unknown; sheet?: unknown; sheets?: unknown };
   const one = (r: unknown): SkillRanks => {
     const src = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>;
     const ranks: SkillRanks = {};
-    let left = skillPoints(level, forged);
+    let left = skillPoints(rank, forged);
     for (const k of SKILL_KEYS) {
       const n = Math.min(SKILLS[k].max, left, Math.max(0, Math.floor(Number(src[k]) || 0)));
       if (n > 0) { ranks[k] = n; left -= n; }

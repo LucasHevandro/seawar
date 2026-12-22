@@ -73,6 +73,10 @@ export interface PlayerShip extends ShipBase {
   /** navegando para encostar no pirata e abordar */
   boardGoal: number | null;
   gold: number; kills: number; deaths: number; xp: number; level: number;
+  /** degrau dentro do nível (pontos de habilidade e casco) */
+  rank: number;
+  /** a missão pirata do nível já está liberada (para avisar uma vez só) */
+  pathOpen: boolean;
   /** moeda rara, árvore de habilidades e módulos; `bonus` é a soma deles no navio em uso */
   pearls: number; skills: SkillState; modules: ModuleState; bonus: Bonus;
   /** cristais e equipamento (níveis das armas, extensões, pontos forjados) */

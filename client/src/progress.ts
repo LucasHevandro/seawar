@@ -1,4 +1,4 @@
-// Janela "Habilidades e módulos": árvore de habilidades (um ponto por nível) e encaixes do navio em uso.
+// Janela "Habilidades e módulos": árvore de habilidades (um ponto por posto) e encaixes do navio em uso.
 // Só redesenha quando algo muda, para os cliques não se perderem entre um snapshot e outro.
 import { esc } from './dom.ts';
 import {
@@ -24,10 +24,10 @@ const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
 export function renderProgress(force = false) {
   const me = state.me;
   if (!me || $('win-progresso').hidden) return;
-  const key = JSON.stringify([me.sk, me.mods, me.lvl, me.pearls, me.port, me.model, picked, pickedExt, me.gear, me.cr, me.wpn]);
+  const key = JSON.stringify([me.sk, me.mods, me.lvl, me.rk, me.pearls, me.port, me.model, picked, pickedExt, me.gear, me.cr, me.wpn]);
   if (!force && key === lastKey) return;
   lastKey = key;
-  const sk = me.sk, pts = skillPoints(me.lvl, me.gear.forged), used = spentPoints(sk.ranks), free = pts - used, fcost = forgeCost(me.gear.forged);
+  const sk = me.sk, pts = skillPoints(me.rk, me.gear.forged), used = spentPoints(sk.ranks), free = pts - used, fcost = forgeCost(me.gear.forged);
   const cost = respecCost(sk.respecs);
   const b = bonusOf(sk, me.mods, me.model, me.gear, me.wpn, extraBonus());
   const total = (Object.keys(b) as BonusKey[]).filter((k) => b[k] > 0).map((k) => `<span>${bonusText(k, b[k])}</span>`).join('');
@@ -35,7 +35,7 @@ export function renderProgress(force = false) {
   const branches = BRANCH_KEYS.map((br) => {
     const inBranch = branchPoints(sk.ranks, br);
     const cells = SKILL_KEYS.filter((k) => SKILLS[k].branch === br).map((k) => {
-      const d = SKILLS[k], r = sk.ranks[k] ?? 0, why = skillBlock(sk, me.lvl, k, me.gear.forged);
+      const d = SKILLS[k], r = sk.ranks[k] ?? 0, why = skillBlock(sk, me.rk, k, me.gear.forged);
       const locked = inBranch < d.req;
       return `<button class="sk${r ? ' has' : ''}${locked ? ' locked' : ''}${r >= d.max ? ' max' : ''}" data-skill="${k}" ${why ? 'data-why="1"' : ''}
         title="${d.name}\n${bonusText(d.stat, d.per)} por ponto (máx. ${d.max})${d.req ? `\nLibera com ${d.req} pontos em ${BRANCHES[br].name}` : ''}${why ? `\n${why}` : ''}">

@@ -266,7 +266,7 @@ export const sizeOf = (info: { k: number; m: string }) =>
 /** Cor do nível da criatura em relação ao capitão: cinza (fácil) → branco → laranja → vermelho (perigosa). */
 function levelColor(lv: number) {
   const mine = state.me?.lvl ?? 1, d = lv - mine;
-  return d <= -4 ? '#a9b4b8' : d <= 1 ? '#f4f0e0' : d <= 4 ? '#ffb45a' : '#ff6a5a';
+  return d < 0 ? '#a9b4b8' : d === 0 ? '#f4f0e0' : d === 1 ? '#ffb45a' : '#ff6a5a';
 }
 
 /** Posso atacar este capitão agora? (mesma regra do servidor) */
@@ -276,16 +276,7 @@ export function canAttack(s: ShipView, pos: { x: number; y: number }) {
   if (!me || !mine) return false;
   const rel = clanRel(s.info.ci);
   if (rel === 'mesmo' || rel === 'alianca') return false;
-  if (rel === 'guerra') { // clãs em guerra: só o porto e o nível protegem
-    if (state.mapKey !== 'principal' && !MAPS[state.mapKey].pvp) return false;
-    if (state.harbor && Math.hypot(pos.x - state.harbor.x, pos.y - state.harbor.y) < state.harbor.r) return false;
-    return !pvpBlock({ x: -1e5, y: -1e5, level: me.lvl }, { x: -1e5, y: -1e5, level: s.info.lv ?? 1 });
-  }
-  if (state.mapKey !== 'principal') { // fora do mar inicial só o nível protege (e o porto)
-    if (!MAPS[state.mapKey].pvp || (state.harbor && Math.hypot(pos.x - state.harbor.x, pos.y - state.harbor.y) < state.harbor.r)) return false;
-    return !pvpBlock({ x: -1e5, y: -1e5, level: me.lvl }, { x: -1e5, y: -1e5, level: s.info.lv ?? 1 });
-  }
-  return !pvpBlock({ ...mine.next, level: me.lvl }, { ...pos, level: s.info.lv ?? 1 });
+  return !pvpBlock(MAPS[state.mapKey]) && !(state.harbor && Math.hypot(pos.x - state.harbor.x, pos.y - state.harbor.y) < state.harbor.r);
 }
 
 function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: number, size: number) { // dentro de groundBegin
@@ -748,7 +739,7 @@ function drawEdges(w: { w: number; h: number }, now: number) {
     ctx.fillStyle = band;
     ctx.fillRect(Math.min(x1, x1 + nx * 90, x2), Math.min(y1, y1 + ny * 90, y2), Math.abs(x2 - x1) || 90, Math.abs(y2 - y1) || 90);
     if (!g) continue;
-    const open = !!state.me && !seaBlock(g.to, state.me.lvl, state.me.ms.done), q = EDGE;
+    const open = !!state.me && !seaBlock(g.to, state.me.lvl), q = EDGE;
     ctx.strokeStyle = open ? 'rgba(150,200,170,0.4)' : 'rgba(170,170,175,0.25)'; ctx.lineWidth = 3;
     ctx.setLineDash([26, 20]); ctx.lineDashOffset = -now / 60;
     ctx.beginPath(); ctx.moveTo(x1 + nx * q, y1 + ny * q); ctx.lineTo(x2 + nx * q, y2 + ny * q); ctx.stroke(); ctx.setLineDash([]);
@@ -757,7 +748,7 @@ function drawEdges(w: { w: number; h: number }, now: number) {
 
 /** Passagem para outro mar: redemoinho na água, boias e placa com o destino. */
 function drawPassage(g: Passage, now: number) {
-  const open = !!state.me && !seaBlock(g.to, state.me.lvl, state.me.ms.done), to = MAPS[g.to];
+  const open = !!state.me && !seaBlock(g.to, state.me.lvl), to = MAPS[g.to];
   groundBegin();
   ctx.translate(g.x, g.y);
   { // redemoinho: espiral de espuma girando para o centro, com o olho escuro

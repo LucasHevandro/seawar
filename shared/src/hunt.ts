@@ -42,10 +42,10 @@ export function boardCrew(marujos: number, sabres: number, crewCap: number) {
   const crew = Math.max(0, Math.min(marujos, crewCap));
   return { crew, sabres: Math.max(0, Math.min(sabres, crew)) };
 }
-/** Valor de abordagem: nível do capitão + marujos + sabres (marujo armado luta por dois). */
-export const boardPower = (captainLevel: number, crew: number, sabres: number) => captainLevel + crew + sabres;
+/** Valor de abordagem: posto do capitão + marujos + sabres (marujo armado luta por dois). */
+export const boardPower = (captainRank: number, crew: number, sabres: number) => captainRank + crew + sabres;
 /** Defesa do convés pirata. */
-export const boardDefense = (pirateLevel: number) => BOARD.defBase + pirateLevel * BOARD.defPerLevel;
+export const boardDefense = (piratePower: number) => BOARD.defBase + piratePower * BOARD.defPerLevel;
 /** Chance de tomar o navio: valor de abordagem contra a defesa (mais o bônus de habilidade). */
 export const boardChance = (power: number, defense: number, bonus = 0) =>
   Math.max(BOARD.min, Math.min(BOARD.max, power / Math.max(1, power + defense) + bonus));

@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, AMULET, BOARD, FROST, HARBOR, NO_UPGRADES, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
-  boardChance, boardCrew, boardDefense, boardPower, xpForLevel, type ServerMsg,
+  boardChance, boardCrew, boardDefense, boardPower, xpForRank, type ServerMsg,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
 /** marca o alvo e manda atacar */
@@ -22,11 +23,12 @@ function setup() {
 let acc = 1;
 const player = (w: World, name: string, level = 12) =>
   w.addPlayer({ accountId: acc++, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: ['prova_travessia'] }, gold: 5000, kills: 0, deaths: 0, xp: xpForLevel(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: doneFor(level) }, gold: 5000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** dois capitães em mar aberto, no alcance do ferro */
 function duel(w: World) {
-  const a = player(w, 'A', PVP.minLevel + 2), b = player(w, 'B', PVP.minLevel + 2);
+  Object.assign(w, { map: { ...w.map, pvp: true } }); // um mar de combate livre
+  const a = player(w, 'A', 7), b = player(w, 'B', 7);
   Object.assign(a, { x: 600, y: 1800 }); Object.assign(b, { x: 600 + AMMO.ferro.range - 50, y: 1800 });
   return { a, b };
 }
@@ -177,7 +179,7 @@ test('abordagem: marujos e sabres somam valor; o navio limita os marujos; caem h
   const { world, notices } = setup();
   const p = player(world, 'Abordador');
   p.stock.marujo = 10; p.stock.sabre = 10;
-  assert.equal(world.boardPowerOf(p), boardPower(p.level, 10, 10));
+  assert.equal(world.boardPowerOf(p), boardPower(p.rank, 10, 10));
   Object.assign(p, { x: 600, y: 1800 });
   const [c] = world.spawnFleet('corsario', { x: 700, y: 1800 }, 1);
   c!.hp = c!.maxHp * 0.2; c!.wanderT = 1e9;

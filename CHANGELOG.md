@@ -1,5 +1,24 @@
 # Mudanças
 
+## 0.3.0 — oito níveis, oito mares
+
+### Progressão
+- Agora são 8 níveis, um por mar: Farol, Correntes, Sargaço, Tormenta, Degelo, Cinzas, Miragens e Eclipse. Mar novo no futuro é nível novo.
+- Para subir: receber as três missões do nível e alcançar a meta de experiência. Isso libera a missão pirata do mar, e recebê-la sobe o nível e abre o mar seguinte.
+- Passar da meta é livre: a experiência continua somando e já vale no nível seguinte.
+- Dentro do nível, a experiência rende postos: cada um dá um ponto de habilidade e mais casco.
+- Navios, armas, equipamentos, oficiais, mascotes e mapas bônus foram redistribuídos entre os 8 níveis.
+- Contas antigas passam para o nível do mar que já tinham aberto, com o mesmo posto, ouro, navios e itens.
+
+### Combate entre capitães
+- O Mar do Farol é todo de paz: capitães não se enfrentam, nem em guerra de clãs. Os fortes de lá continuam em disputa, mas só revidam.
+- Do Mar das Correntes em diante o combate é livre fora do porto, com qualquer diferença de nível.
+
+### Mares
+- Mares cerca de um terço maiores de cada lado, com ilhas novas e as criaturas mais espalhadas.
+- Criatura afundada não volta na hora: outra aparece depois de uma espera sorteada (de meio a dois minutos e meio, conforme a criatura), num ponto qualquer do mar.
+- O mapa-múndi mostra o casco das criaturas, se o mar tem combate entre capitães e a missão que o abre.
+
 ## 0.2.0 — revisão geral
 
 ### Contas e segurança

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BONUS_MAPS, BONUS_RULES, COINS, MAPS, NO_UPGRADES, RAID, REGION_SHOP, REPAIR_KIT, START_STOCK, TICK_RATE, xpForLevel,
+  BONUS_MAPS, BONUS_RULES, COINS, MAPS, NO_UPGRADES, RAID, REGION_SHOP, REPAIR_KIT, START_STOCK, TICK_RATE, xpForRank,
   type MapDef, type MapKey,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
 function setup(map: MapDef = MAPS.principal) {
@@ -18,7 +19,7 @@ function setup(map: MapDef = MAPS.principal) {
 let acc = 1;
 const captain = (w: World, level = 40) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: ['prova_travessia', 'prova_tormenta', 'prova_cinzas'] }, gold: 100_000, kills: 0, deaths: 0, xp: xpForLevel(level),
+    missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level),
     stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   const h = w.map.harbor ?? w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
@@ -47,7 +48,7 @@ test('raide: o medalhão leva do porto à Baía do Motim e é gasto', () => {
   const novato = captain(world, 20);
   novato.stock.medalhao = 1;
   world.commandRaid(novato);
-  assert.match(last(), /nível 26/);
+  assert.match(last(), /nível 5/);
   assert.equal(novato.stock.medalhao, 1);
 });
 

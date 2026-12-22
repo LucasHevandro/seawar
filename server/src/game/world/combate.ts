@@ -1,7 +1,7 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
   ADMIRAL, AMMO, BOARD, HARPOON, PASSIVE, RAID, REP, REPAIR, SHIELD, SMOKE, WEAPON_FX, absorb, boardChance, boardCrew, boardDefense, boardPower,
-  elementMul, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, splitReward, type AmmoDef, type AmmoKey,
+  elementMul, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoDef, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
 import { DT, SPECIAL_AMMO_NAME, dist, type Vec, type PlayerShip, type NpcShip, type Ship, type HitSource, type PendingHit } from './comum.ts';
@@ -54,9 +54,9 @@ export abstract class Combate extends Grupo {
   }
 
   /** Chance de tomar o navio: diferença de nível + habilidade Abordador. */
-  protected boardOdds(s: PlayerShip, t: NpcShip) { return boardChance(this.boardPowerOf(s), boardDefense(t.def.level), s.bonus.board); }
-  /** Valor de abordagem agora: nível + marujos que cabem no navio + sabres. */
-  boardPowerOf(s: PlayerShip) { const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew); return boardPower(s.level, c.crew, c.sabres); }
+  protected boardOdds(s: PlayerShip, t: NpcShip) { return boardChance(this.boardPowerOf(s), boardDefense(t.def.power), s.bonus.board); }
+  /** Valor de abordagem agora: posto + marujos que cabem no navio + sabres. */
+  boardPowerOf(s: PlayerShip) { const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew); return boardPower(s.rank, c.crew, c.sabres); }
   /** Marujos (e sabres junto) que caem na luta. */
   protected boardLoss(s: PlayerShip, frac: number) {
     const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew);
@@ -196,7 +196,7 @@ export abstract class Combate extends Grupo {
   protected pvpBlocked(target: PlayerShip, shooterId: number | null, from?: Vec) {
     if (shooterId == null) return false;
     const att = this.ships.get(shooterId);
-    return att?.kind === 'player' && !!this.pvpWhy(att, target, from ?? att);
+    return att?.kind === 'player' && !!this.pvpWhy(att, target);
   }
 
   protected damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec, crit = false) {
@@ -282,6 +282,6 @@ export abstract class Combate extends Grupo {
       if (o.kind === 'player') o.attacking = o.chase = false;
     }
     this.ev.near(s, { type: 'sunk', id: s.id, by: killer?.name });
-    s.respawnT = s.kind === 'npc' ? (splitReward(s.def) || s.temp || !this.map.persistent ? 3 : s.def.respawn) : 5;
+    s.respawnT = s.kind === 'npc' ? (splitReward(s.def) || s.temp || !this.map.persistent ? 3 : respawnWait(s.def, Math.random())) : 5;
   }
 }

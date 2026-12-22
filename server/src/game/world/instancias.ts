@@ -9,12 +9,12 @@ import { Inimigos } from './inimigos.ts';
 export abstract class Instancias extends Inimigos {
 
   // ---------- passagens entre mares ----------
-  /** Encostado na borda, o capitão pede para viajar ao mar vizinho: precisa de nível, prova e estar fora de combate. */
+  /** Encostado na borda, o capitão pede para viajar ao mar vizinho: precisa de nível e estar fora de combate. */
   commandCross(s: PlayerShip) {
     if (s.dead) return;
     const g = passageAt(this.map, s);
     if (!g) { this.ev.notify(s, 'Para viajar, encoste na borda do mar que leva a outro mapa.', 'bad'); return; }
-    const why = seaBlock(g.to, s.level, s.missions.done)
+    const why = seaBlock(g.to, s.level)
       ?? (s.combatT > 0 ? 'Em combate não dá para viajar: espere o canhoneio acabar.' : null);
     if (why) { this.ev.notify(s, why, 'bad'); return; }
     s.attacking = s.chase = false; s.targetId = null;

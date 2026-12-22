@@ -1,12 +1,14 @@
 // Mapa-múndi: carta das rotas em cima (clique num mar para escolher) e a ficha do mar escolhido embaixo.
 import { esc } from './dom.ts';
 import {
-  ADMIRAL, BONUS_KEYS, BONUS_MAPS, BONUS_RULES, COINS, FORTS, FORT_KEYS, MAPS, MONSTERS, MONSTER_KEYS, PATCH, SEA_KEYS, TOWERS,
+  ADMIRAL, BONUS_KEYS, BONUS_MAPS, BONUS_RULES, COINS, FORTS, FORT_KEYS, MAPS, MONSTERS, MONSTER_KEYS, PATCH, PIRATE_MISSIONS, SEA_KEYS, TOWERS,
   missionDef, passageSide, piecesNeeded, seaBlock, type MapKey, type MeSnap,
 } from '@seawar/shared';
 import { clanState } from './clan.ts';
 import { seaSeal } from './minimap.ts';
 import { state } from './state.ts';
+
+const fmt = (n: number) => n.toLocaleString('pt-BR');
 
 const body = document.getElementById('worldBody') as HTMLElement;
 const SEAS = SEA_KEYS.filter((k) => MAPS[k].grid); // a Baía do Motim (raide) não entra na carta
@@ -41,14 +43,14 @@ function render() {
 // ---------- carta das rotas ----------
 function chart(me: MeSnap) {
   const lines = SEAS.flatMap((k) => MAPS[k].passages.filter((p) => MAPS[p.to].grid && SEAS.indexOf(p.to) > SEAS.indexOf(k)).map((p) => {
-    const a = at(k), b = at(p.to), open = !seaBlock(k, me.lvl, me.ms.done) && !seaBlock(p.to, me.lvl, me.ms.done);
+    const a = at(k), b = at(p.to), open = !seaBlock(k, me.lvl) && !seaBlock(p.to, me.lvl);
     return `<line x1="${a.x}%" y1="${a.y}%" x2="${b.x}%" y2="${b.y}%"${open ? ' class="open"' : ''}/>`;
   })).join('');
   return `<div class="wm-chart"><svg aria-hidden="true">${lines}</svg>${SEAS.map((k) => {
-    const p = at(k), here = k === state.mapKey, shut = !!seaBlock(k, me.lvl, me.ms.done);
+    const p = at(k), here = k === state.mapKey, shut = !!seaBlock(k, me.lvl);
     return `<button class="wm-node${here ? ' here' : ''}${shut ? ' shut' : ''}${k === picked ? ' on' : ''}" data-sea="${k}" style="left:${p.x}%;top:${p.y}%">
       <img src="${seaSeal(k)}" alt="">${here ? '<i title="Você está aqui">⚓</i>' : shut ? '<i title="Bloqueado">🔒</i>' : ''}
-      <b>${short(k)}</b><small>Nível ${MAPS[k].minLevel}+</small></button>`;
+      <b>${short(k)}</b><small>Nível ${MAPS[k].minLevel}${MAPS[k].pvp ? ' · ⚔' : ' · 🕊'}</small></button>`;
   }).join('')}</div>`;
 }
 
@@ -56,7 +58,7 @@ function chart(me: MeSnap) {
 function route(me: MeSnap, to: MapKey): MapKey[] | null {
   const from = state.mapKey, prev = new Map<MapKey, MapKey>([[from, from]]), queue: MapKey[] = [from];
   for (let k = queue.shift(); k && k !== to; k = queue.shift())
-    for (const p of MAPS[k].passages) if (!prev.has(p.to) && !seaBlock(p.to, me.lvl, me.ms.done)) { prev.set(p.to, k); queue.push(p.to); }
+    for (const p of MAPS[k].passages) if (!prev.has(p.to) && !seaBlock(p.to, me.lvl)) { prev.set(p.to, k); queue.push(p.to); }
   if (!prev.has(to)) return null;
   const path: MapKey[] = [];
   for (let k = to; k !== from; k = prev.get(k)!) path.unshift(k);
@@ -65,7 +67,7 @@ function route(me: MeSnap, to: MapKey): MapKey[] | null {
 
 // ---------- ficha do mar ----------
 function sheet(me: MeSnap, k: MapKey) {
-  const m = MAPS[k], why = seaBlock(k, me.lvl, me.ms.done), path = why || k === state.mapKey ? null : route(me, k);
+  const m = MAPS[k], why = seaBlock(k, me.lvl), path = why || k === state.mapKey ? null : route(me, k);
   let status = '<span class="wm-st">Liberado</span>';
   if (k === state.mapKey) status = '<span class="wm-st here">⚓ Você está aqui</span>';
   else if (why) status = `<span class="wm-st shut">🔒 ${esc(why)}</span>`;
@@ -73,19 +75,20 @@ function sheet(me: MeSnap, k: MapKey) {
     const side = passageSide(MAPS[state.mapKey], MAPS[state.mapKey].passages.find((p) => p.to === path[0])!);
     status = `<span class="wm-st">Como chegar: borda <b>${side}</b>${path.length > 1 ? ` · ${path.map(short).join(' → ')}` : ''}</span>`;
   }
-  const live = MONSTER_KEYS.filter((t) => (MONSTERS[t].sea ?? 'principal') === k).sort((a, b) => MONSTERS[a].level - MONSTERS[b].level);
+  const live = MONSTER_KEYS.filter((t) => (MONSTERS[t].sea ?? 'principal') === k).sort((a, b) => MONSTERS[a].power - MONSTERS[b].power);
   const row = (name: string, right: string, sub = '', cls = '') => `<li class="${cls}"><span>${name}${sub ? `<small>${sub}</small>` : ''}</span><em>${right}</em></li>`;
-  const foe = (t: (typeof live)[number]) => row(MONSTERS[t].name, `Nv ${MONSTERS[t].level}`);
+  const foe = (t: (typeof live)[number]) => row(MONSTERS[t].name, `🛡️ ${fmt(MONSTERS[t].hp)}`);
   // chefões e criaturas de evento não moram no mar (count 0); os almirantes entram à parte
   const beasts = live.filter((t) => MONSTERS[t].count > 0 && !MONSTERS[t].pirate).map(foe).join('');
   const ships = live.filter((t) => MONSTERS[t].count > 0 && MONSTERS[t].pirate).map(foe)
-    .concat(live.filter((t) => MONSTERS[t].admiral).map((t) => row(`⚑ ${MONSTERS[t].name}`, `Nv ${MONSTERS[t].level}`, `surge após ${ADMIRAL.quota} piratas afundados`, 'adm'))).join('');
+    .concat(live.filter((t) => MONSTERS[t].admiral).map((t) => row(`⚑ ${MONSTERS[t].name}`, `🛡️ ${fmt(MONSTERS[t].hp)}`, `surge após ${ADMIRAL.quota} piratas afundados`, 'adm'))).join('');
   const forts = FORT_KEYS.filter((f) => FORTS[f].sea === k).map((f) => {
     const o = clanState.forts[f];
     return row(FORTS[f].name, o ? `<span class="flag sm" style="background:${esc(o.color)}"></span> [${esc(o.tag)}]${o.tower ? ` ${TOWERS[o.tower].icon}` : ''}` : '<span class="wm-none">sem dono</span>');
   }).join('');
   const patch = m.patches?.[0]?.kind, extra = [
-    m.prova && !(why && me.lvl >= m.minLevel) ? `🏅 Entrada: <b>${esc(missionDef(m.prova).name)}</b>${me.ms.done.includes(m.prova) ? ' (cumprida)' : ''}` : '',
+    m.minLevel > 1 && !m.raid ? `🏴‍☠️ Abre com: <b>${esc(missionDef(PIRATE_MISSIONS[m.minLevel - 2]!).name)}</b>${why ? '' : ' (cumprida)'}` : '',
+    m.pvp ? '⚔ Combate livre entre capitães fora do porto' : '🕊 Mar de paz: capitães não se enfrentam',
     patch ? `${patch === 'algas' ? '🌿' : '❄'} <b>${PATCH[patch].name}</b>: ${patch === 'algas' ? 'prendem o casco' : 'empurram o navio'} (${PATCH[patch].mul > 1 ? '+' : ''}${Math.round((PATCH[patch].mul - 1) * 100)}% de velocidade)` : '',
     m.coin ? `<span class="obsidian coin-${m.coin}"></span> Moeda do Mercado do porto: <b>${COINS[m.coin].name[1]}</b>` : '',
   ].filter(Boolean);

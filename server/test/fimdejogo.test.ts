@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  HARBOR, MAPS, MAX_LEVEL, NO_UPGRADES, START_STOCK, TICK_RATE, WEAPONS, WEAPON_FX, levelCap, seaBlock, xpForLevel,
+  HARBOR, MAPS, MAX_LEVEL, NO_UPGRADES, START_STOCK, TICK_RATE, WEAPONS, WEAPON_FX, seaBlock, xpForRank,
   type MissionKey,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
 /** marca o alvo e manda atacar */
 const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id); w.commandAttack(p, true); };
-
-const PROVAS: MissionKey[] = ['prova_travessia', 'prova_tormenta', 'prova_cinzas', 'prova_miragens', 'prova_eclipse'];
 
 function setup() {
   const notices: string[] = [];
@@ -21,7 +20,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, name: string, level = 55) =>
   w.addPlayer({ accountId: acc++, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'galeao', fleet: ['galeao'],
-    missions: { active: {}, done: [...PROVAS] }, gold: 500000, kills: 0, deaths: 0, xp: xpForLevel(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: doneFor(level) }, gold: 500000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** criatura parada, com casco de sobra para aguentar muitas salvas */
 function dummy(w: World, near: PlayerShip) {
@@ -30,27 +29,22 @@ function dummy(w: World, near: PlayerShip) {
   return m;
 }
 
-test('mares novos: Cinzas levam às Miragens (40) e daí ao Eclipse (50), cada um com a sua prova', () => {
+test('mares novos: Cinzas levam às Miragens (7) e daí ao Eclipse (8), o último nível', () => {
   assert.ok(MAPS.cinzas.passages.some((p) => p.to === 'miragens'));
   assert.ok(MAPS.miragens.passages.some((p) => p.to === 'eclipse'));
   assert.equal(MAPS.miragens.coin, 'ambar');
   assert.equal(MAPS.eclipse.coin, 'estilha');
-  const ate30: MissionKey[] = ['prova_travessia', 'prova_tormenta', 'prova_cinzas'];
-  assert.match(seaBlock('miragens', 39, ate30)!, /nível 40/);
-  assert.match(seaBlock('miragens', 40, ate30)!, /Prova das Miragens/);
-  assert.equal(seaBlock('miragens', 40, [...ate30, 'prova_miragens']), null);
-  assert.equal(levelCap(ate30), 40);
-  assert.equal(levelCap([...ate30, 'prova_miragens']), 50);
-  assert.equal(levelCap(PROVAS), MAX_LEVEL);
-  assert.equal(MAX_LEVEL, 60);
+  assert.match(seaBlock('miragens', 6)!, /nível 7/);
+  assert.equal(seaBlock('miragens', 7), null);
+  assert.equal(seaBlock('eclipse', MAX_LEVEL), null);
 });
 
 test('canhões de ponta pedem nível, cristais e moeda regional', () => {
   const { world, notices } = setup();
-  const p = captain(world, 'Armeiro', 50);
+  const p = captain(world, 'Armeiro', 40);
   Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
   world.commandBuyWeapon(p, 'cometa');
-  assert.match(notices.at(-1)!, /requer nível 52/);
+  assert.match(notices.at(-1)!, /requer nível 8/);
   p.crystals = 0;
   world.commandBuyWeapon(p, 'sentinela');
   assert.match(notices.at(-1)!, /Cristais insuficientes/);

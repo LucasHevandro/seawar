@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  MAPS, NO_UPGRADES, REGION_SHOP, SEASON, SEASONS, START_STOCK, activeSeason, nextSeason, seasonEndsAt, xpForLevel,
+  MAPS, NO_UPGRADES, REGION_SHOP, SEASON, SEASONS, START_STOCK, activeSeason, nextSeason, seasonEndsAt, xpForRank,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { EventService } from '../src/game/events.ts';
 import { World, newShared, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
@@ -18,7 +19,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: ['prova_travessia', 'prova_tormenta'] }, gold: 0, kills: 0, deaths: 0, xp: xpForLevel(30), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: doneFor(30) }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(30), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, { x: 2000, y: 1500 });
   return p;
 };

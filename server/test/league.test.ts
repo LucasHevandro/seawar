@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   DIVISIONS, GOLD_TIDE_MUL, LEAGUE, MISSIONS, MONSTERS, NO_UPGRADES, PEARL_RACE, PODIUM_PEARLS, START_STOCK, TICK_RATE,
-  HARBOR, MAPS, REGATTA, courseLength, regattaCourse, regattaMedal, activeSlot, divisionOf, nextSlot, playerLevel, seasonEnd, seasonKey, seasonPrize, xpForLevel, type ServerMsg,
+  HARBOR, MAPS, REGATTA, courseLength, regattaCourse, regattaMedal, activeSlot, divisionOf, nextSlot, playerLevel, seasonEnd, seasonKey, seasonPrize, xpForRank, type ServerMsg,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { EventService } from '../src/game/events.ts';
@@ -74,8 +75,8 @@ async function setup() {
     const r = await auth.register(name, 'navegar1');
     if (!r.ok) throw new Error(r.error);
     const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-      missions: { active: {}, done: ['prova_travessia'] }, gold: 0, kills: 0, deaths: 0, xp: xpForLevel(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
-    p.level = playerLevel(p.xp, p.missions.done);
+      missions: { active: {}, done: doneFor(level) }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    p.level = playerLevel(p.missions.done);
     online.set(p.accountId, p);
     await league.onLogin(p);
     return p;

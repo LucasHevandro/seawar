@@ -7,18 +7,19 @@ export const TICK_RATE = 20;
 export const RADAR_RADIUS = 2400;
 export const VIEW_RADIUS = 1100; // interest management: o servidor só envia o que está perto
 
-export const WORLD = { w: 6400, h: 6400 } as const;
+export const WORLD = { w: 8600, h: 8600 } as const;
 
 export interface Circle { x: number; y: number; r: number }
 
-export const HARBOR: Circle = { x: 3200, y: 3200, r: 260 }; // zona segura
+export const HARBOR: Circle = { x: 4300, y: 4300, r: 260 }; // zona segura
 
 // Ilhas fixas (bloqueiam navegação). A ordem define as chaves island_0..island_N dos sprites.
 export const ISLANDS: readonly Circle[] = [
-  { x: 2080, y: 1920, r: 180 }, { x: 4640, y: 1760, r: 230 }, { x: 1440, y: 4320, r: 260 }, { x: 4960, y: 4800, r: 200 },
-  { x: 3360, y: 5280, r: 150 }, { x: 960, y: 1120, r: 140 }, { x: 5600, y: 3200, r: 170 }, { x: 2720, y: 4000, r: 110 },
+  { x: 2795, y: 2580, r: 180 }, { x: 6235, y: 2365, r: 230 }, { x: 1935, y: 5805, r: 260 }, { x: 6665, y: 6450, r: 200 },
+  { x: 4515, y: 7095, r: 150 }, { x: 1290, y: 1505, r: 140 }, { x: 7525, y: 4300, r: 170 }, { x: 3655, y: 5375, r: 110 },
   // repetem os tamanhos das primeiras, na mesma ordem (usam os mesmos sprites)
-  { x: 700, y: 5910, r: 180 }, { x: 480, y: 2760, r: 230 }, { x: 2610, y: 400, r: 260 }, { x: 5850, y: 6000, r: 200 }, { x: 5590, y: 420, r: 150 }, { x: 4050, y: 3650, r: 140 },
+  { x: 941, y: 7942, r: 180 }, { x: 645, y: 3709, r: 230 }, { x: 3507, y: 538, r: 260 }, { x: 7861, y: 8063, r: 200 }, { x: 7512, y: 564, r: 150 }, { x: 5442, y: 4905, r: 140 },
+  { x: 2920, y: 8200, r: 170 }, { x: 5570, y: 480, r: 110 }, { x: 8190, y: 2530, r: 180 }, { x: 4520, y: 3010, r: 230 }, { x: 6080, y: 8110, r: 260 }, { x: 8290, y: 5830, r: 200 },
 ];
 
 export type AmmoKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'centelha' | 'lastro';
@@ -62,7 +63,7 @@ export type ShipModelKey = 'sloop' | 'escuna' | 'bergantim' | 'fragata' | 'galea
 export interface ShipModelDef {
   name: string;
   desc: string;
-  /** casco no nível 1 do capitão, antes das melhorias */
+  /** casco no posto 1 do capitão, antes das melhorias */
   hp: number;
   speed: number;
   /** multiplicador de dano dos canhões */
@@ -85,10 +86,10 @@ export interface ShipModelDef {
 }
 export const SHIP_MODELS: Record<ShipModelKey, ShipModelDef> = {
   sloop: { name: 'Chalupa', desc: 'Navio inicial, equilibrado.', hp: 100, speed: 170, dmg: 1, cannons: 8, dodge: 0.08, dr: 0, ward: 0.3, level: 1, price: 0, scale: 1, crew: 10 },
-  escuna: { name: 'Escuna Ligeira', desc: 'Casco fino e rápida: boa para fugir e perseguir.', hp: 90, speed: 210, dmg: 0.95, cannons: 4, dodge: 0.14, dr: 0, ward: 0.25, level: 4, price: 600, scale: 0.92, crew: 8 },
-  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos e casco reforçado.', hp: 165, speed: 165, dmg: 1.15, cannons: 10, dodge: 0.07, dr: 0.04, ward: 0.35, level: 8, price: 1800, scale: 1.12, crew: 16 },
-  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 245, speed: 158, dmg: 1.3, cannons: 14, dodge: 0.05, dr: 0.07, ward: 0.4, level: 14, price: 4500, scale: 1.3, crew: 24 },
-  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 380, speed: 132, dmg: 1.5, cannons: 24, dodge: 0.03, dr: 0.1, ward: 0.45, level: 22, price: 12000, scale: 1.5, crew: 36 },
+  escuna: { name: 'Escuna Ligeira', desc: 'Casco fino e rápida: boa para fugir e perseguir.', hp: 90, speed: 210, dmg: 0.95, cannons: 4, dodge: 0.14, dr: 0, ward: 0.25, level: 1, price: 600, scale: 0.92, crew: 8 },
+  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos e casco reforçado.', hp: 165, speed: 165, dmg: 1.15, cannons: 10, dodge: 0.07, dr: 0.04, ward: 0.35, level: 2, price: 1800, scale: 1.12, crew: 16 },
+  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 245, speed: 158, dmg: 1.3, cannons: 14, dodge: 0.05, dr: 0.07, ward: 0.4, level: 3, price: 4500, scale: 1.3, crew: 24 },
+  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 380, speed: 132, dmg: 1.5, cannons: 24, dodge: 0.03, dr: 0.1, ward: 0.45, level: 4, price: 12000, scale: 1.5, crew: 36 },
 };
 export const SHIP_KEYS = Object.keys(SHIP_MODELS) as ShipModelKey[];
 export const isShipKey = (k: unknown): k is ShipModelKey => typeof k === 'string' && Object.hasOwn(SHIP_MODELS, k);
@@ -106,17 +107,36 @@ export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 export const PASSWORD_MIN = 8;
 export const CHAT_MAX = 140;
 
-// Experiência e nível
-export const MAX_LEVEL = 60;
-/** XP total necessário para chegar ao nível `lvl` (nível 1 = 0). */
-export const xpForLevel = (lvl: number) => Math.round(100 * Math.pow(Math.max(0, lvl - 1), 1.5));
-export function levelForXp(xp: number) {
-  let lvl = 1;
-  while (lvl < MAX_LEVEL && xp >= xpForLevel(lvl + 1)) lvl++;
-  return lvl;
+// Experiência, nível e posto
+/** Um nível por mar. Sobe-se cumprindo a missão pirata do nível (veja missions.ts); mar novo é nível novo. */
+export const MAX_LEVEL = 8;
+/** Meta de experiência (total) de cada nível. Passar da meta é livre: a experiência continua somando. */
+export const XP_GOAL = [3000, 13_000, 27_000, 57_000, 95_000, 140_000, 230_000, 380_000] as const;
+export const xpGoal = (lvl: number) => XP_GOAL[Math.max(1, Math.min(MAX_LEVEL, lvl)) - 1]!;
+/**
+ * Posto: os degraus dentro de cada nível, para a etapa longa não ficar sem recompensa. Cada posto dá um ponto
+ * de habilidade e casco. Aqui, o posto em que cada nível termina (quem está no nível não passa dele).
+ */
+export const LEVEL_RANK = [10, 15, 20, 25, 30, 40, 50, 60] as const;
+export const MAX_RANK = 60;
+export const topRank = (lvl: number) => LEVEL_RANK[Math.max(1, Math.min(MAX_LEVEL, lvl)) - 1]!;
+/** Posto em que se chega ao nível. */
+export const startRank = (lvl: number) => (lvl <= 1 ? 1 : topRank(lvl - 1));
+/** XP total de cada posto: vai de uma meta à outra, com degraus cada vez maiores dentro do nível. */
+const RANK_XP: number[] = Array.from({ length: MAX_RANK }, (_, i) => {
+  const rank = i + 1, lvl = LEVEL_RANK.findIndex((top) => rank <= top) + 1, step = (r: number) => Math.pow(r - 1, 1.5);
+  const from = lvl > 1 ? xpGoal(lvl - 1) : 0, a = step(startRank(lvl)), b = step(topRank(lvl));
+  return Math.ceil(from + (step(rank) - a) / (b - a) * (xpGoal(lvl) - from) - 1e-6);
+});
+export const xpForRank = (rank: number) => RANK_XP[Math.max(1, Math.min(MAX_RANK, rank)) - 1]!;
+export function rankFor(level: number, xp: number) {
+  const top = topRank(level);
+  let r = 1;
+  while (r < top && xp >= xpForRank(r + 1)) r++;
+  return r;
 }
-/** Cada nível acima do 1 dá +4% de casco. */
-export const hpForLevel = (baseHp: number, lvl: number) => Math.round(baseHp * (1 + 0.04 * (lvl - 1)));
+/** Cada posto acima do 1 dá +4% de casco. */
+export const hpForRank = (baseHp: number, rank: number) => Math.round(baseHp * (1 + 0.04 * (rank - 1)));
 
 // Reparo em alto-mar
 export const REPAIR = {
@@ -163,7 +183,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'foguete', group: 'combate', name: 'Foguetes', desc: 'Tiro longo e forte no alvo, fora da recarga dos canhões.', pack: 10, price: 90 },
   { key: 'marujo', group: 'tripulacao', name: 'Marujos', desc: 'Tripulação de abordagem. Cada navio leva um limite; alguns caem em cada abordagem.', pack: 10, price: 80 },
   { key: 'sabre', group: 'tripulacao', name: 'Sabres', desc: 'Armam os marujos: cada marujo com sabre luta por dois.', pack: 10, price: 150 },
-  { key: 'medalhao', group: 'outros', name: 'Medalhão do Motim', desc: 'Abre a Baía do Motim (raide, nível 26+) em Itens › Mapas bônus, no porto. Afundar lá dentro leva você de volta ao Mar do Farol.', pack: 1, price: 5, pearls: true },
+  { key: 'medalhao', group: 'outros', name: 'Medalhão do Motim', desc: 'Abre a Baía do Motim (raide, nível 5+) em Itens › Mapas bônus, no porto. Afundar lá dentro leva você de volta ao Mar do Farol.', pack: 1, price: 5, pearls: true },
   { key: 'bilhete', group: 'outros', name: 'Bilhete das Brumas', desc: 'Abre o Mar das Brumas para você e seu grupo (em Itens › Mapas bônus).', pack: 1, price: 150 },
 ];
 export const MAX_PACKS_PER_BUY = 10;
@@ -245,13 +265,13 @@ export const UPGRADES: Record<UpgradeKey, UpgradeDef> = {
 };
 export const upgradeMax = (k: UpgradeKey) => UPGRADES[k].costs.length;
 
-/** Atributos finais do navio: modelo + nível do capitão + melhorias + habilidades e módulos (`b`). */
-export function shipStats(model: ShipModelDef, level: number, up: Upgrades, b?: Pick<Bonus, 'hp' | 'speed' | 'dmg' | 'ward'>) {
+/** Atributos finais do navio: modelo + posto do capitão + melhorias + habilidades e módulos (`b`). */
+export function shipStats(model: ShipModelDef, rank: number, up: Upgrades, b?: Pick<Bonus, 'hp' | 'speed' | 'dmg' | 'ward'>) {
   return {
-    maxHp: Math.round(hpForLevel(model.hp, level) * (1 + UPGRADES.casco.perLevel * up.casco + (b?.hp ?? 0))),
+    maxHp: Math.round(hpForRank(model.hp, rank) * (1 + UPGRADES.casco.perLevel * up.casco + (b?.hp ?? 0))),
     speed: Math.round(model.speed * (1 + UPGRADES.velas.perLevel * up.velas + (b?.speed ?? 0))),
     dmgMul: model.dmg * (1 + UPGRADES.canhoes.perLevel * up.canhoes + (b?.dmg ?? 0)),
-    maxWard: Math.round(hpForLevel(model.hp, level) * model.ward * (1 + UPGRADES.couraca.perLevel * up.couraca + (b?.ward ?? 0))),
+    maxWard: Math.round(hpForRank(model.hp, rank) * model.ward * (1 + UPGRADES.couraca.perLevel * up.couraca + (b?.ward ?? 0))),
   };
 }
 
@@ -292,18 +312,18 @@ export interface WeaponDef {
 export const WEAPONS: Record<WeaponKey, WeaponDef> = {
   bronze: { name: 'Canhões de bronze', desc: 'Equilibrados. Vêm com todo navio.', level: 1, price: 0,
     dmg: 1, range: 1, cooldown: 1, speed: 1, acc: 0, crit: 0 },
-  longo: { name: 'Canhão longo', desc: 'Alcance bem maior e bala mais rápida; dano um pouco menor e recarga mais lenta.', level: 6, price: 1200,
+  longo: { name: 'Canhão longo', desc: 'Alcance bem maior e bala mais rápida; dano um pouco menor e recarga mais lenta.', level: 2, price: 1200,
     dmg: 0.85, range: 1.45, cooldown: 1.15, speed: 1.3, acc: 0.06, crit: 0.04 },
-  morteiro: { name: 'Morteiro', desc: 'Bala em arco que cai onde o alvo estava e explode em área. Lento: alvo em movimento pode escapar.', level: 10, price: 2800,
+  morteiro: { name: 'Morteiro', desc: 'Bala em arco que cai onde o alvo estava e explode em área. Lento: alvo em movimento pode escapar.', level: 3, price: 2800,
     dmg: 1.4, range: 1.15, cooldown: 2, speed: 0.55, acc: -0.08, crit: 0, splash: 110 },
   // ---------- canhões de ponta ----------
-  sentinela: { name: 'Canhões Sentinela', level: 42, price: 60000, crystals: 20, coin: { key: 'ambar', n: 150 }, special: 'cerco',
+  sentinela: { name: 'Canhões Sentinela', level: 7, price: 60000, crystals: 20, coin: { key: 'ambar', n: 150 }, special: 'cerco',
     desc: 'Peças pesadas de defesa. Cada salva põe o navio em postura de cerco: segura mais dano por alguns segundos.',
     dmg: 1.3, range: 1.2, cooldown: 0.95, speed: 1.1, acc: 0.1, crit: 0.05 },
-  estandarte: { name: 'Canhões Estandarte', level: 46, price: 90000, crystals: 30, coin: { key: 'ambar', n: 250 }, special: 'estandarte',
+  estandarte: { name: 'Canhões Estandarte', level: 7, price: 90000, crystals: 30, coin: { key: 'ambar', n: 250 }, special: 'estandarte',
     desc: 'Disparar munição de elite enche o estandarte. Cheio, ele ergue o Grito de Guerra: mais dano e acerto para você e o seu grupo por perto.',
     dmg: 1.4, range: 1.2, cooldown: 0.9, speed: 1.1, acc: 0.1, crit: 0.07 },
-  cometa: { name: 'Canhões Cometa', level: 52, price: 150000, crystals: 45, coin: { key: 'estilha', n: 250 }, special: 'cometa',
+  cometa: { name: 'Canhões Cometa', level: 8, price: 150000, crystals: 45, coin: { key: 'estilha', n: 250 }, special: 'cometa',
     desc: 'O ápice da artilharia: o maior alcance de todos, o dano mais alto e um bônus extra com munição de elite.',
     dmg: 1.55, range: 1.5, cooldown: 0.9, speed: 1.35, acc: 0.12, crit: 0.08 },
 };

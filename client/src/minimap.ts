@@ -63,7 +63,7 @@ export function seaSeal(k: MapKey): string {
   return url;
 }
 
-const passageOpen = () => state.passages.map((p) => !!state.me && !seaBlock(p.to, state.me.lvl, state.me.ms.done));
+const passageOpen = () => state.passages.map((p) => !!state.me && !seaBlock(p.to, state.me.lvl));
 
 let sheet: HTMLCanvasElement | null = null, sheetKey = '', sheetIslands: readonly Circle[] | null = null;
 function drawSheet(open: boolean[]) {

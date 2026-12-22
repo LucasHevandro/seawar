@@ -154,7 +154,7 @@ export abstract class Tesouros extends Base {
     // chegada
     s.regatta = null;
     const ms = Math.round(r.t * 1000), medal = regattaMedal(r.t, r.len);
-    const gold = Math.round((REGATTA.gold + REGATTA.goldPerLevel * s.level) * (medal === 'ouro' ? 2 : medal === 'prata' ? 1.5 : medal === 'bronze' ? 1.2 : 1));
+    const gold = Math.round((REGATTA.gold + REGATTA.goldPerRank * s.rank) * (medal === 'ouro' ? 2 : medal === 'prata' ? 1.5 : medal === 'bronze' ? 1.2 : 1));
     s.gold += gold;
     this.ev.notify(s, `🏁 Chegada em ${fmtRace(ms)}${medal ? ` ${MEDAL_ICON[medal]} medalha de ${medal}` : ''}! ${gold} de ouro.`, 'good');
     this.ev.regatta?.(s, ms, r.len);

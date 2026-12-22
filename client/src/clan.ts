@@ -157,7 +157,7 @@ function diploHtml(c: ClanSnap) {
   return `
     ${props ? `<h4>Propostas recebidas</h4>${props}` : ''}
     <h4>Relações</h4>${rels ? `<table>${rels}</table>` : '<p class="shop-note">Nenhuma aliança, pacto nem guerra.</p>'}
-    <p class="shop-note">Aliados não se atacam e são protegidos pelos fortes uns dos outros. Clãs em guerra se enfrentam em qualquer mar, até nas Águas Calmas (só o porto protege), e o forte inimigo atira em vocês. Num <b>pacto de não agressão</b> os clãs não se atacam (navios nem fortes), mas não dividem nada. Até ${CLAN.maxAllies} aliados e ${CLAN.maxPacts} pactos.</p>
+    <p class="shop-note">Aliados não se atacam e são protegidos pelos fortes uns dos outros. No Mar do Farol ninguém se enfrenta, nem em guerra; nos outros mares só o porto protege, e o forte inimigo atira em vocês. Num <b>pacto de não agressão</b> os clãs não se atacam (navios nem fortes), mas não dividem nada. Até ${CLAN.maxAllies} aliados e ${CLAN.maxPacts} pactos.</p>
     ${off ? `<div class="cl-form"><input id="clDiplo" maxlength="4" placeholder="Sigla" class="cl-tag-in">
       <button class="shop-btn" data-cl="ally">Propor aliança</button><button class="shop-btn" data-cl="pact">Propor pacto</button><button class="shop-btn danger" data-cl="war">Declarar guerra</button></div>` : ''}
     ${listHtml()}`;

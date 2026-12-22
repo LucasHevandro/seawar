@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, CRYSTAL, EXTENSIONS, EXT_SLOTS, FORGE, HARBOR, MONSTERS, NO_UPGRADES, SHIP_MODELS, START_STOCK, TICK_RATE, WEAPON_UP, WEAPONS,
-  ammoFor, forgeCost, normalizeGear, skillPoints, weaponUpCost, xpForLevel,
+  MAX_LEVEL, ammoFor, forgeCost, normalizeGear, skillPoints, weaponUpCost, xpForRank,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type PlayerShip } from '../src/game/world.ts';
@@ -20,7 +21,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, level = 20) => {
   const p = w.addPlayer({ accountId: acc++, name: 'Armeiro', pvpKills: 0, weapons: ['bronze', 'longo'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop', 'bergantim'],
-    missions: { active: {}, done: ['prova_travessia', 'prova_tormenta'] }, gold: 50_000, kills: 0, deaths: 0, xp: xpForLevel(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: doneFor(level) }, gold: 50_000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
   return p;
 };
@@ -40,9 +41,12 @@ test('nível de canhão: custa ouro e cristais, pede nível do capitão e melhor
   assert.equal(p.crystals, 100 - c0.crystals);
   assert.ok(Math.abs(p.dmgMul / dmg0 - (1 + WEAPON_UP.per.dmg) / 1) < 0.01);
   assert.ok(Math.abs(p.bonus.cooldown - WEAPON_UP.per.cooldown) < 1e-9);
-  // nível 2 pede capitão nível 1 + 2×2 = 5
+  // a cada dois níveis do canhão, um nível a mais de capitão
   world.commandGear(p, { action: 'weaponUp', key: 'bronze' });
-  assert.match(notices.at(-1)!, /pede capitão nível 5/);
+  world.commandGear(p, { action: 'weaponUp', key: 'bronze' });
+  assert.equal(p.gear.wl.bronze, 2);
+  assert.match(notices.at(-1)!, /pede capitão nível 2/);
+  assert.equal(weaponUpCost('cometa', WEAPON_UP.max - 1)!.level, MAX_LEVEL); // nenhum degrau passa do último nível
   // o bônus é só da arma equipada
   world.commandEquipWeapon(p, 'longo');
   assert.equal(p.bonus.cooldown, 0);
@@ -86,7 +90,7 @@ test('extensões: compra, encaixe por navio e bônus no navio em uso', () => {
   // nível mínimo
   const low = captain(world, 2); low.crystals = 10;
   world.commandGear(low, { action: 'extBuy', key: 'vela_estai' });
-  assert.match(notices.at(-1)!, /pede capitão nível 12/);
+  assert.match(notices.at(-1)!, /pede capitão nível 3/);
 });
 
 test('forja: cristais viram pontos de habilidade extras, até o limite', () => {
@@ -116,7 +120,7 @@ test('cristais caem de chefões (para todos que ajudaram) e às vezes de criatur
   ticks(world, 2);
   assert.ok(b.dead);
   assert.ok(p.crystals >= CRYSTAL.boss[0] && p.crystals <= CRYSTAL.boss[1], String(p.crystals));
-  assert.ok(CRYSTAL.creature(MONSTERS.colosso.level) > CRYSTAL.creature(MONSTERS.serpe.level));
+  assert.ok(CRYSTAL.creature(MONSTERS.colosso.power) > CRYSTAL.creature(MONSTERS.serpe.power));
 });
 
 test('equipamento salvo no banco e corrigido ao carregar', async () => {

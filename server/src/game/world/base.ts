@@ -3,7 +3,7 @@ import type { Spot } from '../../db/repo.ts';
 import {
   BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, HARBOR, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_GEAR, NO_MODULES, NO_PIECES,
   NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, bonusOf, cloneAch, cloneCrew, cloneGear, cloneModules, cloneSkills, cloneWorkshop,
-  hireBonus, isBonusKey, monsterBand, newWorkshop, playerLevel, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type CoinKey,
+  hireBonus, isBonusKey, levelPath, monsterBand, newWorkshop, playerLevel, rankFor, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type CoinKey,
   type FortKey, type MapDef, type ModuleState, type MonsterDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
 } from '@seawar/shared';
 import { DOCK, dockDist, dist, clamp, rand, newShared, type Vec, type ShipBase, type PlayerShip, type PlayerInit, type NpcShip, type Ship, type WorldEvents, type PendingHit, type Mine, type SharedState, type Fort } from './comum.ts';
@@ -82,13 +82,13 @@ export abstract class Base {
 
   /**
    * Ponto livre na faixa da zona, espalhado: sorteia por área (não por raio, que amontoa perto do porto)
-   * e, entre alguns candidatos, fica com o mais longe das outras criaturas.
+   * e, entre `picks` candidatos, fica com o mais longe das outras criaturas (poucos candidatos = mais acaso).
    */
-  freeSpot(def: MonsterDef): Vec {
+  freeSpot(def: MonsterDef, picks = 30): Vec {
     const { c, lo, hi } = this.band(def);
     const others = [...this.ships.values()].filter((o) => o.kind === 'npc' && !o.dead);
     let best: Vec | null = null, bestGap = -1;
-    for (let i = 0, found = 0; i < 600 && found < 30; i++) {
+    for (let i = 0, found = 0; i < 600 && found < picks; i++) {
       const a = rand(0, Math.PI * 2), d = Math.sqrt(rand(lo * lo, hi * hi));
       const p = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
       if (!this.validSpot(p, def)) continue;
@@ -110,7 +110,7 @@ export abstract class Base {
     const modules: ModuleState = cloneModules(p.modules ?? NO_MODULES);
     const gear = cloneGear(p.gear ?? NO_GEAR);
     const bonus = bonusOf(skills, modules, p.model, gear, p.weapon, addBonus(addBonus(addBonus(this.shared.clanBonus(p.clanId ?? null), hireBonus(p.hires ?? {})), workshopBonus(p.workshop ?? newWorkshop())), trophyBonus(p.trophies ?? [])));
-    const level = playerLevel(p.xp, p.missions.done), st = shipStats(def, level, p.upgrades, bonus);
+    const level = playerLevel(p.missions.done), rank = rankFor(level, p.xp), st = shipStats(def, rank, p.upgrades, bonus);
     const s: PlayerShip = {
       ...this.base(), ...this.harborSpawn(), id: this.shared.nextId++, kind: 'player',
       accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet], weapons: [...p.weapons], weapon: p.weapon,
@@ -119,7 +119,7 @@ export abstract class Base {
       ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
       harpoonCd: 0, boarding: null, boardCd: 0, boardGoal: null,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, siegeT: 0, rallyT: 0, rally: 0, passives: new Set(), partyId: null,
-      gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, pvpKills: p.pvpKills,
+      gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, rank, pathOpen: levelPath(level, p.xp, p.missions.done).open, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
       coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null, regatta: null,
       ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, rep: { ...p.rep }, trophies: [...(p.trophies ?? [])], crew: cloneCrew(p.crew ?? {}),
@@ -148,7 +148,7 @@ export abstract class Base {
   /** Recalcula casco, velocidade e dano após subir de nível ou comprar melhoria. O casco ganho já vem reparado. */
   protected refreshStats(s: PlayerShip) {
     s.bonus = bonusOf(s.skills, s.modules, s.model, s.gear, s.weapon, this.extraBonus(s));
-    const st = shipStats(s.def, s.level, s.upgrades, s.bonus);
+    const st = shipStats(s.def, s.rank, s.upgrades, s.bonus);
     const extra = st.maxHp - s.maxHp;
     s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
     if (!s.dead) s.hp = Math.min(s.maxHp, s.hp + Math.max(0, extra));
@@ -225,7 +225,7 @@ export abstract class Base {
     s.dead = false; s.hp = s.kind === 'player' ? Math.ceil(s.maxHp * RESPAWN_HP) : s.maxHp; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.vx = s.vy = 0;
     if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) }); }
     else {
-      const p = this.freeSpot(s.def);
+      const p = this.freeSpot(s.def, 4); // num ponto qualquer do mar, só não em cima de outra
       s.x = p.x; s.y = p.y; s.dmgBy.clear(); s.heldT = 0; s.destX = s.destY = null; s.wanderT = 0; s.roaming = false; s.calmT = 0;
     }
   }
@@ -234,17 +234,17 @@ export abstract class Base {
   /** Como o navio vai no snapshot (fortes levam dono e trégua). */
   pack = (s: Ship): ShipSnap => {
     const f = this.fortOf(s);
-    if (f) return { ...Base.pack(s), fo: 1, ...(f.tower ? { tw: f.tower, twl: f.towerLvl } : {}), ...(f.owner != null ? { ci: f.owner, cl: f.ownerTag ?? '', c: f.ownerColor ?? '#ccc' } : {}), ...(f.shieldT > 0 ? { sh: 1 as const } : {}) };
-    return Base.pack(s);
+    if (f) return { ...Base.pack(s, this.map.minLevel), fo: 1, ...(f.tower ? { tw: f.tower, twl: f.towerLvl } : {}), ...(f.owner != null ? { ci: f.owner, cl: f.ownerTag ?? '', c: f.ownerColor ?? '#ccc' } : {}), ...(f.shieldT > 0 ? { sh: 1 as const } : {}) };
+    return Base.pack(s, this.map.minLevel);
   };
-  static pack(s: Ship): ShipSnap {
+  static pack(s: Ship, seaLevel = 1): ShipSnap {
     return {
       id: s.id, k: s.kind === 'npc' ? 1 : 0, m: s.model, n: s.name,
       x: Math.round(s.x), y: Math.round(s.y), a: +s.angle.toFixed(2),
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
       ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}),
-      ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), ...(s.div ? { dv: s.div } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.siegeT > 0 ? { sg: 1 as const } : {}), ...(s.rallyT > 0 ? { ry: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.level, ...(s.merc ? { c: s.merc.color, cl: s.merc.tag, mc: 1 as const } : s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), ...(s.div ? { dv: s.div } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.siegeT > 0 ? { sg: 1 as const } : {}), ...(s.rallyT > 0 ? { ry: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: seaLevel, ...(s.merc ? { c: s.merc.color, cl: s.merc.tag, mc: 1 as const } : s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }
 
@@ -265,6 +265,7 @@ export abstract class Base {
   abstract fortWhy(att: PlayerShip, f: Fort): string | null;
   protected abstract stopRepair(s: PlayerShip, why?: string): void;
   protected abstract gainXp(s: PlayerShip, amount: number): void;
+  protected abstract levelUp(s: PlayerShip): void;
   protected abstract captureFort(s: NpcShip, f: Fort): void;
   protected abstract admiralAlive(): boolean;
   abstract spawnAdmiral(): NpcShip | null;

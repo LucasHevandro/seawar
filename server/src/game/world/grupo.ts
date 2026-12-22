@@ -2,7 +2,8 @@
 import {
   withArticle,
   BOARD, BOSS_SHARE_MIN, CRYSTAL, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_STOCK, MODULES, MODULE_KEYS, PARTY, PIRATE_MODULE, PIRATE_PEARL, PVP, RAID,
-  REP, SEASON, SEASONS, factionHunting, levelCap, levelForXp, partyShare, playerLevel, pvpBlock, pvpReward, repTier, splitReward, type DesignKey,
+  REP, SEASON, SEASONS, SEA_KEYS, factionHunting, levelPath, missionDef, partyShare, playerLevel, pvpBlock, pvpReward, rankFor, repTier, seaName,
+  splitReward, xpGoal, type DesignKey,
   type PartyMember,
 } from '@seawar/shared';
 import { STOCK_NAME, cap, dist, rand, type Vec, type PlayerShip, type NpcShip, type Ship } from './comum.ts';
@@ -26,20 +27,13 @@ export abstract class Grupo extends Loja {
     return (owner.partyId != null && owner.partyId === o.partyId) || rel === 'mesmo' || rel === 'alianca';
   }
   /** Regras de PvP mais a do grupo: companheiro não se ataca. */
-  protected pvpWhy(att: PlayerShip, vic: PlayerShip, from: Vec = att) {
+  protected pvpWhy(att: PlayerShip, vic: PlayerShip) {
     if (att.partyId != null && att.partyId === vic.partyId) return `${vic.name} é do seu grupo.`;
     const rel = this.shared.clanRel(att.clanId, vic.clanId);
     if (rel === 'mesmo') return `${vic.name} é do seu clã.`;
     if (rel === 'alianca') return `${vic.name} é de um clã aliado.`;
     if (rel === 'pacto') return `${vic.name} é de um clã com quem vocês têm pacto de não agressão.`;
-    if (rel === 'guerra') { // clãs em guerra se enfrentam até nas Águas Calmas (o porto continua protegido)
-      if (this.map.key !== 'principal' && !this.map.pvp) return 'Aqui capitães não se enfrentam.';
-      return pvpBlock({ ...att, x: -1e5, y: -1e5 }, { ...vic, x: -1e5, y: -1e5 });
-    }
-    if (this.map.key === 'principal') return pvpBlock(att, vic, from);
-    if (!this.map.pvp) return 'Aqui capitães não se enfrentam.';
-    // nos outros mares só o nível protege (o porto já protege à parte)
-    return pvpBlock({ ...att, x: -1e5, y: -1e5 }, { ...vic, x: -1e5, y: -1e5 });
+    return pvpBlock(this.map); // fora do porto, o mar inteiro vale (o porto protege à parte)
   }
   protected tellParty(partyId: number, text: string, kind?: 'bad' | 'good', except?: PlayerShip) {
     const party = this.shared.parties.get(partyId);
@@ -139,7 +133,7 @@ export abstract class Grupo extends Loja {
       x: Math.round(m.x), y: Math.round(m.y), lead: m.id === party.leader ? 1 : 0, d: m.dead ? 1 : 0, ...(this.ships.get(m.id) === m ? {} : { o: 1 as const }) }));
   }
 
-  /** Abate de capitão: recompensa pelo nível da vítima, uma vez a cada PVP.repeatCooldown pelo mesmo adversário. */
+  /** Abate de capitão: recompensa pelo posto da vítima, uma vez a cada PVP.repeatCooldown pelo mesmo adversário. */
   private pruneT = 0;
   /** Esquece os abates que já não contam para o intervalo (uma vez por minuto). */
   protected prunePvp() {
@@ -155,11 +149,11 @@ export abstract class Grupo extends Loja {
       return;
     }
     this.pvpRecent.set(key, this.time);
-    const r = pvpReward(victim.level);
+    const r = pvpReward(victim.rank);
     killer.gold += r.gold;
     killer.pvpKills++;
     this.checkAch(killer);
-    this.ev.score?.(killer, LEAGUE.pvp(victim.level));
+    this.ev.score?.(killer, LEAGUE.pvp(victim.rank));
     this.ev.notify(killer, `Você afundou o capitão ${victim.name}: ${r.gold} de ouro, ${r.xp} XP.`, 'good');
     this.gainXp(killer, r.xp);
     this.ev.progress(killer);
@@ -220,20 +214,20 @@ export abstract class Grupo extends Loja {
       const prey = def.element ? factionHunting(def.element) : null;
       const coinMul = (boarded ? 2 : 1) * (prey ? 1 + REP.coin[repTier(p.rep[prey] ?? 0)] : 1);
       if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * coinMul)));
-      if (prey) parts.push(this.addRep(p, prey, REP.perKill(def.level)));
+      if (prey) parts.push(this.addRep(p, prey, REP.perKill(def.power)));
       // fichas de festa: o Kraken paga a todos; na Maré Dourada, às vezes, quem saqueia
       if (def.season && this.shared.season) parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, Math.floor(rand(SEASON.boss[0], SEASON.boss[1] + 1))));
       else if (def.event) parts.push(this.addCoins(p, 'ficha', Math.floor(rand(FESTA.kraken[0], FESTA.kraken[1] + 1))));
       else if (this.shared.goldMul > 1 && p === looter && !def.fort && Math.random() < FESTA.tide) parts.push(this.addCoins(p, 'ficha', 1));
       // temporada: quem saqueia pode levar a moeda dela (mais chance nas presas de nível alto)
-      if (this.shared.season && !def.season && !def.fort && p === looter && Math.random() < SEASON.drop + SEASON.dropPerLevel * def.level)
-        parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, 1 + Math.floor(def.level / 20)));
+      if (this.shared.season && !def.season && !def.fort && p === looter && Math.random() < SEASON.drop + SEASON.dropPerLevel * def.power)
+        parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, 1 + Math.floor(def.power / 20)));
       if (def.season && this.shared.season && Math.random() < 0.1) { const got = this.addDesign(p, SEASONS[this.shared.season].design); if (got) parts.push(got); }
       if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
-      else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.level))) parts.push(this.addCrystals(p, 1));
+      else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.power))) parts.push(this.addCrystals(p, 1));
       { // gemas: chefões e almirantes dão uma a cada um; o resto, às vezes, a quem saqueia
         const gem = splitReward(def) ? this.randomGem(p, Math.random() < 0.3 ? 2 : 1)
-          : p === looter && !def.fort && Math.random() < (def.pirate ? GEM.pirate : GEM.creature(def.level)) ? this.randomGem(p, 1) : null;
+          : p === looter && !def.fort && Math.random() < (def.pirate ? GEM.pirate : GEM.creature(def.power)) ? this.randomGem(p, 1) : null;
         if (gem) parts.push(gem);
       }
       if (p === looter && def.pirate && !def.admiral) { // pirata comum: às vezes uma pérola ou um módulo
@@ -269,17 +263,34 @@ export abstract class Grupo extends Loja {
   }
 
   protected gainXp(s: PlayerShip, amount: number) {
-    const before = levelForXp(s.xp);
+    const goal = xpGoal(s.level), hadGoal = s.xp >= goal;
     s.xp += amount;
     if (s.clanId != null && amount > 0) this.ev.clanXp?.(s, amount);
-    const lvl = playerLevel(s.xp, s.missions.done), cap = levelCap(s.missions.done);
-    if (before <= cap && levelForXp(s.xp) > cap) { // chegou no teto: avisa uma vez
-      this.ev.notify(s, `Você já tem experiência para passar do nível ${cap}, mas precisa da Prova de capitão. Pegue no quadro de missões do porto. A experiência fica guardada.`, 'bad');
+    const rank = rankFor(s.level, s.xp), won = rank - s.rank;
+    if (won) {
+      s.rank = rank;
+      this.refreshStats(s);
+      if (won > 0) this.ev.notify(s, `Posto ${rank}! ${won === 1 ? '1 ponto' : `${won} pontos`} de habilidade e casco mais resistente (${s.maxHp}).`, 'good');
     }
-    if (lvl === s.level) return;
-    s.level = lvl;
+    this.checkPath(s, !hadGoal && s.xp >= goal);
+  }
+
+  /** Avisa quando a missão pirata do nível abre; na meta de experiência, diz o que ainda falta. */
+  protected checkPath(s: PlayerShip, reachedGoal = false) {
+    const p = levelPath(s.level, s.xp, s.missions.done), open = p.open && !s.missions.done.includes(p.pirate);
+    if (open && !s.pathOpen) this.ev.notify(s, `Missão pirata liberada! Pegue "${missionDef(p.pirate).name}" no quadro de missões do porto.`, 'good');
+    else if (reachedGoal && p.missing.length) this.ev.notify(s, `Meta de experiência do nível ${s.level} alcançada! Para liberar a missão pirata, falta receber: ${p.missing.map((k) => missionDef(k).name).join(', ')}.`, 'good');
+    s.pathOpen = open;
+  }
+
+  /** Recebeu a missão pirata: sobe de nível e o mar seguinte se abre. */
+  protected levelUp(s: PlayerShip) {
+    const level = playerLevel(s.missions.done);
+    if (level === s.level) return;
+    s.level = level; s.rank = rankFor(level, s.xp);
     this.refreshStats(s);
-    this.ev.notify(s, `Nível ${lvl}! O casco ficou mais resistente (${s.maxHp}).`, 'good');
+    const sea = SEA_KEYS.find((k) => MAPS[k].grid && MAPS[k].minLevel === level);
+    this.ev.notify(s, `Nível ${level}!${sea ? ` ${cap(seaName(sea, 'O'))} está aberto para você.` : ''}`, 'good');
     this.checkAch(s);
   }
 }

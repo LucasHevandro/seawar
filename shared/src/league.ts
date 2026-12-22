@@ -55,11 +55,11 @@ export const FESTA = {
 
 /** Pontos de liga por feito. */
 export const LEAGUE = {
-  /** criatura comum: 1 + nível/3; piratas valem 50% a mais */
-  creature: (def: MonsterDef) => Math.max(1, Math.round((1 + def.level / 3) * (def.pirate ? 1.5 : 1))),
+  /** criatura comum: 1 + força/3; piratas valem 50% a mais */
+  creature: (def: MonsterDef) => Math.max(1, Math.round((1 + def.power / 3) * (def.pirate ? 1.5 : 1))),
   /** chefão, almirante ou criatura de evento (para cada um que divide a recompensa) */
   boss: 30,
-  pvp: (victimLevel: number) => 10 + Math.floor(victimLevel / 2),
+  pvp: (victimRank: number) => 10 + Math.floor(victimRank / 2),
   fort: 40,
   brumas: 25,
   mission: 5,

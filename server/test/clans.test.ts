@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, CLAN, FORT, FORTS, HARBOR, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, xpForLevel, type ServerMsg,
+  AMMO, CLAN, FORT, FORTS, HARBOR, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, xpForRank, type ServerMsg,
   CLAN_XP, FORT_KEYS, ISLANDS, MAPS, MONSTERS, PERKS, TOWERS, clanLevel, towerCost,
 } from '@seawar/shared';
+import { doneFor } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { ClanService } from '../src/game/clans.ts';
@@ -48,8 +49,8 @@ async function setup(repo = new SqliteRepo(':memory:')) {
     const r = await auth.register(name, 'navegar1');
     if (!r.ok) throw new Error(r.error);
     const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-      missions: { active: {}, done: ['prova_travessia'] }, gold, kills: 0, deaths: 0, xp: xpForLevel(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
-    p.level = playerLevel(p.xp, p.missions.done);
+      missions: { active: {}, done: doneFor(level) }, gold, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    p.level = playerLevel(p.missions.done);
     online.set(p.accountId, p);
     clans.onLogin(p);
     return p;
@@ -73,7 +74,7 @@ test('fundar clã: nível, ouro, nome e sigla; o custo e o clã ficam no banco',
   const { clans, captain, last } = env;
   const novato = await captain('Novato', 5, 99_999);
   await clans.create(novato, 'Lobos do Mar', 'LDM', 2);
-  assert.match(last(novato), /exige nível 10/);
+  assert.match(last(novato), /exige nível 2/);
   const ana = await captain('Ana', 12, 100);
   await clans.create(ana, 'Lobos do Mar', 'LDM', 2);
   assert.match(last(ana), /custa 5\.000 de ouro/);
@@ -153,24 +154,26 @@ test('cofre: todos depositam, só oficiais sacam; capitão e cofre gravados junt
   assert.equal(again.clans.clanOf(m.accountId)?.gold, 600);
 });
 
-test('diplomacia: mesmo clã e aliados não se atacam; em guerra vale até nas Águas Calmas', async () => {
+test('diplomacia: mesmo clã e aliados não se atacam; no mar de paz, nem em guerra', async () => {
   const env = await setup();
   const { clans, captain, world, last } = env;
   const a = await captain('Aldo'), a2 = await captain('Alice'), b = await captain('Breno');
   const ca = await clanWith(env, 'AAA', a, a2), cb = await clanWith(env, 'BBB', b);
-  // perto do porto (Águas Calmas)
   Object.assign(a, { x: HARBOR.x + 500, y: HARBOR.y }); Object.assign(b, { x: HARBOR.x + 500 + AMMO.ferro.range - 60, y: HARBOR.y });
   Object.assign(a2, { x: HARBOR.x + 500, y: HARBOR.y + 100 });
   engage(world, a, a2.id); world.commandAttack(a, true);
   assert.match(last(a), /é do seu clã/);
   engage(world, a, b.id); world.commandAttack(a, true);
-  assert.match(last(a), /Águas Calmas/);
+  assert.match(last(a), /No Mar do Farol capitães não se enfrentam/);
   clans.diplomacy(a, 'war', 'bbb');
   assert.equal(clans.relation(ca, cb), 'guerra');
   assert.ok(env.announces.some((t) => /declarou guerra/.test(t)));
+  engage(world, a, b.id); world.commandAttack(a, true);
+  assert.match(last(a), /No Mar do Farol/, 'nem a guerra vale no mar de paz');
+  Object.assign(world, { map: { ...world.map, pvp: true } }); // do segundo mar em diante
   engage(world, a, b.id); world.commandAttack(a, true); a.chase = false;
   ticks(world, 3);
-  assert.ok(b.hp < b.maxHp, 'em guerra a bala acerta nas Águas Calmas');
+  assert.ok(b.hp < b.maxHp);
   // paz: proposta e aceite
   clans.diplomacy(a, 'ally', 'BBB');
   assert.match(last(a), /Façam as pazes/);
@@ -221,10 +224,13 @@ test('forte: só capitão de clã fere; quem derruba vira dono, ganha trégua e 
   Object.assign(b, near);
   engage(world, b, npc.id); world.commandAttack(b, true);
   assert.match(last(b), /trégua/);
-  // em guerra com o dono, o forte atira em quem chega perto
+  // em guerra com o dono, o forte atira em quem chega perto (menos no mar de paz)
   clans.diplomacy(b, 'war', 'AAA');
   Object.assign(a, { x: 600, y: 600 });
   world.commandTarget(b, null);
+  ticks(world, 3);
+  assert.equal(npc.targetId, null);
+  Object.assign(world, { map: { ...world.map, pvp: true } }); // em mar de combate livre
   ticks(world, 3);
   assert.equal(npc.targetId, b.id);
   assert.ok(b.hp < b.maxHp);
@@ -345,6 +351,7 @@ test('torres: o clã dono constrói com o cofre; muralha, canhões e feitoria; p
   clans.diplomacy(b, 'war', 'AAA');
   Object.assign(b, { x: npc.x - 300, y: npc.y });
   b.hp = b.maxHp = 1e6; b.ward = b.maxWard = 0;
+  Object.assign(world, { map: { ...world.map, pvp: true } }); // em mar de combate livre
   ticks(world, 10);
   const hitBig = 1e6 - b.hp;
   assert.ok(hitBig > 0);
