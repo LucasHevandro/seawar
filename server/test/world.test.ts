@@ -1431,3 +1431,22 @@ test('pérolas: almirante dá pérolas a todos e módulo raro a quem mais bateu;
   world.commandMission(c, 'claim', 'prova_travessia');
   assert.equal(c.pearls, MISSIONS.prova_travessia.reward.pearls);
 });
+
+test('capitão mantém a mesma velocidade na curva e na chegada, e para no ponto', () => {
+  const { world } = setup();
+  const s = player(world), open = { x: HARBOR.x, y: HARBOR.y - 900 };
+  // para trás, de lado e bem perto: os casos em que o navio freava ou poderia ficar dando voltas
+  for (const [dx, dy] of [[-400, 0], [0, 400], [400, 10], [-60, 0], [0, 30], [-20, 5]] as const) for (const speed of [90, 200, 320]) {
+    Object.assign(s, { x: open.x, y: open.y, angle: 0, vx: 0, vy: 0, speed });
+    world.commandMove(s, open.x + dx, open.y + dy);
+    let ticks = 0;
+    while (s.destX != null && ticks++ < 400) {
+      s.speed = speed;
+      world.tick();
+      if (s.destX != null) assert.ok(Math.abs(Math.hypot(s.vx, s.vy) - speed) < 1, `velocidade ${Math.hypot(s.vx, s.vy)} de ${speed} indo a ${dx},${dy}`);
+    }
+    assert.ok(ticks < 400, `ficou dando voltas indo a ${dx},${dy} a ${speed}`);
+    assert.ok(Math.hypot(s.x - open.x - dx, s.y - open.y - dy) < 1);
+    assert.equal(Math.hypot(s.vx, s.vy), 0);
+  }
+});

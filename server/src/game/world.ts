@@ -2094,18 +2094,20 @@ export class World {
     if (s.freezeT > 0) { s.vx = s.vy = 0; return; } // preso no gelo
     if (s.destX == null || s.destY == null) { s.vx *= 0.9; s.vy *= 0.9; }
     else {
-      const dx = s.destX - s.x, dy = s.destY - s.y, d = Math.hypot(dx, dy);
-      if (d < 12) { s.destX = s.destY = null; }
+      const d = Math.hypot(s.destX - s.x, s.destY - s.y), player = s.kind === 'player';
+      // o capitão navega sempre na mesma velocidade, na curva e na chegada; só as criaturas e navios do mar freiam ao chegar
+      const arrive = player ? 1 : clamp(d / 110, 0.15, 1);
+      const sp = s.speed * (s.slowT > 0 ? 0.45 : 1) * arrive * patchMul(this.map, s); // algas prendem, o degelo empurra
+      if (player && d <= Math.max(12, sp * DT)) { s.x = s.destX; s.y = s.destY; s.destX = s.destY = null; s.vx = s.vy = 0; } // para no ponto, sem passar dele
+      else if (d < 12) { s.destX = s.destY = null; }
       else {
         // gira aos poucos em direção ao destino (sensação de navio)
         let diff = this.heading(s, this.aroundDock(s, { x: s.destX, y: s.destY })) - s.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        s.angle += clamp(diff, -3 * DT, 3 * DT);
-        // reduz na chegada: sem isso o raio de curva fica maior que a distância
-        // ao destino e o navio fica orbitando o ponto
-        const arrive = clamp(d / 110, 0.15, 1);
-        const sp = s.speed * (s.slowT > 0 ? 0.45 : 1) * (Math.abs(diff) > 1.2 ? 0.4 : 1) * arrive * patchMul(this.map, s); // algas prendem, o degelo empurra
+        // perto do destino gira mais rápido: com o raio de curva maior que a distância, o navio ficaria orbitando o ponto
+        const turn = Math.max(3, 2.5 * sp / d) * DT;
+        s.angle += clamp(diff, -turn, turn);
         s.vx = Math.cos(s.angle) * sp; s.vy = Math.sin(s.angle) * sp;
       }
     }
