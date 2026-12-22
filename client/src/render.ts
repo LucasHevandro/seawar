@@ -5,7 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
-import { engraveFilter, fillIcons, measureIcons } from './engrave.ts';
+import { engraveFilter, fillIcons, iconsReady, measureIcons } from './engrave.ts';
 import { EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
@@ -290,9 +290,13 @@ export function canAttack(s: ShipView, pos: { x: number; y: number }) {
 function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: number, size: number) { // dentro de groundBegin
   ctx.save(); ctx.translate(pos.x, pos.y); ctx.scale(size, size);
   ctx.strokeStyle = isTarget ? '#ff3b3b' : 'rgba(255,255,255,0.65)';
-  ctx.lineWidth = isTarget ? 4 : 2.5;
-  ctx.shadowColor = isTarget ? '#ff2020' : '#fff'; ctx.shadowBlur = isTarget ? 12 : 0;
-  for (let i = 0; i < 4; i++) { const a = now / 600 + i * Math.PI / 2; ctx.beginPath(); ctx.arc(0, 0, 72, a, a + 0.95); ctx.stroke(); }
+  // o brilho do alvo são traços largos e fracos por baixo: sombra borrada é cara demais para todo quadro
+  for (const [w, alpha] of isTarget ? [[16, 0.12], [9, 0.22], [4, 1]] as const : [[2.5, 1]] as const) {
+    ctx.lineWidth = w; ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) { const a = now / 600 + i * Math.PI / 2; ctx.moveTo(Math.cos(a) * 72, Math.sin(a) * 72); ctx.arc(0, 0, 72, a, a + 0.95); }
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -426,6 +430,18 @@ function drawWeaponAura(pos: { x: number; y: number }, size: number, now: number
 
 /** Mascote: segue o navio com atraso suave. O papagaio voa por cima; a tartaruga nada atrás;
  *  macaco e gato vão num botezinho rebocado. `under`: a parte que fica embaixo do casco (água e bote). */
+const PET_R = 20, petIcons = new Map<string, HTMLCanvasElement>();
+/** Desenho do mascote no mesmo tom gasto do resto, filtrado uma vez só. */
+function petIcon(e: string, px: number) {
+  let c = petIcons.get(e);
+  if (c) return c;
+  c = offscreen(PET_R * 2, PET_R * 2);
+  const g = ctx2d(c);
+  g.font = `${px}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.filter = 'saturate(0.45) brightness(0.72) sepia(0.3)'; g.fillText(e, PET_R, PET_R);
+  petIcons.set(e, c);
+  return c;
+}
 const petPos = new Map<number, { x: number; y: number; t: number }>();
 function drawPet(s: ShipView, pos: { x: number; y: number; a: number }, now: number, under: boolean) {
   const kind = s.info.pe!, fly = kind === 'papagaio', id = s.info.id;
@@ -454,10 +470,9 @@ function drawPet(s: ShipView, pos: { x: number; y: number; a: number }, now: num
     const w = toScreen(p.x, p.y);
     ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(w.x, w.y, 8, 3, 0, 0, TAU); ctx.fill();
   }
-  ctx.font = `${fly ? 20 : 18}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.filter = 'saturate(0.45) brightness(0.72) sepia(0.3)'; // mascote no mesmo tom gasto do resto
-  if (fly && Math.sin(now / 90) > 0) { ctx.translate(sc.x, sc.y); ctx.scale(1, 0.85); ctx.fillText(PETS[kind].icon, 0, 0); }
-  else ctx.fillText(PETS[kind].icon, sc.x, sc.y - (kind === 'tartaruga' ? 0 : 6));
+  const icon = petIcon(PETS[kind].icon, fly ? 20 : 18);
+  if (fly && Math.sin(now / 90) > 0) { ctx.translate(sc.x, sc.y); ctx.scale(1, 0.85); ctx.drawImage(icon, -PET_R, -PET_R); }
+  else ctx.drawImage(icon, sc.x - PET_R, sc.y - (kind === 'tartaruga' ? 0 : 6) - PET_R);
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 
@@ -534,9 +549,47 @@ function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, no
   const ui = settings.ui;
   if (!(isMe ? ui.myBar : ui.bars) && !ui.names) return;
   ctx.save(); // a placa não encolhe nem cresce com o zoom
-  ctx.translate(x, y); ctx.scale(1 / cam.zoom, 1 / cam.zoom); ctx.translate(-x, -y);
-  drawPlateAt(s, pos, isMe, x, y);
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  ctx.setTransform(1, 0, 0, 1, Math.round((x - cx) * cam.zoom + cx), Math.round((y - cy) * cam.zoom + cy)); // pixel inteiro: texto sempre nítido
+  drawPlateAt(s, pos, isMe, 0, 0);
   ctx.restore();
+}
+/** Tabuinhas já desenhadas: o texto quase nunca muda, e escrevê-lo com sombra a cada quadro é caro. */
+const boards = new Map<string, { c: HTMLCanvasElement; w: number }>();
+function nameBoard(parts: [string, string][], boss: boolean) {
+  const label = parts.map((p) => p[0]).join(''), key = `${boss}|${parts.map((p) => p.join('~')).join('|')}`, old = boards.get(key);
+  if (old) return old;
+  const isz = boss ? 14 : 12, h = 18;
+  const setFont = (g: CanvasRenderingContext2D) => {
+    g.font = `600 ${isz}px 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif`; g.textAlign = 'left'; g.fontVariantCaps = 'small-caps';
+  };
+  ctx.save(); setFont(ctx); const tw = measureIcons(ctx, label, isz); ctx.restore();
+  const w = Math.max(boss ? 160 : 64, Math.ceil(tw) + 18), c = offscreen(w, h + 4), g = ctx2d(c);
+  if (label) {
+    // tabuinha pregada: madeira escura com veio, borda queimada e dois cravos de ferro
+    const wood = g.createLinearGradient(0, 0, 0, h);
+    if (boss) { wood.addColorStop(0, 'rgba(74,30,20,0.92)'); wood.addColorStop(1, 'rgba(38,14,10,0.92)'); }
+    else { wood.addColorStop(0, 'rgba(70,50,32,0.88)'); wood.addColorStop(0.5, 'rgba(52,36,24,0.88)'); wood.addColorStop(1, 'rgba(34,23,15,0.9)'); }
+    g.fillStyle = wood; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.22)'; // veios
+    g.fillRect(3, 5, w * 0.55, 1); g.fillRect(w * 0.35, 12, w * 0.6 - 3, 1);
+    g.strokeStyle = 'rgba(12,8,5,0.95)'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, w - 1, h - 1);
+    g.fillStyle = 'rgba(255,240,210,0.08)'; g.fillRect(1, 1, w - 2, 1);
+    for (const nx of [4.5, w - 4.5]) { // cravos
+      g.fillStyle = '#1a1714'; g.beginPath(); g.arc(nx, h / 2, 2.2, 0, TAU); g.fill();
+      g.fillStyle = '#7a756a'; g.beginPath(); g.arc(nx - 0.6, h / 2 - 0.6, 0.9, 0, TAU); g.fill();
+    }
+    setFont(g);
+    let px = (w - tw) / 2;
+    g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowOffsetY = 1;
+    for (const [tx, col] of parts) if (tx) px += fillIcons(g, tx, px, 13, col, isz); // ícones de traço, não emojis
+  }
+  const out = { c, w };
+  if (iconsReady(label)) { // com ícone ainda carregando, tenta de novo no próximo quadro
+    if (boards.size >= 200) boards.delete(boards.keys().next().value!);
+    boards.set(key, out);
+  }
+  return out;
 }
 function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, x: number, y: number) {
   const info = s.info, mon = monsterOf(info), ui = settings.ui, showBar = isMe ? ui.myBar : ui.bars;
@@ -561,30 +614,8 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
       parts.push([` · Nv ${info.lv}${owner}${boardable ? ' · abordar (B)' : ''}`, main]);
     } else parts.push([info.n, main]);
   }
-  const label = parts.map((p) => p[0]).join('');
-  ctx.font = `600 ${info.b ? 14 : 12}px 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif`; ctx.textAlign = 'left';
-  ctx.fontVariantCaps = 'small-caps';
-  const isz = info.b ? 14 : 12, tw = measureIcons(ctx, label, isz), w = Math.max(info.b ? 160 : 64, tw + 18);
-  if (label) {
-    // tabuinha pregada: madeira escura com veio, borda queimada e dois cravos de ferro
-    const l = Math.round(x - w / 2), t = Math.round(y - 12), h = 18;
-    const wood = ctx.createLinearGradient(0, t, 0, t + h);
-    if (info.b) { wood.addColorStop(0, 'rgba(74,30,20,0.92)'); wood.addColorStop(1, 'rgba(38,14,10,0.92)'); }
-    else { wood.addColorStop(0, 'rgba(70,50,32,0.88)'); wood.addColorStop(0.5, 'rgba(52,36,24,0.88)'); wood.addColorStop(1, 'rgba(34,23,15,0.9)'); }
-    ctx.fillStyle = wood; ctx.fillRect(l, t, w, h);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)'; // veios
-    ctx.fillRect(l + 3, t + 5, w * 0.55, 1); ctx.fillRect(l + w * 0.35, t + 12, w * 0.6 - 3, 1);
-    ctx.strokeStyle = 'rgba(12,8,5,0.95)'; ctx.lineWidth = 1; ctx.strokeRect(l + 0.5, t + 0.5, w - 1, h - 1);
-    ctx.fillStyle = 'rgba(255,240,210,0.08)'; ctx.fillRect(l + 1, t + 1, w - 2, 1);
-    for (const nx of [l + 4.5, l + w - 4.5]) { // cravos
-      ctx.fillStyle = '#1a1714'; ctx.beginPath(); ctx.arc(nx, t + h / 2, 2.2, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#7a756a'; ctx.beginPath(); ctx.arc(nx - 0.6, t + h / 2 - 0.6, 0.9, 0, TAU); ctx.fill();
-    }
-    let px = x - tw / 2;
-    ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowOffsetY = 1;
-    for (const [tx, c] of parts) if (tx) px += fillIcons(ctx, tx, px, y + 1, c, isz); // ícones de traço, não emojis
-    ctx.shadowColor = 'transparent'; ctx.shadowOffsetY = 0;
-  }
+  const { c: board, w } = nameBoard(parts, !!info.b);
+  if (parts.length) ctx.drawImage(board, Math.round(x - w / 2), Math.round(y - 12));
   ctx.textAlign = 'center'; ctx.fontVariantCaps = 'normal';
   if (!showBar) return;
   const bw = w - 10, frac = Math.max(0, info.hp / info.mhp);
@@ -812,7 +843,7 @@ function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | 
 }
 
 // ---------- quadro ----------
-let lastFrame = performance.now();
+let lastFrame = performance.now(), lastMini = 0;
 export function frame() {
   const now = performance.now();
   const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
@@ -893,7 +924,7 @@ export function frame() {
       if (ss && MAPS[state.mapKey].persistent) drawSeason(SEASONS[ss.key].weather, now);
     }
     ctx.drawImage(vignette, 0, 0);
-    drawMinimap();
+    if (now - lastMini > 66) { lastMini = now; drawMinimap(); } // a carta não precisa de 60 quadros
   }
   requestAnimationFrame(frame);
 }

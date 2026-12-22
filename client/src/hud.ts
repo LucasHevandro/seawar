@@ -5,6 +5,7 @@ import { MAPS, RAID, AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonu
   AMMO, AMULET, SMOKE, BELL, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, MONSTERS, type MonsterKey, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
+import { $live, live } from './dom.ts';
 import { icon } from './icons.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
 
@@ -193,7 +194,7 @@ function renderQuick() {
   markBar2();
 }
 /** A segunda barra só aparece se tiver algo nela, ou com os itens abertos (para arrastar). */
-function markBar2() { $('quickbar2').classList.toggle('vazia', !quick.slice(SLOTS).some((id) => id && owned(id)) && !sets.some(Boolean)); }
+function markBar2() { $live('quickbar2').cls('vazia', !quick.slice(SLOTS).some((id) => id && owned(id)) && !sets.some(Boolean)); }
 /** Desenha os 10 espaços de uma barra a partir do espaço `from`. */
 function renderBar(bar: HTMLElement, from: number) {
   bar.querySelectorAll('.qslot').forEach((el) => el.remove());
@@ -379,7 +380,7 @@ export function toast(text: string, kind?: 'good' | 'bad') {
 }
 
 // ---------- atualização a cada snapshot ----------
-const bar = (id: string, frac: number) => { $(id).style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; };
+const bar = (id: string, frac: number) => $live(id).css('width', (Math.max(0, Math.min(1, frac)) * 100).toFixed(1) + '%');
 let lastLvl = 0;
 
 let lastWeapons = '';
@@ -395,20 +396,20 @@ export function updateDock() {
     el.title = has ? tooltip(byId.get(el.dataset.item!)!) : '';
   });
   markBar2();
-  $('quickbar2').hidden = !settings.ui.bar2;
+  $live('quickbar2').hidden = !settings.ui.bar2;
 
   bar('dHp', mine.hp / mine.mhp);
-  $('dWard').style.width = `${mine.mwd ? Math.max(0, Math.min(1, (mine.wd ?? 0) / mine.mwd)) * 100 : 0}%`;
-  $('dHpText').textContent = `${mine.hp} / ${mine.mhp}`;
-  $('dHp').parentElement!.title = `Casco ${mine.hp} / ${mine.mhp}${mine.mwd ? ` · Couraça (faixa azul) ${mine.wd ?? 0} / ${mine.mwd}: segura parte de cada dano e se recupera fora de combate` : ''}`;
+  $live('dWard').css('width', `${mine.mwd ? Math.max(0, Math.min(1, (mine.wd ?? 0) / mine.mwd)) * 100 : 0}%`);
+  $live('dHpText').textContent = `${mine.hp} / ${mine.mhp}`;
+  live($('dHp').parentElement!).title = `Casco ${mine.hp} / ${mine.mhp}${mine.mwd ? ` · Couraça (faixa azul) ${mine.wd ?? 0} / ${mine.mwd}: segura parte de cada dano e se recupera fora de combate` : ''}`;
 
   const base = xpForLevel(me.lvl), next = xpForLevel(me.lvl + 1), capped = me.lvl < levelForXp(me.xp);
   bar('dXp', capped ? 1 : (me.xp - base) / (next - base));
-  $('dXpText').textContent = capped ? `Prova de capitão! (+${me.xp - base} guardada)` : `${Math.floor((me.xp - base) / (next - base) * 100)}%`;
-  $('dXp').parentElement!.title = `Experiência: ${me.xp - base} de ${next - base} para o nível ${me.lvl + 1}`;
-  $('dXp').parentElement!.classList.toggle('capped', capped);
-  $('dLvl').textContent = String(me.lvl);
-  $('capLvl').textContent = String(me.lvl);
+  $live('dXpText').textContent = capped ? `Prova de capitão! (+${me.xp - base} guardada)` : `${Math.floor((me.xp - base) / (next - base) * 100)}%`;
+  live($('dXp').parentElement!).title = `Experiência: ${me.xp - base} de ${next - base} para o nível ${me.lvl + 1}`;
+  live($('dXp').parentElement!).cls('capped', capped);
+  $live('dLvl').textContent = String(me.lvl);
+  $live('capLvl').textContent = String(me.lvl);
   if (lastLvl && me.lvl > lastLvl) { const b = $('lvlBadge'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); play('level'); }
   lastLvl = me.lvl;
 
@@ -418,24 +419,24 @@ export function updateDock() {
   const hunting = !!mon && isBeast(mon), cd = hunting ? me.hcd : me.cd;
   const ammo = state.ammo[me.ammo] ? ammoFor(me.ammo, me.wpn) : undefined;
   const cdFrac = hunting ? Math.min(1, me.hcd / HARPOON.cooldown) : ammo ? Math.min(1, me.cd / Math.max(ammo.cooldown, me.cd)) : 0;
-  $('dCdName').textContent = hunting ? 'Arpão' : 'Canhões';
+  $live('dCdName').textContent = hunting ? 'Arpão' : 'Canhões';
   // arma trocada ou comprada: refaz a bandeja aberta e marca a equipada
   const wkey = me.wpn + me.wp.join();
   if (wkey !== lastWeapons) { lastWeapons = wkey; if (openCat === 'weapon') renderTray(); }
-  document.querySelectorAll<HTMLElement>('[data-item^="wpn:"]').forEach((el) => el.classList.toggle('on', el.dataset.item === `wpn:${me.wpn}`));
+  document.querySelectorAll<HTMLElement>('[data-item^="wpn:"]').forEach((el) => live(el).cls('on', el.dataset.item === `wpn:${me.wpn}`));
   bar('dCd', 1 - cdFrac);
-  $('dCd').parentElement!.classList.toggle('ready', cd <= 0);
-  $('dCdText').textContent = hunting ? `${me.stock.arpao} arpões` : cd > 0 ? `${cd.toFixed(1)}s` : me.att ? 'Disparando' : '';
+  live($('dCd').parentElement!).cls('ready', cd <= 0);
+  $live('dCdText').textContent = hunting ? `${me.stock.arpao} arpões` : cd > 0 ? `${cd.toFixed(1)}s` : me.att ? 'Disparando' : '';
 
   const rep = $('dRep').parentElement!, full = mine.hp >= mine.mhp;
-  rep.classList.toggle('busy', !!me.rep);
-  rep.classList.toggle('locked', !me.rep && me.combat > 0);
-  if (me.rep) { bar('dRep', mine.hp / mine.mhp); $('dRepText').textContent = `Reparando ${Math.floor(mine.hp / mine.mhp * 100)}%`; }
-  else if (me.combat > 0) { bar('dRep', 1 - me.combat / REPAIR.combatLock); $('dRepText').textContent = `Em combate ${Math.ceil(me.combat)}s`; }
-  else { bar('dRep', 1); $('dRepText').textContent = full ? '' : `Disponível (${keyLabel(settings.keys.repair)})`; }
+  live(rep).cls('busy', !!me.rep);
+  live(rep).cls('locked', !me.rep && me.combat > 0);
+  if (me.rep) { bar('dRep', mine.hp / mine.mhp); $live('dRepText').textContent = `Reparando ${Math.floor(mine.hp / mine.mhp * 100)}%`; }
+  else if (me.combat > 0) { bar('dRep', 1 - me.combat / REPAIR.combatLock); $live('dRepText').textContent = `Em combate ${Math.ceil(me.combat)}s`; }
+  else { bar('dRep', 1); $live('dRepText').textContent = full ? '' : `Disponível (${keyLabel(settings.keys.repair)})`; }
 
   // estados dos botões e slots
-  const setOn = (sel: string, on: boolean) => document.querySelectorAll(sel).forEach((el) => el.classList.toggle('on', on));
+  const setOn = (sel: string, on: boolean) => document.querySelectorAll<HTMLElement>(sel).forEach((el) => live(el).cls('on', on));
   setOn('.mbtn.attack, [data-item="act:attack"]', !!me.att);
   const atkBtn = document.querySelector<HTMLElement>('.mbtn.attack');
   const beast = !!mon && isBeast(mon), atkState = me.att ? 'Parar' : beast ? 'Arpoar' : 'Atacar';
@@ -445,7 +446,7 @@ export function updateDock() {
     atkBtn.querySelector('.slot-ico')!.innerHTML = me.att ? ICON.stop : beast ? icon('tridente') : ICON.attack;
   }
   // comandos que não fariam nada agora ficam apagados
-  const dim = (sel: string, on: boolean) => document.querySelector(sel)?.classList.toggle('dim', on);
+  const dim = (sel: string, on: boolean) => { const el = document.querySelector<HTMLElement>(sel); if (el) live(el).cls('dim', on); };
   dim('.mbtn.attack', !me.att && !tgt);
   dim('.mbtn.repair', full && !me.rep);
   dim('.mbtn.board', me.brd == null && !(mon?.pirate && !mon.admiral && tgt!.hp < tgt!.mhp * BOARD.hpFrac));
@@ -453,39 +454,39 @@ export function updateDock() {
   setOn('.mbtn.repair, [data-item="act:repair"]', !!me.rep);
   const brdBtn = document.querySelector<HTMLElement>('.mbtn.board');
   if (brdBtn) {
-    brdBtn.classList.toggle('on', me.brd != null);
-    brdBtn.classList.toggle('wait', me.brd != null || me.bcd > 0);
-    brdBtn.dataset.wait = me.brd != null ? ` ${Math.ceil(me.brd)}s` : ` ${Math.ceil(me.bcd)}s`;
+    live(brdBtn).cls('on', me.brd != null);
+    live(brdBtn).cls('wait', me.brd != null || me.bcd > 0);
+    live(brdBtn).data('wait', me.brd != null ? ` ${Math.ceil(me.brd)}s` : ` ${Math.ceil(me.bcd)}s`);
   }
-  document.querySelectorAll<HTMLElement>('[data-item="act:board"] .cdmask').forEach((m) => { m.style.transform = `scaleY(${me.brd != null ? 1 : me.bcd / BOARD.cooldown})`; });
+  document.querySelectorAll<HTMLElement>('[data-item="act:board"] .cdmask').forEach((m) => { live(m).css('transform', `scaleY(${me.brd != null ? 1 : me.bcd / BOARD.cooldown})`); });
   const repBtn = document.querySelector<HTMLElement>('.mbtn.repair')!;
-  repBtn.classList.toggle('wait', !me.rep && me.combat > 0);
-  repBtn.dataset.wait = ` ${Math.ceil(me.combat)}s`;
+  live(repBtn).cls('wait', !me.rep && me.combat > 0);
+  live(repBtn).data('wait', ` ${Math.ceil(me.combat)}s`);
   for (const k of AMMO_KEYS) setOn(`[data-item="ammo:${k}"]`, me.ammo === k);
   for (const k of PASSIVE_KEYS) setOn(`[data-item="pas:${k}"]`, me.pv.includes(k));
-  if (brdBtn) brdBtn.title = `Abordar (${keyLabel(settings.keys.board)}) · valor de abordagem ${me.bp}: nível ${me.lvl} + ${Math.min(me.stock.marujo, SHIP_MODELS[me.model].crew)} marujos (de ${SHIP_MODELS[me.model].crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, SHIP_MODELS[me.model].crew)} sabres`;
-  document.querySelectorAll<HTMLElement>('[data-item^="ammo:"] .cdmask').forEach((m) => { m.style.transform = `scaleY(${cdFrac})`; });
+  if (brdBtn) live(brdBtn).title = `Abordar (${keyLabel(settings.keys.board)}) · valor de abordagem ${me.bp}: nível ${me.lvl} + ${Math.min(me.stock.marujo, SHIP_MODELS[me.model].crew)} marujos (de ${SHIP_MODELS[me.model].crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, SHIP_MODELS[me.model].crew)} sabres`;
+  document.querySelectorAll<HTMLElement>('[data-item^="ammo:"] .cdmask').forEach((m) => { live(m).css('transform', `scaleY(${cdFrac})`); });
   for (const k of USE_KEYS) {
-    document.querySelectorAll<HTMLElement>(`[data-item="item:${k}"] .cdmask`).forEach((m) => { m.style.transform = `scaleY(${me.icd[k] / USE_COOLDOWN[k]})`; });
+    document.querySelectorAll<HTMLElement>(`[data-item="item:${k}"] .cdmask`).forEach((m) => { live(m).css('transform', `scaleY(${me.icd[k] / USE_COOLDOWN[k]})`); });
   }
   // quantidades: ferro é infinito; o resto vem do estoque
   document.querySelectorAll<HTMLElement>('[data-item]').forEach((el) => {
     const q = el.querySelector<HTMLElement>('.qty');
     if (!q) return;
     const key = el.dataset.item!.split(':')[1]!;
-    if (el.dataset.item === 'ammo:ferro') { q.textContent = '∞'; return; }
+    if (el.dataset.item === 'ammo:ferro') { live(q).textContent = '∞'; return; }
     if (el.dataset.item!.startsWith('map:') && isBonusKey(key)) { // peças do mapa: tenho/preciso
       const need = piecesNeeded(key);
-      q.textContent = `${me.pc[key]}/${need}`;
-      el.classList.toggle('out', me.pc[key] < need);
+      live(q).textContent = `${me.pc[key]}/${need}`;
+      live(el).cls('out', me.pc[key] < need);
       return;
     }
     const sk = el.dataset.item === 'map:motim' ? 'medalhao' : key; // o raide mostra os medalhões
-    if (!isStockKey(sk)) { q.textContent = ''; return; }
-    q.textContent = String(me.stock[sk]);
-    el.classList.toggle('out', me.stock[sk] <= 0);
+    if (!isStockKey(sk)) { live(q).textContent = ''; return; }
+    live(q).textContent = String(me.stock[sk]);
+    live(el).cls('out', me.stock[sk] <= 0);
     if (sk !== key) return;
-    el.classList.toggle('out', me.stock[key] <= 0);
+    live(el).cls('out', me.stock[key] <= 0);
   });
 }
 
@@ -493,19 +494,19 @@ export function updateDock() {
 export function updateEdge() {
   const me = state.me, s = state.myId != null ? state.ships.get(state.myId) : undefined, el = $('edgeGo') as HTMLButtonElement;
   const g = me && s && !s.info.d && state.world ? passageAt({ ...state.world, passages: state.passages }, s.next) : null;
-  el.hidden = !g;
+  live(el).hidden = !g;
   if (!g || !me) return;
   const why = seaBlock(g.to, me.lvl, me.ms.done) ?? (me.combat > 0 ? `Em combate: espere ${Math.ceil(me.combat)}s` : null), key = settings.keys.cross;
   const html = `<b>Viajar para ${seaName(g.to, 'o')}</b><small>${why ?? (key ? `tecla ${keyLabel(key)}` : 'clique para partir')}</small>`;
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
-  el.disabled = !!why;
+  live(el).disabled = !!why;
 }
 $('edgeGo').addEventListener('click', () => { send({ type: 'cross' }); $('edgeGo').blur(); });
 
 /** Contagem para partir para um mapa bônus ou sair dele. */
 export function updateBonusCountdown() {
   const c = state.me?.bc, el = $('bonusCd');
-  el.hidden = !c;
+  live(el).hidden = !c;
   if (!c) return;
   const what = c.k === 'entrar' ? `Partida para ${bonusName(c.m)}` : `Saindo ${bonusName(c.m, 'do')}`;
   const text = `${BONUS_MAPS[c.m].icon} ${what} em <b>${c.t}s</b>${c.k === 'entrar' ? ' · fique no porto' : ''}`;

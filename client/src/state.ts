@@ -7,7 +7,8 @@ import { type CamKey, ZOOM, settings } from './settings.ts';
 import type { AmmoDef, AmmoKey, Circle, MeSnap, MineSnap, MiniEntry, ShipSnap, MapKey, Passage } from '@seawar/shared';
 
 export interface Snap { x: number; y: number; a: number; t: number }
-export interface ShipView { prev: Snap; next: Snap; info: ShipSnap; wakeT: number; seed: number }
+/** `buf`: últimas posições recebidas, na hora do servidor. */
+export interface ShipView { buf: Snap[]; prev: Snap; next: Snap; info: ShipSnap; wakeT: number; seed: number }
 
 export const state = {
   myId: null as number | null,
@@ -119,9 +120,33 @@ export function lerpAngle(a: number, b: number, t: number) {
   while (d < -Math.PI) d += Math.PI * 2;
   return a + d * t;
 }
-/** Interpola entre os dois últimos snapshots (renderiza um tick "no passado"). */
+// ---------- ritmo ----------
+// Os snapshots saem do servidor a cada 50 ms, mas chegam aos trancos (rede, abas, temporizadores).
+// Em vez de usar a hora de chegada, o jogo segue o relógio do servidor um pouco atrasado: a folga
+// cobre os atrasos e cresce sozinha quando a conexão piora.
+const clock = { offset: null as number | null, late: 0, delay: 80 };
+export function resetClock() { clock.offset = null; clock.late = 0; clock.delay = 80; }
+/** Um snapshot do instante `t` (servidor) chegou em `now` (cliente). */
+export function syncClock(t: number, now: number) {
+  const diff = now - t;
+  if (clock.offset === null || Math.abs(diff - clock.offset) > 2000) { resetClock(); clock.offset = diff; return; }
+  const late = diff - clock.offset;
+  if (late < 0) clock.offset = diff; // o mais rápido visto é a referência
+  else clock.offset += late * 0.005; // e ela cede devagar, para acompanhar a deriva dos relógios
+  clock.late = Math.max(late, clock.late * 0.985);
+  // a folga muda aos poucos: mudar de uma vez faria o mar pular
+  clock.delay += Math.max(-0.5, Math.min(6, 60 + Math.min(190, clock.late) - clock.delay));
+}
+/** Posição do navio no instante mostrado agora. */
 export function renderPos(s: ShipView, now: number) {
-  const span = s.next.t - s.prev.t;
-  const k = span > 0 ? Math.min(1, Math.max(0, (now - s.next.t) / span)) : 1;
-  return { x: s.prev.x + (s.next.x - s.prev.x) * k, y: s.prev.y + (s.next.y - s.prev.y) * k, a: lerpAngle(s.prev.a, s.next.a, k) };
+  const b = s.buf, last = b[b.length - 1]!;
+  const t = clock.offset === null ? last.t : now - clock.offset - clock.delay;
+  if (t <= b[0]!.t || b.length < 2) { const p = t >= last.t ? last : b[0]!; return { x: p.x, y: p.y, a: p.a }; }
+  let i = b.length - 1;
+  while (i > 1 && b[i - 1]!.t > t) i--;
+  const p = b[i - 1]!, n = b[i]!;
+  if (Math.hypot(n.x - p.x, n.y - p.y) > 250) return { x: n.x, y: n.y, a: n.a }; // teleporte não desliza
+  // passou do último: segue no mesmo rumo por um instante, em vez de parar
+  const k = Math.min((t - p.t) / (n.t - p.t), 1 + 100 / (n.t - p.t));
+  return { x: p.x + (n.x - p.x) * k, y: p.y + (n.y - p.y) * k, a: lerpAngle(p.a, n.a, Math.min(1, k)) };
 }

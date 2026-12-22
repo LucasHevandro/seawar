@@ -61,6 +61,14 @@ export function buffRings(x: number, y: number, color: string, r = 70) {
   for (let i = 0; i < 3; i++) effects.push({ kind: 'ring', x, y, r, color, t0: now + i * 160, dur: 900 });
 }
 
+/** Bolinha com halo (dois discos fracos por baixo; sombra borrada pesaria a cada bala). */
+function glowDot(x: number, y: number, r: number, core: string, aura: string) {
+  const a = ctx.globalAlpha;
+  ctx.fillStyle = aura;
+  ctx.globalAlpha = a * 0.2; ctx.beginPath(); ctx.arc(x, y, r + 5, 0, TAU); ctx.fill();
+  ctx.globalAlpha = a * 0.4; ctx.beginPath(); ctx.arc(x, y, r + 2.5, 0, TAU); ctx.fill();
+  ctx.globalAlpha = a; ctx.fillStyle = core; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+}
 const particles: Particle[] = [];
 export const effects: Effect[] = [];
 
@@ -205,8 +213,8 @@ export function drawGroundEffects(now: number) {
       const q = 1 - (1 - p) * (1 - p); // abre rápido e desacelera
       ctx.save();
       ctx.globalAlpha = (1 - p) * 0.9; ctx.strokeStyle = e.color; ctx.lineWidth = 3 * (1 - p) + 1;
-      ctx.shadowColor = e.color; ctx.shadowBlur = 4;
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.35 + q * 0.65), 0, TAU); ctx.stroke();
+      ctx.globalAlpha *= 0.25; ctx.lineWidth += 6; ctx.stroke(); // brilho em volta
       ctx.restore();
     } else if (e.kind === 'blastRing') {
       ctx.strokeStyle = `rgba(255,240,210,${(1 - p) * 0.9})`; ctx.lineWidth = 4 * (1 - p) + 1;
@@ -256,8 +264,7 @@ export function drawAirEffects(now: number) {
         ctx.fillStyle = 'rgba(200,250,255,0.9)'; ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, TAU); ctx.fill();
         emit({ type: 'foam', x, y, z, vx: 0, vy: 0, life: 0.3, size: 2, air: true });
       } else if (e.ammo === 'brasa') {
-        ctx.fillStyle = '#ffb347'; ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 6;
-        ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+        glowDot(s.x, s.y, 5, '#ffb347', '#ff6a00');
         emit({ type: 'spark', x, y, z, vz: rnd(-10, 10), vx: rnd(-15, 15), vy: rnd(-15, 15), life: 0.3, size: 2, color: '#ff8c42' });
       } else if (e.ammo === 'corrente') {
         const ang = now / 50;
@@ -266,8 +273,7 @@ export function drawAirEffects(now: number) {
         ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.arc(a1.x, a1.y, 3.2, 0, TAU); ctx.arc(a2.x, a2.y, 3.2, 0, TAU); ctx.fill();
       } else if (e.ammo && ELITE_COLOR[e.ammo]) { // elite: bala com aura colorida e rastro
         const [core, aura] = ELITE_COLOR[e.ammo]!;
-        ctx.fillStyle = core; ctx.shadowColor = aura; ctx.shadowBlur = 6;
-        ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+        glowDot(s.x, s.y, 5, core, aura);
         emit({ type: 'spark', x, y, z, vz: rnd(-8, 8), vx: rnd(-12, 12), vy: rnd(-12, 12), life: 0.35, size: 2, color: aura });
       } else {
         const grd = ctx.createRadialGradient(s.x - 1.5, s.y - 1.5, 0.5, s.x, s.y, 5);
@@ -290,8 +296,7 @@ export function drawAirEffects(now: number) {
       const s = toScreen(x, y, z), back = toScreen(x - (e.x2 - e.x1) * 0.04, y - (e.y2 - e.y1) * 0.04, z);
       ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(back.x, back.y); ctx.lineTo(s.x, s.y); ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = '#fff3c4'; ctx.shadowColor = '#ff8c1a'; ctx.shadowBlur = 6;
-      ctx.beginPath(); ctx.arc(back.x, back.y, 3.2, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+      glowDot(back.x, back.y, 3.2, '#fff3c4', '#ff8c1a');
       emit({ type: 'smoke', x, y, z, vz: rnd(4, 12), vx: rnd(-8, 8), vy: rnd(-8, 8), life: rnd(0.6, 1), size: rnd(3, 5), grow: 10 });
       emit({ type: 'spark', x, y, z, vz: rnd(-10, 10), vx: rnd(-20, 20), vy: rnd(-20, 20), life: 0.25, size: 2, color: '#ffb347' });
     } else if (e.kind === 'flash') {

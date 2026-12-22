@@ -66,6 +66,10 @@ function iconImage(e: string, color: string): HTMLImageElement | null {
   imgCache.set(key, img);
   return img;
 }
+/** Os ícones deste texto já podem ser desenhados? (carregam em segundo plano) */
+export function iconsReady(t: string, iconColor = '#c9b48a') {
+  return pieces(t).every((p) => { const img = isEmo(p) ? iconImage(p, iconColor) : null; return !img || (img.complete && img.naturalWidth > 0); });
+}
 const pieces = (t: string) => t.split(EMOJI).filter((p) => p !== '');
 const isEmo = (p: string) => HAS.test(p);
 /** Largura do texto com os ícones (cada ícone ocupa `size` px). */

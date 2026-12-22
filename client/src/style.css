@@ -511,7 +511,7 @@ body.hud-free .movable { outline: 1px dashed #b8955a88; outline-offset: 2px; }
 #captain .grip, #targetFrame .grip, #eventBar .grip { pointer-events: auto; }
 
 /* ---------- chat semitransparente e log de combate ---------- */
-#chat { background: #1a10088c; backdrop-filter: blur(2px); }
+#chat { background: #1a1008a0; } /* sem desfoque: ele refaria o fundo a cada quadro do mar */
 #chatLog { background: #0a060366; }
 #chat:hover, #chat:focus-within { background: #1a1008d9; }
 #chat:hover #chatLog, #chat:focus-within #chatLog { background: #0a0603bb; }

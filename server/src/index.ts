@@ -1,4 +1,5 @@
 import { TICK_RATE, isEventKey, isSeasonKey } from '@seawar/shared';
+import { startClock } from './clock.ts';
 import { AuthService } from './auth.ts';
 import { config } from './config.ts';
 import { SqliteRepo } from './db/sqlite.ts';
@@ -15,7 +16,7 @@ if (config.seasonNow) game.events.forcedSeason = isSeasonKey(config.seasonNow) ?
 const http = createHttpServer(auth);
 game.attach(http);
 
-const tickTimer = setInterval(() => game.tick(), 1000 / TICK_RATE);
+const stopClock = startClock(1000 / TICK_RATE, () => game.tick());
 const saveTimer = setInterval(() => game.flush().catch((e) => console.error('[save]', e)), config.saveIntervalMs);
 const cleanupTimer = setInterval(() => repo.deleteExpiredSessions(Date.now()), 3_600_000);
 
@@ -28,7 +29,7 @@ async function shutdown() {
   if (stopping) return;
   stopping = true;
   console.log('Salvando progresso e desligando…');
-  clearInterval(tickTimer); clearInterval(saveTimer); clearInterval(cleanupTimer);
+  stopClock(); clearInterval(saveTimer); clearInterval(cleanupTimer);
   http.close();
   try { await game.flushAll(); } finally { await repo.close(); process.exit(0); }
 }

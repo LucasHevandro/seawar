@@ -1,6 +1,6 @@
 // Ponto de entrada do cliente: login → conexão → loop de render.
 // O cliente só desenha e envia intenções; quem decide tudo é o servidor.
-import { SHIP_MODELS, isShipKey, seaName, type ServerMsg } from '@seawar/shared';
+import { SHIP_MODELS, isShipKey, seaName, type MeSnap, type ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
 import { initMarket, setMarket } from './market.ts';
@@ -18,7 +18,7 @@ import { BODY_LIFT, frame, prepareWorldArt, resize, sinking, sizeOf } from './re
 import { combatLog, underAttack } from './ui.ts';
 import { miniToWorld } from './minimap.ts';
 import { Sprites } from './sprites.ts';
-import { cam, camHeld, canvas, proj, renderPos, setZoom, state, toScreen, toWorld, unzoom } from './state.ts';
+import { cam, camHeld, canvas, proj, renderPos, setZoom, state, toScreen, toWorld, unzoom, resetClock, syncClock } from './state.ts';
 import { ZOOM, settings } from './settings.ts';
 import { closeTray, dockAction, initDock, refreshQuickKeys, toast } from './hud.ts';
 import { initLayout, toggleHudLock, toggleMute } from './layout.ts';
@@ -31,6 +31,9 @@ import { leagueState, setEvents, setLeague } from './league.ts';
 import './style.css';
 import { startEngrave } from './engrave.ts';
 
+/** Partes de `me` que podem faltar (e, se faltam, acabaram). */
+const OPTIONAL_ME = ['pt', 'run', 'bc', 'rg', 'brd', 'rl', 'ryt', 'sgt'] as const;
+let lastHud = 0;
 const emitSmokeAt = (x: number, y: number) =>
   emit({ type: 'smoke', x, y, z: 18, vz: rnd(8, 20), vx: rnd(-30, 30), vy: rnd(-30, 30), life: rnd(0.8, 1.3), size: rnd(5, 9), grow: 16 });
 
@@ -44,7 +47,7 @@ function handle(m: ServerMsg) {
   switch (m.type) {
     case 'welcome':
       Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, harbor: m.harbor, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
-      state.ships.clear(); cam.look = null;
+      state.ships.clear(); state.me = null; cam.look = null; resetClock();
       prepareWorldArt();
       initDock();
       document.body.classList.add('playing');
@@ -59,7 +62,9 @@ function handle(m: ServerMsg) {
       toast(m.name, m.key === 'principal' ? 'good' : 'bad');
       break;
     case 'snap': {
-      state.me = m.me;
+      syncClock(m.t, now);
+      state.me = { ...state.me, ...m.me } as MeSnap; // as partes raras só vêm quando mudam
+      for (const k of OPTIONAL_ME) if (!(k in m.me)) delete state.me[k];
       checkLeave();
       state.mines = m.mines;
       leagueState.chests = m.chests ?? [];
@@ -69,8 +74,8 @@ function handle(m: ServerMsg) {
       const seen = new Set<number>();
       for (const s of m.ships) {
         seen.add(s.id);
-        const cur = state.ships.get(s.id), snap = { x: s.x, y: s.y, a: s.a, t: now };
-        if (!cur) state.ships.set(s.id, { prev: snap, next: snap, info: s, wakeT: 0, seed: Math.random() * 10 });
+        const cur = state.ships.get(s.id), snap = { x: s.x, y: s.y, a: s.a, t: m.t };
+        if (!cur) state.ships.set(s.id, { buf: [snap], prev: snap, next: snap, info: s, wakeT: 0, seed: Math.random() * 10 });
         else {
           // casco subindo (reparo, kit, sangradora): número verde, somado a cada ~0,8 s
           if (!s.d && !cur.info.d && s.mhp === cur.info.mhp && s.hp > cur.info.hp) {
@@ -82,10 +87,11 @@ function handle(m: ServerMsg) {
             }
           }
           cur.prev = cur.next; cur.next = snap; cur.info = s;
+          if (cur.buf.push(snap) > 12) cur.buf.shift();
         }
       }
       for (const id of state.ships.keys()) if (!seen.has(id)) state.ships.delete(id);
-      updateHud();
+      if (now - lastHud >= 90) { lastHud = now; updateHud(); } // 10x por segundo basta para ler números
       break;
     }
     case 'shot': {

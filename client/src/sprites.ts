@@ -1,6 +1,7 @@
 // Carregador e desenhista de sprites (formato descrito em ASSETS.md).
 // Qualquer entrada ausente ou que falhe ao carregar faz o jogo usar a arte procedural.
 import { TAU } from './art.ts';
+import type { SliceJob, SliceReply, Slices } from './sprites.worker.ts';
 
 export type SpriteType = 'directional' | 'rotated' | 'static';
 
@@ -33,18 +34,40 @@ export interface DrawOpts {
   filter?: string;
 }
 
-const TINT_CACHE_MAX = 800;
+/** Teto da memória dos quadros já pintados, em pixels (4 bytes cada: uns 100 MB). */
+const PAINT_MAX = 24e6;
 
 class SpriteStore {
   private defs = new Map<string, SpriteDef>();
   private images = new Map<string, HTMLImageElement>();
   private masks = new Map<string, HTMLImageElement>();
-  private tintCache = new Map<string, HTMLCanvasElement>();
+  private slices = new Map<string, Slices>();
+  /** quadros com cor de vela e filtro já aplicados (o mais antigo sai primeiro) */
+  private painted = new Map<string, HTMLCanvasElement>();
+  private paintedPx = 0;
+  private worker: Worker | null = null;
+  private jobs = new Map<number, { ok(s: Slices): void; fail(e: Error): void }>();
+  private jobId = 0;
   /** sprites "lazy" ainda não baixados, e os que já estão baixando */
   private pending = new Map<string, ManifestEntry>();
   private loading = new Set<string>();
   private loadOne: (key: string, def: ManifestEntry) => Promise<void> = async () => {};
   projection: { elevation: number } | null = null;
+
+  /** Abre e corta uma folha em segundo plano. */
+  private slice(job: Omit<SliceJob, 'id'>) {
+    if (!this.worker) {
+      this.worker = new Worker(new URL('./sprites.worker.ts', import.meta.url), { type: 'module' });
+      this.worker.onmessage = (e: MessageEvent<SliceReply>) => {
+        const j = this.jobs.get(e.data.id);
+        this.jobs.delete(e.data.id);
+        if (e.data.ok) j?.ok(e.data.out); else j?.fail(new Error(e.data.error));
+      };
+      this.worker.onerror = () => { for (const j of this.jobs.values()) j.fail(new Error('worker')); this.jobs.clear(); };
+    }
+    const id = ++this.jobId;
+    return new Promise<Slices>((ok, fail) => { this.jobs.set(id, { ok, fail }); this.worker!.postMessage({ id, ...job } satisfies SliceJob); });
+  }
 
   async load(base = '/assets/') {
     let manifest: Manifest;
@@ -62,6 +85,14 @@ class SpriteStore {
       im.src = base + src + v;
     });
     this.loadOne = async (key, def) => {
+      if (def.type === 'directional' && def.frameW && def.frameH && typeof OffscreenCanvas !== 'undefined') {
+        const d = { frames: 1, directions: 1, fps: 8, scale: 1, ...def } as SpriteDef, url = (f: string) => new URL(base + f + v, location.href).href;
+        try {
+          this.slices.set(key, await this.slice({ image: url(d.image), ...(d.mask ? { mask: url(d.mask) } : {}), frameW: d.frameW, frameH: d.frameH, directions: d.directions, frames: d.frames }));
+          this.defs.set(key, d);
+          return;
+        } catch (e) { console.warn('[sprites]', key, (e as Error).message, '— abrindo a folha inteira'); }
+      }
       try {
         const img = await loadImg(def.image);
         const mask = def.mask ? await loadImg(def.mask).catch(() => null) : null;
@@ -104,26 +135,36 @@ class SpriteStore {
     return { dir, frame };
   }
 
-  private tinted(key: string, def: SpriteDef, dir: number, frame: number, color: string) {
-    const ck = `${key}|${color}|${dir}|${frame}`;
-    let c = this.tintCache.get(ck);
-    if (c) return c;
-    c = document.createElement('canvas');
-    c.width = def.frameW; c.height = def.frameH;
-    const g = c.getContext('2d')!;
-    g.drawImage(this.masks.get(key)!, frame * def.frameW, dir * def.frameH, def.frameW, def.frameH, 0, 0, def.frameW, def.frameH);
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
-    if (this.tintCache.size >= TINT_CACHE_MAX) this.tintCache.delete(this.tintCache.keys().next().value!);
-    this.tintCache.set(ck, c);
+  /** Um quadro pronto: recortado, com a cor da vela e o filtro. Pintar uma vez e guardar sai muito mais barato que filtrar a cada quadro da tela. */
+  private paint(key: string, def: SpriteDef, dir: number, frame: number, tint: string | null, filter: string) {
+    const ck = `${key}|${tint}|${filter}|${dir}|${frame}`, old = this.painted.get(ck);
+    if (old) { this.painted.delete(ck); this.painted.set(ck, old); return old; } // volta para o fim da fila
+    const cut = this.slices.get(key), i = dir * def.frames + frame, img = cut?.frames[i] ?? this.images.get(key)!, mask = cut ? cut.masks?.[i] : this.masks.get(key);
+    const w = cut ? img.width : def.frameW, h = cut ? img.height : def.frameH, sx = cut ? 0 : frame * def.frameW, sy = cut ? 0 : dir * def.frameH;
+    const canvasOf = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const c = canvasOf(), g = c.getContext('2d')!;
+    if (filter) g.filter = filter;
+    g.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+    if (tint && mask) { // multiplica: a cor herda luz e sombra do render
+      const m = canvasOf(), q = m.getContext('2d')!;
+      q.drawImage(mask, sx, sy, w, h, 0, 0, w, h);
+      q.globalCompositeOperation = 'source-in'; q.fillStyle = tint; q.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = 'multiply'; g.drawImage(m, 0, 0);
+      m.width = 0;
+    }
+    this.painted.set(ck, c); this.paintedPx += w * h;
+    for (const [k, o] of this.painted) {
+      if (this.paintedPx <= PAINT_MAX || o === c) break;
+      this.paintedPx -= o.width * o.height; this.painted.delete(k); o.width = 0; // solta a memória na hora
+    }
     return c;
   }
 
   /** Desenha e devolve true; false se não houver sprite (use o fallback procedural). */
   draw(g: CanvasRenderingContext2D, key: string, x: number, y: number, { angle = 0, time = 0, tint = null, phase = 0, scale = 1, filter }: DrawOpts = {}) {
-    const def = this.defs.get(key), img = this.images.get(key);
-    if (!def || !img) return false;
-    if (def.type === 'static') {
+    const def = this.defs.get(key), img = this.images.get(key), cut = this.slices.get(key);
+    if (!def || !(img || cut)) return false;
+    if (def.type === 'static' && img) {
       const s = def.scale;
       g.drawImage(img, Math.round(x - def.anchorX * s), Math.round(y - def.anchorY * s), img.width * s, img.height * s);
       return true;
@@ -131,16 +172,14 @@ class SpriteStore {
     const { dir, frame } = this.pick(def, angle, time, phase);
     const { frameW: fw, frameH: fh } = def, s = def.scale * scale;
     g.save();
-    if (filter) g.filter = filter;
     g.translate(x, y);
     if (def.type === 'rotated') g.rotate(angle);
     g.scale(s, s);
-    g.drawImage(img, frame * fw, dir * fh, fw, fh, -def.anchorX, -def.anchorY, fw, fh);
-    if (tint && this.masks.has(key)) { // multiplica: a cor herda luz e sombra do render
-      g.globalCompositeOperation = 'multiply';
-      g.drawImage(this.tinted(key, def, dir, frame, tint), -def.anchorX, -def.anchorY);
-      g.globalCompositeOperation = 'source-over';
-    }
+    const at = cut?.crops[dir] ?? { x: 0, y: 0 }, dx = at.x - def.anchorX, dy = at.y - def.anchorY;
+    const dye = tint && (cut ? cut.masks : this.masks.has(key)) ? tint : null;
+    if (dye || filter) g.drawImage(this.paint(key, def, dir, frame, dye, filter ?? ''), dx, dy);
+    else if (cut) g.drawImage(cut.frames[dir * def.frames + frame]!, dx, dy);
+    else g.drawImage(img!, frame * fw, dir * fh, fw, fh, dx, dy, fw, fh);
     g.restore();
     return true;
   }

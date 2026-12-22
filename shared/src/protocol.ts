@@ -191,6 +191,11 @@ export interface MeSnap {
   bp: number;            // valor de abordagem (nível + marujos + sabres)
 }
 
+/** Partes grandes de `me` que quase nunca mudam: só vêm no snapshot em que mudaram. */
+export const RARE_ME = ['stock', 'up', 'fleet', 'ms', 'wp', 'co', 'pc', 'ach', 'hi', 'fr', 'tr', 'cw', 'dsn', 'ws', 'sk', 'mods', 'gear'] as const satisfies readonly (keyof MeSnap)[];
+export type RareMe = (typeof RARE_ME)[number];
+export type MeDelta = Omit<MeSnap, RareMe> & Partial<Pick<MeSnap, RareMe>>;
+
 export interface MiniEntry { id: number; x: number; y: number; n: string; k: number; c: string; pk: number; lv: number }
 
 export interface Welcome {
@@ -209,7 +214,8 @@ export type ServerMsg =
   | Welcome
   | { type: 'auth_error'; reason: string }
   | { type: 'kicked'; reason: string }
-  | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeSnap; mines: MineSnap[]; mini?: MiniEntry[]; online?: number;
+  /** t: relógio do jogo no servidor (ms simulados), para o cliente mover tudo no ritmo certo */
+  | { type: 'snap'; t: number; ships: ShipSnap[]; me: MeDelta; mines: MineSnap[]; mini?: MiniEntry[]; online?: number;
       /** posição do chefão vivo (vem junto do minimapa; ausente = nenhum no mar) */
       boss?: [number, number];
       /** baús da Corrida das Pérolas por perto: [id, x, y] */

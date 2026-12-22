@@ -1,3 +1,4 @@
+import { RARE_ME, TICK_RATE, type MeDelta, type MeSnap, type RareMe } from '@seawar/shared';
 // Liga a simulação (World) aos jogadores conectados e ao banco.
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -14,10 +15,25 @@ import { LeagueService } from '../game/league.ts';
 import { MarketService } from '../game/market.ts';
 import { World, newShared, type PlayerShip, type Ship, type WorldEvents } from '../game/world.ts';
 
-interface Conn { ws: WebSocket; ship: PlayerShip | null; lastMsg: number; burst: number; lastChat: number }
+interface Conn { ws: WebSocket; ship: PlayerShip | null; lastMsg: number; burst: number; lastChat: number;
+  /** últimas partes raras de `me` enviadas (em JSON) */
+  rare: Map<RareMe, string> }
+/** Conexão com mais que isto na fila está atrasada: pula snapshots até ela alcançar. */
+const MAX_BACKLOG = 64 * 1024;
 
 /** Recargas com uma casa decimal, para o snapshot ficar pequeno. */
 const cds = (c: ItemCooldowns) => Object.fromEntries(USE_KEYS.map((k) => [k, +c[k].toFixed(1)])) as ItemCooldowns;
+
+const TICK_MS = 1000 / TICK_RATE;
+/** Tira do snapshot as partes raras iguais às que o cliente já tem. */
+function onlyChanged(c: Conn, me: MeSnap): MeDelta {
+  const out: MeDelta = me;
+  for (const k of RARE_ME) {
+    const json = JSON.stringify(me[k]);
+    if (c.rare.get(k) === json) delete out[k]; else c.rare.set(k, json);
+  }
+  return out;
+}
 
 export class GameServer {
   /** o mar principal */
@@ -189,7 +205,7 @@ export class GameServer {
 
   // ---------- conexões ----------
   private onConnection(ws: WebSocket) {
-    const c: Conn = { ws, ship: null, lastMsg: 0, burst: 0, lastChat: 0 };
+    const c: Conn = { ws, ship: null, lastMsg: 0, burst: 0, lastChat: 0, rare: new Map() };
     this.conns.add(c);
     // sem autenticar em 10s, cai
     const authTimer = setTimeout(() => { if (!c.ship) ws.close(4001, 'auth timeout'); }, 10_000);
@@ -419,21 +435,21 @@ export class GameServer {
     const online = this.shared.players.size;
     for (const c of this.conns) {
       const me = c.ship;
-      if (!me) continue;
+      if (!me || c.ws.bufferedAmount > MAX_BACKLOG) continue;
       const world = this.sea(me), { ships, mini, boss } = view(world);
       const visible = ships.filter((s) => World.distance(me, s) < VIEW_RADIUS).map(world.pack);
       const run = world.runSnap();
       this.send(c.ws, {
-        type: 'snap', t: Date.now(), ships: visible,
+        type: 'snap', t: this.tickCount * TICK_MS, ships: visible,
         mines: world.mines.filter((m) => World.distance(me, m) < VIEW_RADIUS)
           .map((m): MineSnap => [m.id, Math.round(m.x), Math.round(m.y), m.owner === me.id ? 1 : 0]),
-        me: { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, target: me.targetId,
+        me: onlyChanged(c, { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, target: me.targetId,
               cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
               xp: me.xp, lvl: me.level, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),
-              pearls: me.pearls, sk: me.skills, mods: me.modules, lp: (me.div = divisionOf(this.league.points(me.accountId)), this.league.points(me.accountId)), pv: [...me.passives], ...(me.weapon === 'estandarte' ? { rl: Math.round(me.rally * 100) } : {}), ...(me.rallyT > 0 ? { ryt: Math.ceil(me.rallyT) } : {}), ...(me.siegeT > 0 ? { sgt: Math.ceil(me.siegeT) } : {}), cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, hi: me.hires, fr: me.rep, spd: Math.round(me.speed), tr: me.trophies, cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) },
+              pearls: me.pearls, sk: me.skills, mods: me.modules, lp: (me.div = divisionOf(this.league.points(me.accountId)), this.league.points(me.accountId)), pv: [...me.passives], ...(me.weapon === 'estandarte' ? { rl: Math.round(me.rally * 100) } : {}), ...(me.rallyT > 0 ? { ryt: Math.ceil(me.rallyT) } : {}), ...(me.siegeT > 0 ? { sgt: Math.ceil(me.siegeT) } : {}), cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, hi: me.hires, fr: me.rep, spd: Math.round(me.speed), tr: me.trophies, cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }),
         ...(mini ? { mini, online, ...(boss ? { boss } : {}) } : {}),
         ...(world.glints.length ? { glints: world.glints.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
         ...(world.wrecks.length ? { wrecks: world.wrecks.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),

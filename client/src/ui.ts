@@ -11,6 +11,7 @@ import { leagueState, openLeague, renderLeague, updateEventBar } from './league.
 import { fmtRace, EVENTS, HIRES, PERKS, PETS, bonusText, type HireKey, type PerkKey } from '@seawar/shared';
 import { keyLabel, onSettings, settings, saveSettings, type ChatShowKey, type KeyAction } from './settings.ts';
 import { renderOptions } from './options.ts';
+import { $live, live } from './dom.ts';
 import { t } from './i18n.ts';
 import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
@@ -39,22 +40,22 @@ const AMMO_INFO: Record<AmmoKey, { label: string; icon: string; desc: string }> 
 };
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-const bar = (el: HTMLElement, frac: number) => { el.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; };
+const bar = (el: HTMLElement, frac: number) => live(el).css('width', (Math.max(0, Math.min(1, frac)) * 100).toFixed(1) + '%');
 
 let lastZone: ZoneKey | null = null;
 
 /** Zona onde o capitão está; avisa ao cruzar para outra. */
 function updateZone(x: number, y: number, level: number) {
   if (state.mapKey !== 'principal') {
-    const m = MAPS[state.mapKey], el = $('zone'), pvp = m.pvp && level >= PVP.minLevel;
+    const m = MAPS[state.mapKey], el = $live('zone'), pvp = m.pvp && level >= PVP.minLevel;
     el.textContent = m.name + (pvp ? ' ⚔' : '');
-    el.style.color = m.persistent ? '#9ff5d6' : '#c9b8ff';
+    el.css('color', m.persistent ? '#9ff5d6' : '#c9b8ff');
     el.title = !m.persistent ? 'Mar de instância: só você e seu grupo.' : pvp ? 'Combate entre capitães liberado fora do porto.' : `Protegido de outros capitães até o nível ${PVP.minLevel}.`;
     lastZone = null;
     return;
   }
-  const z = zoneAt(x, y), def = ZONES[z], el = $('zone'), pvp = inPvp({ x, y, level });
-  el.textContent = def.name + (pvp ? ' ⚔' : ''); el.style.color = def.color;
+  const z = zoneAt(x, y), def = ZONES[z], el = $live('zone'), pvp = inPvp({ x, y, level });
+  el.textContent = def.name + (pvp ? ' ⚔' : ''); el.css('color', def.color);
   el.title = `Nível sugerido: ${def.level}` + (pvp ? '\nCombate entre capitães liberado.' : z === PVP.safeZone ? '\nSem combate entre capitães.' : `\nProtegido de outros capitães até o nível ${PVP.minLevel}.`);
   if (lastZone && lastZone !== z) {
     const deeper = def.from > ZONES[lastZone].from;
@@ -71,43 +72,43 @@ let lastLeagueDraw = 0;
 export function updateHud() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
-  $('capName').textContent = clanState.clan ? `[${clanState.clan.tag}] ${mine.n}` : mine.n;
-  $('capFlag').style.background = mine.c ?? '#888';
+  $live('capName').textContent = clanState.clan ? `[${clanState.clan.tag}] ${mine.n}` : mine.n;
+  $live('capFlag').css('background', mine.c ?? '#888');
   const fmt = (n: number) => n.toLocaleString('pt-BR');
-  $('gold').textContent = fmt(me.gold); $('kills').textContent = String(me.kills);
-  $('pearls').textContent = fmt(me.pearls);
-  $('crystals').textContent = fmt(me.cr);
+  $live('gold').textContent = fmt(me.gold); $live('kills').textContent = String(me.kills);
+  $live('pearls').textContent = fmt(me.pearls);
+  $live('crystals').textContent = fmt(me.cr);
   // moedas regionais que o capitão tem (cada uma com a sua cor)
-  $('resCoins').innerHTML = COIN_KEYS.filter((k) => me.co[k] > 0).map((k) => `<span title="${COINS[k].name[1]}"><span class="obsidian coin-${k}"></span> <b>${fmt(me.co[k])}</b></span>`).join('');
+  $live('resCoins').innerHTML = COIN_KEYS.filter((k) => me.co[k] > 0).map((k) => `<span title="${COINS[k].name[1]}"><span class="obsidian coin-${k}"></span> <b>${fmt(me.co[k])}</b></span>`).join('');
   const pcs = Object.values(me.pc).reduce((a, b) => a + b, 0);
-  $('resPieces').innerHTML = pcs ? `🗺️ <b>${pcs}</b>` : '';
+  $live('resPieces').innerHTML = pcs ? `🗺️ <b>${pcs}</b>` : '';
   updateBuffs(mine);
   const freePts = skillPoints(me.lvl, me.gear.forged) - spentPoints(me.sk.ranks);
-  $('skPts').textContent = freePts > 0 ? `📖 ${freePts}` : '';
-  $('skillBtn').classList.toggle('glow', freePts > 0);
+  $live('skPts').textContent = freePts > 0 ? `📖 ${freePts}` : '';
+  $live('skillBtn').cls('glow', freePts > 0);
   renderProgress();
   const div = divisionOf(me.lp);
-  $('lgPts').innerHTML = me.lp ? `${div ? DIVISIONS[div].icon : '🏅'} <b>${me.lp}</b>` : '';
-  $('capDiv').innerHTML = div ? `<span class="div-badge" style="--dc:${DIVISIONS[div].color}">${DIVISIONS[div].icon} ${DIVISIONS[div].name}</span>` : '';
+  $live('lgPts').innerHTML = me.lp ? `${div ? DIVISIONS[div].icon : '🏅'} <b>${me.lp}</b>` : '';
+  $live('capDiv').innerHTML = div ? `<span class="div-badge" style="--dc:${DIVISIONS[div].color}">${DIVISIONS[div].icon} ${DIVISIONS[div].name}</span>` : '';
   { // velocidade: a máxima vem do servidor; a de agora, do deslocamento do navio na tela
     const p = renderPos(state.ships.get(state.myId!)!, performance.now()), now = performance.now();
     if (lastSpd && now - lastSpd.t > 250) { curSpd = Math.hypot(p.x - lastSpd.x, p.y - lastSpd.y) / ((now - lastSpd.t) / 1000); lastSpd = { x: p.x, y: p.y, t: now }; }
     else if (!lastSpd) lastSpd = { x: p.x, y: p.y, t: now };
-    $('capSpeed').textContent = `⛵ ${Math.min(Math.round(curSpd / 10), Math.round(me.spd / 10))} / ${Math.round(me.spd / 10)} ${t('nós')}`;
+    $live('capSpeed').textContent = `⛵ ${Math.min(Math.round(curSpd / 10), Math.round(me.spd / 10))} / ${Math.round(me.spd / 10)} ${t('nós')}`;
   }
   updateEventBar();
   if (performance.now() - lastLeagueDraw > 1000) { lastLeagueDraw = performance.now(); renderLeague(); }
   const at = state.ships.get(state.myId!)?.next ?? cam; // o navio, não a câmera (que para na borda)
-  $('coords').textContent = `${Math.round(at.x / 10)} : ${Math.round(at.y / 10)}`;
+  $live('coords').textContent = `${Math.round(at.x / 10)} : ${Math.round(at.y / 10)}`;
   updateZone(at.x, at.y, me.lvl);
   updateEdge();
   updateMissionTracker();
   updateRun();
   updateBonusCountdown();
   renderMissions();
-  $('online').textContent = `${state.online} ${t('no mar')}`; $('online').title = t('Capitães neste jogo agora');
+  $live('online').textContent = `${state.online} ${t('no mar')}`; $live('online').title = t('Capitães neste jogo agora');
   const target = me.target != null ? state.ships.get(me.target)?.info : undefined;
-  $('targetFrame').hidden = !target;
+  $live('targetFrame').hidden = !target;
   updateInviteButton(me.target, target?.k === 0);
   updateClanInviteButton(target);
   updateClanWindow();
@@ -119,38 +120,38 @@ export function updateHud() {
     // sigla do clã na cor da diplomacia, como no mar
     const tagCls = rel === 'mesmo' || rel === 'alianca' ? 'ally' : rel === 'guerra' ? 'war' : '';
     const nameHtml = (target.cl && !target.fo ? `<span class="t-tag ${tagCls}">[${escapeHtml(target.cl)}]</span> ` : '') + escapeHtml(target.n) + (target.ti ? ` <span class="t-title">«${escapeHtml(target.ti)}»</span>` : '');
-    if ($('tName').innerHTML !== nameHtml) $('tName').innerHTML = nameHtml;
-    $('tKind').textContent = target.fo
+    $live('tName').innerHTML = nameHtml;
+    $live('tKind').textContent = target.fo
       ? `Forte de clã · Nível ${target.lv ?? 1} · ${target.cl ? `dono [${target.cl}]${rel === 'mesmo' ? ' (seu clã)' : rel === 'alianca' ? ' (aliado)' : rel === 'guerra' ? ' (em guerra)' : ''}` : 'sem dono'}${target.sh ? ' · em trégua' : ''}`
       : target.k === 1
       ? `${monsterOf(target)?.admiral ? 'Almirante pirata' : monsterOf(target)?.pirate ? 'Navio pirata' : target.b ? 'Chefão' : 'Monstro marinho'} · Nível ${target.lv ?? 1}${state.mapKey !== 'principal' ? ` · ${state.mapName}` : isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}` : ''}${monsterOf(target) ? isBeast(monsterOf(target)!) ? ' · só arpão, não revida' : ' · só canhão, revida' : ''}`
       : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : rel === 'mesmo' ? ' · do seu clã' : rel === 'alianca' ? ' · clã aliado' : `${rel === 'guerra' ? ' · clã em guerra' : ''}${pvpLabel(target)}`}`;
-    bar($('tHp'), target.hp / target.mhp); $('tHpText').textContent = `${target.hp} / ${target.mhp}`;
-    $('tWardBar').hidden = !target.mwd;
-    if (target.mwd) { bar($('tWard'), (target.wd ?? 0) / target.mwd); $('tWardText').textContent = `Couraça ${target.wd ?? 0} / ${target.mwd}`; }
+    bar($('tHp'), target.hp / target.mhp); $live('tHpText').textContent = `${target.hp} / ${target.mhp}`;
+    $live('tWardBar').hidden = !target.mwd;
+    if (target.mwd) { bar($('tWard'), (target.wd ?? 0) / target.mwd); $live('tWardText').textContent = `Couraça ${target.wd ?? 0} / ${target.mwd}`; }
     const tEl = target.k === 1 ? monsterOf(target)?.element : undefined;
     const elMul = tEl ? elementMul(state.ammo[me.ammo]?.element, tEl) : 1;
-    $('tFx').textContent = [tEl && `${ELEMENTS[tEl].icon} ${ELEMENTS[tEl].name}, fraca a ${ELEMENTS[ELEMENTS[tEl].opposite].icon} ${ELEMENTS[ELEMENTS[tEl].opposite].name.toLowerCase()}${elMul > 1 ? ' (sua munição: forte!)' : elMul < 1 ? ' (sua munição: fraca)' : ''}`,
+    $live('tFx').textContent = [tEl && `${ELEMENTS[tEl].icon} ${ELEMENTS[tEl].name}, fraca a ${ELEMENTS[ELEMENTS[tEl].opposite].icon} ${ELEMENTS[ELEMENTS[tEl].opposite].name.toLowerCase()}${elMul > 1 ? ' (sua munição: forte!)' : elMul < 1 ? ' (sua munição: fraca)' : ''}`,
       target.sh && '🛡️ escudo', target.sm && '🌫️ fumaça', target.rp && '🔨 reparando', target.sl && '⛓ lento', target.br && '🔥 em chamas',
       target.pz && '☠ envenenado', target.fz && '❄ preso no gelo'].filter(Boolean).join(' · ');
     const mon = monsterOf(target), friendly = isMate(target.id) || rel === 'mesmo' || rel === 'alianca';
-    $('tAttack').textContent = me.att ? '⏹ Parar' : mon && isBeast(mon) ? '🔱 Arpoar' : '⚔ Atacar';
-    $('tAttack').hidden = friendly && !me.att;
-    $('tBoard').hidden = !(mon?.pirate && !mon.admiral);
-    ($('tBoard') as HTMLButtonElement).disabled = target.hp >= target.mhp * BOARD.hpFrac;
-    $('tBoard').title = target.hp >= target.mhp * BOARD.hpFrac ? `Só com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco` : 'Abordar o navio pirata';
+    $live('tAttack').textContent = me.att ? '⏹ Parar' : mon && isBeast(mon) ? '🔱 Arpoar' : '⚔ Atacar';
+    $live('tAttack').hidden = friendly && !me.att;
+    $live('tBoard').hidden = !(mon?.pirate && !mon.admiral);
+    $live('tBoard').disabled = target.hp >= target.mhp * BOARD.hpFrac;
+    $live('tBoard').title = target.hp >= target.mhp * BOARD.hpFrac ? `Só com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco` : 'Abordar o navio pirata';
     if (!$('tInfo').hidden) renderInspect(target);
-  } else $('tInfo').hidden = true;
+  } else $live('tInfo').hidden = true;
   if (target) {
   }
   updateDock();
-  $('dead').style.display = me.respawn ? 'flex' : 'none';
-  $('deadTimer').textContent = me.respawn ? String(me.respawn) : '';
+  $live('dead').css('display', me.respawn ? 'flex' : 'none');
+  $live('deadTimer').textContent = me.respawn ? String(me.respawn) : '';
   if (!$('win-navio').hidden) renderShipWindow();
   if (!$('win-ranking').hidden) renderRanking();
   updateShop();
   renderMarketThrottled();
-  $('shopBtn').classList.toggle('glow', me.port === 1);
+  $live('shopBtn').cls('glow', me.port === 1);
 }
 
 // ---------- inspecionar o alvo ----------
@@ -394,7 +395,7 @@ function renderShipWindow() {
     return `<tr${k === me.ammo ? ' class="on"' : ''}><td><span class="ball mini ${AMMO_INFO[k].icon}"></span> ${AMMO_INFO[k].label}</td><td>${a.dmg}</td><td>${a.range}</td><td>${a.cooldown}s</td></tr>`;
   }).join('');
   const line = (n: string, v: string | number, tip = '') => `<div class="stat"${tip ? ` title="${tip}"` : ''}><span>${n}</span><b>${v}</b></div>`;
-  $('shipBody').innerHTML = `
+  $live('shipBody').innerHTML = `
     <div class="ship-head"><span class="flag" style="background:${escapeHtml(mine.c ?? '#888')}"></span><div><b>${model.name}</b><br><small>${model.desc}</small></div></div>
     <div class="ship-cols"><div>
       ${line('Casco', `${mine.hp} / ${mine.mhp}`)}
@@ -424,11 +425,11 @@ function renderShipWindow() {
 /** Placar da expedição num mapa bônus (dentro da carta náutica). */
 function updateRun() {
   const r = state.me?.run, el = $('runPanel'), rg = state.me?.rg;
-  el.hidden = !r && !rg;
-  document.body.classList.toggle('in-run', !!r || !!rg); // o placar toma o lugar das missões
+  live(el).hidden = !r && !rg;
+  live(document.body).cls('in-run', !!r || !!rg); // o placar toma o lugar das missões
   if (!r && rg) { // Regata das Boias
     const n = rg.pts.length - 1, left = Math.max(0, rg.lim - rg.t);
-    el.innerHTML = `<div class="run-head"><span>🚩 Regata das Boias</span><span title="Tempo corrido">⏱ ${fmtRace(rg.t * 1000)}</span></div>
+    live(el).innerHTML = `<div class="run-head"><span>🚩 Regata das Boias</span><span title="Tempo corrido">⏱ ${fmtRace(rg.t * 1000)}</span></div>
       <div class="run-line">${rg.i < n ? `Próxima: <b>boia ${rg.i + 1}</b> de ${n}` : '<b>Volte ao farol!</b>'} · limite em ${Math.ceil(left)}s</div>
       <div class="run-pips">${Array.from({ length: n + 1 }, (_, i) => `<i class="${i < rg.i ? 'done' : i === rg.i ? 'on' : ''}"></i>`).join('')}</div>
       <button class="shop-btn" data-rgstop>Desistir</button>`;
@@ -441,7 +442,7 @@ function updateRun() {
     : r.st === 'derrota' ? `<b class="lose">Expedição perdida.</b> Voltando em ${r.next}s.`
     : r.st === 'pausa' ? `Próxima onda em <b>${r.next}s</b>`
     : `Criaturas restantes: <b>${r.left}</b>`;
-  el.innerHTML = `<div class="run-head"><span>${BONUS_MAPS[r.k].icon} Onda ${r.wave}/${r.waves}</span><span title="Tempo restante">⏳ ${mmss}</span></div>
+  live(el).innerHTML = `<div class="run-head"><span>${BONUS_MAPS[r.k].icon} Onda ${r.wave}/${r.waves}</span><span title="Tempo restante">⏳ ${mmss}</span></div>
     <div class="run-name">${r.wave ? escapeHtml(r.name) : 'O mar se agita…'}</div><div class="run-line">${line}</div>
     <div class="run-pips">${Array.from({ length: r.waves }, (_, i) => `<i class="${i < r.wave - (r.st === 'onda' ? 1 : 0) ? 'done' : i === r.wave - 1 && r.st === 'onda' ? 'on' : ''}"></i>`).join('')}</div>`;
 }
@@ -462,13 +463,13 @@ function renderRanking() {
   const tabs = `<div class="rank-tabs"><button data-rank="caca"${rankMode === 'caca' ? ' class="on"' : ''}>Afundados</button><button data-rank="pvp"${pvp ? ' class="on"' : ''}>⚔ PvP</button><button data-rank="clas"${rankMode === 'clas' ? ' class="on"' : ''}>🏴 Clãs</button></div>`;
   if (rankMode === 'clas') {
     const mine = clanState.clan?.id;
-    $('rankBody').innerHTML = `${tabs}<table><tr><th>#</th><th>Clã</th><th>Nível</th><th>Fortes</th><th>Membros</th></tr>${
+    $live('rankBody').innerHTML = `${tabs}<table><tr><th>#</th><th>Clã</th><th>Nível</th><th>Fortes</th><th>Membros</th></tr>${
       clanState.list.map((c, i) => `<tr${c.id === mine ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${escapeHtml(c.color)}"></span> <b>[${escapeHtml(c.tag)}]</b> ${escapeHtml(c.name)}</td><td>${c.lvl}</td><td>${c.forts}</td><td>${c.members}</td></tr>`).join('')}</table>
       <p class="shop-note">Todos os clãs do servidor: primeiro quem tem mais fortes, depois a experiência do clã.</p>`;
     if (Date.now() - clanListAt > 15000) { clanListAt = Date.now(); send({ type: 'clan', action: 'list' }); }
   } else {
   const list = [...state.mini].sort((a, b) => (pvp ? b.pk - a.pk || b.k - a.k : b.k - a.k));
-  $('rankBody').innerHTML = `${tabs}
+  $live('rankBody').innerHTML = `${tabs}
     <table><tr><th>#</th><th>Capitão</th><th>Nível</th><th>${pvp ? 'Capitães' : 'Afundados'}</th></tr>${
     list.map((p, i) => `<tr${p.id === state.myId ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${escapeHtml(p.c)}"></span> ${escapeHtml(p.n)}</td><td>${p.lv}</td><td>${pvp ? p.pk : p.k}</td></tr>`).join('')}</table>
     <p class="shop-note">${pvp ? `Conta só abates com recompensa: fora das Águas Calmas, a partir do nível ${PVP.minLevel}, o mesmo adversário uma vez a cada ${PVP.repeatCooldown / 60} min.` : 'Criaturas e capitães afundados. Mostra quem está no mar agora.'}</p>`;
