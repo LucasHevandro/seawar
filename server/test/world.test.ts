@@ -492,6 +492,37 @@ test('navio contorna as ilhas sem encostar nem ficar preso, em todos os mares', 
   }
 });
 
+test('píer do porto é sólido: ninguém atravessa, o navio dá a volta e continua no porto', () => {
+  for (const key of ['principal', 'correntes', 'motim'] as const) {
+    const sea = new World((setup().world as unknown as { ev: WorldEvents }).ev, false, MAPS[key]), h = MAPS[key].harbor!;
+    const p = player(sea, key), l1 = () => Math.abs(p.x - h.x) + Math.abs(p.y - h.y);
+    assert.ok(sea.inPort(p) && l1() > 220, `${key}: nasce fora do píer`);
+    for (let i = 0; i < 16; i++) for (const off of [0, 0.4, -1]) {
+      const a = i / 16 * Math.PI * 2, R = 330;
+      Object.assign(p, { x: h.x + Math.cos(a) * R, y: h.y + Math.sin(a) * R, angle: a + Math.PI, vx: 0, vy: 0 });
+      sea.commandMove(p, h.x - Math.cos(a + off) * R, h.y - Math.sin(a + off) * R);
+      let t = 0, path = 0, low = Infinity;
+      for (; p.destX != null && t < 40; t += 1 / TICK_RATE) { const o = { x: p.x, y: p.y }; sea.tick(); path += Math.hypot(p.x - o.x, p.y - o.y); low = Math.min(low, l1()); }
+      assert.equal(p.destX, null, `${key} ${i} ${off}: não chegou`);
+      assert.ok(low > 221, `${key} ${i}: entrou no píer (${low})`);
+      assert.ok(path < R * 3.2, `${key} ${i}: volta longa (${path})`);
+    }
+    // clicar no farol: encosta e fica no porto
+    Object.assign(p, { x: h.x + 500, y: h.y + 120, vx: 0, vy: 0 });
+    sea.commandMove(p, h.x, h.y);
+    ticks(sea, 15);
+    assert.equal(p.destX, null);
+    assert.ok(sea.inPort(p) && l1() > 221, `${key}: encostou`);
+    if (key !== 'principal') continue;
+    // a regata termina ao chegar navegando no porto
+    Object.assign(p, { x: h.x + 420, y: h.y, vx: 0, vy: 0 });
+    p.regatta = { pts: [{ x: h.x, y: h.y }], i: 0, t: 0, lim: 600, len: 1000 };
+    sea.commandMove(p, h.x, h.y);
+    ticks(sea, 10);
+    assert.equal(p.regatta, null);
+  }
+});
+
 // ---------- estaleiro ----------
 test('estaleiro: comprar exige porto, nível e ouro; troca mantém o casco proporcional', () => {
   const { world, notices } = setup();

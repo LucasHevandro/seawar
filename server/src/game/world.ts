@@ -168,6 +168,20 @@ export type Ship = PlayerShip | NpcShip;
 const CALM = 20;
 /** folga, a partir da praia, com que os navios contornam as ilhas */
 const SKIRT = 72;
+/** Píer do porto: losango que liga as pontas dos quatro braços (cada um com 180). O navio não entra em `solid` e contorna por `skirt`. */
+const DOCK = { solid: 222, skirt: 236 } as const;
+/** distância até o centro do losango: a soma dos lados, não a reta */
+const dockDist = (p: Vec, h: Vec) => Math.abs(p.x - h.x) + Math.abs(p.y - h.y);
+/** O trecho reto a→b passa por dentro do losango de raio v? */
+function crossesDock(a: Vec, b: Vec, h: Vec, v: number): boolean {
+  let lo = 0, hi = 1;
+  for (const sx of [1, -1]) for (const sy of [1, -1]) {
+    const da = sx * (a.x - h.x) + sy * (a.y - h.y) - v, db = sx * (b.x - h.x) + sy * (b.y - h.y) - v;
+    if (da >= 0 && db >= 0) return false;
+    if (da > 0) lo = Math.max(lo, da / (da - db)); else if (db > 0) hi = Math.min(hi, da / (da - db));
+  }
+  return hi - lo > 1e-6;
+}
 /** até onde um navio atacado persegue quem atirou */
 const CHASE_MIN = 700;
 const STOCK_NAME: Record<StockKey, [string, string]> = {
@@ -317,9 +331,11 @@ export class World {
       const a = rand(0, Math.PI * 2), d = rand(60, 160);
       return { x: this.map.spawn.x + Math.cos(a) * d, y: this.map.spawn.y + Math.sin(a) * d, angle: a };
     }
-    const a = Math.PI / 4 + Math.floor(Math.random() * 4) * Math.PI / 2 + rand(-0.25, 0.25), d = rand(130, 190);
+    const a = Math.PI / 4 + Math.floor(Math.random() * 4) * Math.PI / 2 + rand(-0.25, 0.25), d = rand(168, 190);
     return { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, angle: a };
   }
+  /** Em cima do píer? */
+  private onDock(p: Vec) { const h = this.map.harbor; return !!h && dockDist(p, h) < DOCK.solid; }
   /** Dentro do porto deste mar? */
   inPort(s: Vec) { const h = this.map.harbor; return !!h && dist(s, h) < h.r; }
 
@@ -727,7 +743,7 @@ export class World {
 
   /** Recebe um capitão vindo de outro mar, no ponto de chegada deste. */
   attach(s: PlayerShip, at?: Vec) {
-    Object.assign(s, at ? { x: at.x, y: at.y } : this.harborSpawn());
+    Object.assign(s, at && !this.onDock(at) ? { x: at.x, y: at.y } : this.harborSpawn());
     s.vx = s.vy = 0; s.destX = s.destY = null; s.targetId = null;
     s.attacking = s.chase = s.repairing = false; s.regatta = null; // trocar de mar encerra a regata
     s.dead = false; s.respawnT = 0; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.burnBy = s.poisonBy = null;
@@ -1248,7 +1264,8 @@ export class World {
     r.t += DT;
     if (r.t > r.lim) { s.regatta = null; this.ev.notify(s, 'O tempo da regata acabou. Tente de novo pelo porto.', 'bad'); return; }
     const b = r.pts[r.i]!;
-    if (dist(s, b) > REGATTA.radius) return;
+    // a chegada é entrar no porto: o farol fica em cima do píer
+    if (r.i === r.pts.length - 1 ? !this.inPort(s) : dist(s, b) > REGATTA.radius) return;
     r.i++;
     if (r.i < r.pts.length) {
       this.ev.notify(s, r.i === r.pts.length - 1 ? `🚩 Boia ${r.i}/${r.pts.length - 1}! Agora volte ao farol.` : `🚩 Boia ${r.i}/${r.pts.length - 1} · ${fmtRace(r.t * 1000)}`);
@@ -1607,7 +1624,7 @@ export class World {
     for (let d = Math.max(want, BELL.min); d >= BELL.min; d -= 40) {
       const q = { x: s.x + Math.cos(ang) * d, y: s.y + Math.sin(ang) * d };
       if (q.x < m || q.y < m || q.x > this.map.w - m || q.y > this.map.h - m) continue;
-      if (this.map.islands.some((is) => dist(q, is) < is.r + 60)) continue;
+      if (this.map.islands.some((is) => dist(q, is) < is.r + 60) || this.onDock(q)) continue;
       this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) });
       s.x = q.x; s.y = q.y; s.vx = s.vy = 0;
       if (going && Math.hypot(s.destX! - q.x, s.destY! - q.y) < 30) s.destX = s.destY = null;
@@ -2015,8 +2032,37 @@ export class World {
     return spare;
   }
 
+  /** Leva o ponto para fora do píer, pelo lado (quadrante) em que ele está. */
+  private offDock(p: Vec, v: number, side: Vec = p): Vec {
+    const h = this.map.harbor;
+    if (!h || dockDist(p, h) >= v) return { x: p.x, y: p.y };
+    const sx = side.x < h.x ? -1 : 1, sy = side.y < h.y ? -1 : 1, push = (v - sx * (p.x - h.x) - sy * (p.y - h.y)) / 2;
+    return { x: p.x + sx * push, y: p.y + sy * push };
+  }
+  /** Com o píer no caminho, o próximo ponto do rodeio mais curto pelas pontas; senão, o próprio destino. */
+  private aroundDock(s: Vec, to: Vec): Vec {
+    const h = this.map.harbor;
+    if (!h) return to;
+    const v = clamp(Math.min(dockDist(s, h), dockDist(to, h)) - 1, DOCK.solid - 4, DOCK.skirt);
+    if (!crossesDock(s, to, h, v)) return to;
+    const tips = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([x, y]) => ({ x: h.x + x! * (DOCK.skirt + 1), y: h.y + y! * (DOCK.skirt + 1) }));
+    let best = to, len = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const a = tips[i]!;
+      if (crossesDock(s, a, h, v)) continue;
+      const first = dist(s, a);
+      if (!crossesDock(a, to, h, v) && first + dist(a, to) < len) { len = first + dist(a, to); best = a; }
+      for (const j of [(i + 1) % 4, (i + 3) % 4]) { // duas pontas: destino do outro lado
+        const b = tips[j]!;
+        if (!crossesDock(b, to, h, v) && first + dist(a, b) + dist(b, to) < len) { len = first + dist(a, b) + dist(b, to); best = a; }
+      }
+    }
+    return best;
+  }
   /** Clicou em terra: o destino passa a ser a praia mais próxima do clique (no meio da ilha, a do lado do navio). */
   private shore(p: Vec, s: Vec): Vec {
+    const h = this.map.harbor;
+    if (h && dockDist(p, h) < DOCK.skirt) return this.offDock(dockDist(p, h) < 60 ? h : p, DOCK.skirt, dockDist(p, h) < 60 ? s : p);
     for (const is of this.map.islands) {
       const min = is.r + SKIRT, d = dist(p, is);
       if (d >= min) continue;
@@ -2052,7 +2098,7 @@ export class World {
       if (d < 12) { s.destX = s.destY = null; }
       else {
         // gira aos poucos em direção ao destino (sensação de navio)
-        let diff = this.heading(s, { x: s.destX, y: s.destY }) - s.angle;
+        let diff = this.heading(s, this.aroundDock(s, { x: s.destX, y: s.destY })) - s.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         s.angle += clamp(diff, -3 * DT, 3 * DT);
@@ -2065,6 +2111,7 @@ export class World {
     }
     s.x = clamp(s.x + s.vx * DT, 40, this.map.w - 40);
     s.y = clamp(s.y + s.vy * DT, 40, this.map.h - 40);
+    if (this.onDock(s)) Object.assign(s, this.offDock(s, DOCK.solid));
     for (const is of this.map.islands) { // garantia: ninguém entra na ilha (o rumo já a contorna)
       const d = dist(s, is), min = is.r + 30;
       if (d < min && d > 0) { s.x = is.x + (s.x - is.x) / d * min; s.y = is.y + (s.y - is.y) / d * min; }
