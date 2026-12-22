@@ -1,10 +1,11 @@
-// Liga e eventos no cliente: janela da liga (tecla L), faixa do evento no topo e baús da Corrida das Pérolas.
+// Liga e eventos no cliente: janela da liga (tecla L), quadro do evento sob a carta náutica e baús da Corrida das Pérolas.
 import {
   REGATTA, MEDAL_ICON, fmtRace, regattaMedal, regattaTimes, DIVISIONS, DIVISION_KEYS, EVENTS, SEASONS, LEAGUE, PODIUM_PEARLS, divisionOf, eventSlots,
   type EventsSnap, type LeagueSnap,
 } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
+import { t } from './i18n.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -31,16 +32,20 @@ let lastBar = '';
 export function updateEventBar() {
   const e = leagueState.events, now = Date.now(), bar = $('eventBar');
   let html = '';
-  if (e.active) { const d = EVENTS[e.active.key]; html = `<b>${d.icon} ${d.name}</b> <span title="${esc(d.desc)}">· termina em ${left(e.active.end - now)}</span>`; }
-  else if (e.next) { const d = EVENTS[e.next.key]; html = `<span class="ev-next">${d.icon} ${d.name} às ${hhmm(e.next.start)}</span>`; }
-  const ss = e.season?.active;
+  if (e.active) { const d = EVENTS[e.active.key]; html = `<b title="${esc(d.desc)}">${d.icon} ${d.name}</b><span class="ev-when">termina em ${left(e.active.end - now)}</span>`; }
+  else if (e.next) { const d = EVENTS[e.next.key]; html = `<b title="${esc(d.desc)}">${d.icon} ${d.name}</b><span class="ev-when">às ${hhmm(e.next.start)}</span>`; }
+  // cabeçalho diz o que é: sem ele, o nome do evento parecia nome de mapa
+  const head = e.active ? 'Evento agora' : e.next ? 'Próximo evento' : 'Temporada', ss = e.season?.active;
+  let season = '';
   if (ss) { // com evento marcado, a temporada fica só no ícone (detalhes ao passar o mouse)
     const d = SEASONS[ss.key], end = new Date(ss.end - 1).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    html = `<span class="ev-season" title="${esc(`${d.name}, até ${end}. ${d.desc}`)}">${d.icon}${html ? '' : ` ${d.name}`}</span>${html ? ' · ' + html : ''}`;
+    season = `<span class="ev-season" title="${esc(`${d.name}, até ${end}. ${d.desc}`)}">${d.icon}</span>`;
+    if (!html) html = `<b title="${esc(d.desc)}">${d.name}</b><span class="ev-when">até ${end}</span>`;
   }
+  if (html) html = `<div class="ev-head"><span>${t(head)}</span>${season}</div><div class="ev-row">${html}</div>`;
   bar.hidden = !html;
   bar.classList.toggle('live', !!e.active);
-  if (html !== lastBar) { bar.innerHTML = html; lastBar = html; }
+  if (html !== lastBar) { const grip = bar.querySelector('.grip'); bar.innerHTML = html; if (grip) bar.append(grip); lastBar = html; }
 }
 
 // ---------- janela ----------

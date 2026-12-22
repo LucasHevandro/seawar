@@ -1333,3 +1333,13 @@ body.tray-open #buffs { visibility: hidden; }
 .window, .window.wide, #win-loja, #win-mercado, #win-caldeirao {
   width: min(820px, calc(96vw / var(--hud, 1))); height: min(620px, calc((100vh - 150px) / var(--hud, 1))); max-height: none; scrollbar-gutter: stable; }
 @media (max-height: 620px), (max-width: 700px) { .window, .window.wide, #win-loja, #win-mercado, #win-caldeirao { height: calc((100vh - 24px) / var(--hud, 1)); } }
+
+/* ===================== Evento na coluna da carta náutica (as alturas vêm de layout.ts) ===================== */
+#eventBar { top: var(--ev-top, 230px); bottom: auto; left: auto; right: 10px; transform: none; width: 216px; max-width: none; padding: 5px 10px !important; white-space: normal; text-align: left; font-size: 13px; }
+#missionPanel { top: var(--mp-top, 290px); }
+@media (max-width: 1060px) { #eventBar { width: 216px; max-width: none; } #missionPanel { top: var(--mp-top, 340px); } }
+#eventBar .ev-head { display: flex; justify-content: space-between; align-items: center; color: #cfae72; margin-bottom: 2px; }
+#eventBar .ev-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#eventBar .ev-row b { font-weight: normal; color: #f0dfb4; pointer-events: auto; cursor: help; }
+#eventBar .ev-when { color: #e8d2a0; white-space: nowrap; }
+#eventBar.live .ev-row b { color: #ffe9b8; }

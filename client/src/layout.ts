@@ -45,6 +45,15 @@ function applySaved() {
   }
 }
 
+/** Coluna da direita: carta náutica, evento e missões, um embaixo do outro, cada um com a altura que tiver. */
+function stackRight() {
+  const fixed = (id: string) => { const p = el(id); return p && p.offsetHeight && !p.style.top ? p.offsetTop + p.offsetHeight : 0; }; // movido pelo jogador: não conta
+  const top = Math.max(fixed('miniwrap'), innerWidth <= 1060 ? fixed('resBar') : 0, 4) + 6;
+  document.documentElement.style.setProperty('--ev-top', `${top}px`);
+  const ev = el('eventBar');
+  document.documentElement.style.setProperty('--mp-top', `${ev && ev.offsetHeight && !ev.style.top ? top + ev.offsetHeight + 6 : top}px`);
+}
+
 function applyLock() {
   document.body.classList.toggle('hud-free', !settings.ui.locked);
   const b = el('lockBtn');
@@ -59,7 +68,7 @@ function applyScale() {
 export function toggleMute() { settings.audio.mute = !settings.audio.mute; saveSettings(); applyVolumes(); }
 export function toggleHudLock() { settings.ui.locked = !settings.ui.locked; saveSettings(); }
 /** Volta todos os painéis ao lugar de fábrica. */
-export function resetLayout() { saved = {}; persist(); applySaved(); }
+export function resetLayout() { saved = {}; persist(); applySaved(); stackRight(); }
 
 export function initLayout() {
   for (const { id, name, fold } of PANELS) {
@@ -79,7 +88,7 @@ export function initLayout() {
         removeEventListener('mousemove', move); removeEventListener('mouseup', up);
         p.classList.remove('dragging');
         const at = place(p, ev.clientX - ox, ev.clientY - oy);
-        saved[id] = { ...saved[id], ...at }; persist();
+        saved[id] = { ...saved[id], ...at }; persist(); stackRight();
       };
       addEventListener('mousemove', move); addEventListener('mouseup', up);
     });
@@ -102,8 +111,10 @@ export function initLayout() {
   el('fullBtn')?.addEventListener('click', () => {
     if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {});
   });
-  applyScale(); applyLock(); applySaved();
-  onSettings(() => { applyScale(); applyLock(); applySaved(); });
+  applyScale(); applyLock(); applySaved(); stackRight();
+  onSettings(() => { applyScale(); applyLock(); applySaved(); stackRight(); });
+  const sizes = new ResizeObserver(stackRight);
+  for (const id of ['miniwrap', 'resBar', 'eventBar']) { const p = el(id); if (p) sizes.observe(p); }
   // ao redimensionar, os painéis movidos continuam dentro da tela
-  addEventListener('resize', applySaved);
+  addEventListener('resize', () => { applySaved(); stackRight(); });
 }

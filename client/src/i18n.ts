@@ -15,6 +15,7 @@ const EN: Record<string, string> = {
   // barra principal
   'Navio': 'Ship', 'Missões': 'Missions', 'Habilidades': 'Skills', 'Liga': 'League', 'Clã': 'Clan', 'Carreira': 'Career', 'Oficina': 'Workshop',
   'Loja': 'Shop', 'Ranking': 'Ranking', 'Opções': 'Options', 'Loja do porto': 'Harbor shop', 'Liga e eventos': 'League and events',
+  'Evento agora': 'Event now', 'Próximo evento': 'Next event', 'Temporada': 'Season',
   'Tela cheia': 'Fullscreen', 'Buscar na loja…': 'Search the shop…', 'Buscar anúncio ou vendedor…': 'Search listing or seller…', 'Todas as seções': 'All sections', 'Nada encontrado.': 'Nothing found.', 'Clique: navegar até lá · Shift + clique: mover só a câmera': 'Click: sail there · Shift + click: move only the camera', 'Silenciar ou ligar o som (N)': 'Mute or unmute (N)', 'Silenciar o som': 'Mute sound', 'Dois cliques numa aba abrem o canal numa janela separada': 'Double-click a tab to open the channel in its own window', 'Devolver ao chat': 'Back to chat', 'Travar ou soltar o HUD (arrastar os painéis)': 'Lock or unlock the HUD (drag panels)', 'Atacar ou parar': 'Attack or stop',
   'Abordar o navio pirata': 'Board the pirate ship', 'Ver detalhes do alvo': 'Target details', 'Mapa-múndi': 'World map',
   'Aproximar (roda do mouse)': 'Zoom in (mouse wheel)', 'Afastar (roda do mouse)': 'Zoom out (mouse wheel)', 'Voltar a câmera ao navio': 'Center camera on ship',
