@@ -127,7 +127,6 @@
   .mbtn:hover { border-color: var(--gold); color: #fff; }
   .mbtn.on { border-color: var(--gold); background: linear-gradient(180deg, #7a4f22, #3a240f); box-shadow: 0 0 5px #b8955a44, inset 0 0 8px #c9a86655; }
   .mbtn.attack.on { border-color: #b0684e; box-shadow: 0 0 6px #ff5a3a44, inset 0 0 8px #ff8a6a55; }
-  .wm-adm { color: #c8a86e; }
   .obsidian { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(135deg, #8a7a9a, #2a1f33 50%, #0d0a10); filter: drop-shadow(0 0 3px #ff7a3a99); }
   .crystal.big { width: 18px; height: 22px; }
   .crystal { display: inline-block; width: 10px; height: 13px; vertical-align: -2px; clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); background: linear-gradient(135deg, #e8fbff, #7fd6f2 45%, #2a7ea8); filter: drop-shadow(0 0 3px #7fd6f2aa); }
@@ -382,23 +381,6 @@ body.in-run #missionPanel { display: none; }
 .shop-row.done .shop-info > b { color: #d2bb88; }
 .shop-row.ach .cl-xp { max-width: 220px; }
 .shop-btn.on { outline: 2px solid #c9a866; }
-.wm-grid { display: grid; gap: 12px; }
-.wm-coin { font-size: 12px; color: #ffc9a8; }
-.wm-h { margin: 14px 0 6px; }
-.wm-bonus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.wm-bmap { border-radius: 2px; padding: 8px 10px; border: 2px solid #ece4d022; color: #dcdcd2; display: flex; flex-direction: column; gap: 3px; font-size: 13px; box-shadow: inset 0 0 24px #0006; }
-.wm-bmap.locked { filter: saturate(.55) brightness(.85); }
-.wm-sea { border-radius: 2px; padding: 10px 12px; border: 2px solid #ece4d022; color: #dcdcd2; min-height: 190px; display: flex; flex-direction: column; gap: 6px; box-shadow: inset 0 0 30px #0006; }
-.wm-sea h4 { margin: 0; font-size: 15px; }
-.wm-sea.here { border-color: #c9a866; box-shadow: 0 0 6px #c9a86644, inset 0 0 30px #0006; }
-.wm-sea.locked { filter: saturate(.55) brightness(.85); }
-.wm-lv { font-size: 12px; color: #d8c8a0; }
-.wm-fauna { font-size: 12px; line-height: 1.45; flex: 1; }
-.wm-fauna small { opacity: .75; }
-.wm-here { color: #c9a866; font-size: 12px; }
-.wm-lock { color: #c8a89c; font-size: 12px; }
-.wm-open { color: #9ab8a8; font-size: 12px; }
-.wm-note { font-size: 12px; opacity: .8; margin: 10px 2px 0; }
 .sbar.xp.capped > div { background: linear-gradient(#ffe27a, #d8a10f) !important; animation: glow 1.4s ease-in-out infinite; }
 .m-info em.prova { background: #8a3d0c; color: #ffe3b0; }
 
@@ -442,7 +424,6 @@ body.in-run #missionPanel { display: none; }
 .cl-log { max-height: 220px; overflow: auto; font-size: 12px; }
 .cl-log > div { padding: 3px 0; border-bottom: 1px solid #ece4d012; }
 .cl-log small { opacity: .6; margin-right: 4px; }
-.wm-fort { font-size: 12px; margin: 4px 0; }
 
 /* ---------- liga e eventos ---------- */
 #eventBar { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); padding: 5px 14px; font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 5; }
@@ -1359,3 +1340,48 @@ body.tray-open #buffs { visibility: hidden; }
 #miniwrap :is(#camBtns button, #worldBtn):hover { background: #0000 !important; border-color: #b8955a !important; color: #ffe9b8; }
 #miniwrap #camBtns #camFreeBtn.on, body.cam-free #miniwrap #centerBtn { border-color: #d8c08c !important; color: #ffe9b8; }
 @media (max-width: 1060px) { #miniwrap #mini { width: 172px; height: 172px; } #miniwrap #online { font-size: 11px; } #resBar { top: var(--rb-top, 246px); } }
+
+/* ===================== Mapa-múndi: carta das rotas e ficha do mar ===================== */
+.wm-chart { position: relative; height: 236px; border: 1px solid #120c07; box-shadow: 0 0 0 2px #7a5c34, 0 0 0 3px #120c07, inset 0 0 40px #6a441a66; margin: 3px;
+  background: radial-gradient(ellipse at 30% 30%, #fff2cc33, transparent 60%), radial-gradient(ellipse at 80% 90%, #7a4a1a2e, transparent 55%), #d2b985; }
+.wm-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wm-chart line { stroke: #6b563a; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .6; }
+.wm-chart line.open { stroke: #3f6a34; stroke-width: 2.5; stroke-dasharray: 7 5; opacity: 1; }
+#worldBody .wm-node { background: none !important; border: 0 !important; box-shadow: none !important; text-shadow: none; min-height: 0; border-radius: 0; font-weight: normal; letter-spacing: 0; font-variant-caps: normal; color: #2e1c0c !important; }
+.wm-node { position: absolute; transform: translate(-50%, -34px); width: 118px; padding: 0; background: none; border: 0; cursor: pointer; font-family: inherit; color: #2e1c0c; display: flex; flex-direction: column; align-items: center; }
+.wm-node img { width: 68px; height: 68px; border-radius: 50%; box-shadow: 0 2px 5px #0007; }
+.wm-node b { font-size: 14.5px; line-height: 1.15; margin-top: 3px; white-space: nowrap; }
+.wm-node small { font-size: 12.5px; color: #543a1e; }
+.wm-node:hover img { box-shadow: 0 0 0 2px #8a5a20, 0 2px 5px #0007; }
+.wm-node.on img { box-shadow: 0 0 0 3px #9a2f1c, 0 3px 8px #0009; }
+.wm-node.on b { color: #8a2414; }
+.wm-node:focus-visible { outline: 2px dashed #8a2414; outline-offset: 2px; }
+.wm-node.shut img { filter: grayscale(.85) brightness(.8); }
+.wm-node i { position: absolute; left: calc(50% + 14px); top: 44px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #2a1a0c; color: #e8d2a0; font-size: 13px; font-style: normal; box-shadow: 0 0 0 1.5px #d2b985; }
+.wm-node.here i { background: #12304a; color: #fff6da; }
+.wm-sheet { margin: 12px 3px 0; padding: 10px 14px 12px; background: #0000003d; border: 1px solid #0006; }
+.wm-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; border-bottom: 1px solid #b8955a55; padding-bottom: 6px; margin-bottom: 8px; background: none; }
+.wm-sheet h3 { margin: 0; font-size: 20px; color: #f0d79c; white-space: nowrap; }
+.wm-st { font-size: 14px; color: #b9d8a4; text-align: right; } .wm-st.here { color: #f0d79c; } .wm-st.shut { color: #e6b09a; }
+.wm-cols { display: grid; grid-template-columns: 1fr 1.15fr 1.1fr; gap: 0 26px; }
+.wm-cols h4 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 4px; font-size: 14.5px; color: #cfae72; border: 0; }
+.wm-cols h4 small { font-size: 12px; color: #a8916a; }
+.wm-cols ul { list-style: none; margin: 0; padding: 0; }
+.wm-cols li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; font-size: 14px; color: #ecdfc2; border-top: 1px solid #ffffff12; }
+.wm-cols li em { font-style: normal; color: #d6bd8c; white-space: nowrap; }
+.wm-cols li small { display: block; font-size: 12px; color: #b8a582; }
+.wm-cols li.adm span { color: #f0c987; }
+.wm-none { color: #a8987a !important; }
+.wm-extra { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid #b8955a55; font-size: 13.5px; color: #dccdaa; }
+.wm-note { font-size: 13px; color: #c4b492; margin: 10px 4px 0; }
+.wm-bonus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 3px; }
+.wm-bonus article { display: flex; gap: 14px; align-items: center; padding: 12px; background: #0000003d; border: 1px solid #0006; }
+.wm-bonus article > div { flex: 1; min-width: 0; }
+.wm-bonus img { width: 84px; height: 84px; } .wm-bonus .shut img { filter: grayscale(.85) brightness(.8); }
+.wm-bonus h4 { margin: 0; font-size: 16px; color: #f0d79c; border: 0; }
+.wm-bonus p { margin: 3px 0 7px; font-size: 13.5px; color: #dccdaa; } .wm-bonus small { font-size: 13px; color: #d6bd8c; }
+.wm-pc { height: 7px; background: #0008; border: 1px solid #120c07; margin-bottom: 5px; } .wm-pc i { display: block; height: 100%; background: #b8955a; }
+@media (max-width: 700px) { .wm-node { width: 16%; } .wm-node img { width: 48px; height: 48px; } .wm-node b { font-size: 11.5px; } .wm-cols, .wm-bonus { grid-template-columns: 1fr; gap: 12px; } .wm-top { flex-direction: column; gap: 4px; } .wm-st { text-align: left; } }
+.wm-node b, .wm-node small { background: #d5bd8a; padding: 0 5px; position: relative; } /* a rota passa por trás do nome */
+.wm-node.on.shut img { filter: none; }
+@media (max-width: 700px) { .wm-node i { left: calc(50% + 8px); top: 30px; width: 19px; height: 19px; font-size: 10px; } .wm-node b, .wm-node small { padding: 0 2px; } }

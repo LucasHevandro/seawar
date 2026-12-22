@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { ELEMENTS, elementMul, BONUS_MAPS, BONUS_KEYS, BONUS_RULES, COINS, COIN_KEYS, piecesNeeded, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
+import { ELEMENTS, elementMul, BONUS_MAPS, COINS, COIN_KEYS, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
 import { extraBonus, renderCareer } from './career.ts';
 import { openMarket, renderMarket } from './market.ts';
@@ -15,12 +15,13 @@ import { t } from './i18n.ts';
 import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
-import { FORTS, FORT_KEYS, TOWERS } from '@seawar/shared';
-import { PATCH, ADMIRAL, MAPS, SEA_KEYS, MONSTER_KEYS, missionDef, seaBlock, MONSTERS, PVP, WEAPONS, ammoFor, isBeast, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { TOWERS } from '@seawar/shared';
+import { MAPS, MONSTERS, PVP, WEAPONS, ammoFor, isBeast, SHIP_MODELS, ZONES, inPvp, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
 import { toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
 import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state, renderPos } from './state.ts';
+import { openWorldMap } from './worldmap.ts';
 import { isMate, renderParty, updateInviteButton } from './party.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -373,7 +374,7 @@ export function openWindow(name: string) {
   if (name === 'mercado') openMarket();
   if (name === 'caldeirao') openCauldron();
   if (name === 'missoes') openMissions();
-  if (name === 'mundo') renderWorldMap();
+  if (name === 'mundo') openWorldMap();
   if (name === 'progresso' || name === 'equipamento') openProgress();
   if (name === 'liga') openLeague();
   if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
@@ -382,39 +383,6 @@ export function openWindow(name: string) {
   if (name === 'opcoes') renderOptions();
 }
 
-/** Mapa-múndi: os mares em sequência, onde você está e o que falta para cada um. */
-function renderWorldMap() {
-  const me = state.me;
-  if (!me) return;
-  const keys = SEA_KEYS.filter((k) => MAPS[k].grid); // a Baía do Motim (raide) não entra na carta
-  const cols = Math.max(...keys.map((k) => MAPS[k].grid![0])) + 1;
-  const cards = keys.map((k) => {
-    const m = MAPS[k], here = k === state.mapKey, why = seaBlock(k, me.lvl, me.ms.done);
-    const live = MONSTER_KEYS.filter((t) => (MONSTERS[t].sea ?? 'principal') === k);
-    const fauna = live.filter((t) => MONSTERS[t].count > 0) // chefões e almirantes vêm por evento; o guardião só nas Brumas
-      .map((t) => `${MONSTERS[t].pirate ? '☠ ' : ''}${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level}</small>`)
-      .concat(live.filter((t) => MONSTERS[t].admiral).map((t) => `<span class="wm-adm">⚑ ${MONSTERS[t].name} <small>Nv ${MONSTERS[t].level} · após ${ADMIRAL.quota} piratas afundados</small></span>`))
-      .join('<br>');
-    const fortLine = FORT_KEYS.filter((f) => FORTS[f].sea === k).map((fk) => {
-      const owner = clanState.forts[fk];
-      return `<div class="wm-fort">🏰 ${FORTS[fk].name}: ${owner ? `<span class="flag sm" style="background:${escapeHtml(owner.color)}"></span> [${escapeHtml(owner.tag)}]${owner.tower ? ` ${TOWERS[owner.tower].icon}` : ''}` : 'sem dono'}</div>`;
-    }).join('');
-    const status = here ? '<b class="wm-here">⚓ Você está aqui</b>' : why ? `<span class="wm-lock">🔒 ${escapeHtml(why)}</span>` : '<span class="wm-open">Liberado: encoste na borda e viaje</span>';
-    return `<div class="wm-sea${here ? ' here' : ''}${why ? ' locked' : ''}" style="grid-column:${m.grid![0] + 1};grid-row:${m.grid![1] + 1};background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
-      <h4>${m.name}</h4><div class="wm-lv">Nível ${m.minLevel}+${m.prova ? ` · ${escapeHtml(missionDef(m.prova).name)}` : ''}</div>
-      <div class="wm-fauna">${fauna}</div>${m.patches?.length ? `<div class="wm-coin">${m.patches[0]!.kind === 'algas' ? '🌿' : '❄'} ${PATCH[m.patches[0]!.kind].name}: ${m.patches[0]!.kind === 'algas' ? 'prendem o casco (-40% de velocidade)' : 'empurram o navio (+35% de velocidade)'}</div>` : ''}${m.coin ? `<div class="wm-coin"><span class="obsidian coin-${m.coin}"></span> ${COINS[m.coin].name[1]}: moeda do Mercado do porto</div>` : ''}${fortLine}${status}</div>`;
-  });
-  $('worldBody').innerHTML = `<div class="wm-grid" style="grid-template-columns:repeat(${cols}, 1fr)">${cards.join('')}</div>
-    <h4 class="wm-h">Mapas bônus</h4>
-    <div class="wm-bonus">${BONUS_KEYS.map((k) => {
-      const d = BONUS_MAPS[k], need = piecesNeeded(k), m = MAPS[k];
-      const cost = 'ticket' in d.cost ? `Bilhete das Brumas (você tem ${me.stock.bilhete})` : `Mapa de ${need} peças: você tem <b>${me.pc[k]}/${need}</b>`;
-      return `<div class="wm-bmap${me.lvl < d.minLevel ? ' locked' : ''}" style="background:linear-gradient(160deg, ${m.chart[0]}, ${m.chart[1]})">
-        <b>${d.icon} ${d.name}</b><div class="wm-lv">Nível ${d.minLevel}+ · ${d.waves.length} ondas · ${d.timeLimit / 60} min</div><small>${cost}</small></div>`;
-    }).join('')}</div>
-    <p class="wm-note">Peças de mapa vêm dos brilhos dourados no mar (pontos amarelos na carta náutica). Com o mapa completo, abra em Itens › Mapas bônus, no porto: a partida leva ${BONUS_RULES.countdown}s, e sair também.</p>
-    <p class="wm-note">Para mudar de mar, encoste na borda marcada na carta náutica e aperte o botão Viajar. Não dá para viajar em combate.</p>`;
-}
 let shipMore = false; // detalhes do resumo abertos
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;

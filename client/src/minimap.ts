@@ -1,6 +1,6 @@
 // Carta náutica do canto: pergaminho desenhado a tinta. O que não muda (papel, ilhas, zonas,
 // moldura) fica numa folha pronta; por cima vão, a cada quadro, navios, marcas e o campo da câmera.
-import { FORTS, FORT_KEYS, MAPS, ZONES, ZONE_KEYS, passageSide, seaBlock, type Circle } from '@seawar/shared';
+import { FORTS, FORT_KEYS, MAPS, ZONES, ZONE_KEYS, passageSide, seaBlock, type Biome, type Circle, type MapDef, type MapKey } from '@seawar/shared';
 import { TAU, ctx2d, offscreen, seeded } from './art.ts';
 import { clanState } from './clan.ts';
 import { leagueState } from './league.ts';
@@ -25,17 +25,42 @@ export function miniToWorld(clientX: number, clientY: number) {
 }
 
 /** Contorno irregular de uma ilha (sempre o mesmo para a mesma ilha). */
-function coast(is: Circle, seed: number, grow: number) {
-  const r = seeded(seed * 97 + 11), n = 14, base = Math.max(3.5, is.r * kx() * 1.25) + 0.8 + grow, pts: [number, number][] = [];
+function coastAt(cx: number, cy: number, base: number, seed: number) {
+  const r = seeded(seed * 97 + 11), n = 14, pts: [number, number][] = [];
   for (let i = 0; i < n; i++) {
     const a = i / n * TAU, d = base * (0.84 + r() * 0.32);
-    pts.push([X(is.x) + Math.cos(a) * d, Y(is.y) + Math.sin(a) * d]);
+    pts.push([cx + Math.cos(a) * d, cy + Math.sin(a) * d]);
   }
   const p = new Path2D(), mid = (i: number) => { const a = pts[i % n]!, b = pts[(i + 1) % n]!; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const; };
   p.moveTo(...mid(n - 1));
   for (let i = 0; i < n; i++) p.quadraticCurveTo(...pts[i]!, ...mid(i));
   p.closePath();
   return p;
+}
+
+const coast = (is: Circle, seed: number, grow: number) => coastAt(X(is.x), Y(is.y), Math.max(3.5, is.r * kx() * 1.25) + 0.8 + grow, seed);
+const LAND: Partial<Record<Biome, string>> = { polar: '#e4e2d4', vulcanico: '#6a5344', deserto: '#c79c58' };
+const landOf = (m: MapDef) => LAND[m.biome!] ?? '#8a8a55';
+
+const seals = new Map<MapKey, string>();
+/** Selo redondo de um mar (para o mapa-múndi): a cor e as ilhas dele. */
+export function seaSeal(k: MapKey): string {
+  const old = seals.get(k);
+  if (old) return old;
+  const S = 144, m = MAPS[k], c = offscreen(S, S), s = ctx2d(c), R = S / 2;
+  s.beginPath(); s.arc(R, R, R - 4, 0, TAU); s.save(); s.clip();
+  const w = s.createRadialGradient(R, R, 8, R, R, R); w.addColorStop(0, m.chart[0]); w.addColorStop(1, m.chart[1]);
+  s.fillStyle = w; s.fillRect(0, 0, S, S);
+  s.strokeStyle = 'rgba(255,240,205,0.12)'; s.lineWidth = 1;
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; s.beginPath(); s.moveTo(R, R); s.lineTo(R + Math.cos(a) * R, R + Math.sin(a) * R); s.stroke(); }
+  m.islands.forEach((is, i) => {
+    const land = (grow: number) => coastAt(R + (is.x / m.w - 0.5) * S * 0.92, R + (is.y / m.h - 0.5) * S * 0.92, Math.max(5, is.r / m.w * S * 1.9) + grow, i);
+    s.strokeStyle = 'rgba(255,240,205,0.25)'; s.lineWidth = 1; s.stroke(land(4));
+    s.fillStyle = landOf(m); const p = land(0); s.fill(p); s.strokeStyle = '#1c120a'; s.lineWidth = 1.6; s.stroke(p);
+  });
+  s.restore(); s.strokeStyle = INK; s.lineWidth = 4; s.beginPath(); s.arc(R, R, R - 4, 0, TAU); s.stroke();
+  const url = c.toDataURL(); seals.set(k, url);
+  return url;
 }
 
 const passageOpen = () => state.passages.map((p) => !!state.me && !seaBlock(p.to, state.me.lvl, state.me.ms.done));
@@ -89,7 +114,7 @@ function drawSheet(open: boolean[]) {
     s.globalAlpha = 0.16; s.lineWidth = 0.6; s.stroke(coast(is, i, 5));
     s.globalAlpha = 0.32; s.stroke(coast(is, i, 2.6));
     s.globalAlpha = 1; const land = coast(is, i, 0);
-    s.fillStyle = map.biome === 'polar' ? '#e4e2d4' : map.biome === 'vulcanico' ? '#6a5344' : map.biome === 'deserto' ? '#c79c58' : '#8a8a55';
+    s.fillStyle = landOf(map);
     s.fill(land); s.lineWidth = 1.1; s.stroke(land);
   });
   s.restore();
