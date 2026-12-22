@@ -15,6 +15,10 @@ const EN: Record<string, string> = {
   // barra principal
   'Navio': 'Ship', 'Missões': 'Missions', 'Habilidades': 'Skills', 'Liga': 'League', 'Clã': 'Clan', 'Carreira': 'Career', 'Oficina': 'Workshop',
   'Loja': 'Shop', 'Ranking': 'Ranking', 'Opções': 'Options', 'Loja do porto': 'Harbor shop', 'Liga e eventos': 'League and events',
+  'Sair do jogo': 'Leave the game', 'Sair': 'Leave', 'Saindo do jogo': 'Leaving the game', 'Saindo da conta': 'Signing out', 'Desconectando em': 'Disconnecting in', 'segundos': 'seconds',
+  'Seu navio continua no mar até o fim da contagem.': 'Your ship stays at sea until the countdown ends.', 'Cancelar (Esc)': 'Cancel (Esc)',
+  'Você saiu do jogo': 'You left the game', 'Seu progresso está salvo.': 'Your progress is saved.', 'Reconectar': 'Reconnect', 'Fechar': 'Close',
+  'O navegador não deixou o jogo fechar esta aba. Você já está desconectado: pode fechá-la.': 'The browser did not let the game close this tab. You are already disconnected: you can close it.',
   'no mar': 'at sea', 'Capitães neste jogo agora': 'Captains online now',
   'Evento agora': 'Event now', 'Próximo evento': 'Next event', 'Temporada': 'Season',
   'Tela cheia': 'Fullscreen', 'Buscar na loja…': 'Search the shop…', 'Buscar anúncio ou vendedor…': 'Search listing or seller…', 'Todas as seções': 'All sections', 'Nada encontrado.': 'Nothing found.', 'Clique: navegar até lá · Shift + clique: mover só a câmera': 'Click: sail there · Shift + click: move only the camera', 'Silenciar ou ligar o som (N)': 'Mute or unmute (N)', 'Silenciar o som': 'Mute sound', 'Dois cliques numa aba abrem o canal numa janela separada': 'Double-click a tab to open the channel in its own window', 'Devolver ao chat': 'Back to chat', 'Travar ou soltar o HUD (arrastar os painéis)': 'Lock or unlock the HUD (drag panels)', 'Atacar ou parar': 'Attack or stop',

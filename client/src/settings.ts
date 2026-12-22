@@ -27,6 +27,7 @@ export const KEY_ACTIONS = {
   slot16: 'Barra 2 · 6', slot17: 'Barra 2 · 7', slot18: 'Barra 2 · 8', slot19: 'Barra 2 · 9', slot20: 'Barra 2 · 10',
   ship: 'Navio', missions: 'Missões', clan: 'Clã', equip: 'Equipamento do navio',
   set1: 'Conjunto I', set2: 'Conjunto II', set3: 'Conjunto III', set4: 'Conjunto IV',
+  untarget: 'Soltar o alvo',
 } as const;
 export type KeyAction = keyof typeof KEY_ACTIONS;
 export const KEY_ACTION_KEYS = Object.keys(KEY_ACTIONS) as KeyAction[];
@@ -36,7 +37,7 @@ const DEFAULT_KEYS: Record<KeyAction, string> = {
   slot1: '1', slot2: '2', slot3: '3', slot4: '4', slot5: '5', slot6: '6', slot7: '7', slot8: '8', slot9: '9', slot10: '0',
   slot11: '', slot12: '', slot13: '', slot14: '', slot15: '', slot16: '', slot17: '', slot18: '', slot19: '', slot20: '',
   ship: 'v', missions: 'q', clan: 'x', equip: 'e',
-  set1: 'F1', set2: 'F2', set3: 'F3', set4: 'F4',
+  set1: 'F1', set2: 'F2', set3: 'F3', set4: 'F4', untarget: 'z',
 };
 
 export interface Settings {

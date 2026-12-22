@@ -1385,3 +1385,20 @@ body.tray-open #buffs { visibility: hidden; }
 .wm-node b, .wm-node small { background: #d5bd8a; padding: 0 5px; position: relative; } /* a rota passa por trás do nome */
 .wm-node.on.shut img { filter: none; }
 @media (max-width: 700px) { .wm-node i { left: calc(50% + 8px); top: 30px; width: 19px; height: 19px; font-size: 10px; } .wm-node b, .wm-node small { padding: 0 2px; } }
+
+/* ===================== Sair do jogo ===================== */
+#exitBtn { position: fixed; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 12px !important; font: inherit; font-size: 14px; color: #e8d2a0; cursor: pointer; z-index: 6; }
+#exitBtn:hover { color: #fff3cf; } #exitBtn .emo.drawn { width: 17px; height: 17px; }
+body:not(.playing) #exitBtn { display: none; }
+#leaving[hidden], #left[hidden] { display: none; }
+#leaving { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); width: 330px; padding: 16px 20px !important; text-align: center; z-index: 30; }
+#leaving h3, #left h3 { margin: 0 0 6px; font-size: 20px; color: #f0d79c; }
+#leaving p { margin: 0 0 8px; font-size: 15px; color: #ecdfc2; } #leaving p b { display: inline-block; min-width: 1.3em; font-size: 26px; color: #ffe9b8; font-variant-numeric: tabular-nums; }
+#leaving small { font-size: 13px; color: #c4b492; }
+.lv-track { height: 6px; margin-bottom: 8px; background: #0008; border: 1px solid #120c07; } .lv-track i { display: block; height: 100%; background: #b8955a; }
+#leaving .btn-gold { margin-top: 12px; padding: 8px; font-size: 15px; }
+#left { position: fixed; inset: 0; display: grid; place-items: center; z-index: 60; background: radial-gradient(ellipse at center, #1d2b2b, #0a1010); }
+#left > .panel { width: min(400px, 92vw); padding: 24px !important; text-align: center; }
+#left p { margin: 0 0 16px; font-size: 15px; color: #dccdaa; } #left > .panel > div { display: flex; gap: 10px; }
+#left .btn-gold { margin: 0; padding: 10px; font-size: 16px; }
+#left #closeBtn { background: var(--grain), linear-gradient(180deg, #4e3824, #2e2014) !important; color: #e8d2a0 !important; text-shadow: 0 1px 0 #000; }

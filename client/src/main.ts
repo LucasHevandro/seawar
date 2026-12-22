@@ -13,6 +13,7 @@ import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
 import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx, telePillar, missSplash, wardBubble } from './fx.ts';
 import { connect, disconnect, send } from './net.ts';
+import { cancelLeave, initLeave, requestLeave, showLeft } from './leave.ts';
 import { BODY_LIFT, frame, prepareWorldArt, resize, sinking, sizeOf } from './render.ts';
 import { combatLog, underAttack } from './ui.ts';
 import { miniToWorld } from './minimap.ts';
@@ -201,16 +202,21 @@ function handle(m: ServerMsg) {
 // ---------- sessão ----------
 let kickedReason = '';
 let retry = 0;
+/** saiu pelo botão: não reconecta sozinho, mostra a janela final */
+let parted = false;
 async function start(message = '') {
   let token = getToken();
   if (!token || message) token = await showLogin(message);
   kickedReason = '';
+  parted = false;
   clearChat();
   connect(token, {
     onMessage: (m) => { if (m.type === 'welcome') retry = 0; handle(m); },
     onClose: (code) => {
       state.myId = null; state.me = null; state.ships.clear();
       document.body.classList.remove('playing');
+      cancelLeave(); // caiu no meio da contagem
+      if (parted) { retry = 0; showLeft(); return; }
       if (code === 4003 || code === 4004 || kickedReason) { start(kickedReason || 'Sessão encerrada.'); return; }
       // queda de rede: tenta voltar sozinho algumas vezes
       if (++retry <= 5) { setTimeout(() => start(), 1000 * retry); return; }
@@ -261,7 +267,7 @@ addEventListener('keydown', (e) => {
   }
   if (isCapturingKey()) return;
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
-  if (e.key === 'Escape') { if (!closeTray() && !closeTopWindow()) send({ type: 'target', id: null }); return; }
+  if (e.key === 'Escape') { if (!e.repeat && !cancelLeave() && !closeTray() && !closeTopWindow()) openWindow('opcoes'); return; } // fecha o que estiver aberto; sem nada aberto, abre as opções
   if (document.activeElement?.matches('input:not([type=checkbox]), textarea, select')) return; // digitando ou num controle
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   const act = actionOf(e.key);
@@ -296,6 +302,7 @@ function runAction(a: KeyAction) {
   const windows: Partial<Record<KeyAction, string>> = { shop: 'loja', world: 'mundo', skills: 'progresso', league: 'liga', career: 'carreira', workshop: 'oficina', ship: 'navio', missions: 'missoes', clan: 'cla', equip: 'equipamento' };
   if (windows[a]) { openWindow(windows[a]!); return; }
   if (a === 'target') targetNearest();
+  if (a === 'untarget') send({ type: 'target', id: null });
   if (a === 'center') centerCamera();
   if (a === 'camFree') toggleCamFree();
   if (a === 'zoomIn') setZoom(cam.zoom * ZOOM.step);
@@ -343,7 +350,14 @@ document.getElementById('zoomOutBtn')?.addEventListener('click', () => setZoom(c
 onSettings(() => { refreshQuickKeys(); renderOptions(); });
 
 // ---------- início ----------
-initUi(async () => { await logout(); disconnect(); });
+initUi(() => requestLeave('conta'));
+initLeave({
+  leave: async (kind) => {
+    if (kind === 'conta') await logout(); else parted = true;
+    disconnect();
+  },
+  reconnect: () => void start(),
+});
 initParty();
 initClan();
 initCareer();

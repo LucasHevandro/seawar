@@ -225,6 +225,24 @@
     <p class="opt-brand"><img src="/brand/emblema.svg" alt="" width="22" height="22"> Seawar · v0.1.0</p></div>
 </section>
 
+<button id="exitBtn" class="panel ui" title="Sair do jogo">🚪 <span>Sair</span></button>
+<!-- contagem para sair: não cobre o mar, o navio ainda pode se defender -->
+<div id="leaving" class="panel ui" role="alertdialog" aria-labelledby="leaveTitle" hidden>
+  <h3 id="leaveTitle">Saindo do jogo</h3>
+  <p><span>Desconectando em</span> <b id="leaveCount">10</b> <span>segundos</span></p>
+  <div class="lv-track"><i id="leaveBar"></i></div>
+  <small>Seu navio continua no mar até o fim da contagem.</small>
+  <button id="leaveCancel" class="btn-gold">Cancelar (Esc)</button>
+</div>
+<div id="left" role="dialog" aria-modal="true" aria-labelledby="leftTitle" hidden>
+  <div class="panel">
+    <img src="/brand/emblema.svg" alt="" width="72" height="72">
+    <h3 id="leftTitle">Você saiu do jogo</h3>
+    <p id="leftNote" aria-live="polite"></p>
+    <div><button id="reconnectBtn" class="btn-gold">Reconectar</button><button id="closeBtn" class="btn-gold">Fechar</button></div>
+  </div>
+</div>
+
 <div id="dead"><div>☠ Naufragou!<small>Voltando ao porto em <span id="deadTimer"></span>s…</small></div></div>
 
 <script type="module" src="/src/main.ts"></script>

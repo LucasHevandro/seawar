@@ -12,7 +12,7 @@ type Tab = 'jogo' | 'tela' | 'graficos' | 'audio' | 'chat' | 'atalhos';
 let tab: Tab = 'jogo';
 /** Teclas agrupadas por assunto. */
 const KEY_GROUPS: [string, (a: KeyAction) => boolean][] = [
-  ['Combate', (a) => ['attack', 'target', 'repair', 'kit', 'board', 'cross'].includes(a)],
+  ['Combate', (a) => ['attack', 'target', 'untarget', 'repair', 'kit', 'board', 'cross'].includes(a)],
   ['Janelas', (a) => ['ship', 'skills', 'equip', 'workshop', 'shop', 'missions', 'world', 'career', 'league', 'clan'].includes(a)],
   ['Câmera', (a) => ['camUp', 'camLeft', 'camDown', 'camRight', 'camFree', 'center', 'zoomIn', 'zoomOut'].includes(a)],
   ['Tela e som', (a) => ['hud', 'mute'].includes(a)],
@@ -96,7 +96,7 @@ export function renderOptions() {
     ${KEY_GROUPS.map(([g, has]) => `<h4>${g}</h4><div class="keys">${KEY_ACTION_KEYS.filter(has).map((a) => `<div class="key-row"><span>${KEY_ACTIONS[a]}</span>
       <button class="keycap${capturing === a ? ' wait' : ''}" data-key="${a}">${capturing === a ? 'aperte…' : settings.keys[a] ? keyLabel(settings.keys[a]) : '—'}</button></div>`).join('')}</div>`).join('')}
     <button class="shop-btn" data-act="resetKeys">Voltar as teclas de fábrica</button>
-    <p class="shop-note">Também: clique no mar para navegar, no inimigo para mirar, Enter abre o chat, Esc fecha janelas e solta o alvo, roda do mouse dá zoom.</p>`;
+    <p class="shop-note">Também: clique no mar para navegar, no inimigo para mirar, Enter abre o chat, Esc fecha a janela aberta ou abre as Opções, roda do mouse dá zoom.</p>`;
   $('optionsBody').innerHTML = `<div class="cl-tabs">${tabs.map(([k, n]) => `<button data-otab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div><div class="opts">${body}</div>`;
 }
 

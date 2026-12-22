@@ -89,6 +89,7 @@ const P: Record<string, string> = {
   ave: '<path d="M15 5.5a3 3 0 0 1 3.5 2.5l2.5 1-2.6.9c-.4 4.6-3.6 8.1-8.4 9.1l-4 2 1.5-3.2C4.9 15.6 5 11 8.5 8.5c1.8-1.3 3.4-1.4 4.4-2.3A3 3 0 0 1 15 5.5z"/><path d="M8.5 12.5c2 .3 4-.6 5.5-2.5"/><circle cx="15.6" cy="7.8" r=".6"/>',
   pata: '<ellipse cx="12" cy="16" rx="4.2" ry="3.6"/><ellipse cx="6.3" cy="10.5" rx="1.7" ry="2.2"/><ellipse cx="9.6" cy="6.6" rx="1.7" ry="2.3"/><ellipse cx="14.4" cy="6.6" rx="1.7" ry="2.3"/><ellipse cx="17.7" cy="10.5" rx="1.7" ry="2.2"/>',
   arvore: '<path d="M12 21v-7M12 14l-3-2.5M12 15.5l3-2.5"/><path d="M12 3a5 5 0 0 1 4.8 3.6A4 4 0 0 1 16 14.4H8a4 4 0 0 1-.8-7.8A5 5 0 0 1 12 3z"/>',
+  sair: '<path d="M14 4H5v16h9M10 12h10.5M16.5 7.5L21 12l-4.5 4.5"/>',
   olho: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
 };
 
@@ -98,7 +99,7 @@ export const icon = (name: keyof typeof P) => svg(P[name] ?? P.circulo!);
 
 /** Emoji → ícone desenhado (sem os seletores de variação). */
 const BY_EMOJI: Record<string, string> = {
-  '⚓': 'ancora', '⛵': 'veleiro', '🚢': 'veleiro', '☠': 'caveira', '💀': 'caveira', '🏴‍☠': 'bandeira', '🏴': 'bandeira', '🏳': 'bandeira',
+  '🚪': 'sair', '⚓': 'ancora', '⛵': 'veleiro', '🚢': 'veleiro', '☠': 'caveira', '💀': 'caveira', '🏴‍☠': 'bandeira', '🏴': 'bandeira', '🏳': 'bandeira',
   '🔒': 'cadeado', '🔓': 'aberto', '⚔': 'espadas', '🗡': 'espadas', '📜': 'pergaminho', '🛡': 'escudo', '🏅': 'medalha', '🎖': 'medalha',
   '⚖': 'balanca', '❄': 'floco', '🏰': 'forte', '🏯': 'torre', '💥': 'canhao', '⚙': 'engrenagem', '📖': 'livro', '🔥': 'chama', '🔩': 'parafuso',
   '🚩': 'flamula', '💨': 'vento', '🌫': 'nevoa', '🌊': 'onda', '🎯': 'alvo', '🧰': 'kit', '📦': 'caixa', '🌐': 'globo', '🏆': 'trofeu',
