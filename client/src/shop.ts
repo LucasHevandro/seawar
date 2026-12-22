@@ -212,7 +212,7 @@ export function updateShop() {
   }
 
   for (const it of SHOP_ITEMS) {
-    const row = document.querySelector<HTMLElement>(`[data-stock="${it.key}"]`)!;
+    const row = document.querySelector<HTMLElement>(`#shopBody [data-stock="${it.key}"]`)!;
     row.querySelector('[data-have]')!.textContent = String(me.stock[it.key]);
     row.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
       if (it.pearls) { // munição de elite: pérolas, sem desconto
@@ -230,7 +230,7 @@ export function updateShop() {
   const bp = document.querySelector<HTMLElement>('[data-bp]');
   if (bp) { const cap = SHIP_MODELS[me.model].crew; bp.textContent = `Seu valor agora: ${me.bp} (o ${SHIP_MODELS[me.model].name} leva ${cap} marujos).`; }
   for (const k of UPGRADE_KEYS) {
-    const row = document.querySelector<HTMLElement>(`[data-up="${k}"]`)!;
+    const row = document.querySelector<HTMLElement>(`#shopBody [data-up="${k}"]`)!;
     const lvl = me.up[k], max = upgradeMax(k), base = UPGRADES[k].costs[lvl], price = base == null ? undefined : disc(base);
     row.querySelectorAll('.pips i').forEach((p, i) => p.classList.toggle('on', i < lvl));
     const b = row.querySelector<HTMLButtonElement>('[data-upgrade]')!;
@@ -240,7 +240,7 @@ export function updateShop() {
     b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
   }
   for (const k of MODULE_KEYS) {
-    const row = document.querySelector<HTMLElement>(`[data-module="${k}"]`);
+    const row = document.querySelector<HTMLElement>(`#shopBody [data-module="${k}"]`);
     if (!row) continue;
     row.querySelector('[data-have]')!.textContent = String(me.mods.owned[k] ?? 0);
     const b = row.querySelector<HTMLButtonElement>('[data-modbuy]')!, cost = MODULES[k].pearls;
@@ -248,7 +248,7 @@ export function updateShop() {
     b.title = !inPort ? 'Só dentro do porto' : me.pearls < cost ? `Faltam ${cost - me.pearls} pérolas` : '';
   }
   for (const k of EXT_KEYS) {
-    const row = document.querySelector<HTMLElement>(`[data-ext="${k}"]`);
+    const row = document.querySelector<HTMLElement>(`#shopBody [data-ext="${k}"]`);
     if (!row) continue;
     const d = EXTENSIONS[k], price = disc(d.gold), b = row.querySelector<HTMLButtonElement>('[data-extbuy]')!;
     row.querySelector('[data-have]')!.textContent = String(me.gear.ext.owned[k] ?? 0);
@@ -258,7 +258,7 @@ export function updateShop() {
     b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : me.cr < d.crystals ? `Faltam ${d.crystals - me.cr} cristais` : '';
   }
   for (const k of WEAPON_KEYS) {
-    const w = WEAPONS[k], row = document.querySelector<HTMLElement>(`[data-weapon="${k}"]`);
+    const w = WEAPONS[k], row = document.querySelector<HTMLElement>(`#shopBody [data-weapon="${k}"]`);
     if (!row) continue;
     const wl = me.gear.wl[k] ?? 0, up = weaponUpCost(k, wl), ub = row.querySelector<HTMLButtonElement>('[data-wpnup]')!;
     row.querySelectorAll('.pips i').forEach((p, i) => p.classList.toggle('on', i < wl));
@@ -289,7 +289,7 @@ export function updateShop() {
     }
   }
   for (const k of SHIP_KEYS) {
-    const d = SHIP_MODELS[k], row = document.querySelector<HTMLElement>(`[data-ship="${k}"]`)!;
+    const d = SHIP_MODELS[k], row = document.querySelector<HTMLElement>(`#shopBody [data-ship="${k}"]`)!;
     const b = row.querySelector<HTMLButtonElement>('[data-shipbtn]')!;
     const owned = me.fleet.includes(k), using = me.model === k, locked = me.lvl < d.level;
     row.classList.toggle('using', using);
