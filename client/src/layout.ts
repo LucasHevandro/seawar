@@ -45,14 +45,36 @@ function applySaved() {
   }
 }
 
-/** Coluna da direita: carta náutica, evento e missões, um embaixo do outro, cada um com a altura que tiver. */
+/** Coluna da direita: carta náutica, evento e missões, um embaixo do outro, cada um com a altura que tiver.
+    Painel que o jogador moveu sai da coluna, e os outros desviam dele. */
 function stackRight() {
-  const fixed = (id: string) => { const p = el(id); return p && p.offsetHeight && !p.style.top ? p.offsetTop + p.offsetHeight : 0; }; // movido pelo jogador: não conta
-  document.documentElement.style.setProperty('--rb-top', `${Math.max(fixed('miniwrap'), 4) + 6}px`);
-  const top = Math.max(fixed('miniwrap'), innerWidth <= 1060 ? fixed('resBar') : 0, 4) + 6;
-  document.documentElement.style.setProperty('--ev-top', `${top}px`);
-  const ev = el('eventBar');
-  document.documentElement.style.setProperty('--mp-top', `${ev && ev.offsetHeight && !ev.style.top ? top + ev.offsetHeight + 6 : top}px`);
+  const GAP = 6, z = scale(), narrow = innerWidth <= 1060;
+  const box = (id: string) => {
+    const p = el(id);
+    if (!p || !p.offsetHeight) return null;
+    const r = p.getBoundingClientRect();
+    return { l: r.left / z, r: r.right / z, t: r.top / z, b: r.bottom / z, h: r.height / z, moved: !!p.style.top };
+  };
+  const moved = PANELS.map(({ id }) => box(id)).filter((o) => o?.moved).map((o) => o!);
+  let next = 10;
+  const chart = box('miniwrap');
+  if (chart && !chart.moved) next = chart.b + GAP;
+  /** Põe o painel no primeiro lugar livre a partir de `next`. */
+  const put = (id: string, prop: string) => {
+    const p = box(id);
+    let y = next;
+    if (p && !p.moved) {
+      for (let hit = true; hit;) {
+        const o = moved.find((m) => m.l < p.r && m.r > p.l && m.t < y + p.h && m.b > y);
+        if ((hit = !!o)) y = o!.b + GAP;
+      }
+      next = y + p.h + GAP;
+    }
+    document.documentElement.style.setProperty(prop, `${Math.round(y)}px`);
+  };
+  if (narrow) put('resBar', '--rb-top');
+  put('eventBar', '--ev-top');
+  put('missionPanel', '--mp-top');
 }
 
 function applyLock() {
@@ -115,7 +137,7 @@ export function initLayout() {
   applyScale(); applyLock(); applySaved(); stackRight();
   onSettings(() => { applyScale(); applyLock(); applySaved(); stackRight(); });
   const sizes = new ResizeObserver(stackRight);
-  for (const id of ['miniwrap', 'resBar', 'eventBar']) { const p = el(id); if (p) sizes.observe(p); }
+  for (const { id } of PANELS) { const p = el(id); if (p) sizes.observe(p); }
   // ao redimensionar, os painéis movidos continuam dentro da tela
   addEventListener('resize', () => { applySaved(); stackRight(); });
 }
