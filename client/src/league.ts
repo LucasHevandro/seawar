@@ -32,9 +32,12 @@ export function updateEventBar() {
   const e = leagueState.events, now = Date.now(), bar = $('eventBar');
   let html = '';
   if (e.active) { const d = EVENTS[e.active.key]; html = `<b>${d.icon} ${d.name}</b> <span title="${esc(d.desc)}">· termina em ${left(e.active.end - now)}</span>`; }
-  else if (e.next) { const d = EVENTS[e.next.key]; html = `<span class="ev-next">Próximo evento: ${d.icon} ${d.name} às ${hhmm(e.next.start)}</span>`; }
+  else if (e.next) { const d = EVENTS[e.next.key]; html = `<span class="ev-next">${d.icon} ${d.name} às ${hhmm(e.next.start)}</span>`; }
   const ss = e.season?.active;
-  if (ss) { const d = SEASONS[ss.key]; html = `<span class="ev-season" title="${esc(d.desc)}">${d.icon} ${d.name} · até ${new Date(ss.end - 1).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>${html ? ' · ' + html : ''}`; }
+  if (ss) { // com evento marcado, a temporada fica só no ícone (detalhes ao passar o mouse)
+    const d = SEASONS[ss.key], end = new Date(ss.end - 1).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    html = `<span class="ev-season" title="${esc(`${d.name}, até ${end}. ${d.desc}`)}">${d.icon}${html ? '' : ` ${d.name}`}</span>${html ? ' · ' + html : ''}`;
+  }
   bar.hidden = !html;
   bar.classList.toggle('live', !!e.active);
   if (html !== lastBar) { bar.innerHTML = html; lastBar = html; }

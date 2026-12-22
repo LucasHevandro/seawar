@@ -1250,3 +1250,47 @@ canvas#c { filter: sepia(.14) saturate(.85) contrast(1.04) brightness(1.07); }
 #optionsBody .opts h4 { margin: 14px 0 6px; }
 @media (max-width: 760px) { .ship-cols, .shop-cols { grid-template-columns: 1fr; } .shop-cats { position: static; flex-flow: row wrap; } }
 #win-loja, #win-mercado, #win-caldeirao { width: min(780px, 92vw); }
+
+/* ===================== Só o essencial à vista ===================== */
+/* explicação logo depois de um título: vira "?" e abre ao passar o mouse */
+.window h4:has(+ .shop-note:not(.keep)) { cursor: help; }
+.window h4:has(+ .shop-note:not(.keep))::after { content: '?'; display: inline-block; width: 15px; height: 15px; margin-left: 8px; font-size: 11px; line-height: 15px; text-align: center; vertical-align: 1px;
+  border-radius: 50%; border: 1px solid #a8916a88; color: #c9b48a; letter-spacing: 0; }
+.window h4 + .shop-note:not(.keep) { display: none; }
+.window h4:hover + .shop-note:not(.keep):not([hidden]) { display: block; position: absolute; z-index: 9; max-width: 440px; margin: 2px 0 0; padding: 8px 12px; font-size: 13.5px; opacity: 1;
+  background: #1b1610f7; border: 1px solid #6b5636; box-shadow: 0 6px 16px #000c; color: #e2d6bc; pointer-events: none; }
+.shop-info > small:not(.have):not(.rare) { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.ship-row .ship-stats > :nth-child(n+5) { display: none; }
+.window .ship-more { display: block; margin: 12px auto 4px; padding: 6px 18px; font: inherit; font-size: 13.5px; cursor: pointer; }
+/* capitão: nome, nível e velocidade (afundados no Resumo, pontos na aba Habilidades) */
+#captain .row { display: none; }
+/* moedas: as três principais; as regionais aparecem ao passar o mouse */
+#resBar { top: 80px; }
+#resBar .rb-sep { display: none; }
+#resCoins, #resPieces, #lgPts { order: 9; }
+#resBar:not(:hover) :is(#resCoins, #resPieces, #lgPts) { display: none !important; }
+#eventBar .ev-season { pointer-events: auto; cursor: help; }
+/* comandos: menos botões, maiores, com a tecla no canto; apagado = não serve agora */
+#mainbar .mbtn { height: 48px; font-size: 13px; }
+#mainbar .group { flex: 4 1 0; } #mainbar .group:last-child { flex: 1 1 0; }
+#mainbar .mbtn, #catBtns .mbtn { flex: 1 1 0; }
+#mainbar .mbtn .lbl { font-size: 13px; }
+#mainbar .mbtn .key { position: absolute; top: 3px; right: 8px; font-size: 10.5px; color: #a8916a; }
+#mainbar .mbtn.dim .slot-ico, #mainbar .mbtn.dim .lbl { opacity: .45; }
+/* itens: uma bandeja só, com abas */
+#tray header { align-items: center; gap: 10px; flex-wrap: wrap; }
+#trayTitle { display: flex; gap: 3px; }
+#trayTitle button { display: flex; align-items: center; gap: 6px; padding: 5px 11px; font: inherit; font-weight: normal; font-size: 13px; cursor: pointer; color: #c4b492; background: #00000030; border: 1px solid #0d0a07; }
+#trayTitle button svg { width: 16px; height: 16px; }
+#trayTitle button.on { color: #f4e6c4; background: #00000066; box-shadow: inset 0 -2px 0 #cfae72; }
+/* segunda barra: some quando vazia; espaços livres só com os itens abertos */
+body:not(.tray-open) #quickbar2.vazia, body:not(.tray-open) #quickbar2 :is(.qslot.empty, .gset.empty) { display: none; }
+@media (max-width: 1060px) { #menu { top: 80px; } #resBar { top: 232px; } #missionPanel { top: 282px; } }
+/* com os itens abertos, os marcadores do navio saem da frente */
+body.tray-open #buffs { visibility: hidden; }
+#mainbar .mbtn { position: relative; }
+#mainbar .mbtn .key { top: 2px; right: 5px; font-size: 9.5px; }
+#resBar:hover { z-index: 6; }
+@media (max-width: 1060px) { #resBar { max-width: 320px; } }
+#dock #toast { margin-bottom: 44px; z-index: 5; }
+@media (min-width: 1061px) { #targetFrame { top: 90px; } }

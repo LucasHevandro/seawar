@@ -2,9 +2,10 @@
 // botões de ação (atacar, parar, reparar) e bandejas por categoria.
 import { play } from './audio.ts';
 import { MAPS, RAID, AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piecesNeeded, isBonusKey, BOARD, HARPOON, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpForLevel, levelForXp, type AmmoKey,
-  AMMO, AMULET, SMOKE, BELL, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, type PassiveKey } from '@seawar/shared';
+  AMMO, AMULET, SMOKE, BELL, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, MONSTERS, type MonsterKey, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
+import { icon } from './icons.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -111,15 +112,16 @@ const byId = new Map(ITEMS.map((i) => [i.id, i]));
 
 const CATEGORIES: { cat: Category; label: string; icon: string }[] = [
   { cat: 'ammo', label: 'Munições', icon: ICON.ammo },
-  { cat: 'weapon', label: 'Armas', icon: ICON.weapon },
+  { cat: 'weapon', label: 'Canhões', icon: ICON.weapon },
   { cat: 'consumable', label: 'Consumíveis', icon: ICON.consumable },
-  { cat: 'map', label: 'Mapa bônus', icon: ICON.map },
+  { cat: 'map', label: 'Mapas bônus', icon: ICON.map },
 ];
 
 // ---------- barra de atalhos ----------
 const SLOTS = 10, ALL_SLOTS = 20;
-const DEFAULT_QUICK = ['ammo:ferro', 'ammo:corrente', 'ammo:brasa', 'act:repair', 'act:attack', 'act:stop', 'item:kit', 'item:mina', 'item:foguete', 'item:escudo',
-  'act:arpao', 'act:board', 'item:amuleto', 'item:fumaca', 'item:gelo', null, null, null, null, null];
+// só munição e itens: atacar, reparar, arpão e abordar já têm botão e tecla próprios logo abaixo
+const DEFAULT_QUICK = ['ammo:ferro', 'ammo:corrente', 'ammo:brasa', 'item:kit', 'item:escudo', 'item:mina', 'item:foguete', 'item:amuleto', 'item:fumaca', 'item:gelo',
+  null, null, null, null, null, null, null, null, null, null];
 let quick: (string | null)[] = DEFAULT_QUICK.map((id) => (id && byId.has(id) ? id : null));
 const quickKey = () => `seawar.quickbar.${state.myName.toLowerCase()}`;
 const saveQuick = () => localStorage.setItem(quickKey(), JSON.stringify(quick));
@@ -142,10 +144,26 @@ function loadQuick() {
         localStorage.setItem(newsKey, '1');
         saveQuick();
       }
+      tidyQuick();
       return;
     }
   } catch { /* usa o padrão */ }
   quick = DEFAULT_QUICK.map((id) => (id && byId.has(id) ? id : null));
+}
+
+/** Uma vez só: tira da barra salva os comandos repetidos e preenche o lugar deles com o que estava na segunda barra. */
+function tidyQuick() {
+  const key = quickKey() + '.enxuta';
+  if (localStorage.getItem(key)) return;
+  const free = quick.flatMap((id, i) => (id?.startsWith('act:') ? [i] : []));
+  for (const i of free) quick[i] = null;
+  for (const i of free.filter((x) => x < SLOTS)) {
+    const j = quick.findIndex((id, n) => n >= SLOTS && id != null);
+    if (j < 0) break;
+    quick[i] = quick[j]!; quick[j] = null;
+  }
+  localStorage.setItem(key, '1');
+  saveQuick();
 }
 
 function useItem(it: ItemDef | undefined) {
@@ -163,7 +181,10 @@ function renderQuick() {
   renderBar($('quickbar'), 0);
   renderBar($('quickbar2'), SLOTS);
   renderSets();
+  markBar2();
 }
+/** A segunda barra só aparece se tiver algo nela, ou com os itens abertos (para arrastar). */
+function markBar2() { $('quickbar2').classList.toggle('vazia', !quick.slice(SLOTS).some(Boolean) && !sets.some(Boolean)); }
 /** Desenha os 10 espaços de uma barra a partir do espaço `from`. */
 function renderBar(bar: HTMLElement, from: number) {
   bar.querySelectorAll('.qslot').forEach((el) => el.remove());
@@ -249,6 +270,7 @@ function renderSets() {
     b.oncontextmenu = (e) => { e.preventDefault(); saveSet(i); };
   });
   markSet();
+  markBar2();
 }
 /** Destaca o conjunto igual ao que está em uso. */
 function markSet() {
@@ -272,26 +294,31 @@ function mainButton(label: string, icon: string, cls: string, onClick: () => voi
   return b;
 }
 
+/** Tecla de cada comando, mostrada no canto do botão. */
+const ACT_KEY: Record<string, KeyAction> = { 'act:attack': 'attack', 'act:repair': 'repair', 'act:arpao': 'harpoon', 'act:board': 'board' };
 function renderMainbar() {
   const acts = $('actionBtns'); acts.innerHTML = '';
-  for (const id of ['act:attack', 'act:stop', 'act:repair', 'act:arpao', 'act:board']) {
+  for (const id of ['act:attack', 'act:repair', 'act:arpao', 'act:board']) {
     const it = byId.get(id)!;
-    const b = mainButton(it.name, it.icon, id.slice(4), () => useItem(it), tooltip(it));
+    // atacar e parar são o mesmo botão
+    const use = id === 'act:attack' ? () => send({ type: 'attack', on: !state.me?.att }) : () => useItem(it);
+    const b = mainButton(it.name, it.icon, id.slice(4), use, tooltip(it)), key = settings.keys[ACT_KEY[id]!];
+    if (key) b.insertAdjacentHTML('beforeend', `<span class="key">${keyLabel(key)}</span>`);
     b.draggable = true;
     b.ondragstart = (e) => e.dataTransfer!.setData('text/plain', `item:${id}`);
     acts.appendChild(b);
   }
   const cats = $('catBtns'); cats.innerHTML = '';
-  for (const c of CATEGORIES) {
-    const b = mainButton(c.label, c.icon, `cat cat-${c.cat}`, () => toggleTray(c.cat), c.label);
-    b.dataset.cat = c.cat;
-    b.insertAdjacentHTML('beforeend', '<span class="caret">▲</span>');
-    cats.appendChild(b);
-  }
+  const bag = mainButton('Itens', icon('caixa'), 'cat', () => (openCat ? closeTray() : toggleTray(lastCat)), 'Munições, canhões, consumíveis e mapas bônus: clique para usar ou arraste para os atalhos');
+  bag.insertAdjacentHTML('beforeend', '<span class="caret">▲</span>');
+  cats.appendChild(bag);
 }
 
+/** Última categoria aberta, para a janela de itens voltar onde estava. */
+let lastCat: Category = 'ammo';
 function toggleTray(cat: Category) {
   openCat = openCat === cat ? null : cat;
+  lastCat = cat;
   renderTray();
 }
 export function closeTray() {
@@ -301,11 +328,13 @@ export function closeTray() {
 }
 
 function renderTray() {
-  document.querySelectorAll<HTMLElement>('#catBtns .mbtn').forEach((b) => b.classList.toggle('open', b.dataset.cat === openCat));
+  document.querySelectorAll<HTMLElement>('#catBtns .mbtn').forEach((b) => b.classList.toggle('on', !!openCat));
+  document.body.classList.toggle('tray-open', !!openCat);
   const tray = $('tray');
   tray.hidden = !openCat;
   if (!openCat) return;
-  $('trayTitle').textContent = CATEGORIES.find((c) => c.cat === openCat)!.label;
+  $('trayTitle').innerHTML = CATEGORIES.map((c) => `<button data-tcat="${c.cat}" class="${c.cat === openCat ? 'on' : ''}">${c.icon}${c.label}</button>`).join('');
+  $('trayTitle').querySelectorAll<HTMLButtonElement>('button').forEach((b) => { b.onclick = () => { if (b.dataset.tcat !== openCat) toggleTray(b.dataset.tcat as Category); }; });
   const list = $('trayItems'); list.innerHTML = '';
   for (const it of ITEMS.filter((i) => i.cat === openCat)) {
     const wrap = document.createElement('div'); wrap.className = 'titem-wrap';
@@ -349,11 +378,13 @@ export function updateDock() {
 
   bar('dHp', mine.hp / mine.mhp);
   $('dWard').style.width = `${mine.mwd ? Math.max(0, Math.min(1, (mine.wd ?? 0) / mine.mwd)) * 100 : 0}%`;
-  $('dHpText').textContent = `${mine.hp} / ${mine.mhp}` + (mine.mwd ? ` · 🔷 ${mine.wd ?? 0}` : '');
+  $('dHpText').textContent = `${mine.hp} / ${mine.mhp}`;
+  $('dHp').parentElement!.title = `Casco ${mine.hp} / ${mine.mhp}${mine.mwd ? ` · Couraça (faixa azul) ${mine.wd ?? 0} / ${mine.mwd}: segura parte de cada dano e se recupera fora de combate` : ''}`;
 
   const base = xpForLevel(me.lvl), next = xpForLevel(me.lvl + 1), capped = me.lvl < levelForXp(me.xp);
   bar('dXp', capped ? 1 : (me.xp - base) / (next - base));
-  $('dXpText').textContent = capped ? `Prova de capitão! (+${me.xp - base} guardada)` : `${me.xp - base} / ${next - base}`;
+  $('dXpText').textContent = capped ? `Prova de capitão! (+${me.xp - base} guardada)` : `${Math.floor((me.xp - base) / (next - base) * 100)}%`;
+  $('dXp').parentElement!.title = `Experiência: ${me.xp - base} de ${next - base} para o nível ${me.lvl + 1}`;
   $('dXp').parentElement!.classList.toggle('capped', capped);
   $('dLvl').textContent = String(me.lvl);
   $('capLvl').textContent = String(me.lvl);
@@ -368,18 +399,31 @@ export function updateDock() {
   document.querySelectorAll<HTMLElement>('[data-item^="wpn:"]').forEach((el) => el.classList.toggle('on', el.dataset.item === `wpn:${me.wpn}`));
   bar('dCd', 1 - cdFrac);
   $('dCd').parentElement!.classList.toggle('ready', me.cd <= 0);
-  $('dCdText').textContent = me.cd > 0 ? `${me.cd.toFixed(1)}s` : me.att ? 'Disparando' : 'Prontos';
+  $('dCdText').textContent = me.cd > 0 ? `${me.cd.toFixed(1)}s` : me.att ? 'Disparando' : '';
 
   const rep = $('dRep').parentElement!, full = mine.hp >= mine.mhp;
   rep.classList.toggle('busy', !!me.rep);
   rep.classList.toggle('locked', !me.rep && me.combat > 0);
   if (me.rep) { bar('dRep', mine.hp / mine.mhp); $('dRepText').textContent = `Reparando ${Math.floor(mine.hp / mine.mhp * 100)}%`; }
   else if (me.combat > 0) { bar('dRep', 1 - me.combat / REPAIR.combatLock); $('dRepText').textContent = `Em combate ${Math.ceil(me.combat)}s`; }
-  else { bar('dRep', 1); $('dRepText').textContent = full ? 'Casco inteiro' : `Disponível (${keyLabel(settings.keys.repair)})`; }
+  else { bar('dRep', 1); $('dRepText').textContent = full ? '' : `Disponível (${keyLabel(settings.keys.repair)})`; }
 
   // estados dos botões e slots
   const setOn = (sel: string, on: boolean) => document.querySelectorAll(sel).forEach((el) => el.classList.toggle('on', on));
   setOn('.mbtn.attack, [data-item="act:attack"]', !!me.att);
+  const atkBtn = document.querySelector<HTMLElement>('.mbtn.attack');
+  if (atkBtn && atkBtn.dataset.att !== String(!!me.att)) { // o mesmo botão ataca e para
+    atkBtn.dataset.att = String(!!me.att);
+    atkBtn.querySelector('.lbl')!.textContent = me.att ? 'Parar' : 'Atacar';
+    atkBtn.querySelector('.slot-ico')!.innerHTML = me.att ? ICON.stop : ICON.attack;
+  }
+  // comandos que não fariam nada agora ficam apagados
+  const tgt = me.target != null ? state.ships.get(me.target)?.info : undefined;
+  const mon = tgt?.k === 1 && tgt.m && tgt.m in MONSTERS ? MONSTERS[tgt.m as MonsterKey] : undefined;
+  const dim = (sel: string, on: boolean) => document.querySelector(sel)?.classList.toggle('dim', on);
+  dim('.mbtn.attack', !me.att && !tgt);
+  dim('.mbtn.repair', full && !me.rep);
+  dim('.mbtn.board', me.brd == null && !(mon?.pirate && !mon.admiral && tgt!.hp < tgt!.mhp * BOARD.hpFrac));
   setOn('.mbtn.stop, [data-item="act:stop"]', !me.att && me.target != null);
   setOn('.mbtn.repair, [data-item="act:repair"]', !!me.rep);
   setOn('.mbtn.arpao, [data-item="act:arpao"]', !!me.hpn);
@@ -448,7 +492,7 @@ export function dockAction(a: KeyAction) {
   return false;
 }
 /** Redesenha a barra de atalhos (as teclas mudaram nas opções). */
-export function refreshQuickKeys() { if (state.myId != null) renderQuick(); }
+export function refreshQuickKeys() { if (state.myId != null) { renderQuick(); renderMainbar(); } }
 
 /** Chamado a cada entrada no jogo (o nome do capitão define os atalhos salvos). */
 export function initDock() {
@@ -462,7 +506,7 @@ export function initDock() {
 
 // clicar fora fecha a bandeja
 document.addEventListener('mousedown', (e) => {
-  if (openCat && !(e.target as HTMLElement).closest('#tray, #catBtns')) closeTray();
+  if (openCat && !(e.target as HTMLElement).closest('#tray, #catBtns, #quickbar, #quickbar2')) closeTray();
 });
 
 // cancelar a contagem do mapa bônus

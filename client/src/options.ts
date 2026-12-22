@@ -57,7 +57,7 @@ export function renderOptions() {
     <h4>Painéis</h4>
     <label class="opt range"><span>Tamanho dos painéis <b>${Math.round(settings.ui.scale * 100)}%</b></span>
       <input type="range" data-range="ui.scale" min="${HUD_SCALE.min}" max="${HUD_SCALE.max}" step="0.05" value="${settings.ui.scale}"></label>
-    ${check('ui', 'bar2', 'Segunda barra de atalhos', 'com os conjuntos de munição, canhão e passivos')}
+    ${check('ui', 'bar2', 'Segunda barra de atalhos', 'aparece com os Itens abertos, ou quando você guarda algo nela')}
     ${check('ui', 'locked', 'Travar os painéis', 'desmarque para arrastar e recolher os painéis pela alça ⠿')}
     <button class="shop-btn" data-act="resetLayout">Voltar os painéis ao lugar original</button>
     <h4>Sobre os navios</h4>

@@ -83,11 +83,11 @@ export function renderProgress(force = false) {
       <small>${cost ? `A próxima custa ${cost} pérolas.` : 'A primeira redistribuição é grátis.'} Só no porto.</small></div>
     </div><div class="v-equip">
     <h4>Módulos · ${SHIP_MODELS[me.model].name} (${n} encaixe${n === 1 ? '' : 's'})</h4>
-    <p class="shop-note">${me.port === 1 ? (picked ? `Escolha o encaixe para ${MODULES[picked].name}.` : 'Clique num módulo e depois num encaixe. Cada navio guarda os próprios módulos.') : 'Encaixar e tirar módulos só no porto.'}</p>
+    <p class="shop-note${me.port !== 1 || picked ? ' keep' : ''}">${me.port === 1 ? (picked ? `Escolha o encaixe para ${MODULES[picked].name}.` : 'Clique num módulo e depois num encaixe. Cada navio guarda os próprios módulos.') : 'Encaixar e tirar módulos só no porto.'}</p>
     <div class="mod-slots">${slots}</div>
     <div class="mod-inv">${inv}</div>
     <h4>Extensões · ${SHIP_MODELS[me.model].name} (${en} encaixe${en === 1 ? '' : 's'})</h4>
-    <p class="shop-note">${me.port === 1 ? (pickedExt ? `Escolha o encaixe para ${EXTENSIONS[pickedExt].name}.` : 'Clique numa extensão e depois num encaixe. Compre no porto, na loja.') : 'Encaixar e tirar extensões só no porto.'}</p>
+    <p class="shop-note${me.port !== 1 || pickedExt ? ' keep' : ''}">${me.port === 1 ? (pickedExt ? `Escolha o encaixe para ${EXTENSIONS[pickedExt].name}.` : 'Clique numa extensão e depois num encaixe. Compre no porto, na loja.') : 'Encaixar e tirar extensões só no porto.'}</p>
     <div class="mod-slots">${extSlots}</div>
     <div class="mod-inv">${extInv}</div>
     ${total ? `<h4>Bônus somados</h4><div class="pg-total">${total}</div>` : ''}

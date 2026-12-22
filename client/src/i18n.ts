@@ -20,7 +20,7 @@ const EN: Record<string, string> = {
   'Aproximar (roda do mouse)': 'Zoom in (mouse wheel)', 'Afastar (roda do mouse)': 'Zoom out (mouse wheel)', 'Voltar a câmera ao navio': 'Center camera on ship',
   'Clique para usar · arraste para a barra de atalhos': 'Click to use · drag to the hotbar',
   'Atalhos: teclas 1 a 0 · arraste itens para cá · botão direito remove': 'Hotbar: keys 1 to 0 · drag items here · right click removes',
-  'Segunda barra: arraste itens para cá · botão direito remove · teclas nas opções (Atalhos)': 'Second bar: drag items here · right click removes · keys in Options (Hotkeys)',
+  'Segunda barra: arraste itens para cá · botão direito remove · teclas em Opções › Teclas': 'Second bar: drag items here · right click removes · keys in Options › Keys',
   'Conjuntos de munição, canhão e passivos': 'Ammo, cannon and passive sets',
   // menu do alvo e convites
   '⚔ Atacar': '⚔ Attack', '🪝 Abordar': '🪝 Board', '🔍 Inspecionar': '🔍 Inspect', '⚓ Convidar para o grupo': '⚓ Invite to party', '🏴 Convidar ao clã': '🏴 Invite to clan',
@@ -35,6 +35,7 @@ const EN: Record<string, string> = {
   '⚖ Loja do porto': '⚖ Harbor shop', '⚖ Mercado dos capitães': '⚖ Captains\' market', '🌊 Caldeirão das Marés': '🌊 Cauldron of Tides', '⚙ Opções': '⚙ Options',
   'Sair da conta': 'Sign out', '☠ Naufragou!': '☠ Shipwrecked!', 'Voltando ao porto em': 'Returning to harbor in',
   // abas das janelas
+  'Itens': 'Items', 'Mais detalhes': 'More details', 'Menos detalhes': 'Fewer details', 'Mapas bônus': 'Bonus maps', 'Munições': 'Ammo', 'Consumíveis': 'Consumables', 'Atacar': 'Attack', 'Parar': 'Stop', 'Reparar': 'Repair', 'Arpão': 'Harpoon', 'Abordar': 'Board', 'Inimigos afundados': 'Enemies sunk', 'Dano': 'Damage', 'Velocidade': 'Speed', 'Couraça': 'Armour',
   'Resumo': 'Overview', 'Equipamento': 'Equipment', 'Comprar': 'Buy', 'Mercado dos capitães': 'Captains\' market', 'Caldeirão das Marés': 'Cauldron of Tides', 'Minha carreira': 'My career',
   // opções
   'Jogo': 'Game', 'Tela': 'Screen', 'Som': 'Sound', 'Teclas': 'Keys',

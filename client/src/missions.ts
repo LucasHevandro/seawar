@@ -50,8 +50,8 @@ export function renderMissions(force = false) {
     else if (locked) btns = `<span class="m-lock">🔒 ${me.lvl < d.level ? `Nível ${d.level}` : REP.names[REP.contracts]}</span>`;
     else btns = `<button class="shop-btn" data-m="accept" data-id="${k}" ${inPort && nActive < MAX_ACTIVE_MISSIONS ? '' : 'disabled'}
                   title="${!inPort ? 'Aceite no porto' : nActive >= MAX_ACTIVE_MISSIONS ? `No máximo ${MAX_ACTIVE_MISSIONS} ao mesmo tempo` : ''}">Aceitar</button>`;
-    return `<div class="m-row${prog != null ? ' on' : ''}${locked && prog == null ? ' locked' : ''}${done ? ' done' : ''}">
-      <div class="m-info"><b>${d.name}</b>${d.faction ? `<em class="faccao" title="Pede ser ${REP.names[REP.contracts]} da ${FACTIONS[d.faction].name}">${FACTIONS[d.faction].name}</em>` : d.repeat ? '<em>contrato</em>' : d.prova ? '<em class="prova">prova</em>' : ''}<small>${d.desc}</small>
+    return `<div title="${d.desc.replace(/"/g, '&quot;')}" class="m-row${prog != null ? ' on' : ''}${locked && prog == null ? ' locked' : ''}${done ? ' done' : ''}">
+      <div class="m-info"><b>${d.name}</b>${d.faction ? `<em class="faccao" title="Pede ser ${REP.names[REP.contracts]} da ${FACTIONS[d.faction].name}">${FACTIONS[d.faction].name}</em>` : d.repeat ? '<em>contrato</em>' : d.prova ? '<em class="prova">prova</em>' : ''}
         <small class="m-goal">🎯 ${goalText(d.goal, NAMES)}</small>
         ${prog != null ? bar(prog, d.goal.count) : ''}${rewardHtml(d)}</div>
       <div class="m-btns">${btns}</div></div>`;

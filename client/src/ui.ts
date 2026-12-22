@@ -412,6 +412,7 @@ function renderWorldMap() {
     <p class="wm-note">Peças de mapa vêm dos brilhos dourados no mar (pontos amarelos na carta náutica). Com o mapa completo, abra pela barra (Mapa bônus) no porto: a partida leva ${BONUS_RULES.countdown}s, e sair também.</p>
     <p class="wm-note">As passagens ficam nas bordas de cada mar (redemoinhos verdes na água e pontos na carta náutica). Não dá para atravessar em combate.</p>`;
 }
+let shipMore = false; // detalhes do resumo abertos
 function renderShipWindow() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
@@ -421,29 +422,33 @@ function renderShipWindow() {
     const a = ammoFor(k, me.wpn);
     return `<tr${k === me.ammo ? ' class="on"' : ''}><td><span class="ball mini ${AMMO_INFO[k].icon}"></span> ${AMMO_INFO[k].label}</td><td>${a.dmg}</td><td>${a.range}</td><td>${a.cooldown}s</td></tr>`;
   }).join('');
+  const line = (n: string, v: string | number, tip = '') => `<div class="stat"${tip ? ` title="${tip}"` : ''}><span>${n}</span><b>${v}</b></div>`;
   $('shipBody').innerHTML = `
     <div class="ship-head"><span class="flag" style="background:${escapeHtml(mine.c ?? '#888')}"></span><div><b>${model.name}</b><br><small>${model.desc}</small></div></div>
     <div class="ship-cols"><div>
-    <h4>Navio</h4>
-    <div class="stat"><span>Casco</span><b>${mine.hp} / ${mine.mhp}</b></div>
-    <div class="stat" title="Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate"><span>🔷 Couraça</span><b>${mine.wd ?? 0} / ${mine.mwd ?? 0}</b></div>
-    <div class="stat"><span>Velocidade</span><b>${st.speed} nós</b></div>
-    <div class="stat"><span>Dano dos canhões</span><b>${Math.round(st.dmgMul * 100)}%</b></div>
-    <div class="stat"><span>Arma</span><b>${WEAPONS[me.wpn].name}</b></div>
-    <div class="stat"><span>Canhões</span><b>${model.cannons} (${model.cannons / 2} por bordo)</b></div>
-    <h4>Combate</h4>
-    <div class="stat" title="Chance de cada bala acertar, antes da esquiva do alvo"><span>🎯 Acerto</span><b>${pct(cb.acc)}</b></div>
-    <div class="stat" title="Chance de uma bala inimiga errar você"><span>💨 Esquiva</span><b>${pct(cb.dodge)}</b></div>
-    <div class="stat" title="Chance de cada bala que acerta ser crítica, e quanto ela multiplica"><span>✴️ Crítico</span><b>${pct(cb.crit)} · ×${cb.critMul}</b></div>
-    <div class="stat" title="Parte de todo dano recebido que o casco ignora"><span>🛡️ Redução de dano</span><b>${pct(cb.dr)}</b></div>
+      ${line('Casco', `${mine.hp} / ${mine.mhp}`)}
+      ${line('Couraça', `${mine.wd ?? 0} / ${mine.mwd ?? 0}`, `Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate`)}
+      ${line('Velocidade', `${st.speed} nós`)}
     </div><div>
-    <h4>Capitão</h4>
-    <div class="stat"><span>Frota</span><b>${me.fleet.map((k) => SHIP_MODELS[k].name).join(', ')}</b></div>
-    <div class="stat"><span>Melhorias</span><b>casco ${me.up.casco} · canhões ${me.up.canhoes} · velas ${me.up.velas} · luneta ${me.up.mira} · couraça ${me.up.couraca}</b></div>
-    <div class="stat"><span>Nível</span><b>${me.lvl} (${me.xp} XP)</b></div>
-    <div class="stat"><span>Inimigos afundados</span><b>${me.kills}</b></div>
-    <h4>Munições</h4>
-    <table><tr><th></th><th>Dano</th><th>Alcance</th><th>Recarga</th></tr>${rows}</table></div></div>`;
+      ${line('Canhões', `${model.cannons} · ${WEAPONS[me.wpn].name}`, `${model.cannons / 2} por bordo`)}
+      ${line('Dano', pct(st.dmgMul))}
+      ${line('Inimigos afundados', me.kills)}
+    </div></div>
+    <button class="ship-more" data-shipmore>${shipMore ? 'Menos detalhes' : 'Mais detalhes'}</button>
+    ${shipMore ? `<div class="ship-cols"><div>
+      <h4>Combate</h4>
+      ${line('Acerto', pct(cb.acc), 'Chance de cada bala acertar, antes da esquiva do alvo')}
+      ${line('Esquiva', pct(cb.dodge), 'Chance de uma bala inimiga errar você')}
+      ${line('Crítico', `${pct(cb.crit)} · ×${cb.critMul}`, 'Chance de cada bala que acerta ser crítica, e quanto ela multiplica')}
+      ${line('Redução de dano', pct(cb.dr), 'Parte de todo dano recebido que o casco ignora')}
+      <h4>Capitão</h4>
+      ${line('Experiência', me.xp)}
+      ${line('Frota', me.fleet.map((k) => SHIP_MODELS[k].name).join(', '))}
+      ${line('Melhorias', `casco ${me.up.casco} · canhões ${me.up.canhoes} · velas ${me.up.velas} · luneta ${me.up.mira} · couraça ${me.up.couraca}`)}
+    </div><div>
+      <h4>Munições</h4>
+      <table><tr><th></th><th>Dano</th><th>Alcance</th><th>Recarga</th></tr>${rows}</table>
+    </div></div>` : ''}`;
 }
 /** Placar da expedição num mapa bônus (dentro da carta náutica). */
 function updateRun() {
@@ -529,6 +534,13 @@ export function initUi(onLogout: () => void) {
     };
   });
   $('logoutBtn').onclick = onLogout;
+  // a janela se redesenha a cada snapshot: o toque vale já no apertar
+  $('shipBody').addEventListener('pointerdown', (e) => {
+    if ((e.target as HTMLElement).closest('[data-shipmore]')) { shipMore = !shipMore; renderShipWindow(); }
+  });
+  $('shipBody').addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('[data-shipmore]')) { e.preventDefault(); e.stopPropagation(); shipMore = !shipMore; renderShipWindow(); }
+  });
 }
 
 /** O mercado redesenha no máximo a cada segundo (os campos de venda não perdem o que foi digitado). */
