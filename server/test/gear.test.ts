@@ -6,7 +6,10 @@ import {
 } from '@seawar/shared';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
-import { World } from '../src/game/world.ts';
+import { World, type PlayerShip } from '../src/game/world.ts';
+
+/** marca o alvo e manda atacar */
+const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id); w.commandAttack(p, true); };
 
 function setup() {
   const notices: string[] = [];
@@ -109,7 +112,7 @@ test('cristais caem de chefões (para todos que ajudaram) e às vezes de criatur
   const p = captain(world);
   Object.assign(p, { x: 600, y: 1800 });
   const b = world.spawnMonster('leviata', { x: 800, y: 1800 }); b.hp = 1;
-  world.commandTarget(p, b.id); p.chase = false;
+  engage(world, p, b.id); p.chase = false;
   ticks(world, 2);
   assert.ok(b.dead);
   assert.ok(p.crystals >= CRYSTAL.boss[0] && p.crystals <= CRYSTAL.boss[1], String(p.crystals));

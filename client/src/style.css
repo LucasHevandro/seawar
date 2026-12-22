@@ -1303,3 +1303,10 @@ body.tray-open #buffs { visibility: hidden; }
 #edgeGo:hover:not(:disabled) { filter: brightness(1.1); }
 #edgeGo:disabled { cursor: default; color: #d9c9a4; background: linear-gradient(180deg, #4a3826, #33261a); }
 #bonusCd:not([hidden]) ~ #edgeGo { margin-bottom: 96px; }
+
+/* ===================== Janelas no centro ===================== */
+.window, .window.wide { inset: 0; margin: auto; height: fit-content; max-height: calc((100vh - 150px) / var(--hud, 1)); }
+@media (max-height: 620px), (max-width: 700px) { .window, .window.wide { max-height: calc((100vh - 24px) / var(--hud, 1)); } }
+/* atalho cujo item acabou: espaço vazio, só com a tecla */
+.qslot.empty > :not(.key) { display: none; }
+.tray-empty { margin: 10px 4px; font-size: 14px; opacity: .8; }

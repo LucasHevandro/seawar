@@ -9,6 +9,9 @@ import { SqliteRepo } from '../src/db/sqlite.ts';
 import { ClanService } from '../src/game/clans.ts';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
+/** marca o alvo e manda atacar */
+const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id); w.commandAttack(p, true); };
+
 async function setup(repo = new SqliteRepo(':memory:')) {
   const auth = new AuthService(repo);
   const notes = new Map<PlayerShip, string[]>();
@@ -158,14 +161,14 @@ test('diplomacia: mesmo clã e aliados não se atacam; em guerra vale até nas �
   // perto do porto (Águas Calmas)
   Object.assign(a, { x: HARBOR.x + 500, y: HARBOR.y }); Object.assign(b, { x: HARBOR.x + 500 + AMMO.ferro.range - 60, y: HARBOR.y });
   Object.assign(a2, { x: HARBOR.x + 500, y: HARBOR.y + 100 });
-  world.commandTarget(a, a2.id); world.commandAttack(a, true);
+  engage(world, a, a2.id); world.commandAttack(a, true);
   assert.match(last(a), /é do seu clã/);
-  world.commandTarget(a, b.id); world.commandAttack(a, true);
+  engage(world, a, b.id); world.commandAttack(a, true);
   assert.match(last(a), /Águas Calmas/);
   clans.diplomacy(a, 'war', 'bbb');
   assert.equal(clans.relation(ca, cb), 'guerra');
   assert.ok(env.announces.some((t) => /declarou guerra/.test(t)));
-  world.commandTarget(a, b.id); world.commandAttack(a, true); a.chase = false;
+  engage(world, a, b.id); world.commandAttack(a, true); a.chase = false;
   ticks(world, 3);
   assert.ok(b.hp < b.maxHp, 'em guerra a bala acerta nas Águas Calmas');
   // paz: proposta e aceite
@@ -180,7 +183,7 @@ test('diplomacia: mesmo clã e aliados não se atacam; em guerra vale até nas �
   clans.diplomacy(b, 'ally', 'AAA');
   assert.equal(clans.relation(ca, cb), 'alianca');
   Object.assign(a, { x: 600, y: 1800 }); Object.assign(b, { x: 600 + 200, y: 1800 });
-  world.commandTarget(a, b.id); world.commandAttack(a, true);
+  engage(world, a, b.id); world.commandAttack(a, true);
   assert.match(last(a), /clã aliado/);
   clans.diplomacy(b, 'unally', 'AAA');
   assert.equal(clans.relation(ca, cb), null);
@@ -195,13 +198,13 @@ test('forte: só capitão de clã fere; quem derruba vira dono, ganha trégua e 
   const ca = await clanWith(env, 'AAA', a), cb = await clanWith(env, 'BBB', b);
   const near = { x: npc.x - 300, y: npc.y };
   Object.assign(solto, near);
-  world.commandTarget(solto, npc.id); world.commandAttack(solto, true);
+  engage(world, solto, npc.id); world.commandAttack(solto, true);
   assert.match(last(solto), /Só capitães de clã/);
   ticks(world, 2);
   assert.equal(npc.hp, npc.maxHp);
   // o clã A derruba
   Object.assign(a, near);
-  world.commandTarget(a, npc.id); a.chase = false;
+  engage(world, a, npc.id); a.chase = false;
   ticks(world, 3);
   assert.ok(npc.hp < npc.maxHp);
   assert.equal(npc.targetId, a.id, 'o forte revida');
@@ -213,10 +216,10 @@ test('forte: só capitão de clã fere; quem derruba vira dono, ganha trégua e 
   assert.deepEqual(env.snapOf(a)?.forts, ['farol']);
   assert.ok(env.announces.some((t) => /\[AAA\].*tomou o Forte do Farol/.test(t)));
   // dono não ataca o próprio forte; trégua protege dos outros
-  world.commandTarget(a, npc.id); world.commandAttack(a, true);
+  engage(world, a, npc.id); world.commandAttack(a, true);
   assert.match(last(a), /é do seu clã/);
   Object.assign(b, near);
-  world.commandTarget(b, npc.id); world.commandAttack(b, true);
+  engage(world, b, npc.id); world.commandAttack(b, true);
   assert.match(last(b), /trégua/);
   // em guerra com o dono, o forte atira em quem chega perto
   clans.diplomacy(b, 'war', 'AAA');
@@ -234,7 +237,7 @@ test('forte: só capitão de clã fere; quem derruba vira dono, ganha trégua e 
   // depois da trégua, B toma o forte
   fort.shieldT = 0;
   Object.assign(b, near);
-  world.commandTarget(b, npc.id); b.chase = false;
+  engage(world, b, npc.id); b.chase = false;
   ticks(world, 2);
   npc.hp = 1;
   ticks(world, 3);

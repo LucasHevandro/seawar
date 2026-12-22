@@ -115,6 +115,17 @@ const CATEGORIES: { cat: Category; label: string; icon: string }[] = [
   { cat: 'map', label: 'Mapas bônus', icon: ICON.map },
 ];
 
+/** Tem este item agora? Sem estoque (ou sem ter comprado o canhão), ele some do inventário e dos atalhos. */
+function owned(id: string): boolean {
+  const me = state.me, [cat, key] = id.split(':') as [string, string];
+  if (!me || cat === 'act' || id === 'ammo:ferro') return true;
+  if (cat === 'wpn') return me.wp.includes(key as WeaponKey);
+  if (id === 'map:sair') return !MAPS[state.mapKey].persistent;
+  if (cat === 'map' && isBonusKey(key)) return me.pc[key] > 0;
+  const sk = id === 'map:motim' ? 'medalhao' : key;
+  return !isStockKey(sk) || me.stock[sk] > 0;
+}
+
 // ---------- barra de atalhos ----------
 const SLOTS = 10, ALL_SLOTS = 20;
 // só munição e itens: atacar, reparar, arpão e abordar já têm botão e tecla próprios logo abaixo
@@ -182,7 +193,7 @@ function renderQuick() {
   markBar2();
 }
 /** A segunda barra só aparece se tiver algo nela, ou com os itens abertos (para arrastar). */
-function markBar2() { $('quickbar2').classList.toggle('vazia', !quick.slice(SLOTS).some(Boolean) && !sets.some(Boolean)); }
+function markBar2() { $('quickbar2').classList.toggle('vazia', !quick.slice(SLOTS).some((id) => id && owned(id)) && !sets.some(Boolean)); }
 /** Desenha os 10 espaços de uma barra a partir do espaço `from`. */
 function renderBar(bar: HTMLElement, from: number) {
   bar.querySelectorAll('.qslot').forEach((el) => el.remove());
@@ -196,9 +207,9 @@ function renderBar(bar: HTMLElement, from: number) {
     const key = settings.keys[`slot${i + 1}` as KeyAction];
     b.innerHTML = `<span class="key">${key ? keyLabel(key) : ''}</span>${it ? slotIcon(it) : ''}<span class="qty"></span><span class="cdmask"></span>`;
     b.draggable = !!it;
-    b.onclick = () => useItem(it);
+    b.onclick = () => { if (it && owned(it.id)) useItem(it); };
     b.oncontextmenu = (e) => { e.preventDefault(); if (it) { quick[i] = null; saveQuick(); renderQuick(); } };
-    b.ondragstart = (e) => { e.dataTransfer!.setData('text/plain', `slot:${i}`); e.dataTransfer!.effectAllowed = 'move'; };
+    b.ondragstart = (e) => { if (!it || !owned(it.id)) { e.preventDefault(); return; } e.dataTransfer!.setData('text/plain', `slot:${i}`); e.dataTransfer!.effectAllowed = 'move'; };
     // arrastou um atalho para fora da barra: remove
     b.ondragend = (e) => { if (e.dataTransfer!.dropEffect === 'none' && !bar.matches(':hover')) { quick[i] = null; saveQuick(); renderQuick(); } };
     b.ondragover = (e) => { e.preventDefault(); b.classList.add('drop'); };
@@ -325,6 +336,8 @@ export function closeTray() {
   return true;
 }
 
+/** O que a janela de itens está mostrando: mudou o estoque, redesenha. */
+let trayIds = '';
 function renderTray() {
   document.querySelectorAll<HTMLElement>('#catBtns .mbtn').forEach((b) => b.classList.toggle('on', !!openCat));
   document.body.classList.toggle('tray-open', !!openCat);
@@ -333,8 +346,10 @@ function renderTray() {
   if (!openCat) return;
   $('trayTitle').innerHTML = CATEGORIES.map((c) => `<button data-tcat="${c.cat}" class="${c.cat === openCat ? 'on' : ''}">${c.icon}${c.label}</button>`).join('');
   $('trayTitle').querySelectorAll<HTMLButtonElement>('button').forEach((b) => { b.onclick = () => { if (b.dataset.tcat !== openCat) toggleTray(b.dataset.tcat as Category); }; });
-  const list = $('trayItems'); list.innerHTML = '';
-  for (const it of ITEMS.filter((i) => i.cat === openCat)) {
+  const list = $('trayItems'), mine = ITEMS.filter((i) => i.cat === openCat && owned(i.id));
+  list.innerHTML = mine.length ? '' : '<p class="tray-empty">Nada aqui por enquanto. A loja do porto vende e a caçada também traz.</p>';
+  trayIds = mine.map((i) => i.id).join();
+  for (const it of mine) {
     const wrap = document.createElement('div'); wrap.className = 'titem-wrap';
     const b = document.createElement('button');
     const notOwned = it.id.startsWith('wpn:') && !state.me?.wp.includes(it.id.slice(4) as WeaponKey);
@@ -372,6 +387,14 @@ export function updateDock() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
   markSet();
+  if (openCat && ITEMS.filter((i) => i.cat === openCat && owned(i.id)).map((i) => i.id).join() !== trayIds) renderTray();
+  document.querySelectorAll<HTMLElement>('.qslot[data-item]').forEach((el) => { // atalho sem estoque: o espaço fica vazio até o item voltar
+    const has = owned(el.dataset.item!);
+    if (el.classList.contains('empty') !== has) return;
+    el.classList.toggle('empty', !has);
+    el.title = has ? tooltip(byId.get(el.dataset.item!)!) : '';
+  });
+  markBar2();
   $('quickbar2').hidden = !settings.ui.bar2;
 
   bar('dHp', mine.hp / mine.mhp);
@@ -501,7 +524,7 @@ export function dockAction(a: KeyAction) {
   const set = /^set(\d)$/.exec(a);
   if (set) { applySet(Number(set[1]) - 1); return true; }
   const slot = /^slot(\d+)$/.exec(a);
-  if (slot) { const i = Number(slot[1]) - 1; useItem(quick[i] ? byId.get(quick[i]!) : undefined); return true; }
+  if (slot) { const i = Number(slot[1]) - 1; const id = quick[i]; if (id && owned(id)) useItem(byId.get(id)); return true; }
   return false;
 }
 /** Redesenha a barra de atalhos (as teclas mudaram nas opções). */

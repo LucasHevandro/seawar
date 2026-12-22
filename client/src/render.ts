@@ -6,7 +6,7 @@ import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
 import { engraveFilter, fillIcons, measureIcons } from './engrave.ts';
-import { EDGE, HARPOON, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, FORTS, FORT_KEYS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, ZONES, ZONE_KEYS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { cam, canvas, clampCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -34,7 +34,7 @@ function makeWaterTile(size: number, seed: number, light: boolean) {
     for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
       const grd = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
       const a = light ? 0.04 + r() * 0.05 : 0.1 + r() * 0.1;
-      grd.addColorStop(0, light ? `rgba(160,180,170,${a})` : `rgba(5,12,12,${a * 1.2})`); // reflexo cinza de céu fechado
+      grd.addColorStop(0, light ? `rgba(160,180,170,${a})` : `rgba(5,12,12,${a * 0.6})`); // reflexo cinza de céu fechado
       grd.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grd; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
     }
@@ -60,11 +60,8 @@ let vignette = offscreen(1, 1);
 function makeVignette() {
   const c = offscreen(canvas.width, canvas.height), g = ctx2d(c);
   const grd = g.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.3, c.width / 2, c.height / 2, Math.max(c.width, c.height) * 0.75);
-  grd.addColorStop(0, 'rgba(5,8,8,0)'); grd.addColorStop(1, 'rgba(5,8,8,0.42)');
+  grd.addColorStop(0, 'rgba(5,8,8,0)'); grd.addColorStop(1, 'rgba(5,8,8,0.2)');
   g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
-  const fog = g.createLinearGradient(0, 0, 0, c.height * 0.35); // névoa no topo reforça a perspectiva
-  fog.addColorStop(0, 'rgba(150,160,150,0.28)'); fog.addColorStop(1, 'rgba(150,160,150,0)'); // bruma
-  g.fillStyle = fog; g.fillRect(0, 0, c.width, c.height * 0.35);
   return c;
 }
 export function resize() { canvas.width = innerWidth; canvas.height = innerHeight; vignette = makeVignette(); }
@@ -770,8 +767,7 @@ function drawSeason(kind: 'neve' | 'sol' | 'fogos' | 'nevoa', now: number) {
     const g = ctx.createRadialGradient(W * 0.85, H * 0.05, 10, W * 0.85, H * 0.05, Math.max(W, H) * 0.7);
     g.addColorStop(0, `rgba(255,230,150,${0.22 + 0.04 * Math.sin(t)})`); g.addColorStop(1, 'rgba(255,200,100,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  } else if (kind === 'nevoa') drawMist(now, [30, 50, 40], [120, 170, 140]);
-  else { // fogos: de tempos em tempos um estouro colorido no alto da tela
+  } else if (kind === 'fogos') { //: de tempos em tempos um estouro colorido no alto da tela
     for (let i = 0; i < 3; i++) {
       const cycle = 2.6 + i * 0.7, ph = (t + i * 1.3) % cycle, k = Math.floor((t + i * 1.3) / cycle);
       if (ph > 1.2) continue;
@@ -783,13 +779,52 @@ function drawSeason(kind: 'neve' | 'sol' | 'fogos' | 'nevoa', now: number) {
   }
 }
 
-/** Névoa do Mar das Brumas: véu arroxeado que respira, mais denso nas bordas. */
-function drawMist(now: number, [r, g, b] = [70, 60, 105], [r2, g2, b2] = [190, 185, 220]) {
-  const W = canvas.width, H = canvas.height, pulse = 0.5 + Math.sin(now / 2400) * 0.5;
-  ctx.fillStyle = `rgba(${r},${g},${b},${0.16 + 0.05 * pulse})`; ctx.fillRect(0, 0, W, H);
-  const grd = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
-  grd.addColorStop(0, `rgba(${r2},${g2},${b2},0)`); grd.addColorStop(1, `rgba(${r2},${g2},${b2},${0.35 + 0.08 * pulse})`);
-  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+/** Cor da névoa em cada mar. */
+const FOG_TINT: Partial<Record<string, string>> = {
+  brumas: '78,74,98', naufragios: '58,80,74', miragens: '112,96,68', eclipse: '42,36,64', cinzas: '62,55,52', fenda: '66,48,42', tormenta: '50,56,68', degelo: '98,110,118',
+};
+const fogTile = (() => { // nuvens que se repetem sem emenda
+  const size = 256, c = offscreen(size, size), g = ctx2d(c), r = seeded(29);
+  for (let i = 0; i < 46; i++) {
+    const x = r() * size, y = r() * size, rad = 40 + r() * 60, a = 0.03 + r() * 0.05, dark = i % 2 === 0;
+    for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+      const grd = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
+      grd.addColorStop(0, dark ? `rgba(20,26,28,${a})` : `rgba(225,228,220,${a})`); grd.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grd; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
+    }
+  }
+  return c;
+})();
+const FOG_SCALE = 4; // desenhada pequena e ampliada: fica macia e sai barata
+const fogCanvas = offscreen(1, 1), fogCtx = ctx2d(fogCanvas);
+let fogPat: CanvasPattern | null = null;
+/** Névoa do mar: cobre só o que o navio não enxerga. O servidor manda navios até VIEW_RADIUS; ela fecha um pouco antes. */
+function drawFog(eye: { x: number; y: number }, now: number) {
+  const W = Math.ceil(canvas.width / FOG_SCALE), H = Math.ceil(canvas.height / FOG_SCALE), K = proj.K, z = cam.zoom / FOG_SCALE;
+  const ex = W / 2 + (eye.x - cam.x) * z, ey = H / 2 + (eye.y - cam.y) * K * z, far = VIEW_RADIUS * z;
+  // a tela inteira está à vista: nada a desenhar
+  if (Math.hypot(Math.max(ex, W - ex), Math.max(ey, H - ey) / K) < far * 0.8) return;
+  if (fogCanvas.width !== W || fogCanvas.height !== H) { fogCanvas.width = W; fogCanvas.height = H; }
+  const g = fogCtx;
+  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+  g.fillStyle = `rgba(${FOG_TINT[state.mapKey] ?? '66,76,76'},0.9)`; g.fillRect(0, 0, W, H);
+  fogPat ??= g.createPattern(fogTile, 'repeat');
+  if (fogPat) for (const [s, vx, vy] of settings.gfx.weather ? [[4.2, 14, 5], [2.6, -9, 7]] as const : []) { // presa ao mar, deslizando devagar
+    g.save();
+    g.translate(W / 2, H / 2); g.scale(z * s, z * s * K);
+    const ox = -cam.x / s + now / 1000 * vx / s, oy = -cam.y / s + now / 1000 * vy / s;
+    g.translate(ox, oy); g.fillStyle = fogPat;
+    const hw = W / 2 / (z * s), hh = H / 2 / (z * s * K);
+    g.fillRect(-ox - hw, -oy - hh, hw * 2, hh * 2);
+    g.restore();
+  }
+  g.globalCompositeOperation = 'destination-out'; // abre o campo de visão
+  g.save(); g.translate(ex, ey); g.scale(1, K);
+  const hole = g.createRadialGradient(0, 0, far * 0.8, 0, 0, far);
+  hole.addColorStop(0, 'rgba(0,0,0,1)'); hole.addColorStop(0.35, 'rgba(0,0,0,.8)'); hole.addColorStop(0.75, 'rgba(0,0,0,.22)'); hole.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = hole; g.beginPath(); g.arc(0, 0, far, 0, TAU); g.fill(); g.restore();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(fogCanvas, 0, 0, W * FOG_SCALE, H * FOG_SCALE);
 }
 
 function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | null) {
@@ -959,17 +994,14 @@ export function frame() {
   }
   ctx.restore();
   if (world) {
-    if (settings.gfx.weather) { // névoa, cinzas e tempestade (podem ser desligadas nas opções)
-      if (state.mapKey === 'brumas') drawMist(now);
-      if (state.mapKey === 'naufragios') drawMist(now, [40, 80, 76], [150, 190, 175]);
+    if (settings.gfx.weather) { // cinzas e tempestade (podem ser desligadas nas opções)
       if (state.mapKey === 'cinzas' || state.mapKey === 'fenda') drawAsh(now, state.mapKey === 'fenda');
       if (state.mapKey === 'tormenta') drawStorm(now);
-      if (state.mapKey === 'miragens') drawMist(now, [120, 95, 50], [235, 205, 140]); // calor e areia no ar
-      if (state.mapKey === 'eclipse') drawMist(now, [25, 18, 50], [110, 90, 180]); // penumbra
-      // temporada do calendário: neve, sol, fogos ou névoa sobre os mares abertos
+      // temporada do calendário: neve, sol ou fogos sobre os mares abertos
       const ss = leagueState.events.season?.active;
       if (ss && MAPS[state.mapKey].persistent) drawSeason(SEASONS[ss.key].weather, now);
     }
+    if (mine) drawFog(renderPos(mine, now), now);
     ctx.drawImage(vignette, 0, 0);
     drawMinimap();
   }

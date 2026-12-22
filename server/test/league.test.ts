@@ -10,6 +10,9 @@ import { EventService } from '../src/game/events.ts';
 import { LeagueService } from '../src/game/league.ts';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
+/** marca o alvo e manda atacar */
+const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id); w.commandAttack(p, true); };
+
 /** Horário de Brasília → ms (dezembro de 2026; dia 14 é segunda-feira). */
 const brt = (day: number, h: number, m = 0) => Date.UTC(2026, 11, day, h + 3, m);
 
@@ -88,7 +91,7 @@ test('feitos dão pontos de liga: caça, missão e baú; a divisão nova é avis
   const p = await captain('Cacador');
   Object.assign(p, { x: 600, y: 1800 });
   const m = world.spawnMonster('abissal', { x: 800, y: 1800 }); m.hp = 1;
-  world.commandTarget(p, m.id); p.chase = false;
+  engage(world, p, m.id); p.chase = false;
   ticks(world, 2);
   assert.equal(league.points(p.accountId), LEAGUE.creature(MONSTERS.abissal));
   // missão
@@ -154,7 +157,7 @@ test('Maré Dourada dobra o ouro das caçadas enquanto dura', async () => {
   const rnd = Math.random; Math.random = () => 0.999;
   try {
     const m = world.spawnMonster('serpe', { x: 800, y: 1800 }); m.hp = 1;
-    world.commandTarget(p, m.id); p.chase = false;
+    engage(world, p, m.id); p.chase = false;
     ticks(world, 2);
     // dobra antes de arredondar: entre o máximo×2 e (máximo+1)×2
     assert.ok(p.gold >= MONSTERS.serpe.gold[1] * GOLD_TIDE_MUL && p.gold < (MONSTERS.serpe.gold[1] + 1) * GOLD_TIDE_MUL, String(p.gold));
@@ -174,9 +177,9 @@ test('Caçada ao Kraken: ele sobe no horário, e afundar encerra a caçada antes
   const k = [...world.ships.values()].find((o) => o.kind === 'npc' && o.def.event);
   assert.ok(k, 'o Kraken apareceu');
   const p = await captain('Arpoador', 20);
-  Object.assign(p, { x: k!.x - 250, y: k!.y });
+  Object.assign(p, { x: k!.x - 200, y: k!.y });
   k!.hp = 1;
-  world.commandTarget(p, k!.id); p.chase = false;
+  engage(world, p, k!.id); p.chase = false;
   ticks(world, 2);
   assert.ok(k!.dead);
   assert.ok(p.pearls >= MONSTERS.kraken.pearls![0]);

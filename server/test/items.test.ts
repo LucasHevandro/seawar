@@ -6,6 +6,9 @@ import {
 } from '@seawar/shared';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
+/** marca o alvo e manda atacar */
+const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id); w.commandAttack(p, true); };
+
 function setup() {
   const notices: string[] = [];
   const fx: ServerMsg[] = [];
@@ -29,7 +32,7 @@ function duel(w: World) {
 }
 /** atira até a primeira salva chegar */
 function oneSalvo(w: World, a: PlayerShip, id: number) {
-  w.commandTarget(a, id); a.chase = false;
+  engage(w, a, id); a.chase = false;
   ticks(w, 1.2);
   w.commandAttack(a, false);
   ticks(w, 0.6);
@@ -83,7 +86,7 @@ test('sangria devolve casco; presa bate mais forte só em criaturas', () => {
   const dealt = (ammo: 'ferro' | 'presa', type: 'abissal' | 'corsario') => {
     const w = setup().world, q = player(w, 'Q');
     Object.assign(q, { x: 600, y: 1800 }); q.stock.presa = 5;
-    const t = type === 'abissal' ? w.spawnMonster(type, { x: 900, y: 1800 }) : w.spawnFleet(type, { x: 900, y: 1800 }, 1)[0]!;
+    const t = type === 'abissal' ? w.spawnMonster(type, { x: 820, y: 1800 }) : w.spawnFleet(type, { x: 900, y: 1800 }, 1)[0]!;
     t.wanderT = 1e9; t.heldT = 1e9;
     w.commandAmmo(q, ammo);
     oneSalvo(w, q, t.id);
@@ -135,7 +138,7 @@ test('amuleto recarrega a Couraça; fumaça faz errar; gelo prende o alvo', () =
   assert.ok(fx.some((m) => m.type === 'fx' && m.kind === 'fumaca'));
   // gelo: capitão fica preso pouco tempo
   a.stock.gelo = 1;
-  world.commandTarget(a, b.id); world.commandAttack(a, false);
+  engage(world, a, b.id); world.commandAttack(a, false);
   world.commandUse(a, 'gelo');
   assert.equal(b.freezeT, FROST.player);
   assert.match(notices.join('|'), /prendeu seu navio no gelo/);
@@ -153,7 +156,7 @@ test('gelo: longe demais não gasta, criatura fica presa mais tempo', () => {
   Object.assign(p, { x: 600, y: 1800 });
   const m = world.spawnMonster('abissal', { x: 600 + FROST.range + 100, y: 1800 });
   p.stock.gelo = 2;
-  world.commandTarget(p, m.id); world.commandAttack(p, false);
+  engage(world, p, m.id); world.commandAttack(p, false);
   world.commandUse(p, 'gelo');
   assert.match(notices.at(-1)!, /longe demais/);
   assert.equal(p.stock.gelo, 2);
@@ -178,7 +181,7 @@ test('abordagem: marujos e sabres somam valor; o navio limita os marujos; caem h
   Object.assign(p, { x: 600, y: 1800 });
   const [c] = world.spawnFleet('corsario', { x: 700, y: 1800 }, 1);
   c!.hp = c!.maxHp * 0.2; c!.wanderT = 1e9;
-  world.commandTarget(p, c!.id); world.commandAttack(p, false);
+  engage(world, p, c!.id); world.commandAttack(p, false);
   world.commandBoard(p);
   ticks(world, BOARD.time + 0.2);
   assert.ok(c!.dead);

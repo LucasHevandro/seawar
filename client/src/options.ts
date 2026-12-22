@@ -41,7 +41,7 @@ export function renderOptions() {
     ${check('gfx', 'water', 'Água animada', 'ondas, reflexos e movimento do mar')}
     ${check('gfx', 'shots', 'Disparos e explosões', 'clarão e fumaça dos canhões, estilhaços dos impactos e das minas')}
     ${check('gfx', 'particles', 'Partículas', 'espuma, rastro dos navios, fumaça de avaria, auras')}
-    ${check('gfx', 'weather', 'Clima', 'névoa, cinzas e tempestade de cada mar')}
+    ${check('gfx', 'weather', 'Clima', 'nuvens na névoa, cinzas e tempestade de cada mar')}
     ${check('gfx', 'glints', 'Brilhos', 'reflexos do sol e brilho dos coletáveis')}
     ${check('gfx', 'shake', 'Tremor da câmera', 'ao levar tiros e com explosões')}
     ${check('gfx', 'pets', 'Mascotes', 'o mascote a bordo segue o navio no mar')}`;

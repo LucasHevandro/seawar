@@ -4,7 +4,8 @@
 export const HARPOON = {
   /** dano base (multiplicado pelo dano dos canhões do navio) */
   dmg: 22,
-  range: 330,
+  /** bem menor que o de qualquer munição de canhão (a mais curta alcança 300) */
+  range: 240,
   /** segundos entre arpões, independente da recarga dos canhões */
   cooldown: 1.6,
   /** o porto completa o porão até aqui, de graça: ninguém fica sem ter como caçar */

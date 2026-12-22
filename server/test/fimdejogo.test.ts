@@ -6,6 +6,9 @@ import {
 } from '@seawar/shared';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
+/** marca o alvo e manda atacar */
+const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id); w.commandAttack(p, true); };
+
 const PROVAS: MissionKey[] = ['prova_travessia', 'prova_tormenta', 'prova_cinzas', 'prova_miragens', 'prova_eclipse'];
 
 function setup() {
@@ -70,7 +73,7 @@ test('Sentinela: cada salva põe o navio em postura de cerco, que segura mais da
   p.weapons.push('sentinela'); world.commandEquipWeapon(p, 'sentinela');
   ticks(world, 4); // troca de arma
   const before = world.combatOf(p).dr;
-  world.commandTarget(p, dummy(world, p).id);
+  engage(world, p, dummy(world, p).id);
   ticks(world, 1.5);
   assert.ok(p.siegeT > 0, 'entrou em postura de cerco');
   assert.ok(Math.abs(world.combatOf(p).dr - before - WEAPON_FX.cerco.dr) < 1e-9);
@@ -88,7 +91,7 @@ test('Estandarte: munição de elite enche a carga e o Grito de Guerra vale para
   p.weapons.push('estandarte'); world.commandEquipWeapon(p, 'estandarte');
   ticks(world, 4);
   // ferro não carrega
-  world.commandTarget(p, dummy(world, p).id);
+  engage(world, p, dummy(world, p).id);
   ticks(world, 4);
   assert.equal(p.rally, 0);
   p.stock.peconha = 500; world.commandAmmo(p, 'peconha');

@@ -8,6 +8,9 @@ import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
+/** marca o alvo e manda atacar */
+const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id); w.commandAttack(p, true); };
+
 function setup() {
   const notices: string[] = [];
   const ev: WorldEvents = { near: () => {}, progress: () => {}, notify: (_s, t) => notices.push(t), to: () => {}, broadcast: () => {} };
@@ -35,7 +38,7 @@ function salvo(w: World, p: PlayerShip, m: NpcShip, ammo: 'geada' | 'centelha' |
   w.commandAmmo(p, ammo);
   p.harpoonCd = 0; // monstro: a munição vai na ponta do arpão
   const before = m.hp;
-  w.commandTarget(p, m.id);
+  engage(w, p, m.id);
   ticks(w, 1.2);
   w.commandAttack(p, false);
   ticks(w, 0.6);

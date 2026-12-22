@@ -183,7 +183,10 @@ test('frota mercenária: clã nível 3 e cofre; fora do porto; segue, atira pelo
   // atiram no alvo do capitão, e o dano conta como dele
   const prey = world.spawnMonster('colosso', { x: 2450, y: 1500 });
   prey.wanderT = Infinity;
-  a.targetId = prey.id; a.attacking = false;
+  world.commandTarget(a, prey.id);
+  ticks(world, 4);
+  assert.equal(prey.dmgBy.size, 0, 'alvo só marcado: a frota também espera');
+  world.commandAttack(a, true); a.stock.arpao = 0; a.attacking = true; a.harpoonCd = 1e9; // só os mercenários
   ticks(world, 4);
   assert.ok((prey.dmgBy.get(a.id) ?? 0) > 0, 'dano dos mercenários creditado ao capitão');
   assert.ok(mercs().some((s) => s.targetId === prey.id));

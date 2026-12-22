@@ -166,6 +166,8 @@ export type Ship = PlayerShip | NpcShip;
 
 /** segundos sem levar tiro para um NPC esquecer a briga e recuperar o casco */
 const CALM = 20;
+/** folga, a partir da praia, com que os navios contornam as ilhas */
+const SKIRT = 72;
 /** até onde um navio atacado persegue quem atirou */
 const CHASE_MIN = 700;
 const STOCK_NAME: Record<StockKey, [string, string]> = {
@@ -1011,24 +1013,21 @@ export class World {
   // ---------- comandos dos jogadores ----------
   commandMove(s: PlayerShip, x: number, y: number) {
     if (s.dead || !Number.isFinite(x) || !Number.isFinite(y)) return;
-    s.destX = clamp(x, 0, this.map.w); s.destY = clamp(y, 0, this.map.h);
+    const p = this.shore({ x: clamp(x, 0, this.map.w), y: clamp(y, 0, this.map.h) }, s);
+    s.destX = p.x; s.destY = p.y;
     s.chase = false;
     if (s.boarding) { s.boarding = null; this.ev.notify(s, 'Abordagem cancelada: você soltou os ganchos.', 'bad'); }
     s.boardGoal = null;
     this.stopRepair(s);
   }
-  /** Escolher um alvo já começa o ataque (e o navio vai atrás dele). */
+  /** Escolher um alvo só marca: os disparos começam com commandAttack. Trocar de alvo cessa o fogo. */
   commandTarget(s: PlayerShip, id: number | null) {
     if (s.dead) return;
-    const t = id == null ? undefined : this.ships.get(id);
-    s.targetId = t && t.id !== s.id && !t.dead ? t.id : null;
-    s.chase = s.attacking = s.targetId != null;
-    // capitão que não pode ser atacado: fica selecionado em silêncio (para ver nível ou convidar);
-    // o motivo aparece se o jogador mandar atacar
-    if (t?.kind === 'player' && s.targetId != null && this.pvpWhy(s, t)) s.chase = s.attacking = false;
-    const fort = t ? this.fortOf(t) : undefined;
-    if (fort && this.fortWhy(s, fort)) s.chase = s.attacking = false;
-    if (s.attacking) this.stopRepair(s);
+    const t = id == null ? undefined : this.ships.get(id), next = t && t.id !== s.id && !t.dead ? t.id : null;
+    if (next === s.targetId) return; // clicar de novo no mesmo alvo não interrompe o ataque
+    if (s.chase) s.destX = s.destY = null; // ia atrás do alvo antigo
+    s.targetId = next;
+    s.chase = s.attacking = false;
   }
   commandAttack(s: PlayerShip, on: boolean) {
     if (s.dead) return;
@@ -1910,7 +1909,7 @@ export class World {
     }
     return true;
   }
-  /** Segue o capitão e atira no alvo dele (o tiro conta como dele: regras de PvP e de forte valem). */
+  /** Segue o capitão e, quando ele ataca, atira no alvo dele (o tiro conta como dele: regras de PvP e de forte valem). */
   private mercThink(s: NpcShip) {
     const m = s.merc!, owner = this.ships.get(m.owner);
     if (!owner || owner.kind !== 'player' || owner.dead || this.shared.time >= m.until) {
@@ -1919,16 +1918,17 @@ export class World {
       return;
     }
     const t = owner.targetId != null ? this.ships.get(owner.targetId) : undefined;
-    const valid = t && !t.dead && !(t.kind === 'npc' && t.merc) && !this.inPort(t) && dist(owner, t) < 1200
+    const valid = owner.attacking && t && !t.dead && !(t.kind === 'npc' && t.merc) && !this.inPort(t) && dist(owner, t) < 1200
       && (t.kind === 'npc' ? !this.fortOf(t) || !this.fortWhy(owner, this.fortOf(t)!) : !this.pvpWhy(owner, t));
     if (valid) {
       const d = dist(s, t);
-      if (d > s.def.range * 0.85) { s.destX = t.x; s.destY = t.y; } else s.destX = s.destY = null;
+      const reach = t.kind === 'npc' && isBeast(t.def) ? HARPOON.range : s.def.range;
+      if (d > reach * 0.85) { s.destX = t.x; s.destY = t.y; } else s.destX = s.destY = null;
       s.targetId = t.id;
-      if (d <= s.def.range && s.cooldown <= 0 && t.kind === 'npc' && isBeast(t.def)) {
+      if (d <= HARPOON.range && s.cooldown <= 0 && t.kind === 'npc' && isBeast(t.def)) {
         this.throwHarpoon(s, t, owner.id, s.def.dmg, this.combatOf(s));
         s.cooldown = s.def.cooldown;
-      } else if (d <= s.def.range && s.cooldown <= 0) {
+      } else if (d <= s.def.range && s.cooldown <= 0 && !(t.kind === 'npc' && isBeast(t.def))) {
         const flight = d / AMMO.ferro.speed;
         this.pending.push({ t: flight, shooterId: owner.id, targetId: t.id, dmg: s.def.dmg, ammo: 'ferro', att: this.combatOf(s) });
         this.ev.near(s, { type: 'shot', from: s.id, to: t.id, x1: s.x, y1: s.y, x2: t.x, y2: t.y, flight, ammo: 'ferro' });
@@ -2015,6 +2015,35 @@ export class World {
     return spare;
   }
 
+  /** Clicou em terra: o destino passa a ser a praia mais próxima do clique (no meio da ilha, a do lado do navio). */
+  private shore(p: Vec, s: Vec): Vec {
+    for (const is of this.map.islands) {
+      const min = is.r + SKIRT, d = dist(p, is);
+      if (d >= min) continue;
+      const from = d > is.r * 0.35 ? p : s, a = Math.atan2(from.y - is.y, from.x - is.x);
+      return { x: is.x + Math.cos(a) * min, y: is.y + Math.sin(a) * min };
+    }
+    return p;
+  }
+  /** Rumo até o destino: com uma ilha no caminho, sai pela tangente dela e acompanha a costa, pelo lado mais curto. */
+  private heading(s: Vec, to: Vec): number {
+    const dx = to.x - s.x, dy = to.y - s.y, len = dx * dx + dy * dy, straight = Math.atan2(dy, dx);
+    let first = 1, block: { x: number; y: number; r: number } | undefined, ring = 0;
+    for (const is of this.map.islands) {
+      const t = ((is.x - s.x) * dx + (is.y - s.y) * dy) / len;
+      if (t <= 0 || t >= first && t > 1) continue; // ficou para trás, ou está depois do destino
+      const r = clamp(dist(to, is) - 1, is.r + 32, is.r + SKIRT), k = Math.min(t, 1);
+      if (Math.hypot(s.x + dx * k - is.x, s.y + dy * k - is.y) >= r) continue;
+      if (!block || t < first) { block = is; first = t; ring = r; }
+    }
+    if (!block) return straight;
+    const d = dist(s, block), center = Math.atan2(block.y - s.y, block.x - s.x);
+    const turn = Math.atan2(Math.sin(straight - center), Math.cos(straight - center)), side = turn >= 0 ? 1 : -1;
+    // longe: tangente do anel; colado: paralelo à costa, abrindo um pouco para voltar ao anel
+    const off = d > ring ? Math.asin(ring / d) : Math.PI / 2 + Math.min(0.5, (ring - d) / 40);
+    return center + side * off;
+  }
+
   private move(s: Ship) {
     if (s.freezeT > 0) { s.vx = s.vy = 0; return; } // preso no gelo
     if (s.destX == null || s.destY == null) { s.vx *= 0.9; s.vy *= 0.9; }
@@ -2023,7 +2052,7 @@ export class World {
       if (d < 12) { s.destX = s.destY = null; }
       else {
         // gira aos poucos em direção ao destino (sensação de navio)
-        let diff = Math.atan2(dy, dx) - s.angle;
+        let diff = this.heading(s, { x: s.destX, y: s.destY }) - s.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         s.angle += clamp(diff, -3 * DT, 3 * DT);
@@ -2036,7 +2065,7 @@ export class World {
     }
     s.x = clamp(s.x + s.vx * DT, 40, this.map.w - 40);
     s.y = clamp(s.y + s.vy * DT, 40, this.map.h - 40);
-    for (const is of this.map.islands) { // empurra para fora das ilhas
+    for (const is of this.map.islands) { // garantia: ninguém entra na ilha (o rumo já a contorna)
       const d = dist(s, is), min = is.r + 30;
       if (d < min && d > 0) { s.x = is.x + (s.x - is.x) / d * min; s.y = is.y + (s.y - is.y) / d * min; }
     }
