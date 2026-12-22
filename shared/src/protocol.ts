@@ -25,6 +25,7 @@ export type ClientMsg =
   | { type: 'auth'; token: string }                 // primeira mensagem obrigatória
   | { type: 'move'; x: number; y: number }
   | { type: 'target'; id: number | null }
+  | { type: 'stop' }                              // para o navio onde está (ao começar a sair do jogo)
   | { type: 'ammo'; ammo: AmmoKey }
   | { type: 'attack'; on: boolean }               // liga/desliga os disparos no alvo atual
   | { type: 'repair' }                            // começa a reparar (parado e fora de combate)

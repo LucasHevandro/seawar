@@ -1,5 +1,8 @@
 // Sair do jogo: contagem que dá para cancelar, desconexão e a janela final (reconectar ou fechar a página).
+import { toast } from './hud.ts';
 import { t } from './i18n.ts';
+import { send } from './net.ts';
+import { state } from './state.ts';
 
 const SECONDS = 10;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -9,9 +12,19 @@ export type LeaveKind = 'sair' | 'conta';
 let timer = 0;
 let hooks: { leave(kind: LeaveKind): void; reconnect(): void };
 
-/** Começa a contagem (o jogo continua valendo enquanto ela corre). */
+/** Atacando, ou com o combate ainda quente (atirou, levou tiro, arpoou ou abordou há pouco). */
+const fighting = () => !!state.me && (state.me.combat > 0 || !!state.me.att);
+
+/** Chame a cada snapshot: entrar em combate cancela a saída. */
+export function checkLeave() {
+  if (timer && fighting()) { cancelLeave(); toast(t('Saída cancelada: você entrou em combate.'), 'bad'); }
+}
+
+/** Para o navio e começa a contagem (o jogo continua valendo enquanto ela corre). */
 export function requestLeave(kind: LeaveKind) {
   if (timer) return;
+  if (fighting()) { toast(t('Em combate: espere a luta acabar para sair.'), 'bad'); return; }
+  send({ type: 'stop' });
   document.querySelectorAll<HTMLElement>('.window').forEach((w) => { w.hidden = true; });
   const end = Date.now() + SECONDS * 1000; // pelo relógio: a aba em segundo plano atrasa os temporizadores
   const tick = () => {

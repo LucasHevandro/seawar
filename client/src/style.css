@@ -1402,3 +1402,5 @@ body:not(.playing) #exitBtn { display: none; }
 #left p { margin: 0 0 16px; font-size: 15px; color: #dccdaa; } #left > .panel > div { display: flex; gap: 10px; }
 #left .btn-gold { margin: 0; padding: 10px; font-size: 16px; }
 #left #closeBtn { background: var(--grain), linear-gradient(180deg, #4e3824, #2e2014) !important; color: #e8d2a0 !important; text-shadow: 0 1px 0 #000; }
+/* janela estreita: o menu fica em bloco à esquerda, e o alvo vai logo abaixo dele */
+@media (max-width: 1060px) { #targetFrame { top: 200px; } #targetFrame:not([hidden]) ~ #party { top: 366px; } }

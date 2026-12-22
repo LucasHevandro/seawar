@@ -1054,6 +1054,11 @@ export class World {
     s.boardGoal = null;
     this.stopRepair(s);
   }
+  /** Para o navio onde está, sem deslizar, e desiste de perseguir ou abordar. */
+  commandStop(s: PlayerShip) {
+    s.destX = s.destY = null; s.vx = s.vy = 0;
+    s.chase = false; s.boardGoal = null;
+  }
   /** Escolher um alvo só marca: os disparos começam com commandAttack. Trocar de alvo cessa o fogo. */
   commandTarget(s: PlayerShip, id: number | null) {
     if (s.dead) return;

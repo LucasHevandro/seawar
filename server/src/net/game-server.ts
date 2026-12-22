@@ -291,6 +291,7 @@ export class GameServer {
       case 'regatta': if (msg.action === 'start' || msg.action === 'stop') world.commandRegatta(me, msg.action); break;
       case 'oficina': world.commandWorkshop(me, msg); break;
       case 'move': world.commandMove(me, Number(msg.x), Number(msg.y)); break;
+      case 'stop': world.commandStop(me); break;
       case 'target': world.commandTarget(me, typeof msg.id === 'number' ? msg.id : null); break;
       case 'ammo': if (isAmmoKey(msg.ammo)) world.commandAmmo(me, msg.ammo); break;
       case 'attack': world.commandAttack(me, msg.on === true); break;

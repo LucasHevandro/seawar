@@ -1450,3 +1450,17 @@ test('capitão mantém a mesma velocidade na curva e na chegada, e para no ponto
     assert.equal(Math.hypot(s.vx, s.vy), 0);
   }
 });
+
+test('parar segura o navio onde está, sem deslizar nem perseguir', () => {
+  const { world } = setup();
+  const s = player(world);
+  Object.assign(s, { x: HARBOR.x, y: HARBOR.y - 900 });
+  world.commandMove(s, s.x + 600, s.y);
+  for (let i = 0; i < 20; i++) world.tick();
+  assert.ok(Math.hypot(s.vx, s.vy) > 0);
+  const at = { x: s.x, y: s.y };
+  world.commandStop(s);
+  for (let i = 0; i < 20; i++) world.tick();
+  assert.deepEqual({ x: s.x, y: s.y }, at);
+  assert.equal(s.destX, null);
+});

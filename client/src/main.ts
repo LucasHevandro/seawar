@@ -13,7 +13,7 @@ import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
 import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx, telePillar, missSplash, wardBubble } from './fx.ts';
 import { connect, disconnect, send } from './net.ts';
-import { cancelLeave, initLeave, requestLeave, showLeft } from './leave.ts';
+import { cancelLeave, checkLeave, initLeave, requestLeave, showLeft } from './leave.ts';
 import { BODY_LIFT, frame, prepareWorldArt, resize, sinking, sizeOf } from './render.ts';
 import { combatLog, underAttack } from './ui.ts';
 import { miniToWorld } from './minimap.ts';
@@ -60,6 +60,7 @@ function handle(m: ServerMsg) {
       break;
     case 'snap': {
       state.me = m.me;
+      checkLeave();
       state.mines = m.mines;
       leagueState.chests = m.chests ?? [];
       state.glints = m.glints ?? [];
