@@ -126,6 +126,7 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 - **Etapa 5: publicada na 0.6.0.** O bônus do mês é dado ao terço de cima de cada liga, com o tamanho da liga em que o capitão passa a estar. O que ocupa um slot emprestado volta ao depósito quando o mês acaba. Os troféus foram retirados aqui, e não na etapa 6, porque as conquistas ficaram com os bônus deles. O pedágio é somado à parte: não diminui o ganho de quem caça. A Regata das Boias continua semanal.
 - **Etapa 6: publicada na 0.6.0.** A migração 33 devolve o preço cheio do que saiu (50 pérolas por cristal) e deixa um recado. Dos sistemas fora dos pilares ficaram, por não serem da lista aceita: elementos, facções, caldeirão, moedas regionais, Liga de Capitães e os quatro mares guardados para depois do 40.
 - **Economia: pronta no ramo, ainda não publicada.** A bala de ferro e o reparo passaram a custar ouro, e o ganho cai a partir do nível 10 para criaturas e do 20 para navios. O corte está em `goldPart` (`shared/src/monsters.ts`), e o teste "economia" em `server/test/balanco.test.ts` acusa se o total até o nível 40 sair da faixa de 5 a 55 milhões.
+- **Missões do dia: prontas no ramo, ainda não publicadas.** O GDD só diz que elas dão pérolas e cartas náuticas; as metas e os valores são nossos e estão em `shared/src/daily.ts`.
 
 ## 7. Decisões tomadas
 

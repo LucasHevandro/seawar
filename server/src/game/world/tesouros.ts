@@ -70,6 +70,7 @@ export abstract class Tesouros extends Base {
     if (Math.random() < WRECK.marujo) add('marujo', Math.floor(rand(1, 4)));
     if (Math.random() < WRECK.ammo) add((['corrente', 'brasa', 'peconha'] as const)[Math.floor(Math.random() * 3)]!, Math.floor(rand(10, 26)));
     this.ev.notify(s, `📦 Destroços recolhidos: ${parts.join(', ')}.`, 'good');
+    this.dailyStep(s, (g) => g.kind === 'wreck');
     this.ev.progress(s);
   }
   protected pickGlint(s: PlayerShip) {
@@ -80,6 +81,7 @@ export abstract class Tesouros extends Base {
     const fort = this.holdsFortHere(s);
     this.glintReward(s, fort);
     this.testStep(s, (g) => g.kind === 'glint');
+    this.dailyStep(s, (g) => g.kind === 'glint');
     // forte do clã neste mar: às vezes o brilho rende duas vezes
     if (fort && Math.random() < FORT_PERKS.glintExtra) { this.ev.notify(s, '🏰 O forte do seu clã guarda este mar: o brilho rendeu em dobro.', 'good'); this.glintReward(s, fort); }
     this.ev.progress(s);

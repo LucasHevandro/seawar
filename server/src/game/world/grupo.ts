@@ -249,6 +249,7 @@ export abstract class Grupo extends Equipar {
       if (def.admiral && p === killer) parts.push(`último disparo: +${Math.round(ADMIRAL.lastShot * 100)}% do prêmio`);
       this.ev.notify(p, `${p === looter || !looter ? (boarded && p === looter ? 'Porão tomado' : 'Saque') : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
       this.missionProgress(p, s);
+      this.dailyStep(p, (g) => (g.kind === 'beast' ? g.monster === s.type : g.kind === 'pirate' ? !!def.pirate && !s.merc && g.sea === this.map.key : g.kind === 'board' && boarded && p === looter));
       p.ach.by[s.type] = (p.ach.by[s.type] ?? 0) + 1;
       if (!def.fort) this.bumpAch(p, def.admiral ? 'almirantes' : def.boss || def.event ? 'chefoes' : def.pirate ? 'piratas' : 'criaturas');
       if (splitReward(def)) this.ev.score?.(p, def.admiral ? LEAGUE.admiral : LEAGUE.boss);

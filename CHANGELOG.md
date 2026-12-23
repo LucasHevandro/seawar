@@ -1,6 +1,13 @@
 # Mudanças
 
-## Em preparação — economia
+## Em preparação — economia e missões do dia
+
+### Missões do dia
+- Três por dia a partir do nível 5: caçar uma criatura, enfrentar piratas (afundar ou abordar) e recolher brilhos ou destroços. São as mesmas para todos da mesma faixa de nível e trocam à meia-noite de Brasília.
+- Contam sozinhas e pagam na hora, em pérolas: 300 (nível 5), 800 (10), 2.500 (20) ou 6.000 (30) cada. As três juntas pagam mais o dobro disso e, do nível 10 em diante, 5 cartas náuticas.
+- Ficam na aba Do dia da janela de Missões, e o quadro da tela mostra quantas faltam.
+
+### Economia
 
 - A bala de ferro deixou de ser infinita: 2.500 de ouro por 1.000, uma por canhão a cada salva. Todas as contas recebem 3.000. Fora de combate, a tripulação funde até 10 salvas de graça, uma a cada 6 segundos; por isso a bala de ferro não vai ao mercado dos capitães.
 - O reparo em alto-mar custa 5 de ouro a cada 1.000 de casco, a partir do nível 5. Sem ouro ele continua de graça, a 40% da velocidade.

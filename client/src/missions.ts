@@ -1,7 +1,7 @@
 // Quadro de missões (janela) e acompanhamento na tela, abaixo da carta náutica.
 // O servidor confere tudo; aqui só mostramos e enviamos aceitar, receber e abandonar.
 import {
-  FACTIONS, REP, repTier, MAX_ACTIVE_MISSIONS, MAX_LEVEL, MISSION_KEYS, MONSTERS, MONSTER_KEYS, SEA_NAMES, TESTS, goalText, levelCap, missionBlock, missionDef, openTest,
+  DAILY, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, FACTIONS, REP, repTier, MAX_ACTIVE_MISSIONS, MAX_LEVEL, MISSION_KEYS, MONSTERS, MONSTER_KEYS, SEA_NAMES, TESTS, goalText, levelCap, missionBlock, missionDef, openTest,
   testGoalText, testProgress, unlocksAt, xpAt,
   type MeSnap, type MissionDef, type MissionKey, type MonsterKey, type StockKey,
 } from '@seawar/shared';
@@ -40,12 +40,25 @@ function pathHtml(me: MeSnap) {
     <small>Prêmio: ${coin(next.reward.gold)} · ${next.reward.pearls} pérolas${opens.length ? `. Abre: ${opens.join(', ')}` : ''}</small></div>`;
 }
 
+/** As três missões do dia: contam e pagam sozinhas, então não têm botão. */
+function dailyHtml(me: MeSnap) {
+  const day = me.ms.day;
+  if (!day) return `<p class="shop-note">As missões do dia começam no nível ${DAILY.minLevel}.</p>`;
+  const n = dailyDone(day), pearls = dailyPearls(day.lvl), cards = dailyCards(day.lvl), all = n >= DAILY.slots;
+  const row = (name: string, cur: number, max: number, prize: string) => `<div class="m-row${cur >= max ? '' : ' on'}"><div class="m-info"><b>${name}</b>${bar(cur, max)}<span class="m-reward">${prize}</span></div>
+    <div class="m-btns">${cur >= max ? '<span class="m-done">✔ Paga</span>' : ''}</div></div>`;
+  return `<p class="shop-note">Contam sozinhas, em qualquer ordem, e pagam na hora. Trocam à meia-noite de Brasília.</p>
+    ${dailyGoals(day.d, day.lvl).map((g, i) => row(dailyText(g, SEA_NAMES), day.p[i] ?? 0, g.count, `<span class="pearl"></span> ${pearls}`)).join('')}
+    <h4>Prêmio das três</h4>
+    ${row(all ? 'Dia completo' : 'Cumpra as três hoje', n, DAILY.slots, `<span class="pearl"></span> ${pearls * DAILY.allMul}${cards ? ` · ${cards} cartas náuticas` : ''}`)}`;
+}
+
 /** Assinatura do que a janela mostra: só redesenha quando algo muda. */
 let lastSig = '';
-type MTab = 'ativas' | 'livres' | 'presas' | 'cumpridas';
+type MTab = 'dia' | 'ativas' | 'livres' | 'presas' | 'cumpridas';
 let mTab: MTab = 'livres';
 /** Ao abrir: mostra as ativas, se houver; senão, o que dá para aceitar. */
-export function openMissions() { mTab = Object.keys(state.me?.ms.active ?? {}).length ? 'ativas' : 'livres'; renderMissions(true); }
+export function openMissions() { mTab = Object.keys(state.me?.ms.active ?? {}).length ? 'ativas' : state.me?.ms.day && dailyDone(state.me.ms.day) < DAILY.slots ? 'dia' : 'livres'; renderMissions(true); }
 
 export function renderMissions(force = false) {
   const me = state.me;
@@ -81,6 +94,7 @@ export function renderMissions(force = false) {
     return missionBlock(k, me.lvl) || (d.faction && repTier(me.fr?.[d.faction] ?? 0) < REP.contracts) ? 'presas' : 'livres';
   };
   const TABS: [MTab, string, string][] = [
+    ['dia', 'Do dia', ''],
     ['ativas', 'Ativas', 'Nenhuma missão ativa. Aceite uma na aba Disponíveis.'],
     ['livres', 'Disponíveis', 'Nada disponível agora: suba de nível ou cumpra as ativas.'],
     ['presas', 'Bloqueadas', 'Nenhuma missão bloqueada.'],
@@ -92,8 +106,8 @@ export function renderMissions(force = false) {
     <div class="shop-status ok">Aceite, cumpra e receba em qualquer mar.
       <span class="gold">${nActive}/${MAX_ACTIVE_MISSIONS} ativas</span></div>
     ${pathHtml(me)}
-    <div class="cl-tabs">${TABS.map(([m, n]) => `<button data-mtab="${m}" class="${m === mTab ? 'on' : ''}">${n} (${of(m).length})</button>`).join('')}</div>
-    ${list.length ? '' : `<p class="shop-note">${TABS.find(([m]) => m === mTab)![2]}</p>`}
+    <div class="cl-tabs">${TABS.map(([m, n]) => `<button data-mtab="${m}" class="${m === mTab ? 'on' : ''}">${n} (${m === 'dia' ? `${me.ms.day ? dailyDone(me.ms.day) : 0}/${DAILY.slots}` : of(m).length})</button>`).join('')}</div>
+    ${mTab === 'dia' ? dailyHtml(me) : list.length ? '' : `<p class="shop-note">${TABS.find(([m]) => m === mTab)![2]}</p>`}
     ${story.length ? `<h4>Campanha</h4>${story.map(row).join('')}` : ''}
     ${dares.length ? `<h4>Desafios</h4>${dares.map(row).join('')}` : ''}
     ${contracts.length ? `<h4>Contratos (repetíveis)</h4>${contracts.map(row).join('')}` : ''}`;
@@ -113,12 +127,14 @@ export function updateMissionTracker() {
   const sig = JSON.stringify([me.ms, me.lvl, pct]);
   if (sig === lastTrack) return;
   lastTrack = sig;
-  $('missionPanel').hidden = ended && keys.length === 0;
+  $('missionPanel').hidden = ended && keys.length === 0 && !(me.ms.day && dailyDone(me.ms.day) < DAILY.slots);
   const steps = test ? testProgress(test, me.ms) : [];
   const goal = ended ? '' : test
     ? `<div class="t-row t-path ok"><b>Teste de Ascensão</b><span>nível ${test.level}</span></div>${test.goals.map((g, i) => `<div class="t-row${steps[i]! >= g.count ? ' ok' : ''}"><b>${testGoalText(g)}</b><span>${steps[i]}/${g.count}</span></div>`).join('')}`
     : `<div class="t-row t-path"><b>Nível ${me.lvl}</b><span>XP ${pct}%</span></div>`;
-  el.innerHTML = goal + keys.map((k) => {
+  const day = me.ms.day, nDay = day ? dailyDone(day) : 0;
+  const daily = day && nDay < DAILY.slots ? `<div class="t-row"><b>Missões do dia</b><span>${nDay}/${DAILY.slots}</span></div>` : '';
+  el.innerHTML = goal + daily + keys.map((k) => {
     const d = missionDef(k), p = me.ms.active[k]!, ok = p >= d.goal.count;
     return `<div class="t-row${ok ? ' ok' : ''}"><b>${d.name}</b><span>${ok ? '✔ pronta: receba' : `${p}/${d.goal.count}`}</span></div>`;
   }).join('');

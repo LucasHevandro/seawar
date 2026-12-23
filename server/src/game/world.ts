@@ -17,7 +17,11 @@ export type { PlayerShip, PlayerInit, NpcShip, Ship, WorldEvents, Mine, SharedSt
 export class World extends Instancias {
 
   // ---------- simulação ----------
+  /** segundos até conferir de novo se o dia virou */
+  private dayT = 0;
+
   tick() {
+    if ((this.dayT -= DT) <= 0) { this.dayT = 1; for (const s of this.ships.values()) if (s.kind === 'player') this.rollDaily(s); }
     this.prunePvp();
     if (this.map.key === 'principal') this.shared.time += DT;
     this.tickRun();

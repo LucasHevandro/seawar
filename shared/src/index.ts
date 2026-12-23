@@ -2,6 +2,7 @@ export * from './constants.ts';
 export * from './precos.ts';
 export * from './canhoes.ts';
 export * from './missions.ts';
+export * from './daily.ts';
 export * from './monsters.ts';
 export * from './protocol.ts';
 export * from './pvp.ts';

@@ -3,7 +3,7 @@ import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_EXT,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, priceText, skillCost, skillSlots, skillText,
-  isRegionOfferKey, isCannonKey, missionBlock, missionDef, priceWith, repTier, seasonOfCoin, shipStats,
+  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, isRegionOfferKey, isCannonKey, missionBlock, missionDef, priceWith, repTier, seasonOfCoin, shipStats,
   type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
   type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
 } from '@seawar/shared';
@@ -170,6 +170,31 @@ export abstract class Loja extends Oficina {
     this.ev.notify(s, `Recompensa de "${def.name}": ${parts.join(', ')}.`, 'good');
     this.gainXp(s, def.reward.xp);
     this.ev.progress(s);
+  }
+
+  // ---------- missões do dia ----------
+  /** Abre as missões de hoje, se as salvas forem de outro dia. Vira à meia-noite de Brasília, com o capitão no mar ou não. */
+  protected rollDaily(s: PlayerShip) {
+    if (s.level < DAILY.minLevel) return;
+    const today = dayKey(this.now());
+    if (s.missions.day?.d !== today) s.missions.day = newDaily(today, s.level);
+  }
+  /** Conta um passo nas missões do dia. Cada uma paga na hora; a última também paga o prêmio das três. */
+  protected dailyStep(s: PlayerShip, match: (g: DailyGoal) => boolean) {
+    this.rollDaily(s);
+    const day = s.missions.day;
+    if (!day) return;
+    dailyGoals(day.d, day.lvl).forEach((g, i) => {
+      if (day.p[i]! >= g.count || !match(g)) return;
+      if (++day.p[i]! < g.count) return;
+      const done = dailyDone(day), pearls = dailyPearls(day.lvl);
+      this.ev.notify(s, `Missão do dia cumprida (${done}/${DAILY.slots}): ${dailyText(g, SEA_NAMES)}. Prêmio: ${this.addPearls(s, pearls)}.`, 'good');
+      if (done < DAILY.slots) return;
+      const cards = Math.min(dailyCards(day.lvl), MAX_PIECES - s.pieces.naufragios);
+      s.pieces.naufragios += Math.max(0, cards);
+      const all = this.addPearls(s, pearls * DAILY.allMul);
+      this.ev.notify(s, cards > 0 ? `As três missões do dia cumpridas! ${all} e ${cards} cartas náuticas.` : `As três missões do dia cumpridas! ${all}.`, 'good');
+    });
   }
 
   /** Conta uma criatura afundada nas missões ativas do capitão. */

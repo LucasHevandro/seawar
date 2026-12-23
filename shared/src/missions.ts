@@ -2,6 +2,7 @@
 import type { Stock } from './constants.ts';
 import type { MapKey } from './maps.ts';
 import { goldPart, round2, type MonsterKey } from './monsters.ts';
+import { normalizeDaily, type DailyState } from './daily.ts';
 import { ELEMENTS, FACTIONS, type ElementKey, type FactionKey } from './factions.ts';
 
 export type MissionGoal =
@@ -359,13 +360,16 @@ export interface MissionState {
   /** Testes de Ascensão vencidos e o progresso do teste aberto, uma casa por objetivo (veja ascensao.ts) */
   tests?: number;
   prog?: number[];
+  /** missões do dia (veja daily.ts) */
+  day?: DailyState;
 }
-export const cloneMissions = (m: MissionState): MissionState => ({ active: { ...m.active }, done: [...m.done], tests: m.tests ?? 0, prog: [...(m.prog ?? [])] });
+export const cloneMissions = (m: MissionState): MissionState => ({ active: { ...m.active }, done: [...m.done], tests: m.tests ?? 0, prog: [...(m.prog ?? [])], ...(m.day ? { day: { ...m.day, p: [...m.day.p] } } : {}) });
 export const NO_MISSIONS: MissionState = { active: {}, done: [] };
 
 /** Limpa o que vem do banco: chaves conhecidas, progresso dentro do objetivo, sem passar do limite. */
 export function normalizeMissions(raw: unknown): MissionState {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { active?: unknown; done?: unknown; tests?: unknown; prog?: unknown };
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { active?: unknown; done?: unknown; tests?: unknown; prog?: unknown; day?: unknown };
+  const day = normalizeDaily(o.day);
   const int = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
   const done = Array.isArray(o.done) ? [...new Set(o.done.filter(isMissionKey))].filter((k) => !missionDef(k).repeat) : [];
   const active: MissionState['active'] = {};
@@ -374,7 +378,7 @@ export function normalizeMissions(raw: unknown): MissionState {
     if (!(k in a) || done.includes(k) || Object.keys(active).length >= MAX_ACTIVE_MISSIONS) continue;
     active[k] = Math.max(0, Math.min(missionDef(k).goal.count, Math.floor(Number(a[k]) || 0)));
   }
-  return { active, done, tests: int(o.tests, 8), prog: Array.isArray(o.prog) ? o.prog.slice(0, 2).map((v) => int(v, 99)) : [] };
+  return { active, done, tests: int(o.tests, 8), prog: Array.isArray(o.prog) ? o.prog.slice(0, 2).map((v) => int(v, 99)) : [], ...(day ? { day } : {}) };
 }
 
 /** Por que o capitão não pode aceitar a missão pelo nível dele (null = pode). */

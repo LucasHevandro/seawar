@@ -2558,5 +2558,20 @@
 "Balas de ferro": "Iron shot",
 "balas de ferro": "iron shot",
 "{} balas de ferro": "{} iron shot",
-"A bala do dia a dia: sólida e barata. Fora de combate, a tripulação funde até {} salvas de graça.": "The everyday shot: solid and cheap. Out of combat, the crew casts up to {} salvos for free."
+"A bala do dia a dia: sólida e barata. Fora de combate, a tripulação funde até {} salvas de graça.": "The everyday shot: solid and cheap. Out of combat, the crew casts up to {} salvos for free.",
+"As missões do dia começam no nível {}.": "Daily missions start at level {}.",
+"✔ Paga": "✔ Paid",
+"Contam sozinhas, em qualquer ordem, e pagam na hora. Trocam à meia-noite de Brasília.": "They count on their own, in any order, and pay at once. They change at midnight, Brasília time.",
+"Prêmio das três": "Prize for all three",
+"Dia completo": "Day complete",
+"Cumpra as três hoje": "Complete all three today",
+"· {} cartas náuticas": "· {} sea charts",
+"Do dia": "Daily",
+"Do dia ({}/{})": "Daily ({}/{})",
+"Missões do dia": "Daily missions",
+"Tome {} navios piratas por abordagem": "Take {} pirate ships by boarding",
+"Recolha {} destroços": "Collect {} wrecks",
+"Missão do dia cumprida ({}/{}): {}. Prêmio: {}.": "Daily mission complete ({}/{}): {}. Prize: {}.",
+"As três missões do dia cumpridas! {} e {} cartas náuticas.": "All three daily missions complete! {} and {} sea charts.",
+"As três missões do dia cumpridas! {}.": "All three daily missions complete! {}."
 }
