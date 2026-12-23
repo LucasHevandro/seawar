@@ -1,4 +1,4 @@
-// Oficina do porto: conveses do navio (6 partes com 3 encaixes cada, encaixe e peça até o
+// Oficina: conveses do navio (6 partes com 3 encaixes cada, encaixe e peça até o
 // nível 8), gemas (encaixadas no navio e no mascote, fundidas 3 em 1) e mascotes.
 // Tudo vale para qualquer navio da frota.
 import type { Bonus, BonusKey } from './progression.ts';

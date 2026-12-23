@@ -1,6 +1,6 @@
 // Carta náutica do canto: pergaminho desenhado a tinta. O que não muda (papel, ilhas, zonas,
 // moldura) fica numa folha pronta; por cima vão, a cada quadro, navios, marcas e o campo da câmera.
-import { FORTS, FORT_KEYS, MAPS, ZONES, ZONE_KEYS, passageSide, seaBlock, type Biome, type Circle, type MapDef, type MapKey } from '@seawar/shared';
+import { CENTER, FORTS, FORT_KEYS, MAPS, ZONES, ZONE_KEYS, passageSide, seaBlock, type Biome, type Circle, type MapDef, type MapKey } from '@seawar/shared';
 import { TAU, ctx2d, offscreen, seeded } from './art.ts';
 import { clanState } from './clan.ts';
 import { leagueState } from './league.ts';
@@ -79,8 +79,8 @@ function drawSheet(open: boolean[]) {
   }
   s.save(); s.beginPath(); s.rect(PAD, PAD, IN, IN); s.clip();
   // zonas do mar principal: o papel escurece onde fica mais perigoso
-  const h = state.harbor;
-  if (h && state.mapKey === 'principal') for (const z of ZONE_KEYS) {
+  const h = CENTER;
+  if (state.mapKey === 'principal') for (const z of ZONE_KEYS) {
     const from = ZONES[z].from * kx();
     if (!from) continue;
     const col = z === 'bravo' ? '150,50,25' : '165,115,25';
@@ -149,20 +149,16 @@ function dot(x: number, y: number, r: number, fill: string, edge = '#f3e6c4') {
 
 export function drawMinimap() {
   if (!state.world) return;
-  const open = passageOpen(), key = `${state.mapKey}|${open.join()}|${state.world.w}|${state.harbor?.x},${state.harbor?.y}`;
+  const open = passageOpen(), key = `${state.mapKey}|${open.join()}|${state.world.w}`;
   if (!sheet || key !== sheetKey || sheetIslands !== state.islands) { sheet = drawSheet(open); sheetKey = key; sheetIslands = state.islands; }
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0);
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   g.lineCap = g.lineJoin = 'round';
-  const now = performance.now(), harbor = state.harbor;
+  const now = performance.now();
   g.save(); g.beginPath(); g.rect(PAD, PAD, IN, IN); g.clip();
-  if (harbor) { // porto: limite seguro e âncora
-    const x = X(harbor.x), y = Y(harbor.y);
-    g.strokeStyle = INK; g.lineWidth = 0.9; g.setLineDash([2, 2]);
-    g.beginPath(); g.arc(x, y, harbor.r * kx(), 0, TAU); g.stroke(); g.setLineDash([]);
-    g.lineWidth = 1.3; g.beginPath(); g.arc(x, y - 4, 1.4, 0, TAU);
-    g.moveTo(x, y - 2.6); g.lineTo(x, y + 4.5); g.moveTo(x - 2.4, y - 1); g.lineTo(x + 2.4, y - 1);
-    g.moveTo(x - 4, y + 1.4); g.quadraticCurveTo(x - 3, y + 4.6, x, y + 4.6); g.quadraticCurveTo(x + 3, y + 4.6, x + 4, y + 1.4); g.stroke();
+  if (state.mapKey === 'principal') { // boia da largada da Regata
+    const x = X(CENTER.x), y = Y(CENTER.y);
+    g.strokeStyle = INK; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y + 4); g.lineTo(x, y - 5); g.lineTo(x + 5, y - 3); g.lineTo(x, y - 1); g.stroke();
   }
   // campo da câmera: só os cantos, para não cobrir a carta
   const vw = canvas.width / cam.zoom * kx(), vh = canvas.height / proj.K / cam.zoom * ky(), x0 = X(cam.x) - vw / 2, y0 = Y(cam.y) - vh / 2, q = Math.min(8, vw / 3, vh / 3);

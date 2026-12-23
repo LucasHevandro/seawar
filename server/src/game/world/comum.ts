@@ -1,7 +1,7 @@
 // Tipos e contas usados por todas as camadas do mar.
 import type { Spot } from '../../db/repo.ts';
 import {
-  HARBOR, TICK_RATE, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
+  TICK_RATE, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
   type DesignState, type DivisionKey, type FortKey, type GearState, type Hires, type ItemCooldowns, type MapKey, type MissionState, type ModuleState,
   type MonsterDef, type MonsterKey, type PassiveKey, type Pieces, type Rep, type SeasonKey, type ServerMsg, type ShipModelDef, type ShipModelKey,
   type SkillState, type Stock, type StockKey, type TowerKey, type TrophyKey, type Upgrades, type UseKey, type WeaponKey, type Workshop,
@@ -33,7 +33,6 @@ export interface PlayerShip extends ShipBase {
   partyId: number | null;
   color: string;
   ammo: AmmoKey;
-  chase: boolean;
   /** dispara no alvo quando ele está no alcance */
   attacking: boolean;
   repairing: boolean;
@@ -70,8 +69,8 @@ export interface PlayerShip extends ShipBase {
   harpoonCd: number;
   /** abordagem em andamento (alvo e segundos restantes) e espera até a próxima */
   boarding: { id: number; t: number } | null; boardCd: number;
-  /** navegando para encostar no pirata e abordar */
-  boardGoal: number | null;
+  /** fora de combate: conta até a próxima ponta de arpão forjada a bordo */
+  forgeT: number;
   gold: number; kills: number; deaths: number; xp: number; level: number;
   /** degrau dentro do nível (pontos de habilidade e casco) */
   rank: number;
@@ -93,7 +92,7 @@ export interface PlayerShip extends ShipBase {
   ws: Workshop;
   /** divisão da liga (o servidor de rede atualiza a cada envio) */
   div: DivisionKey | null;
-  /** contagem para partir para um mapa bônus (no porto) ou sair dele */
+  /** contagem para partir para um mapa bônus ou sair dele */
   bonusCd: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number } | null;
   /** Regata das Boias em andamento: próxima boia, tempo corrido, percurso e limite (s) */
   regatta: { i: number; t: number; pts: Vec[]; len: number; lim: number } | null;
@@ -111,7 +110,7 @@ export interface PlayerInit {
   ach?: AchState; hires?: Hires; workshop?: Workshop; rep?: Rep;
   trophies?: TrophyKey[]; crew?: CrewState; designs?: DesignState;
   clanId?: number | null; clanTag?: string | null;
-  /** volta a este ponto, com o casco como estava (ausente = nasce no porto) */
+  /** volta a este ponto, com o casco como estava (ausente = nasce no ponto de chegada do mar) */
   spot?: Spot | null;
 }
 
@@ -156,20 +155,6 @@ export type Ship = PlayerShip | NpcShip;
 export const CALM = 20;
 /** folga, a partir da praia, com que os navios contornam as ilhas */
 export const SKIRT = 72;
-/** Píer do porto: losango que liga as pontas dos quatro braços (cada um com 180). O navio não entra em `solid` e contorna por `skirt`. */
-export const DOCK = { solid: 222, skirt: 236 } as const;
-/** distância até o centro do losango: a soma dos lados, não a reta */
-export const dockDist = (p: Vec, h: Vec) => Math.abs(p.x - h.x) + Math.abs(p.y - h.y);
-/** O trecho reto a→b passa por dentro do losango de raio v? */
-export function crossesDock(a: Vec, b: Vec, h: Vec, v: number): boolean {
-  let lo = 0, hi = 1;
-  for (const sx of [1, -1]) for (const sy of [1, -1]) {
-    const da = sx * (a.x - h.x) + sy * (a.y - h.y) - v, db = sx * (b.x - h.x) + sy * (b.y - h.y) - v;
-    if (da >= 0 && db >= 0) return false;
-    if (da > 0) lo = Math.max(lo, da / (da - db)); else if (db > 0) hi = Math.min(hi, da / (da - db));
-  }
-  return hi - lo > 1e-6;
-}
 /** até onde um navio atacado persegue quem atirou */
 export const CHASE_MIN = 700;
 export const STOCK_NAME: Record<StockKey, [string, string]> = {
@@ -229,7 +214,6 @@ export const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);
-export const inHarbor = (s: Vec) => dist(s, HARBOR) < HARBOR.r;
 
 export type HitSource = AmmoKey | 'foguete' | 'mina' | 'arpao';
 export interface PendingHit {

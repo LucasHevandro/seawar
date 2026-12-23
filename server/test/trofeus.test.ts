@@ -21,7 +21,7 @@ let acc = 1;
 const captain = (w: World, level = 40, extra: Partial<Parameters<World['addPlayer']>[0]> = {}) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, ...extra });
-  const h = w.map.harbor!;
+  const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
 };
@@ -49,7 +49,7 @@ test('troféus: só entra na estante liberado, respeita o número de estantes e 
   assert.deepEqual(normalizeShelf(['presa_mil', 'x', 'presa_mil']), ['presa_mil']);
 });
 
-test('Liga de Capitães: recrutar, enviar, esperar a volta (fora do jogo também) e receber no porto', () => {
+test('Liga de Capitães: recrutar, enviar, esperar a volta (fora do jogo também) e receber', () => {
   const { world, last, wait } = setup();
   const p = captain(world, 40);
   world.commandCrew(p, 'recruit', 'otavio');
@@ -73,11 +73,6 @@ test('Liga de Capitães: recrutar, enviar, esperar a volta (fora do jogo também
   world.commandCrew(p, 'collect', 'zuma');
   assert.match(last(), /ainda está em viagem/);
   wait(1);
-  Object.assign(p, { x: p.x + 2000 });
-  world.commandCrew(p, 'collect', 'zuma');
-  assert.match(last(), /no porto/);
-  const h = world.map.harbor!;
-  Object.assign(p, { x: h.x, y: h.y });
   const gold = p.gold;
   world.commandCrew(p, 'collect', 'zuma');
   assert.match(last(), /voltou de Rota da Costa/);
@@ -111,7 +106,7 @@ test('designs: o Rei das Marés Negras dá o design a quem mais bateu; a loja ve
   world.commandDesign(p, 'motim');
   assert.equal(p.designs.on, 'motim');
 
-  const h = world.map.harbor!;
+  const h = world.map.spawn;
   Object.assign(q, { x: h.x, y: h.y });
   q.coins.insignia = 200;
   world.commandRegion(q, 'insignia_design');

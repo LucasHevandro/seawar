@@ -25,7 +25,7 @@ export type Effect =
   | { kind: 'harpoon'; from: number; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
   | { kind: 'blastRing'; x: number; y: number; r: number; t0: number; dur: number }
   | { kind: 'ring'; x: number; y: number; r: number; color: string; t0: number; dur: number }
-  /** pilar de luz: navio chegou por uma passagem, ao porto ou renasceu */
+  /** pilar de luz: navio chegou por uma passagem ou renasceu */
   | { kind: 'pillar'; x: number; y: number; t0: number; dur: number }
   /** bolha da Couraça: o escudo segurou parte do tiro */
   | { kind: 'ward'; x: number; y: number; r: number; t0: number; dur: number };

@@ -63,7 +63,7 @@ test('temporada: caçadas soltam a moeda dela, e a criatura da temporada paga a 
 test('mercado da temporada só abre na temporada; a sobra vira ouro quando ela acaba', () => {
   const { world, shared, last } = setup();
   const p = captain(world);
-  const h = world.map.harbor!;
+  const h = world.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   p.coins.floco = 200;
   shared.season = null;

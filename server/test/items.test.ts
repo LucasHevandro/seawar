@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, AMULET, BOARD, FROST, HARBOR, NO_UPGRADES, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
+  AMMO, AMULET, BOARD, FROST, CENTER, NO_UPGRADES, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
   boardChance, boardCrew, boardDefense, boardPower, xpForRank, type ServerMsg,
 } from '@seawar/shared';
 import { doneFor } from './niveis.ts';
@@ -34,7 +34,7 @@ function duel(w: World) {
 }
 /** atira até a primeira salva chegar */
 function oneSalvo(w: World, a: PlayerShip, id: number) {
-  engage(w, a, id); a.chase = false;
+  engage(w, a, id);
   ticks(w, 1.2);
   w.commandAttack(a, false);
   ticks(w, 0.6);
@@ -43,7 +43,7 @@ function oneSalvo(w: World, a: PlayerShip, id: number) {
 test('loja: munição de elite custa pérolas, o resto custa ouro', () => {
   const { world, notices } = setup();
   const p = player(world, 'Comprador');
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  Object.assign(p, { x: CENTER.x, y: CENTER.y });
   const elite = SHOP_ITEMS.find((i) => i.key === 'peconha')!;
   assert.ok(elite.pearls);
   p.pearls = 1;

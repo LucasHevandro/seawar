@@ -40,7 +40,7 @@ export type CaptainKey = 'iara' | 'bento' | 'zuma' | 'otavio';
 export interface CaptainDef { name: string; icon: string; desc: string; level: number; gold?: number; pearls?: number; perk: 'loot' | 'gold' | 'time' | 'pearls' }
 export const CAPTAINS: Record<CaptainKey, CaptainDef> = {
   iara: { name: 'Iara Rastreadora', icon: '🧭', desc: 'Acha o que ninguém acha: 30% a mais de itens e moedas.', level: 2, gold: 20000, perk: 'loot' },
-  bento: { name: 'Bento Casco-Duro', icon: '⚓', desc: 'Negocia em cada porto: 30% a mais de ouro.', level: 3, gold: 40000, perk: 'gold' },
+  bento: { name: 'Bento Casco-Duro', icon: '⚓', desc: 'Negocia em cada mar: 30% a mais de ouro.', level: 3, gold: 40000, perk: 'gold' },
   zuma: { name: 'Zuma Vela-Leve', icon: '⛵', desc: 'Pega todo vento: expedições 25% mais curtas.', level: 4, pearls: 15, perk: 'time' },
   otavio: { name: 'Otávio das Cartas', icon: '📜', desc: 'Conhece as rotas das pérolas: duas pérolas a mais por viagem.', level: 6, pearls: 25, perk: 'pearls' },
 };

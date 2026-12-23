@@ -123,7 +123,7 @@ export const towerUpCost = (k: FortKey, lvl: number) => lvl >= TOWER.maxLevel ? 
 
 // ---------- benefícios de quem tem fortes ----------
 /** Para os membros do clã dono: brilhos rendem mais e às vezes em dobro no mar do forte,
- *  munição especial às vezes não se gasta lá, e cada forte dá desconto na loja do porto. */
+ *  munição especial às vezes não se gasta lá, e cada forte dá desconto na loja. */
 export const FORT_PERKS = { glintGold: 0.1, glintExtra: 0.1, ammoSave: 0.1, pricePerFort: 0.01, priceMax: 0.1 } as const;
 export const fortDiscount = (forts: number) => Math.min(FORT_PERKS.priceMax, FORT_PERKS.pricePerFort * forts);
 

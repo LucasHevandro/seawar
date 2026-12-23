@@ -31,7 +31,7 @@ function pathHtml(me: MeSnap) {
   return `<div class="m-path${p.open ? ' open' : ''}"><b>${last ? `Nível ${me.lvl}: a última etapa` : `Caminho para o nível ${me.lvl + 1}`}</b><ol>
     ${step(!p.missing.length, 'Missões do nível', bar(got, p.need.length))}
     ${step(p.xpOk, 'Meta de experiência', bar(me.xp, p.goal))}
-    ${step(false, pir.name, prog != null ? bar(prog, pir.goal.count) : `<small>${p.open ? 'Liberada: aceite no porto' : 'Libera com as duas etapas acima'}</small>`)}</ol></div>`;
+    ${step(false, pir.name, prog != null ? bar(prog, pir.goal.count) : `<small>${p.open ? 'Liberada: já pode aceitar' : 'Libera com as duas etapas acima'}</small>`)}</ol></div>`;
 }
 
 /** Assinatura do que a janela mostra: só redesenha quando algo muda. */
@@ -44,10 +44,10 @@ export function openMissions() { mTab = Object.keys(state.me?.ms.active ?? {}).l
 export function renderMissions(force = false) {
   const me = state.me;
   if (!me || $('win-missoes').hidden) return;
-  const sig = JSON.stringify([me.ms, me.lvl, me.xp, me.port, me.fr]);
+  const sig = JSON.stringify([me.ms, me.lvl, me.xp, me.fr]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
-  const inPort = me.port === 1, active = me.ms.active, nActive = Object.keys(active).length;
+  const active = me.ms.active, nActive = Object.keys(active).length;
   const row = (k: MissionKey) => {
     const d = missionDef(k), prog = active[k], done = me.ms.done.includes(k);
     const repLock = !!d.faction && repTier(me.fr?.[d.faction] ?? 0) < REP.contracts;
@@ -55,13 +55,13 @@ export function renderMissions(force = false) {
     let btns = '';
     if (prog != null) {
       const ready = prog >= d.goal.count;
-      btns = `<button class="shop-btn" data-m="claim" data-id="${k}" ${ready && inPort ? '' : 'disabled'}
-                title="${ready ? (inPort ? '' : 'Receba no porto') : 'Ainda não cumprida'}">Receber</button>
+      btns = `<button class="shop-btn" data-m="claim" data-id="${k}" ${ready ? '' : 'disabled'}
+                title="${ready ? '' : 'Ainda não cumprida'}">Receber</button>
               <button class="m-abandon" data-m="abandon" data-id="${k}" title="Abandonar (perde o progresso)">✕</button>`;
     } else if (done) btns = '<span class="m-done">✔ Cumprida</span>';
     else if (locked) btns = `<span class="m-lock"${shut ? ` title="${shut}"` : ''}>🔒 ${me.lvl < d.level ? `Nível ${d.level}` : shut ? 'Falta cumprir o nível' : REP.names[REP.contracts]}</span>`;
-    else btns = `<button class="shop-btn" data-m="accept" data-id="${k}" ${inPort && nActive < MAX_ACTIVE_MISSIONS ? '' : 'disabled'}
-                  title="${!inPort ? 'Aceite no porto' : nActive >= MAX_ACTIVE_MISSIONS ? `No máximo ${MAX_ACTIVE_MISSIONS} ao mesmo tempo` : ''}">Aceitar</button>`;
+    else btns = `<button class="shop-btn" data-m="accept" data-id="${k}" ${nActive < MAX_ACTIVE_MISSIONS ? '' : 'disabled'}
+                  title="${nActive >= MAX_ACTIVE_MISSIONS ? `No máximo ${MAX_ACTIVE_MISSIONS} ao mesmo tempo` : ''}">Aceitar</button>`;
     return `<div title="${d.desc.replace(/"/g, '&quot;')}" class="m-row${prog != null ? ' on' : ''}${locked && prog == null ? ' locked' : ''}${done ? ' done' : ''}">
       <div class="m-info"><b>${d.name}</b>${d.faction ? `<em class="faccao" title="Pede ser ${REP.names[REP.contracts]} da ${FACTIONS[d.faction].name}">${FACTIONS[d.faction].name}</em>` : d.repeat ? '<em>contrato</em>' : d.pirata ? '<em class="prova">🏴‍☠️ sobe de nível</em>' : ''}
         <small class="m-goal">🎯 ${goalText(d.goal, NAMES, SEA_NAMES)}</small>
@@ -83,7 +83,7 @@ export function renderMissions(force = false) {
   const of = (m: MTab) => MISSION_KEYS.filter((k) => kind(k) === m), list = of(mTab);
   const story = list.filter((k) => !missionDef(k).repeat && !missionDef(k).desafio), dares = list.filter((k) => missionDef(k).desafio), contracts = list.filter((k) => missionDef(k).repeat);
   $('missionsBody').innerHTML = `
-    <div class="shop-status ${inPort ? 'ok' : 'away'}">${inPort ? '⚓ Quadro de missões do porto.' : '⛵ Aceite e receba no porto; o progresso conta em qualquer mar.'}
+    <div class="shop-status ok">Aceite, cumpra e receba em qualquer mar.
       <span class="gold">${nActive}/${MAX_ACTIVE_MISSIONS} ativas</span></div>
     ${pathHtml(me)}
     <div class="cl-tabs">${TABS.map(([m, n]) => `<button data-mtab="${m}" class="${m === mTab ? 'on' : ''}">${n} (${of(m).length})</button>`).join('')}</div>
@@ -111,16 +111,7 @@ export function updateMissionTracker() {
   const goal = ended ? '' : `<div class="t-row t-path${path.open ? ' ok' : ''}"><b>Nível ${me.lvl}</b><span>${path.open ? 'missão pirata liberada' : `missões ${path.need.length - path.missing.length}/${path.need.length} · XP ${pct}%`}</span></div>`;
   el.innerHTML = goal + keys.map((k) => {
     const d = missionDef(k), p = me.ms.active[k]!, ok = p >= d.goal.count;
-    return `<div class="t-row${ok ? ' ok' : ''}"><b>${d.name}</b><span>${ok ? '✔ receba no porto' : `${p}/${d.goal.count}`}</span></div>`;
+    return `<div class="t-row${ok ? ' ok' : ''}"><b>${d.name}</b><span>${ok ? '✔ pronta: receba' : `${p}/${d.goal.count}`}</span></div>`;
   }).join('');
 }
 
-/** Sinal sobre o quadro de missões do porto: pronta para entregar, disponível ou em andamento. */
-export function missionMark(): 'pronta' | 'nova' | 'andamento' | null {
-  const me = state.me;
-  if (!me) return null;
-  const active = me.ms.active, keys = Object.keys(active) as MissionKey[];
-  if (keys.some((k) => active[k]! >= missionDef(k).goal.count)) return 'pronta';
-  if (keys.length < MAX_ACTIVE_MISSIONS && MISSION_KEYS.some((k) => active[k] == null && !missionBlock(k, me.lvl, me.xp, me.ms.done) && (missionDef(k).repeat || !me.ms.done.includes(k)))) return 'nova';
-  return keys.length ? 'andamento' : null;
-}

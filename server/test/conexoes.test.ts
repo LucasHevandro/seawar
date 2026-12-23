@@ -1,13 +1,13 @@
 // Conexões: cair em combate, conexão morta, limite por endereço e o tamanho dos snapshots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HARBOR, joinShip, type ShipSnap } from '@seawar/shared';
+import { CENTER, joinShip, type ShipSnap } from '@seawar/shared';
 import { config } from '../src/config.ts';
 import { startServer, until, wait } from './apoio.ts';
 
 test('fechar a aba em combate deixa o navio no mar; quem volta retoma o mesmo navio', async () => {
   const g = await startServer(), a = await g.join('Fujao');
-  Object.assign(a.ship, { x: HARBOR.x, y: HARBOR.y - 1500, combatT: 4, destX: 10, destY: 10 });
+  Object.assign(a.ship, { x: CENTER.x, y: CENTER.y - 1500, combatT: 4, destX: 10, destY: 10 });
   a.ws.close();
   await wait(60);
   assert.deepEqual(g.players(), [a.ship]);
@@ -28,9 +28,8 @@ test('fechar a aba em combate deixa o navio no mar; quem volta retoma o mesmo na
   await g.end();
 });
 
-test('fora de combate, ou no porto, o navio sai na hora', async () => {
+test('fora de combate o navio sai na hora', async () => {
   const g = await startServer(), a = await g.join('Calmo');
-  a.ship.combatT = 4; // nasceu no porto
   a.ws.close();
   await until(() => g.players().length === 0, 'sair do mar');
   await g.end();

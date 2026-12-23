@@ -17,7 +17,7 @@ export abstract class Instancias extends Inimigos {
     const why = seaBlock(g.to, s.level)
       ?? (s.combatT > 0 ? 'Em combate não dá para viajar: espere o canhoneio acabar.' : null);
     if (why) { this.ev.notify(s, why, 'bad'); return; }
-    s.attacking = s.chase = false; s.targetId = null;
+    s.attacking = false; s.targetId = null;
     this.ev.travel?.(s, g.to, arrivalAt(this.map, g, s));
   }
 
@@ -25,30 +25,30 @@ export abstract class Instancias extends Inimigos {
   bonusBlock(s: PlayerShip, key: BonusMapKey): string | null {
     const def = BONUS_MAPS[key];
     if (!this.map.persistent || s.dead) return `Você já está numa expedição.`;
-    if (!this.inPort(s)) return `${cap(bonusName(key))} se abre a partir do porto.`;
+    if (s.combatT > 0) return 'Em combate não dá para partir: espere o canhoneio acabar.';
     const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
     if (party && party.leader !== s.id) return `Só o líder do grupo abre ${bonusName(key)}.`;
     if (s.level < def.minLevel) return `${cap(bonusName(key))} é para capitães a partir do nível ${def.minLevel}.`;
     if (def.minCrew) {
-      const here = this.partyOf(s).filter((m) => m === s || (this.ships.get(m.id) === m && !m.dead && this.inPort(m) && m.level >= def.minLevel)).length;
-      if (here < def.minCrew) return `${cap(bonusName(key))} é um mapa de grupo: pede ${def.minCrew} capitães do grupo no porto, nível ${def.minLevel}+ (agora: ${here}).`;
+      const here = this.partyOf(s).filter((m) => m === s || (this.ships.get(m.id) === m && !m.dead && m.combatT <= 0 && m.level >= def.minLevel)).length;
+      if (here < def.minCrew) return `${cap(bonusName(key))} é um mapa de grupo: pede ${def.minCrew} capitães do grupo neste mar, fora de combate, nível ${def.minLevel}+ (agora: ${here}).`;
     }
     if ('ticket' in def.cost) {
-      if (s.stock.bilhete <= 0) return 'Você precisa de um Bilhete das Brumas (loja do porto).';
+      if (s.stock.bilhete <= 0) return 'Você precisa de um Bilhete das Brumas (à venda na loja).';
     } else if (s.pieces[key] < def.cost.pieces) {
       return `Faltam peças: você tem ${s.pieces[key]}/${def.cost.pieces} do mapa ${bonusName(key, 'do')}. Elas vêm dos brilhos no mar.`;
     }
     return null;
   }
 
-  /** O líder abre o mapa bônus: paga o bilhete ou as peças e devolve quem vai junto (o grupo que está no porto). */
+  /** O líder abre o mapa bônus: paga o bilhete ou as peças e devolve quem vai junto (o grupo que está neste mar). */
   bonusCrew(s: PlayerShip, key: BonusMapKey = 'brumas'): PlayerShip[] | null {
     const def = BONUS_MAPS[key], why = this.bonusBlock(s, key);
     if (why) { this.ev.notify(s, why, 'bad'); return null; }
-    const ready = (m: PlayerShip) => m === s || (this.ships.get(m.id) === m && !m.dead && this.inPort(m) && m.level >= def.minLevel);
+    const ready = (m: PlayerShip) => m === s || (this.ships.get(m.id) === m && !m.dead && m.combatT <= 0 && m.level >= def.minLevel);
     const crew = this.partyOf(s).filter(ready);
     for (const m of this.partyOf(s)) {
-      if (!ready(m)) this.ev.notify(m, `${s.name} abriu ${bonusName(key)}, mas só entra quem está no porto e tem nível ${def.minLevel}+.`, 'bad');
+      if (!ready(m)) this.ev.notify(m, `${s.name} abriu ${bonusName(key)}, mas só entra quem está no mesmo mar, fora de combate, e tem nível ${def.minLevel}+.`, 'bad');
     }
     if ('ticket' in def.cost) s.stock.bilhete--;
     else s.pieces[key] -= def.cost.pieces;
@@ -56,21 +56,21 @@ export abstract class Instancias extends Inimigos {
     return crew;
   }
 
-  /** Usa um Medalhão do Motim no porto de um mar permanente e leva o capitão à Baía do Motim. */
+  /** Usa um Medalhão do Motim num mar permanente e leva o capitão à Baía do Motim. */
   commandRaid(s: PlayerShip) {
     const m = MAPS.motim;
-    if (s.dead || !this.map.persistent || this.map.raid) { this.ev.notify(s, 'O medalhão só vale no porto de um mar aberto.', 'bad'); return; }
-    if (!this.inPort(s)) { this.ev.notify(s, `Use o medalhão dentro do porto para partir para ${seaName('motim', 'o')}.`, 'bad'); return; }
+    if (s.dead || !this.map.persistent || this.map.raid) { this.ev.notify(s, 'O medalhão só vale em mar aberto, fora das expedições.', 'bad'); return; }
+    if (s.combatT > 0) { this.ev.notify(s, 'Em combate não dá para partir: espere o canhoneio acabar.', 'bad'); return; }
     if (s.level < m.minLevel) { this.ev.notify(s, `${seaName('motim', 'O')} é para capitães a partir do nível ${m.minLevel}.`, 'bad'); return; }
-    if (s.stock.medalhao <= 0) { this.ev.notify(s, 'Você precisa de um Medalhão do Motim (loja do porto, Loja da Fenda ou almirantes).', 'bad'); return; }
+    if (s.stock.medalhao <= 0) { this.ev.notify(s, 'Você precisa de um Medalhão do Motim (loja, Loja da Fenda ou almirantes).', 'bad'); return; }
     if (!this.ev.travel) return;
     s.stock.medalhao--;
     this.ev.notify(s, `Medalhão aceito: rumo ${seaName('motim', 'ao')}. A cada ${RAID.quota} amotinados afundados o Capitão Motineiro aparece.`, 'good');
     this.ev.progress(s);
-    this.ev.travel(s, 'motim', m.harbor!);
+    this.ev.travel(s, 'motim', m.spawn);
   }
 
-  /** Pedido de entrar (no porto), sair (na expedição) ou cancelar a contagem. */
+  /** Pedido de entrar, sair (na expedição) ou cancelar a contagem. */
   commandBonus(s: PlayerShip, action: 'enter' | 'leave' | 'cancel', key: BonusMapKey = 'brumas') {
     if (action === 'cancel') {
       if (s.bonusCd) { s.bonusCd = null; this.ev.notify(s, 'Contagem cancelada.'); }
@@ -89,9 +89,9 @@ export abstract class Instancias extends Inimigos {
     if (why) { this.ev.notify(s, why, 'bad'); return; }
     const def = BONUS_MAPS[key];
     s.bonusCd = { k: 'entrar', m: key, t: n };
-    this.ev.notify(s, `${def.name}: partida em ${n}s. Fique no porto.`, 'good');
+    this.ev.notify(s, `${def.name}: partida em ${n}s. Fique fora de combate.`, 'good');
     for (const m of this.partyOf(s)) {
-      if (m !== s && this.ships.get(m.id) === m) this.ev.notify(m, `${s.name} parte para ${bonusName(key)} em ${n}s: quem estiver no porto vai junto.`, 'good');
+      if (m !== s && this.ships.get(m.id) === m) this.ev.notify(m, `${s.name} parte para ${bonusName(key)} em ${n}s: quem estiver neste mar, fora de combate, vai junto.`, 'good');
     }
   }
 
@@ -99,9 +99,9 @@ export abstract class Instancias extends Inimigos {
   protected tickBonusCd(s: PlayerShip): boolean {
     const c = s.bonusCd!, def = BONUS_MAPS[c.m];
     if (s.dead) { s.bonusCd = null; return false; }
-    if (c.k === 'entrar' && !this.inPort(s)) {
+    if (c.k === 'entrar' && s.combatT > 0) {
       s.bonusCd = null;
-      this.ev.notify(s, `Você saiu do porto: a partida para ${bonusName(c.m)} foi cancelada.`, 'bad');
+      this.ev.notify(s, `Você entrou em combate: a partida para ${bonusName(c.m)} foi cancelada.`, 'bad');
       return false;
     }
     c.t -= DT;
@@ -188,7 +188,7 @@ export abstract class Instancias extends Inimigos {
     for (const o of [...this.ships.values()]) if (o.kind === 'npc') this.removeShip(o.id);
     for (const p of this.crewHere()) {
       p.bonusCd = null;
-      if (!win) { this.ev.notify(p, `${text ?? 'A expedição falhou.'} Voltando ao porto.`, 'bad'); continue; }
+      if (!win) { this.ev.notify(p, `${text ?? 'A expedição falhou.'} Voltando ao mar.`, 'bad'); continue; }
       const c = def.chest, gold = Math.floor(rand(c.gold[0], c.gold[1] + 1)), xp = Math.floor(rand(c.xp[0], c.xp[1] + 1));
       p.gold += gold;
       const parts = [`${gold} de ouro`, `${xp} XP`];

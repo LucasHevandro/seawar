@@ -1,5 +1,5 @@
 // Mercado dos capitães (janela): anúncios abertos, vender do porão e o balcão.
-// O servidor confere porto, estoque, ouro e preço; aqui só mostramos e pedimos.
+// O servidor confere estoque, ouro e preço; aqui só mostramos e pedimos.
 import { esc } from './dom.ts';
 import { MARKET, SHOP_ITEMS, STOCK_KEYS, marketNet, tradable, type MarketSnap, type MarketSort, type StockKey } from '@seawar/shared';
 import { send } from './net.ts';
@@ -31,32 +31,32 @@ function pager() {
 export function renderMarket() {
   const me = state.me;
   if (!me || $('win-mercado').hidden) return;
-  const inPort = me.port === 1, p = snap?.pending;
+  const p = snap?.pending;
   const pendItems = p ? (Object.entries(p.items) as [StockKey, number][]) : [];
   const has = STOCK_KEYS.filter((k) => me.stock[k] > 0);
   const sel = ($('mkItem') as HTMLSelectElement | null)?.value;
   const qty = ($('mkQty') as HTMLInputElement | null)?.value ?? '10', price = ($('mkPrice') as HTMLInputElement | null)?.value ?? '1000';
   $('marketBody').innerHTML = `
-    <div class="shop-status ${inPort ? 'ok' : 'away'}">${inPort ? '⚓ Mercado aberto: compre, venda e recolha no porto.' : '⛵ Volte ao porto para negociar.'}
+    <div class="shop-status ok">Mercado aberto: compre, venda e recolha de qualquer mar.
       <span class="gold">${coin(me.gold)}</span></div>
     <h4>Balcão</h4>
     <div class="shop-row"><div class="shop-info"><small>${p && (p.gold || pendItems.length)
       ? `Esperando você: ${[p.gold ? `${coin(p.gold)} de ${p.sold} venda${p.sold === 1 ? '' : 's'}` : '', ...pendItems.map(([k, n]) => `${n} ${esc(nameOf(k))}`)].filter(Boolean).join(' · ')}`
-      : 'Nada esperando. Quando alguém comprar um anúncio seu, o ouro fica aqui (o porto fica com ' + Math.round(MARKET.tax * 100) + '%).'}</small></div>
-      <div class="shop-buy"><button class="shop-btn" id="mkCollect" ${inPort && p && (p.gold || pendItems.length) ? '' : 'disabled'}>Recolher</button></div></div>
+      : 'Nada esperando. Quando alguém comprar um anúncio seu, o ouro fica aqui (o mercado fica com ' + Math.round(MARKET.tax * 100) + '%).'}</small></div>
+      <div class="shop-buy"><button class="shop-btn" id="mkCollect" ${p && (p.gold || pendItems.length) ? '' : 'disabled'}>Recolher</button></div></div>
     <h4>Vender do porão</h4>
     <div class="mk-sell">
       <select id="mkItem">${has.map((k) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(nameOf(k))} (${me.stock[k]})</option>`).join('') || '<option value="">Porão vazio</option>'}</select>
       <label>Qtd <input id="mkQty" type="number" min="1" value="${esc(qty)}"></label>
       <label>Preço <input id="mkPrice" type="number" min="1" max="${MARKET.maxPrice}" value="${esc(price)}"></label>
-      <button class="shop-btn" id="mkSell" ${inPort && has.length ? '' : 'disabled'}>Anunciar</button>
+      <button class="shop-btn" id="mkSell" ${has.length ? '' : 'disabled'}>Anunciar</button>
       <small id="mkNet"></small>
     </div>
     <h4>${t('Anúncios')} (${snap?.total ?? 0})</h4>
     ${snap ? snap.list.map((l) => `<div class="shop-row${l.mine ? ' done' : ''}">
         <div class="shop-info"><b>${l.qty} × ${esc(nameOf(l.item))}</b><small>${l.mine ? 'Seu anúncio' : `de ${esc(l.seller)}`} · vence em ${Math.max(1, Math.ceil((l.until - Date.now()) / 86400e3))} dia(s)</small></div>
         <div class="shop-buy">${l.mine ? `<button class="shop-btn" data-mkcancel="${l.id}">Retirar<span>${coin(l.price)}</span></button>`
-          : `<button class="shop-btn" data-mkbuy="${l.id}" ${inPort && me.gold >= l.price ? '' : 'disabled'}>Comprar<span>${coin(l.price)}</span></button>`}</div></div>`).join('') || `<p class="shop-note">${t('Nenhum anúncio encontrado.')}</p>`
+          : `<button class="shop-btn" data-mkbuy="${l.id}" ${me.gold >= l.price ? '' : 'disabled'}>Comprar<span>${coin(l.price)}</span></button>`}</div></div>`).join('') || `<p class="shop-note">${t('Nenhum anúncio encontrado.')}</p>`
       : '<p class="shop-note">Carregando…</p>'}
     ${pager()}
     ${snap?.history.length ? `<h4>${t('Seus últimos negócios')}</h4>${snap.history.map((h) => `<div class="shop-row"><div class="shop-info"><b>${h.qty} × ${esc(nameOf(h.item))}</b>

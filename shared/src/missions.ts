@@ -1,4 +1,4 @@
-// Quadro de missões do porto. Aceita e recebe no porto; o progresso conta em qualquer lugar.
+// Quadro de missões. Aceita, cumpre e recebe em qualquer lugar; o progresso conta em qualquer lugar.
 import { MAX_LEVEL, xpGoal, type Stock } from './constants.ts';
 import type { MapKey } from './maps.ts';
 import type { MonsterKey } from './monsters.ts';
@@ -54,7 +54,7 @@ export const MISSIONS = {
   },
   pirata_farol: {
     name: 'Missão pirata: limpar o Farol', level: 1, pirata: true,
-    desc: 'Os corsários cercam a saída para o Mar das Correntes. Afunde ou tome os navios deles e volte ao porto: o almirantado abre a passagem.',
+    desc: 'Os corsários cercam a saída para o Mar das Correntes. Afunde ou tome os navios deles: o almirantado abre a passagem.',
     goal: { kind: 'pirate', sea: 'principal', count: 5 },
     reward: { gold: 1000, xp: 400, stock: { kit: 2 }, pearls: 3 },
   },
@@ -249,7 +249,7 @@ export const MISSIONS = {
   // ---------- contratos (repetíveis) ----------
   contrato_coralinas: {
     name: 'Contrato: águas limpas', level: 1, repeat: true,
-    desc: 'Os pescadores pagam por cada serpe a menos perto do porto.',
+    desc: 'Os pescadores pagam por cada serpe a menos perto da costa.',
     goal: { kind: 'kill', monster: 'serpe', count: 8 },
     reward: { gold: 90, xp: 70 },
   },

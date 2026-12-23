@@ -19,7 +19,7 @@ const captain = (w: World, level = 20, extra: Partial<Parameters<World['addPlaye
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level),
     stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 50, ...extra });
-  const h = w.map.harbor!;
+  const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
 };
@@ -71,7 +71,7 @@ test('títulos: só os liberados; aparecem no navio e podem ser tirados', () => 
   assert.equal(normalizeAch({ done: ['nivel_1'], title: 'pvp_2' }).title, null);
 });
 
-test('oficiais: contratados no porto, dão bônus, cabem dois, vencem e saem do navio', () => {
+test('oficiais: contratados de qualquer mar, dão bônus, cabem dois, vencem e saem do navio', () => {
   const { world, last } = setup();
   let now = 1_000_000;
   world.now = () => now;
@@ -91,10 +91,6 @@ test('oficiais: contratados no porto, dão bônus, cabem dois, vencem e saem do 
   assert.equal(p.hires.artilheiro, now + 2 * HIRE.hours * 3600e3);
   world.commandHire(p, 'artilheiro', 'gold');
   assert.match(last(), /já está renovado/);
-  // fora do porto, não
-  Object.assign(p, { x: p.x + 3000 });
-  world.commandHire(p, 'intendente', 'gold');
-  assert.match(last(), /taverna do porto/);
   // o navegador vence primeiro
   now += HIRE.hours * 3600e3 + 1000;
   ticks(world, 1.1);

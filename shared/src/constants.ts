@@ -11,7 +11,8 @@ export const WORLD = { w: 8600, h: 8600 } as const;
 
 export interface Circle { x: number; y: number; r: number }
 
-export const HARBOR: Circle = { x: 4300, y: 4300, r: 260 }; // zona segura
+/** Meio do Mar do Farol: centro das zonas, chegada dos capitães novos e largada da regata. */
+export const CENTER = { x: 4300, y: 4300 } as const;
 
 // Ilhas fixas (bloqueiam navegação). A ordem define as chaves island_0..island_N dos sprites.
 export const ISLANDS: readonly Circle[] = [
@@ -146,7 +147,7 @@ export const REPAIR = {
   ratePerSec: 0.08,
 } as const;
 
-// ---------- Loja do porto ----------
+// ---------- Loja ----------
 /** Itens com estoque. O ferro é infinito e não entra aqui. */
 export type StockKey = 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
   | 'amuleto' | 'fumaca' | 'gelo' | 'sino' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'medalhao';
@@ -167,7 +168,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'geada', group: 'municao', name: 'Balas de geada', desc: 'Elemento gelo: muito mais dano em criaturas de fogo, menos nas de gelo. Deixam o alvo um pouco lento.', pack: 50, price: 90 },
   { key: 'centelha', group: 'municao', name: 'Balas de centelha', desc: 'Elemento raio: muito mais dano em criaturas de terra, menos nas de raio. Voam mais rápido.', pack: 50, price: 90 },
   { key: 'lastro', group: 'municao', name: 'Balas de lastro', desc: 'Elemento terra: muito mais dano em criaturas de raio, menos nas de terra.', pack: 50, price: 90 },
-  { key: 'arpao', group: 'municao', name: 'Arpões', desc: 'A única arma que fere os monstros do mar: ataque um e o navio dispara sozinho. Não ferem navios. O porto completa até 20 de graça.', pack: 25, price: 60 },
+  { key: 'arpao', group: 'municao', name: 'Arpões', desc: 'A única arma que fere os monstros do mar: ataque um e o navio dispara sozinho. Não ferem navios. Fora de combate, a tripulação forja até 20 de graça.', pack: 25, price: 60 },
   { key: 'peconha', group: 'elite', name: 'Balas de peçonha', desc: 'Mais dano que o ferro e envenenam: o alvo segue perdendo casco mesmo fora do alcance.', pack: 50, price: 2, pearls: true },
   { key: 'sangria', group: 'elite', name: 'Balas sangradoras', desc: 'Mais dano que o ferro, e parte do dano causado volta como casco para você.', pack: 50, price: 2, pearls: true },
   { key: 'presa', group: 'elite', name: 'Balas de presa', desc: 'Serrilhadas para caça: 50% a mais de dano em criaturas (em navios valem como ferro reforçado).', pack: 50, price: 1, pearls: true },
@@ -183,8 +184,8 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'foguete', group: 'combate', name: 'Foguetes', desc: 'Tiro longo e forte no alvo, fora da recarga dos canhões.', pack: 10, price: 90 },
   { key: 'marujo', group: 'tripulacao', name: 'Marujos', desc: 'Tripulação de abordagem. Cada navio leva um limite; alguns caem em cada abordagem.', pack: 10, price: 80 },
   { key: 'sabre', group: 'tripulacao', name: 'Sabres', desc: 'Armam os marujos: cada marujo com sabre luta por dois.', pack: 10, price: 150 },
-  { key: 'medalhao', group: 'outros', name: 'Medalhão do Motim', desc: 'Abre a Baía do Motim (raide, nível 5+) em Itens › Mapas bônus, no porto. Afundar lá dentro leva você de volta ao Mar do Farol.', pack: 1, price: 5, pearls: true },
-  { key: 'bilhete', group: 'outros', name: 'Bilhete das Brumas', desc: 'Abre o Mar das Brumas para você e seu grupo (em Itens › Mapas bônus).', pack: 1, price: 150 },
+  { key: 'medalhao', group: 'outros', name: 'Medalhão do Motim', desc: 'Abre a Baía do Motim (raide, nível 5+) na barra, em Outros itens. Afundar lá dentro leva você de volta ao Mar do Farol.', pack: 1, price: 5, pearls: true },
+  { key: 'bilhete', group: 'outros', name: 'Bilhete das Brumas', desc: 'Abre o Mar das Brumas para você e seu grupo (na barra, em Outros itens).', pack: 1, price: 150 },
 ];
 export const MAX_PACKS_PER_BUY = 10;
 
@@ -235,7 +236,7 @@ export const AMULET = { ward: 0.5 } as const;
 export const SMOKE = { time: 6, dodge: 0.3 } as const;
 /** Sino das Marés: salto de até `range` na direção em que o navio navega. */
 export const BELL = { range: 650, min: 120 } as const;
-/** Ao afundar, o navio volta ao porto com esta fração do casco (o porto termina o conserto). */
+/** Ao afundar, o navio volta ao mar aberto com esta fração do casco. */
 export const RESPAWN_HP = 0.4;
 /** Corrente de gelo: prende o alvo (segundos) em criaturas e piratas, capitães e chefões. */
 export const FROST = { range: 450, npc: 3, player: 1.5, boss: 1.5 } as const;

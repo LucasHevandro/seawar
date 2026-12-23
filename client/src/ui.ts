@@ -49,7 +49,7 @@ function updateZone(x: number, y: number) {
   if (state.mapKey !== 'principal') {
     el.textContent = m.name + (m.pvp ? ' ⚔' : '');
     el.css('color', m.persistent ? '#9ff5d6' : '#c9b8ff');
-    el.title = !m.persistent ? 'Mar de instância: só você e seu grupo.' : 'Combate livre entre capitães fora do porto.';
+    el.title = !m.persistent ? 'Mar de instância: só você e seu grupo.' : 'Combate livre entre capitães.';
     lastZone = null;
     return;
   }
@@ -147,7 +147,6 @@ export function updateHud() {
   if (!$('win-ranking').hidden) renderRanking();
   updateShop();
   renderMarketThrottled();
-  $live('shopBtn').cls('glow', me.port === 1);
 }
 
 // ---------- inspecionar o alvo ----------
@@ -444,7 +443,7 @@ function updateRun() {
   }
   if (!r) return;
   const mmss = `${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}`;
-  const line = r.st === 'vitoria' ? `<b class="win">Vitória!</b> Voltando ao porto em ${r.next}s.`
+  const line = r.st === 'vitoria' ? `<b class="win">Vitória!</b> Voltando ao mar em ${r.next}s.`
     : r.st === 'derrota' ? `<b class="lose">Expedição perdida.</b> Voltando em ${r.next}s.`
     : r.st === 'pausa' ? `Próxima onda em <b>${r.next}s</b>`
     : `Criaturas restantes: <b>${r.left}</b>`;

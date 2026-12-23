@@ -1,5 +1,5 @@
-// Janela da loja do porto: suprimentos (munição especial, kits), melhorias e estaleiro.
-// O servidor confere tudo (porto, ouro, limites); aqui só mostramos e enviamos o pedido.
+// Janela da loja: suprimentos (munição especial, kits), melhorias e estaleiro.
+// O servidor confere tudo (ouro, limites); aqui só mostramos e enviamos o pedido.
 import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, type ModuleKey,
   EXTENSIONS, EXT_KEYS, EXT_SLOTS, WEAPON_UP, weaponUpCost, type ExtKey,
   COINS, COIN_KEYS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
@@ -14,7 +14,7 @@ import { send } from './net.ts';
 import { openMarket } from './market.ts';
 import { openCauldron } from './cauldron.ts';
 import { leagueState } from './league.ts';
-import { WEAPON_ICON } from './hud.ts';
+import { WEAPON_ICON } from './itens.ts';
 import { state } from './state.ts';
 import { pearlOk } from './settings.ts';
 import { applySearch, attachSearch } from './search.ts';
@@ -58,8 +58,8 @@ const cost = (it: ShopItem, packs: number) => it.pearls ? pearl(it.price * packs
 const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn, extraBonus())) : n; };
 export const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
 export const regionCoin = (k: CoinKey, n: number) => `<span class="obsidian coin-${k}" title="${COINS[k].name[1]}"></span> ${n}`;
-/** Moeda do mercado regional do porto onde estou (null = este mar não tem). */
-const hereCoin = () => (MAPS[state.mapKey].harbor ? MAPS[state.mapKey].coin ?? null : null);
+/** Moeda do mercado regional do mar onde estou (null = este mar não tem). */
+const hereCoin = () => MAPS[state.mapKey].coin ?? null;
 
 /** Categorias da loja (coluna da esquerda); a busca procura em todas. */
 type ShopCat = 'suprimentos' | 'navios' | 'canhoes' | 'pecas' | 'especiais';
@@ -78,10 +78,10 @@ export function renderShop() {
   const body = $('shopBody');
   attachSearch(body, 'Buscar na loja…', showCat);
   body.innerHTML = `
-    <div id="shopStatus" class="shop-status"></div>
+    <div id="shopStatus" class="shop-status ok"></div>
     <div class="shop-cols"><nav class="shop-cats">${CATS.map(([k, ic, n]) => `<button data-cat="${k}"><span>${ic}</span>${n}</button>`).join('')}</nav><div class="shop-list">
     <section data-scat="especiais">
-    <p class="shop-note" id="noRegion">Este porto não tem mercado de moeda regional.</p>
+    <p class="shop-note" id="noRegion">Este mar não tem mercado de moeda regional.</p>
     <div id="regionShop">
       ${COIN_KEYS.map((c) => `<div class="region-block" data-coin="${c}">
       <h4>${COINS[c].shop ? COINS[c].shop : `Mercado ${MAPS[COINS[c].sea].name.replace(/^Mar /, '')}`}</h4>
@@ -94,7 +94,7 @@ export function renderShop() {
         </div>`; }).join('')}</div>`).join('')}
     </div></section>
     <section data-scat="suprimentos">
-    ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas. Escolha em Itens, na barra de baixo.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: posto + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
+    ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas. Escolha em Munição, na barra de baixo.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: posto + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
       <div class="shop-row" data-stock="${it.key}">
         <div class="shop-ico">${ITEM_ICON[it.key]}</div>
         <div class="shop-info"><b>${it.name}</b><small>${it.desc}</small><small class="have">No porão: <b data-have></b></small></div>
@@ -106,7 +106,7 @@ export function renderShop() {
     </section>
     <section data-scat="navios">
     <h4>Navios</h4>
-    <p class="shop-note">As melhorias valem para todos os seus navios. Trocar de navio só no porto.</p>
+    <p class="shop-note">As melhorias valem para todos os seus navios. Trocar de navio, só fora de combate.</p>
     ${SHIP_KEYS.map((k) => { const d = SHIP_MODELS[k]; return `
       <div class="shop-row ship-row" data-ship="${k}">
         <div class="shop-ico ship-ico"><img src="/assets/${k}_icon.webp" alt="${d.name}"></div>
@@ -132,7 +132,7 @@ export function renderShop() {
     </section>
     <section data-scat="canhoes">
     <h4>Canhões</h4>
-    <p class="shop-note">A arma muda como as balas saem. Trocar de arma vale em qualquer lugar, em Itens, na barra de baixo.</p>
+    <p class="shop-note">A arma muda como as balas saem. Trocar de arma vale em qualquer lugar: seta ▼ da barra de baixo, botão Canhões.</p>
     ${WEAPON_KEYS.map((k) => { const w = WEAPONS[k]; return `
       <div class="shop-row wpn-row" data-weapon="${k}">
         <div class="shop-ico"><span class="shop-emoji">${WEAPON_ICON[k]}</span></div>
@@ -222,22 +222,20 @@ export function renderShop() {
 export function updateShop() {
   const me = state.me;
   if (!me || $('win-loja').hidden || !$('shopStatus')) return;
-  const inPort = me.port === 1;
-  $('shopStatus').className = 'shop-status ' + (inPort ? 'ok' : 'away');
-  $('shopStatus').innerHTML = (inPort ? '⚓ Você está no porto. A loja está aberta.' : '⛵ Volte ao porto para comprar.')
+  $('shopStatus').innerHTML = `A loja atende em qualquer mar.`
     + `<span class="gold">${coin(me.gold)} · ${pearl(me.pearls)} · ${crystal(me.cr)}${me.co.obsidiana || hereCoin() ? ` · ${regionCoin('obsidiana', me.co.obsidiana)}` : ''}</span>`;
   const rc = hereCoin();
-  // o mercado da moeda deste porto e a Loja da Fenda (em todos os portos)
+  // o mercado da moeda deste mar e a Loja da Fenda (em todos os mares)
   const season = leagueState.events.season?.active?.key;
-  const open = (c: CoinKey) => c === rc || (!!COINS[c].anyPort && !!MAPS[state.mapKey].harbor && (!COINS[c].season || (!!season && SEASONS[season].coin === c)));
+  const open = (c: CoinKey) => c === rc || (!!COINS[c].anyPort && (!COINS[c].season || (!!season && SEASONS[season].coin === c)));
   document.querySelectorAll<HTMLElement>('#regionShop .region-block').forEach((b) => { b.hidden = !open(b.dataset.coin as CoinKey); });
   $('regionShop').hidden = !COIN_KEYS.some(open);
   $('noRegion').style.display = COIN_KEYS.some(open) ? 'none' : '';
   for (const k of REGION_OFFER_KEYS) {
     if (!open(REGION_SHOP[k].coin)) continue;
     const o = REGION_SHOP[k], b = document.querySelector<HTMLButtonElement>(`[data-regionbuy="${k}"]`)!;
-    b.disabled = !inPort || me.co[o.coin] < o.price;
-    b.title = !inPort ? 'Só dentro do porto' : me.co[o.coin] < o.price ? `Faltam ${o.price - me.co[o.coin]} ${COINS[o.coin].name[1]}` : '';
+    b.disabled = me.co[o.coin] < o.price;
+    b.title = me.co[o.coin] < o.price ? `Faltam ${o.price - me.co[o.coin]} ${COINS[o.coin].name[1]}` : '';
   }
 
   for (const it of SHOP_ITEMS) {
@@ -246,14 +244,14 @@ export function updateShop() {
     row.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
       if (it.pearls) { // munição de elite: pérolas, sem desconto
         const price = it.price * Number(b.dataset.buy);
-        b.disabled = !inPort || me.pearls < price;
-        b.title = !inPort ? 'Só dentro do porto' : me.pearls < price ? `Faltam ${price - me.pearls} pérolas` : '';
+        b.disabled = me.pearls < price;
+        b.title = me.pearls < price ? `Faltam ${price - me.pearls} pérolas` : '';
         return;
       }
       const price = disc(it.price * Number(b.dataset.buy));
       b.querySelector('span')!.innerHTML = coin(price);
-      b.disabled = !inPort || me.gold < price;
-      b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
+      b.disabled = me.gold < price;
+      b.title = me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
     });
   }
   const bp = document.querySelector<HTMLElement>('[data-bp]');
@@ -265,16 +263,16 @@ export function updateShop() {
     const b = row.querySelector<HTMLButtonElement>('[data-upgrade]')!;
     if (price == null) { b.innerHTML = 'Máximo'; b.disabled = true; b.title = ''; continue; }
     b.innerHTML = `Nível ${lvl + 1}/${max}<span>${coin(price)}</span>`;
-    b.disabled = !inPort || me.gold < price;
-    b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
+    b.disabled = me.gold < price;
+    b.title = me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
   }
   for (const k of MODULE_KEYS) {
     const row = document.querySelector<HTMLElement>(`#shopBody [data-module="${k}"]`);
     if (!row) continue;
     row.querySelector('[data-have]')!.textContent = String(me.mods.owned[k] ?? 0);
     const b = row.querySelector<HTMLButtonElement>('[data-modbuy]')!, cost = MODULES[k].pearls;
-    b.disabled = !inPort || me.pearls < cost;
-    b.title = !inPort ? 'Só dentro do porto' : me.pearls < cost ? `Faltam ${cost - me.pearls} pérolas` : '';
+    b.disabled = me.pearls < cost;
+    b.title = me.pearls < cost ? `Faltam ${cost - me.pearls} pérolas` : '';
   }
   for (const k of EXT_KEYS) {
     const row = document.querySelector<HTMLElement>(`#shopBody [data-ext="${k}"]`);
@@ -283,8 +281,8 @@ export function updateShop() {
     row.querySelector('[data-have]')!.textContent = String(me.gear.ext.owned[k] ?? 0);
     row.classList.toggle('locked', me.lvl < d.level);
     b.innerHTML = me.lvl < d.level ? `🔒 Nível ${d.level}` : `Comprar<span>${coin(price)}${d.crystals ? ` · ${crystal(d.crystals)}` : ''}</span>`;
-    b.disabled = !inPort || me.lvl < d.level || me.gold < price || me.cr < d.crystals;
-    b.title = !inPort ? 'Só dentro do porto' : me.gold < price ? `Faltam ${price - me.gold} de ouro` : me.cr < d.crystals ? `Faltam ${d.crystals - me.cr} cristais` : '';
+    b.disabled = me.lvl < d.level || me.gold < price || me.cr < d.crystals;
+    b.title = me.gold < price ? `Faltam ${price - me.gold} de ouro` : me.cr < d.crystals ? `Faltam ${d.crystals - me.cr} cristais` : '';
   }
   for (const k of WEAPON_KEYS) {
     const w = WEAPONS[k], row = document.querySelector<HTMLElement>(`#shopBody [data-weapon="${k}"]`);
@@ -295,8 +293,8 @@ export function updateShop() {
     if (!up) { ub.innerHTML = `Nível ${wl} · máximo`; ub.disabled = true; ub.title = ''; }
     else {
       ub.innerHTML = me.lvl < up.level ? `🔒 Nível ${wl + 1} pede capitão ${up.level}` : `Nível ${wl + 1}/${WEAPON_UP.max}<span>${coin(up.gold)} · ${crystal(up.crystals)}</span>`;
-      ub.disabled = !inPort || me.lvl < up.level || me.gold < up.gold || me.cr < up.crystals;
-      ub.title = !inPort ? 'Só dentro do porto' : me.gold < up.gold ? `Faltam ${up.gold - me.gold} de ouro` : me.cr < up.crystals ? `Faltam ${up.crystals - me.cr} cristais` : '';
+      ub.disabled = me.lvl < up.level || me.gold < up.gold || me.cr < up.crystals;
+      ub.title = me.gold < up.gold ? `Faltam ${up.gold - me.gold} de ouro` : me.cr < up.crystals ? `Faltam ${up.crystals - me.cr} cristais` : '';
     }
     const b = row.querySelector<HTMLButtonElement>('[data-wpnbtn]')!;
     const owned = me.wp.includes(k), using = me.wpn === k, locked = me.lvl < w.level;
@@ -311,8 +309,8 @@ export function updateShop() {
       if (locked) { b.innerHTML = `🔒 Nível ${w.level}<span>${cost}</span>`; b.disabled = true; b.title = `Requer nível ${w.level}`; }
       else {
         b.innerHTML = `Comprar<span>${cost}</span>`;
-        b.disabled = !inPort || me.gold < w.price || lackCr > 0 || lackCoin > 0;
-        b.title = !inPort ? 'Só dentro do porto' : me.gold < w.price ? `Faltam ${w.price - me.gold} de ouro` : lackCr > 0 ? `Faltam ${lackCr} cristais`
+        b.disabled = me.gold < w.price || lackCr > 0 || lackCoin > 0;
+        b.title = me.gold < w.price ? `Faltam ${w.price - me.gold} de ouro` : lackCr > 0 ? `Faltam ${lackCr} cristais`
           : lackCoin > 0 ? `Faltam ${lackCoin} ${COINS[w.coin!.key].name[1]}` : '';
       }
     }
@@ -324,12 +322,12 @@ export function updateShop() {
     row.classList.toggle('using', using);
     row.classList.toggle('locked', !owned && locked);
     if (using) { b.innerHTML = 'Em uso'; b.disabled = true; b.title = ''; }
-    else if (owned) { b.innerHTML = 'Embarcar'; b.disabled = !inPort; b.title = inPort ? '' : 'Só dentro do porto'; }
+    else if (owned) { b.innerHTML = 'Embarcar'; b.disabled = me.combat > 0; b.title = me.combat > 0 ? 'Só fora de combate' : ''; }
     else if (locked) { b.innerHTML = `🔒 Nível ${d.level}<span>${coin(d.price)}</span>`; b.disabled = true; b.title = `Requer nível ${d.level}`; }
     else {
       b.innerHTML = `Comprar<span>${coin(d.price)}</span>`;
-      b.disabled = !inPort || me.gold < d.price;
-      b.title = !inPort ? 'Só dentro do porto' : me.gold < d.price ? `Faltam ${d.price - me.gold} de ouro` : '';
+      b.disabled = me.gold < d.price;
+      b.title = me.gold < d.price ? `Faltam ${d.price - me.gold} de ouro` : '';
     }
   }
 }

@@ -1,7 +1,7 @@
 // Liga semanal: soma pontos no banco, fecha a temporada e entrega os prêmios (na hora, ou no próximo login).
 import {
   DIVISIONS, INSIGNIA_PER_PEARL, LEAGUE, MAX_COINS, MAX_PEARLS, coinName, divisionOf, seasonEnd, seasonKey, seasonPrize,
-  REGATTA, MAPS, HARBOR, MEDAL_ICON, courseLength, fmtRace, regattaCourse, regattaMedal,
+  REGATTA, MAPS, CENTER, MEDAL_ICON, courseLength, fmtRace, regattaCourse, regattaMedal,
   type LeagueSnap, type ServerMsg,
 } from '@seawar/shared';
 import type { Progress, Repo } from '../db/repo.ts';
@@ -72,7 +72,7 @@ export class LeagueService {
   }
 
   /** Comprimento do percurso da semana (o mesmo para todos). */
-  private courseLen() { const m = MAPS.principal; return courseLength(regattaCourse(this.season, { w: m.w, h: m.h, islands: m.islands, harbor: HARBOR }), HARBOR); }
+  private courseLen() { const m = MAPS.principal; return courseLength(regattaCourse(this.season, { w: m.w, h: m.h, islands: m.islands, start: CENTER }), CENTER); }
   /** Chegada da regata: guarda a marca da semana; melhorar a marca com medalha dá pérolas. */
   async regatta(p: PlayerShip, ms: number, len: number) {
     const { best, improved } = await this.repo.regattaRecord(this.season, p.accountId, ms);

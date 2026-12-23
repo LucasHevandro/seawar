@@ -12,7 +12,7 @@ export abstract class Itens extends Combate {
   commandUse(s: PlayerShip, item: UseKey) {
     if (s.dead) return;
     const name = USE_NAME[item];
-    if (s.stock[item] <= 0) { this.ev.notify(s, `Sem ${name.plural}. Compre na loja do porto.`, 'bad'); return; }
+    if (s.stock[item] <= 0) { this.ev.notify(s, `Sem ${name.plural}. Compre na loja.`, 'bad'); return; }
     if (s.itemCd[item] > 0) { this.ev.notify(s, `${name.one} em recarga: ${Math.ceil(s.itemCd[item])}s.`, 'bad'); return; }
     const ok = item === 'kit' ? this.useKit(s) : item === 'mina' ? this.useMine(s) : item === 'foguete' ? this.useRocket(s)
       : item === 'escudo' ? this.useShield(s) : item === 'amuleto' ? this.useAmulet(s) : item === 'fumaca' ? this.useSmoke(s) : item === 'sino' ? this.useBell(s) : this.useFrost(s);
@@ -37,7 +37,6 @@ export abstract class Itens extends Combate {
   }
   /** Mina: cai na água atrás do navio e arma depois de um instante. */
   protected useMine(s: PlayerShip) {
-    if (this.inPort(s)) { this.ev.notify(s, 'Não dá para lançar minas no porto.', 'bad'); return false; }
     const mine = this.mines.filter((m) => m.owner === s.id);
     if (mine.length >= MINE.maxPerPlayer) this.mines.splice(this.mines.indexOf(mine[0]!), 1); // a mais antiga afunda
     this.mines.push({ id: this.shared.nextId++, owner: s.id, x: s.x - Math.cos(s.angle) * 45, y: s.y - Math.sin(s.angle) * 45, armT: MINE.arm, life: MINE.life });
@@ -47,7 +46,6 @@ export abstract class Itens extends Combate {
   protected useRocket(s: PlayerShip) {
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para o foguete.', 'bad'); return false; }
-    if (this.inPort(t)) { this.ev.notify(s, 'O alvo está protegido no porto.', 'bad'); return false; }
     if (t.kind === 'npc' && isBeast(t.def)) { this.ev.notify(s, 'Foguete não fere monstro: só o arpão.', 'bad'); return false; }
     const why = t.kind === 'player' ? this.pvpWhy(s, t) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return false; }
@@ -91,7 +89,7 @@ export abstract class Itens extends Combate {
     for (let d = Math.max(want, BELL.min); d >= BELL.min; d -= 40) {
       const q = { x: s.x + Math.cos(ang) * d, y: s.y + Math.sin(ang) * d };
       if (q.x < m || q.y < m || q.x > this.map.w - m || q.y > this.map.h - m) continue;
-      if (this.map.islands.some((is) => dist(q, is) < is.r + 60) || this.onDock(q)) continue;
+      if (this.map.islands.some((is) => dist(q, is) < is.r + 60)) continue;
       this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) });
       s.x = q.x; s.y = q.y; s.vx = s.vy = 0;
       if (going && Math.hypot(s.destX! - q.x, s.destY! - q.y) < 30) s.destX = s.destY = null;
@@ -106,7 +104,6 @@ export abstract class Itens extends Combate {
   protected useFrost(s: PlayerShip) {
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para a corrente de gelo.', 'bad'); return false; }
-    if (this.inPort(t) || this.inPort(s)) { this.ev.notify(s, 'Não há combate no porto.', 'bad'); return false; }
     if (this.fortOf(t)) { this.ev.notify(s, 'Fortes não se movem: o gelo não faz efeito.', 'bad'); return false; }
     const why = t.kind === 'player' ? this.pvpWhy(s, t) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return false; }
@@ -126,7 +123,7 @@ export abstract class Itens extends Combate {
     const name = item === 'polvora' ? 'Pólvora fina' : 'Placas de blindagem';
     if (!on) { s.passives.delete(item); this.ev.notify(s, `${name}: desligada${item === 'placa' ? 's' : ''}.`); return; }
     s.passives.add(item);
-    if (s.stock[item] <= 0) this.ev.notify(s, `${name} ligada${item === 'placa' ? 's' : ''}, mas não há no porão. Compre na loja do porto.`, 'bad');
+    if (s.stock[item] <= 0) this.ev.notify(s, `${name} ligada${item === 'placa' ? 's' : ''}, mas não há no porão. Compre na loja.`, 'bad');
     else this.ev.notify(s, item === 'polvora' ? 'Pólvora fina ligada: gasta 1 por salva.' : 'Placas de blindagem ligadas: gastam 1 por golpe recebido.', 'good');
   }
 
@@ -139,7 +136,7 @@ export abstract class Itens extends Combate {
       if (m.armT > 0) { m.armT -= DT; continue; }
       let hit = false;
       for (const o of this.ships.values()) {
-        if (o.id !== m.owner && !o.dead && !(o.kind === 'npc' && isBeast(o.def)) && !this.inPort(o) && !this.allyOf(m.owner, o) && dist(o, m) < MINE.trigger) { hit = true; break; }
+        if (o.id !== m.owner && !o.dead && !(o.kind === 'npc' && isBeast(o.def)) && !this.allyOf(m.owner, o) && dist(o, m) < MINE.trigger) { hit = true; break; }
       }
       if (!hit) continue;
       this.mines.splice(i, 1);
@@ -154,11 +151,12 @@ export abstract class Itens extends Combate {
   }
   /** Reparo em alto-mar: o navio para, larga o ataque e recupera o casco aos poucos. */
   commandRepair(s: PlayerShip) {
-    if (s.dead || s.repairing) return;
+    if (s.dead) return;
+    if (s.repairing) { this.stopRepair(s); return; } // o mesmo comando para o conserto
     if (s.hp >= s.maxHp) { this.ev.notify(s, 'O casco já está inteiro.'); return; }
     if (s.combatT > 0) { this.ev.notify(s, `Em combate: espere ${Math.ceil(s.combatT)}s para reparar.`, 'bad'); return; }
     s.repairing = true;
-    s.attacking = s.chase = false;
+    s.attacking = false;
     s.destX = s.destY = null;
   }
   protected stopRepair(s: PlayerShip, why?: string) {

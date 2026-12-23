@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  HARBOR, MAPS, MAX_LEVEL, NO_UPGRADES, START_STOCK, TICK_RATE, WEAPONS, WEAPON_FX, seaBlock, xpForRank,
+  CENTER, MAPS, MAX_LEVEL, NO_UPGRADES, START_STOCK, TICK_RATE, WEAPONS, WEAPON_FX, seaBlock, xpForRank,
   type MissionKey,
 } from '@seawar/shared';
 import { doneFor } from './niveis.ts';
@@ -42,7 +42,7 @@ test('mares novos: Cinzas levam às Miragens (7) e daí ao Eclipse (8), o últim
 test('canhões de ponta pedem nível, cristais e moeda regional', () => {
   const { world, notices } = setup();
   const p = captain(world, 'Armeiro', 40);
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  Object.assign(p, { x: CENTER.x, y: CENTER.y });
   world.commandBuyWeapon(p, 'cometa');
   assert.match(notices.at(-1)!, /requer nível 8/);
   p.crystals = 0;

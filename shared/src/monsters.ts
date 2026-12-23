@@ -1,6 +1,6 @@
-// Zonas de perigo e criaturas marinhas. Quanto mais longe do porto, mais forte o mar.
+// Zonas de perigo e criaturas marinhas. Quanto mais longe do meio do Mar do Farol, mais forte o mar.
 import type { ElementKey } from './factions.ts';
-import { HARBOR, type StockKey } from './constants.ts';
+import { CENTER, type StockKey } from './constants.ts';
 import type { MapKey } from './maps.ts';
 import type { FortKey } from './clan.ts';
 
@@ -8,7 +8,7 @@ import type { FortKey } from './clan.ts';
 export type ZoneKey = 'calmas' | 'aberto' | 'bravo';
 export interface ZoneDef {
   name: string;
-  /** distância ao centro do porto: [início, fim) */
+  /** distância ao meio do mar: [início, fim) */
   from: number; to: number;
   /** o que se encontra lá */
   hint: string;
@@ -22,7 +22,7 @@ export const ZONES: Record<ZoneKey, ZoneDef> = {
 export const ZONE_KEYS: ZoneKey[] = ['calmas', 'aberto', 'bravo'];
 
 export function zoneAt(x: number, y: number): ZoneKey {
-  const d = Math.hypot(x - HARBOR.x, y - HARBOR.y);
+  const d = Math.hypot(x - CENTER.x, y - CENTER.y);
   return ZONE_KEYS.find((k) => d < ZONES[k].to) ?? 'bravo';
 }
 
@@ -659,10 +659,10 @@ export const isBeast = (def: MonsterDef) => !def.pirate && !def.fort;
 /** Recompensa dividida pelo dano de cada capitão (chefão e almirantes). */
 export const splitReward = (def: MonsterDef) => !!(def.boss || def.admiral || def.event);
 
-/** Faixa de distância ao porto onde a criatura nasce e passeia. */
+/** Faixa de distância ao meio do mar onde a criatura nasce e passeia. */
 export function monsterBand(zone: ZoneKey): { lo: number; hi: number } {
   const z = ZONES[zone];
-  return { lo: Math.max(z.from + 80, HARBOR.r + 250), hi: Math.min(z.to - 80, 6000) };
+  return { lo: z.from + 80, hi: Math.min(z.to - 80, 6000) };
 }
 
 /** Afundou uma criatura: outra só aparece depois de uma espera sorteada, num ponto qualquer do mar. */

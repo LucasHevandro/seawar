@@ -88,9 +88,9 @@ function sheet(me: MeSnap, k: MapKey) {
   }).join('');
   const patch = m.patches?.[0]?.kind, extra = [
     m.minLevel > 1 && !m.raid ? `🏴‍☠️ Abre com: <b>${esc(missionDef(PIRATE_MISSIONS[m.minLevel - 2]!).name)}</b>${why ? '' : ' (cumprida)'}` : '',
-    m.pvp ? '⚔ Combate livre entre capitães fora do porto' : '🕊 Mar de paz: capitães não se enfrentam',
+    m.pvp ? '⚔ Combate livre entre capitães' : '🕊 Mar de paz: capitães não se enfrentam',
     patch ? `${patch === 'algas' ? '🌿' : '❄'} <b>${PATCH[patch].name}</b>: ${patch === 'algas' ? 'prendem o casco' : 'empurram o navio'} (${PATCH[patch].mul > 1 ? '+' : ''}${Math.round((PATCH[patch].mul - 1) * 100)}% de velocidade)` : '',
-    m.coin ? `<span class="obsidian coin-${m.coin}"></span> Moeda do Mercado do porto: <b>${COINS[m.coin].name[1]}</b>` : '',
+    m.coin ? `<span class="obsidian coin-${m.coin}"></span> Moeda do mercado deste mar: <b>${COINS[m.coin].name[1]}</b>` : '',
   ].filter(Boolean);
   const col = (title: string, hint: string, list: string) => `<section><h4>${title}<small>${hint}</small></h4><ul>${list || '<li class="wm-none">Nenhum neste mar</li>'}</ul></section>`;
   return `<div class="wm-sheet"><div class="wm-top"><h3>${m.name}</h3>${status}</div>
@@ -108,5 +108,5 @@ function bonus(me: MeSnap) {
       <div class="wm-pc"><i style="width:${Math.min(100, have / need * 100)}%"></i></div>
       <small>${ticket ? `Bilhete das Brumas: você tem <b>${have}</b>` : `Peças do mapa: <b>${have}/${need}</b>`}${have >= need && !shut ? ' · pronto para abrir' : ''}</small></div></article>`;
   }).join('')}</div>
-  <p class="wm-note">As peças vêm dos brilhos dourados no mar (pontos amarelos na carta náutica). Com o mapa completo, abra em Itens › Mapas bônus, no porto: a partida leva ${BONUS_RULES.countdown}s, e sair também.</p>`;
+  <p class="wm-note">As peças vêm dos brilhos dourados no mar (pontos amarelos na carta náutica). Com o mapa completo, abra na barra, em Outros itens: a partida leva ${BONUS_RULES.countdown}s, e sair também.</p>`;
 }

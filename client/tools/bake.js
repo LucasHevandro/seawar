@@ -1,7 +1,7 @@
 // Ferramenta de desenvolvimento: gera sprites provisórios renderizando modelos 3D simples.
 // Abra com o jogo rodando (npm run dev): http://localhost:5173/tools/bake.html
 import * as THREE from 'three';
-import { HARBOR as harbor, ISLANDS as islands } from '@seawar/shared';
+import { ISLANDS as islands } from '@seawar/shared';
 
 // ===== Convenções (as mesmas do ASSETS.md) =====
 const ELEVATION = 45;                                // inclinação da câmera, em graus
@@ -393,36 +393,6 @@ function buildIsland(is) {
 }
 
 // ===== Porto =====
-function buildHarbor(h) {
-  const outer = new THREE.Group(), root = new THREE.Group();
-  root.scale.setScalar(1.5); outer.add(root);
-  const plankMat = std({ map: TEX.deck, roughness: 0.9 }), postMat = std({ color: 0x4a2f18 });
-  const pier = (x, z, w, d) => {
-    const p = mesh(new THREE.BoxGeometry(w, 2, d), plankMat); p.position.set(x, 5, z); root.add(p);
-    for (let px = x - w / 2 + 3; px <= x + w / 2 - 3; px += 14) for (const pz of [z - d / 2 + 2, z + d / 2 - 2]) {
-      const post = cyl(1.3, 1.3, 9, postMat, 6); post.position.set(px, 2, pz); root.add(post);
-    }
-  };
-  pier(0, 0, 68, 68);
-  pier(-77, 0, 86, 18); pier(77, 0, 86, 18); pier(0, -77, 18, 86); pier(0, 77, 18, 86);
-  // farol
-  const tower = cyl(10, 15, 64, std({ map: TEX.stripes, roughness: 0.6 }), 24); tower.position.set(0, 6 + 32, 0); root.add(tower);
-  const balcony = cyl(14, 14, 2, std({ color: 0x333333, metalness: 0.5 }), 24); balcony.position.set(0, 71, 0); root.add(balcony);
-  const lamp = cyl(7, 7, 9, new THREE.MeshStandardMaterial({ color: 0xd8c48a, emissive: 0xc0902a, emissiveIntensity: 1.1, clippingPlanes: WATER }), 16);
-  lamp.position.set(0, 76.5, 0); root.add(lamp);
-  const cap = mesh(new THREE.ConeGeometry(10, 10, 16), std({ color: 0x6e2a20 })); cap.position.set(0, 86, 0); root.add(cap);
-  // caixotes e barris
-  const crate = std({ map: TEX.hull, color: 0xc89a60 }), barrel = std({ color: 0x7b4a22 });
-  [[22, 20], [26, 14], [-24, 22], [20, -24]].forEach(([x, z], i) => { const c = mesh(new THREE.BoxGeometry(7, 7, 7), crate); c.position.set(x, 9.5, z); c.rotation.y = i; root.add(c); });
-  [[-22, -20], [-26, -14], [-18, -26], [96, 4], [-100, -4]].forEach(([x, z]) => { const b = cyl(3.2, 3.2, 8, barrel, 12); b.position.set(x, 10, z); root.add(b); });
-  // boias
-  for (let i = 0; i < 16; i++) {
-    const a = i / 16 * TAU, b = mesh(new THREE.SphereGeometry(6, 14, 10), std({ color: i % 2 ? 0x8a3a2a : 0xcac4b4, roughness: 0.7 }));
-    b.position.set(Math.cos(a) * h.r, 1.5, Math.sin(a) * h.r); outer.add(b);
-  }
-  return outer;
-}
-
 // ===== Render de folhas =====
 function grab(scene, cam, w, h) {
   renderer.setSize(w, h, false);
@@ -548,11 +518,6 @@ document.getElementById('go').onclick = async (e) => {
       sprites[`island_${i}`] = { type: 'static', image: `island_${i}.webp`, anchorX: w / 2, anchorY: top, scale: 1 };
       if (i === 1) preview(`island_${i}.webp`, c);
     }
-    const HR = harbor.r + 30, hw = Math.ceil(HR * 2), htop = Math.ceil(HR * K + 140 * Math.cos(ELEVATION * Math.PI / 180) + 20), hh = Math.ceil(htop + HR * K + 20);
-    const hc = bakeStatic(buildHarbor(harbor), hw, hh, hw / 2, htop, HR + 40);
-    await save('harbor.webp', await toBlob(hc));
-    sprites.harbor = { type: 'static', image: 'harbor.webp', anchorX: hw / 2, anchorY: htop, scale: 1 };
-    preview('harbor.webp', hc);
 
     const manifest = { version: Date.now(), projection: { elevation: ELEVATION },
       note: 'Gerado por tools/bake.html — substitua os PNGs pela arte final (veja ASSETS.md).', sprites };

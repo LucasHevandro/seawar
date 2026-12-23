@@ -20,7 +20,7 @@ async function setup() {
   let clock = Date.now();
   const market = new MarketService(repo, {
     online: (id) => online.get(id), send: (p, m) => { sent.set(p.accountId, [...(sent.get(p.accountId) ?? []), m]); },
-    changed: () => {}, inPort: (p) => world.inPort(p), now: () => clock,
+    changed: () => {}, now: () => clock,
     progress: (p) => ({ accountId: p.accountId, gold: p.gold, kills: 0, deaths: 0, xp: p.xp, stock: { ...p.stock }, upgrades: { ...NO_UPGRADES }, color: '#fff',
       shipModel: 'sloop', fleet: ['sloop'], weapons: ['bronze'], weapon: 'bronze', pvpKills: 0, sea: 'principal', pearls: 0,
       skills: { ranks: {}, respecs: 0 }, modules: { owned: {}, fit: {} }, missions: { active: {}, done: [] } }),
@@ -30,7 +30,7 @@ async function setup() {
     if (!r.ok) throw new Error('conta');
     const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
       missions: { active: {}, done: [] }, gold: 10_000, kills: 0, deaths: 0, xp: xpForRank(10), stock: { ...START_STOCK, kit: 20 }, upgrades: { ...NO_UPGRADES } });
-    const h = world.map.harbor!;
+    const h = world.map.spawn;
     Object.assign(p, { x: h.x, y: h.y });
     online.set(p.accountId, p);
     return p;
@@ -40,13 +40,13 @@ async function setup() {
   return { repo, world, market, captain, said, lastSnap, online, tick: (ms: number) => { clock += ms; } };
 }
 
-test('mercado: regras de anúncio e a taxa do porto', () => {
+test('mercado: regras de anúncio e a taxa', () => {
   assert.match(listingBlock('nada', 1, 10)!, /não vai ao mercado/);
   assert.match(listingBlock('kit', 0, 10)!, /Quantidade/);
   assert.match(listingBlock('kit', 1, 0)!, /Preço/);
   assert.equal(listingBlock('kit', 5, 100), null);
   assert.equal(marketNet(1000), 1000 - 1000 * MARKET.tax);
-  assert.equal(marketNet(1), 0); // o porto arredonda a taxa para cima
+  assert.equal(marketNet(1), 0); // o mercado arredonda a taxa para cima
 });
 
 test('mercado: anunciar tira do porão; outro compra; o vendedor recolhe o ouro menos a taxa', async () => {
@@ -78,7 +78,7 @@ test('mercado: anunciar tira do porão; outro compra; o vendedor recolhe o ouro 
   assert.match(said(ana).at(-1)!, /Nada esperando/);
 });
 
-test('mercado: retirar e vencer devolvem os itens pelo balcão; limite de anúncios; só no porto', async () => {
+test('mercado: retirar e vencer devolvem os itens pelo balcão; limite de anúncios; de qualquer lugar', async () => {
   const { market, captain, said, lastSnap, tick } = await setup();
   const ana = await captain('Clara');
   await market.sell(ana, 'kit', 2, 50);
@@ -96,14 +96,11 @@ test('mercado: retirar e vencer devolvem os itens pelo balcão; limite de anúnc
   await market.collect(ana);
   assert.equal(ana.stock.kit, 20);
 
-  Object.assign(ana, { x: ana.x + 2000 });
-  await market.sell(ana, 'kit', 1, 10);
-  assert.match(said(ana).at(-1)!, /no porto/);
   await market.sell(ana, 'kit', 999, 10);
   assert.equal(ana.stock.kit, 20);
 });
 
-test('fichas de festa: o Kraken paga a todos que dividem; a Barraca do Festival e o Salão da Liga ficam em todos os portos', () => {
+test('fichas de festa: o Kraken paga a todos que dividem; a Barraca do Festival e o Salão da Liga ficam em todos os mares', () => {
   const world = new World(ev, false, MAPS.principal);
   const p = world.addPlayer({ accountId: 900, name: 'Festeiro', pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(20), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
@@ -114,8 +111,8 @@ test('fichas de festa: o Kraken paga a todos que dividem; a Barraca do Festival 
   assert.ok(p.coins.ficha >= FESTA.kraken[0] && p.coins.ficha <= FESTA.kraken[1], `fichas ${p.coins.ficha}`);
   assert.ok(COINS.ficha.anyPort && COINS.insignia.anyPort);
   for (const c of ['ficha', 'insignia'] as const) assert.ok(Object.values(REGION_SHOP).some((o) => o.coin === c), c);
-  // trocar na barraca, no porto do Mar do Farol
-  const h = world.map.harbor!;
+  // trocar na barraca, no Mar do Farol
+  const h = world.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   const before = p.coins.ficha;
   p.coins.ficha = 50;

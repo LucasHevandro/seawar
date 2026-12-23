@@ -29,15 +29,15 @@ export type ClientMsg =
   | { type: 'ammo'; ammo: AmmoKey }
   | { type: 'attack'; on: boolean }               // liga/desliga os disparos no alvo atual
   | { type: 'repair' }                            // começa a reparar (parado e fora de combate)
-  | { type: 'buy'; item: StockKey; packs: number }   // loja (só no porto)
-  | { type: 'upgrade'; key: UpgradeKey }             // loja (só no porto)
+  | { type: 'buy'; item: StockKey; packs: number }   // loja
+  | { type: 'upgrade'; key: UpgradeKey }             // loja
   | { type: 'use'; item: UseKey }                    // consumível da barra (kit, mina, foguete, escudo, amuleto, fumaça, gelo)
   | { type: 'passive'; item: PassiveKey; on: boolean } // pólvora e placas: liga/desliga
-  | { type: 'gear'; action: 'weaponUp'; key: WeaponKey }          // armeiro: sobe o nível da arma (porto)
-  | { type: 'gear'; action: 'extBuy' | 'extFit'; key: ExtKey; slot?: number } // extensões (porto)
+  | { type: 'gear'; action: 'weaponUp'; key: WeaponKey }          // armeiro: sobe o nível da arma
+  | { type: 'gear'; action: 'extBuy' | 'extFit'; key: ExtKey; slot?: number } // extensões (encaixe só fora de combate)
   | { type: 'gear'; action: 'extUnfit'; slot: number }
   | { type: 'gear'; action: 'forge' }                           // forja um ponto de habilidade com cristais
-  | { type: 'preset'; action: 'save' | 'load'; slot: number; name?: string } // predefinição de extensões e módulos (porto)
+  | { type: 'preset'; action: 'save' | 'load'; slot: number; name?: string } // predefinição de extensões e módulos (usar, só fora de combate)
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
@@ -46,10 +46,10 @@ export type ClientMsg =
   | { type: 'party'; action: 'accept' | 'decline'; from: number }
   | { type: 'party'; action: 'leave' }
   | { type: 'weapon'; action: 'buy' | 'equip'; key: WeaponKey }
-  /** abrir um mapa bônus a partir do porto (sem key = Mar das Brumas) ou sair dele; os dois com contagem */
+  /** abrir um mapa bônus (sem key = Mar das Brumas) ou sair dele; os dois com contagem */
   | { type: 'bonus'; action: 'enter' | 'leave' | 'cancel'; key?: BonusMapKey }
-  | { type: 'raid' }                                   // usa um Medalhão do Motim (no porto)
-  /** compra no mercado regional do porto (paga em moeda do mar) */
+  | { type: 'raid' }                                   // usa um Medalhão do Motim
+  /** compra no mercado regional (paga em moeda do mar) */
   | { type: 'region'; offer: RegionOfferKey }
   | { type: 'title'; key: AchKey | null }
   | { type: 'hire'; key: HireKey; pay: 'gold' | 'pearls' }
@@ -58,8 +58,8 @@ export type ClientMsg =
   | { type: 'crew'; action: 'send'; key: CaptainKey; exp: ExpeditionKey }
   | { type: 'design'; key: DesignKey | null }                                // visual do navio
   | { type: 'cauldron'; n: 1 | 10 }                                          // Caldeirão das Marés: um lance ou dez
-  | { type: 'regatta'; action: 'start' | 'stop' }                            // Regata das Boias: larga do porto do Mar do Farol ou desiste
-  // oficina (porto; o mascote sobe e desce em qualquer lugar)
+  | { type: 'regatta'; action: 'start' | 'stop' }                            // Regata das Boias: larga do meio do Mar do Farol ou desiste
+  // oficina
   | { type: 'oficina'; action: 'slotUp'; deck: DeckKey; slot: number }
   | { type: 'oficina'; action: 'pieceBuy' | 'pieceUp'; piece: PieceKey }
   | { type: 'oficina'; action: 'pieceFit'; deck: DeckKey; slot: number; piece: PieceKey }
@@ -73,10 +73,10 @@ export type ClientMsg =
   | { type: 'cross' }                               // encostado na borda: viaja para o mar vizinho
   | { type: 'board' }                              // lança os ganchos no navio pirata alvo
   | { type: 'skill'; action: 'learn'; key: SkillKey }   // gasta um ponto da árvore
-  | { type: 'skill'; action: 'reset' }                  // redistribui a folha em uso (no porto; a primeira é grátis)
-  | { type: 'skill'; action: 'sheet'; sheet: number }   // troca a folha de habilidades em uso (no porto)
-  | { type: 'module'; action: 'buy'; key: ModuleKey }   // joalheiro do porto, em pérolas
-  | { type: 'module'; action: 'fit'; key: ModuleKey; slot: number } // encaixa no navio em uso (no porto)
+  | { type: 'skill'; action: 'reset' }                  // redistribui a folha em uso (fora de combate; a primeira é grátis)
+  | { type: 'skill'; action: 'sheet'; sheet: number }   // troca a folha de habilidades em uso (fora de combate)
+  | { type: 'module'; action: 'buy'; key: ModuleKey }   // joalheiro, em pérolas
+  | { type: 'module'; action: 'fit'; key: ModuleKey; slot: number } // encaixa no navio em uso (fora de combate)
   | { type: 'module'; action: 'unfit'; slot: number }
   // ---------- clã ----------
   | { type: 'clan'; action: 'create'; name: string; tag: string; color: number }
@@ -180,7 +180,6 @@ export interface MeSnap {
   stock: Stock;    // munição especial e consumíveis
   up: Upgrades;    // melhorias compradas
   icd: ItemCooldowns; // segundos até poder usar de novo cada item
-  port: 0 | 1;     // dentro do porto (loja aberta)
   fleet: ShipModelKey[]; // navios comprados
   model: ShipModelKey;   // navio em uso
   ms: MissionState;      // missões em andamento e as de jornada já feitas
@@ -234,7 +233,6 @@ export interface Welcome {
   name: string;
   world: { w: number; h: number };
   islands: readonly Circle[];
-  harbor: Circle;
   /** passagens do mar inicial (os outros mares chegam na mensagem `map`) */
   passages: Passage[];
   ammo: Record<AmmoKey, AmmoDef>;
@@ -264,7 +262,7 @@ export type ServerMsg =
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'blast'; x: number; y: number; r: number }                     // explosão de mina
   | { type: 'cauldron'; prizes: CauldronPrize[] }                          // o que saiu do caldeirão
-  | { type: 'tele'; x: number; y: number }                                 // pilar de luz: navio chegou (passagem, porto, renascer)
+  | { type: 'tele'; x: number; y: number }                                 // pilar de luz: navio chegou (passagem, renascer)
   | { type: 'sunk'; id: number; by?: string }
   | { type: 'notice'; text: string; kind?: 'bad' | 'good' }   // aviso só para este jogador
   | { type: 'announce'; text: string; kind?: 'boss' | 'good' } // evento do mundo, para todos
@@ -279,7 +277,7 @@ export type ServerMsg =
   | { type: 'events'; events: EventsSnap }
   | { type: 'partyInvite'; from: number; name: string }
   /** o navio passou para outro mar: o cliente troca o mapa */
-  | { type: 'map'; key: MapKey; name: string; world: { w: number; h: number }; islands: readonly Circle[]; harbor: Circle | null; passages: Passage[] };
+  | { type: 'map'; key: MapKey; name: string; world: { w: number; h: number }; islands: readonly Circle[]; passages: Passage[] };
 
 // ---------- API HTTP ----------
 export interface AuthRequest { username: string; password: string }

@@ -1,0 +1,198 @@
+// Catálogo do que se usa pela barra de baixo (comandos, munição, arpão, canhões, itens e mapas)
+// e o estado de cada um agora: quantidade, recarga, em uso ou indisponível. A barra, os atalhos e
+// os menus suspensos leem daqui, por isso mostram sempre a mesma coisa.
+import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CAULDRON, FROST, HARPOON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
+  SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, isBeast, isBonusKey, isStockKey, piecesNeeded, pvpBlock,
+  type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type WeaponKey } from '@seawar/shared';
+import { send } from './net.ts';
+import { state } from './state.ts';
+import { icon } from './icons.ts';
+import { toast } from './hud.ts';
+
+// ---------- ícones (SVG simples, traço claro) ----------
+const svg = (body: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+export const ICON = {
+  attack: svg('<path d="M4 4l9 9M4 4h4M4 4v4M20 4l-9 9M20 4h-4M20 4v4"/><path d="M9 15l-4 4M15 15l4 4M7.5 12.5l4 4M16.5 12.5l-4 4"/>'),
+  stop: svg('<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M9 12h6"/>'),
+  repair: svg('<path d="M14.5 6.5a4 4 0 0 0 5 5l-8.5 8.5a2.1 2.1 0 0 1-3-3z"/><path d="M4 4l4.5 4.5M3 7l4-4"/>'),
+} as const;
+
+// ---------- catálogo ----------
+/** Menus suspensos da barra. */
+export type Pop = 'municao' | 'arpao' | 'outros' | 'voce' | 'diversos' | 'canhao';
+export interface ItemDef {
+  id: string;
+  name: string;
+  desc: string;
+  /** efeito em poucas palavras, no cartão */
+  short?: string;
+  icon: string;
+  /** menu em que aparece (null = comando com botão próprio) */
+  pop: Pop | null;
+  use: () => void;
+}
+
+export const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: string }> = {
+  ferro:    { name: 'Bala de ferro', ball: 'ball-iron', desc: 'Sólida. Maior dano.' },
+  corrente: { name: 'Bala de corrente', ball: 'ball-chain', desc: 'Rasga as velas: deixa o alvo lento.' },
+  brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: 'Fogo 🔥: incendeia o alvo e fere muito mais as criaturas de gelo.' },
+  peconha:  { name: 'Bala de peçonha', ball: 'ball-poison', desc: `Elite: mais dano que o ferro e envenena por ${AMMO.peconha.poison}s, mesmo fora do alcance. Compre com pérolas.` },
+  sangria:  { name: 'Bala sangradora', ball: 'ball-blood', desc: `Elite: mais dano que o ferro, e ${Math.round(AMMO.sangria.drain! * 100)}% do dano causado volta como casco. Compre com pérolas.` },
+  presa:    { name: 'Bala de presa', ball: 'ball-fang', desc: `Elite: ${Math.round((AMMO.presa.beast! - 1) * 100)}% a mais de dano em criaturas. Compre com pérolas.` },
+  geada:    { name: 'Bala de geada', ball: 'ball-frost', desc: 'Gelo ❄️: muito mais dano em criaturas de fogo, menos nas de gelo. Deixa o alvo um pouco lento.' },
+  centelha: { name: 'Bala de centelha', ball: 'ball-spark', desc: 'Raio ⚡: muito mais dano em criaturas de terra, menos nas de raio. Voa mais rápido.' },
+  lastro:   { name: 'Bala de lastro', ball: 'ball-stone', desc: 'Terra ⛰️: muito mais dano em criaturas de raio, menos nas de terra.' },
+};
+export const PASSIVE_LOOK: Record<PassiveKey, { name: string; icon: string; desc: string }> = {
+  polvora: { name: 'Pólvora fina', icon: '⚫', desc: `Passivo: clique para ligar ou desligar. Ligada, gasta 1 por salva: +${Math.round(PASSIVE.polvora.dmg * 100)}% de dano e +${Math.round(PASSIVE.polvora.acc * 100)}% de acerto.` },
+  placa: { name: 'Placas de blindagem', icon: '🔩', desc: `Passivo: clique para ligar ou desligar. Ligadas, gastam 1 por golpe recebido e seguram ${Math.round(PASSIVE.placa.cut * 100)}% do dano.` },
+};
+const emoji = (e: string) => `<span>${e}</span>`;
+const pct = (m: number) => `${Math.round(m * 100)}%`;
+export const WEAPON_ICON: Record<WeaponKey, string> = { bronze: '💥', longo: '🔭', morteiro: '🌋', sentinela: '🏯', estandarte: '🚩', cometa: '☄️' };
+
+export const ITEMS: ItemDef[] = [
+  { id: 'act:attack', name: 'Atacar', desc: `Começa a atirar no alvo ({attack} ataca e para): canhões contra navios, arpão contra monstros. Só vale com o alvo dentro do alcance; o navio não se aproxima sozinho.`, icon: ICON.attack, pop: null, use: () => send({ type: 'attack', on: true }) },
+  { id: 'act:stop', name: 'Parar ataque', desc: 'Para de disparar, mantendo o alvo ({attack}).', icon: ICON.stop, pop: null, use: () => send({ type: 'attack', on: false }) },
+  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco e a até ${BOARD.range} de distância. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (posto + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
+    icon: emoji('🏴‍☠️'), pop: null, use: () => send({ type: 'board' }) },
+  { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate; clicar de novo interrompe ({repair}).`, icon: ICON.repair, pop: null, use: () => send({ type: 'repair' }) },
+  ...AMMO_KEYS.map((k): ItemDef => ({
+    id: `ammo:${k}`, name: AMMO_LOOK[k].name, desc: AMMO_LOOK[k].desc, pop: 'municao',
+    icon: `<span class="ball ${AMMO_LOOK[k].ball}"></span>`, use: () => send({ type: 'ammo', ammo: k }),
+  })),
+  { id: 'arp:arpao', name: 'Arpão', desc: `A única arma que fere os monstros do mar. Ataque um e o navio arpoa sozinho, 1 arpão por tiro, a até ${HARPOON.range} de distância. Fora de combate, a tripulação forja até ${HARPOON.reserve} de graça.`,
+    icon: icon('tridente'), pop: 'arpao', use: () => { if (!hunting()) toast('Arpão pronto: escolha um monstro e ataque.'); else send({ type: 'attack', on: true }); } },
+  ...WEAPON_KEYS.map((k): ItemDef => ({
+    id: `wpn:${k}`, name: WEAPONS[k].name, pop: 'canhao', icon: emoji(WEAPON_ICON[k]),
+    desc: `${WEAPONS[k].desc}\nDano ${pct(WEAPONS[k].dmg)} · alcance ${pct(WEAPONS[k].range)} · recarga ${pct(WEAPONS[k].cooldown)}${WEAPONS[k].splash ? ` · área ${WEAPONS[k].splash}` : ''}` +
+      (WEAPONS[k].price ? `\nNível ${WEAPONS[k].level} · ${WEAPONS[k].price} de ouro na loja.` : '') + `\nTrocar de arma deixa os canhões ${WEAPON_SWAP_DELAY}s sem disparar.`,
+    use: () => {
+      if (state.me?.wp.includes(k)) send({ type: 'weapon', action: 'equip', key: k });
+      else toast(`${WEAPONS[k].name}: compre na loja (nível ${WEAPONS[k].level}).`, 'bad');
+    },
+  })),
+  { id: 'item:kit', name: 'Kit de reparo', desc: `Recupera ${Math.round(REPAIR_KIT.heal * 100)}% do casco na hora, mesmo em combate. Recarga de ${REPAIR_KIT.cooldown}s.`, icon: emoji('🧰'), pop: 'voce', short: 'Recupera casco na hora', use: () => send({ type: 'use', item: 'kit' }) },
+  { id: 'item:mina', name: 'Mina', desc: `Cai na água atrás do navio e explode quando um inimigo passa (${MINE.dmg} de dano em área). Até ${MINE.maxPerPlayer} no mar. Recarga de ${USE_COOLDOWN.mina}s.`, icon: emoji('💣'), pop: 'outros', short: 'Explode quando um inimigo passa', use: () => send({ type: 'use', item: 'mina' }) },
+  { id: 'item:foguete', name: 'Foguete', desc: `Tiro de ${ROCKET.dmg} de dano no alvo, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), pop: 'outros', short: 'Tiro extra no alvo', use: () => send({ type: 'use', item: 'foguete' }) },
+  { id: 'item:escudo', name: 'Escudo', desc: `Reduz o dano recebido pela metade por ${SHIELD.time}s. Recarga de ${USE_COOLDOWN.escudo}s.`, icon: emoji('🛡️'), pop: 'voce', short: 'Metade do dano por alguns segundos', use: () => send({ type: 'use', item: 'escudo' }) },
+  { id: 'item:amuleto', name: 'Amuleto de coral', desc: `Recarrega ${Math.round(AMULET.ward * 100)}% da Couraça na hora, mesmo em combate. Recarga de ${USE_COOLDOWN.amuleto}s.`, icon: emoji('🔷'), pop: 'voce', short: 'Recarrega a Couraça', use: () => send({ type: 'use', item: 'amuleto' }) },
+  { id: 'item:fumaca', name: 'Bomba de fumaça', desc: `Cobre o navio por ${SMOKE.time}s: quem atira em você tem ${Math.round(SMOKE.dodge * 100)}% a menos de acerto. Boa para fugir. Recarga de ${USE_COOLDOWN.fumaca}s.`, icon: emoji('💨'), pop: 'voce', short: 'Quem atira em você erra mais', use: () => send({ type: 'use', item: 'fumaca' }) },
+  { id: 'item:sino', name: 'Sino das Marés', desc: `Salta até ${BELL.range} na direção em que o navio navega (ou à frente), sem cair em ilhas. Bom para escapar. Recarga de ${USE_COOLDOWN.sino}s.`, icon: emoji('🔔'), pop: 'diversos', short: 'Salta para a frente', use: () => send({ type: 'use', item: 'sino' }) },
+  { id: 'item:gelo', name: 'Corrente de gelo', desc: `Prende o alvo no lugar: ${FROST.npc}s em criaturas e piratas, ${FROST.player}s em capitães e chefões. Alcance ${FROST.range}. Recarga de ${USE_COOLDOWN.gelo}s.`, icon: emoji('❄️'), pop: 'outros', short: 'Prende o alvo no lugar', use: () => send({ type: 'use', item: 'gelo' }) },
+  ...PASSIVE_KEYS.map((k): ItemDef => ({
+    id: `pas:${k}`, name: PASSIVE_LOOK[k].name, desc: PASSIVE_LOOK[k].desc, icon: emoji(PASSIVE_LOOK[k].icon), pop: 'voce',
+    short: k === 'polvora' ? 'Mais dano e acerto por salva' : 'Segura parte de cada golpe',
+    use: () => send({ type: 'passive', item: k, on: !state.me?.pv.includes(k) }),
+  })),
+  { id: 'map:bilhete', name: 'Mar das Brumas', pop: 'diversos', short: 'Expedição do grupo', icon: emoji('🌫️'),
+    desc: `Use um Bilhete das Brumas para abrir uma expedição só sua (e do seu grupo que estiver neste mar, fora de combate): ${BONUS.waves.length} ondas de criaturas e um baú no fim. Nível ${BONUS.minLevel}+, ${BONUS.timeLimit / 60} minutos. A partida leva ${BONUS_RULES.countdown}s. Afundar lá dentro leva você de volta ao mar aberto.`,
+    use: () => send({ type: 'bonus', action: 'enter' }) },
+  ...PIECE_MAPS.map((k): ItemDef => {
+    const d = BONUS_MAPS[k];
+    return { id: `map:${k}`, name: d.name, pop: 'diversos', short: d.minCrew ? 'Mapa de grupo' : 'Mapa de peças', icon: emoji(d.icon),
+      desc: `${d.minCrew ? `Mapa de grupo: pede ${d.minCrew} capitães do grupo neste mar, fora de combate. As criaturas miram quem mais as fere (a postura de cerco do Sentinela atrai), e o kit de reparo conserta também os companheiros perto. ` : ''}Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, é só abrir: ${d.waves.length} ondas e um baú no fim${d.waveCoin ? `, mais ${d.waveCoin.n} selos da Fenda por onda` : ''}. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
+      use: () => send({ type: 'bonus', action: 'enter', key: k }) };
+  }),
+  { id: 'map:motim', name: MAPS.motim.name, pop: 'diversos', short: 'Raide com combate livre', icon: emoji('🏅'),
+    desc: `Raide aberto a todos os capitães (nível ${MAPS.motim.minLevel}+), com combate entre capitães. Use um Medalhão do Motim para partir. A cada ${RAID.quota} amotinados afundados surge o Capitão Motineiro; a cada ${RAID.bossEvery / 3600} horas, o Rei das Marés Negras. Afundar lá dentro leva você ao Mar do Farol; para sair inteiro, use a passagem ao sul.`,
+    use: () => send({ type: 'raid' }) },
+  { id: 'map:sair', name: 'Sair da expedição', pop: 'diversos', short: 'Volta ao mar aberto', icon: emoji('⚓'),
+    desc: `Volta ao mar aberto depois de ${BONUS_RULES.countdown}s. A expedição continua para quem ficar.`, use: () => send({ type: 'bonus', action: 'leave' }) },
+];
+export const byId = new Map(ITEMS.map((i) => [i.id, i]));
+
+// ---------- alvo ----------
+const target = () => { const me = state.me; return me?.target != null ? state.ships.get(me.target) : undefined; };
+const monster = () => { const m = target()?.info.m; return m && m in MONSTERS ? MONSTERS[m as MonsterKey] : undefined; };
+/** O alvo é um monstro do mar? (só o arpão o fere) */
+export const hunting = () => { const m = monster(); return !!m && isBeast(m); };
+/** O alvo está vivo e a até esta distância do meu navio? */
+function near(range: number) {
+  const t = target(), mine = state.myId != null ? state.ships.get(state.myId) : undefined;
+  return !!t && !!mine && !t.info.d && Math.hypot(t.next.x - mine.next.x, t.next.y - mine.next.y) <= range;
+}
+/** Capitão que não dá para enfrentar aqui (mar sem combate entre capitães). */
+const truce = () => target()?.info.k === 0 && !!pvpBlock(MAPS[state.mapKey]);
+
+/** Está disponível neste lugar? (sair da expedição só existe dentro de uma) */
+export const present = (id: string) => id !== 'map:sair' || !MAPS[state.mapKey].persistent;
+
+// ---------- estado de cada item ----------
+export interface ItemState {
+  /** quantidade mostrada no canto */
+  qty: string;
+  /** não daria para usar agora: aparece apagado */
+  off: boolean;
+  /** em uso, equipado ou ligado */
+  on: boolean;
+  /** recarga: 1 = acabou de usar, 0 = pronto */
+  cd: number;
+  /** segundos que faltam, quando vale mostrar */
+  wait: number;
+}
+export function stateOf(id: string): ItemState {
+  const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
+  const st: ItemState = { qty: '', off: true, on: false, cd: 0, wait: 0 };
+  if (!me || !mine) return st;
+  const [cat, key] = id.split(':') as [string, string], dead = !!mine.d;
+  const stock = (k: string) => { if (!isStockKey(k)) return 0; st.qty = String(me.stock[k]); return me.stock[k]; };
+  if (cat === 'act') {
+    if (key === 'attack') { st.on = !!me.att; st.off = dead || truce() || !near(hunting() ? HARPOON.range : ammoFor(me.ammo, me.wpn).range); }
+    if (key === 'stop') st.off = !me.att;
+    if (key === 'repair') {
+      st.on = !!me.rep; st.off = dead || (!me.rep && (me.combat > 0 || mine.hp >= mine.mhp));
+      if (me.rep) st.cd = 1 - mine.hp / mine.mhp; else if (me.combat > 0) { st.cd = Math.min(1, me.combat / REPAIR.combatLock); st.wait = me.combat; }
+    }
+    if (key === 'board') {
+      const m = monster(), t = target()?.info;
+      st.on = me.brd != null; st.wait = me.brd ?? me.bcd; st.cd = me.brd != null ? 1 : me.bcd / BOARD.cooldown;
+      st.off = dead || (me.brd == null && (me.bcd > 0 || !(m?.pirate && !m.admiral && t && t.hp <= t.mhp * BOARD.hpFrac && near(BOARD.range))));
+    }
+    return st;
+  }
+  if (cat === 'ammo') {
+    const k = key as AmmoKey;
+    if (k === 'ferro') { st.qty = '∞'; st.off = dead; } else st.off = stock(k) <= 0 || dead;
+    st.on = me.ammo === k;
+    if (st.on) st.cd = Math.min(1, me.cd / Math.max(ammoFor(k, me.wpn).cooldown, me.cd));
+    return st;
+  }
+  if (cat === 'arp') { st.off = stock('arpao') <= 0 || dead; st.on = hunting(); st.cd = Math.min(1, me.hcd / HARPOON.cooldown); return st; }
+  if (cat === 'wpn') { st.off = !me.wp.includes(key as WeaponKey); st.on = me.wpn === key; return st; }
+  if (cat === 'pas') { st.off = stock(key) <= 0; st.on = me.pv.includes(key as PassiveKey); return st; }
+  if (cat === 'item') {
+    st.off = stock(key) <= 0 || dead;
+    if ((USE_KEYS as readonly string[]).includes(key)) { st.cd = Math.min(1, me.icd[key as UseKey] / USE_COOLDOWN[key as UseKey]); st.wait = me.icd[key as UseKey]; }
+    if (key === 'kit') st.off ||= mine.hp >= mine.mhp;
+    if (key === 'amuleto') st.off ||= !mine.mwd || (mine.wd ?? 0) >= mine.mwd;
+    if (key === 'foguete') st.off ||= truce() || hunting() || !near(ROCKET.range);
+    if (key === 'gelo') st.off ||= truce() || !near(FROST.range);
+    st.off ||= st.cd > 0;
+    return st;
+  }
+  if (cat === 'map') {
+    const away = !MAPS[state.mapKey].persistent; // já está numa expedição
+    if (key === 'sair') { st.off = !away || dead; return st; }
+    const busy = dead || away || me.combat > 0 || !!me.bc;
+    if (isBonusKey(key) && key !== 'brumas') { const need = piecesNeeded(key); st.qty = `${me.pc[key]}/${need}`; st.off = me.pc[key] < need || me.lvl < BONUS_MAPS[key].minLevel || busy; return st; }
+    st.off = stock(key === 'motim' ? 'medalhao' : 'bilhete') <= 0 || me.lvl < (key === 'motim' ? MAPS.motim.minLevel : BONUS.minLevel) || busy;
+    return st;
+  }
+  if (id === 'win:caldeirao') st.off = me.lvl < CAULDRON.level;
+  else st.off = false;
+  return st;
+}
+
+const secs = (n: number) => String(+n.toFixed(1)).replace('.', ',') + 's';
+/** Linha curta do cartão: dano e tiro na munição e no arpão; efeito nos demais. */
+export function shortOf(it: ItemDef) {
+  const me = state.me, [cat, key] = it.id.split(':') as [string, string];
+  if (!me) return '';
+  if (cat === 'ammo') { const a = ammoFor(key as AmmoKey, me.wpn); return `Dano: ${Math.round(a.dmg)} · Tiro: ${secs(a.cooldown)} · Alcance: ${a.range}`; }
+  if (cat === 'arp') return `Dano: ${HARPOON.dmg} · Tiro: ${secs(HARPOON.cooldown)} · Alcance: ${HARPOON.range}`;
+  if (cat === 'wpn') return me.wpn === key ? 'equipado' : me.wp.includes(key as WeaponKey) ? 'clique para equipar' : `nível ${WEAPONS[key as WeaponKey].level} · loja`;
+  if (cat === 'pas') return me.pv.includes(key as PassiveKey) ? 'Ligado: ' + it.short!.toLowerCase() : it.short!;
+  return it.short ?? '';
+}

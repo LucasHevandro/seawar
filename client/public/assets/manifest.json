@@ -1,5 +1,5 @@
 {
-  "version": 1797976743795,
+  "version": 1797984267539,
   "projection": {
     "elevation": 45
   },
@@ -140,13 +140,6 @@
       "image": "island_7.webp",
       "anchorX": 175,
       "anchorY": 187,
-      "scale": 1
-    },
-    "harbor": {
-      "type": "static",
-      "image": "harbor.webp",
-      "anchorX": 290,
-      "anchorY": 325,
       "scale": 1
     }
   }

@@ -1,10 +1,10 @@
-// Regata das Boias: minigame solo no Mar do Farol. Sai do porto, passa pelas boias na ordem e
+// Regata das Boias: minigame solo no Mar do Farol. Sai da boia do meio do mar, passa pelas boias na ordem e
 // volta ao farol contra o relógio. O servidor mede o tempo; o melhor de cada capitão na semana
 // da liga entra num ranking próprio, e os três primeiros levam pérolas quando a semana fecha.
 import type { Circle } from './constants.ts';
 
 export const REGATTA = {
-  /** boias no percurso (a última fica no porto: a chegada) */
+  /** boias no percurso (a última é a própria largada: a chegada) */
   buoys: 8,
   /** distância para contar a passagem pela boia */
   radius: 90,
@@ -39,18 +39,18 @@ function rng(seed: string) {
   };
 }
 
-/** Percurso do dia: boias em volta do porto, longe das ilhas; a última é a chegada no porto. */
-export function regattaCourse(day: string, sea: { w: number; h: number; islands: readonly Circle[]; harbor: Circle }): { x: number; y: number }[] {
+/** Percurso do dia: boias em volta do meio do mar, longe das ilhas; a última é a chegada, na boia de largada. */
+export function regattaCourse(day: string, sea: { w: number; h: number; islands: readonly Circle[]; start: { x: number; y: number } }): { x: number; y: number }[] {
   const r = rng(`regata:${day}`), m = REGATTA.margin;
   const free = (p: { x: number; y: number }) => p.x > m && p.y > m && p.x < sea.w - m && p.y < sea.h - m
     && !sea.islands.some((is) => Math.hypot(p.x - is.x, p.y - is.y) < is.r + REGATTA.islandGap)
-    && Math.hypot(p.x - sea.harbor.x, p.y - sea.harbor.y) > sea.harbor.r + 120;
+    && Math.hypot(p.x - sea.start.x, p.y - sea.start.y) > 380;
   const pts: { x: number; y: number }[] = [];
-  let at = { x: sea.harbor.x, y: sea.harbor.y }, ang = r() * Math.PI * 2;
+  let at = { x: sea.start.x, y: sea.start.y }, ang = r() * Math.PI * 2;
   for (let guard = 0; pts.length < REGATTA.buoys - 1 && guard < 200; guard++) {
     let next: { x: number; y: number } | null = null;
     for (let tries = 0; tries < 60 && !next; tries++) {
-      // vira aos poucos, para o percurso dar a volta e terminar perto do porto
+      // vira aos poucos, para o percurso dar a volta e terminar perto da largada
       const a = ang + (r() - 0.3) * 1.6, d = REGATTA.gap[0] + r() * (REGATTA.gap[1] - REGATTA.gap[0]);
       const q = { x: at.x + Math.cos(a) * d, y: at.y + Math.sin(a) * d };
       if (free(q) && pts.every((p) => Math.hypot(p.x - q.x, p.y - q.y) > 300)) { next = q; ang = a + 0.55; }
@@ -59,11 +59,11 @@ export function regattaCourse(day: string, sea: { w: number; h: number; islands:
     pts.push({ x: Math.round(next.x), y: Math.round(next.y) });
     at = next;
   }
-  pts.push({ x: sea.harbor.x, y: sea.harbor.y });
+  pts.push({ x: sea.start.x, y: sea.start.y });
   return pts;
 }
 
-/** Comprimento do percurso saindo do porto. */
+/** Comprimento do percurso saindo da largada. */
 export function courseLength(pts: { x: number; y: number }[], from: { x: number; y: number }) {
   let d = 0, at = from;
   for (const p of pts) { d += Math.hypot(p.x - at.x, p.y - at.y); at = p; }

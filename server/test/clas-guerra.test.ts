@@ -153,7 +153,7 @@ test('imposto: só o líder define, até o teto (sobe com os fortes); parte do o
   assert.equal(tax, Math.floor((earned + tax) * (TAX.base + 1) / 100));
 });
 
-test('frota mercenária: clã nível 3 e cofre; fora do porto; segue, atira pelo capitão, não afunda e vai embora', async () => {
+test('frota mercenária: clã nível 3 e cofre; segue, atira pelo capitão, não afunda e vai embora', async () => {
   const { world, clans, captain, clanWith, raw, last } = await setup();
   const a = await captain('Ivo', 30);
   const ca = await clanWith('MRC', a);
@@ -163,12 +163,6 @@ test('frota mercenária: clã nível 3 e cofre; fora do porto; segue, atira pelo
   clans.hireMercs(a);
   assert.match(last(a), /O cofre não tem/);
   raw(ca).gold = MERC.gold * 3; raw(ca).pearls = MERC.pearls * 3;
-  const h = world.map.harbor!;
-  atSea(a, h.x, h.y);
-  clans.hireMercs(a);
-  assert.match(last(a), /mar aberto/);
-  assert.equal(raw(ca).gold, MERC.gold * 3);
-
   atSea(a, 2200, 1500);
   clans.hireMercs(a);
   assert.equal(raw(ca).gold, MERC.gold * 2);

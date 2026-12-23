@@ -1,12 +1,12 @@
 // Mercado dos capitães: um capitão põe itens do porão à venda por ouro;
-// outro compra no porto. O ouro (menos a taxa) e os itens que voltam
+// outro compra. O ouro (menos a taxa) e os itens que voltam
 // esperam o vendedor no balcão até ele recolher.
 import { isStockKey, MAX_STOCK, type StockKey } from './constants.ts';
 
 export const MARKET = {
   /** anúncios abertos por capitão */
   maxListings: 8,
-  /** parte do preço que fica com o porto */
+  /** parte do preço que fica com o mercado */
   tax: 0.05,
   maxPrice: 10_000_000,
   /** dias até o anúncio vencer e os itens voltarem */

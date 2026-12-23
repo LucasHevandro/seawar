@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   DIVISIONS, GOLD_TIDE_MUL, LEAGUE, MISSIONS, MONSTERS, NO_UPGRADES, PEARL_RACE, PODIUM_PEARLS, START_STOCK, TICK_RATE,
-  HARBOR, MAPS, REGATTA, courseLength, regattaCourse, regattaMedal, activeSlot, divisionOf, nextSlot, playerLevel, seasonEnd, seasonKey, seasonPrize, xpForRank, type ServerMsg,
+  CENTER, MAPS, REGATTA, courseLength, regattaCourse, regattaMedal, activeSlot, divisionOf, nextSlot, playerLevel, seasonEnd, seasonKey, seasonPrize, xpForRank, type ServerMsg,
 } from '@seawar/shared';
 import { doneFor } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -92,11 +92,11 @@ test('feitos dão pontos de liga: caça, missão e baú; a divisão nova é avis
   const p = await captain('Cacador');
   Object.assign(p, { x: 600, y: 1800 });
   const m = world.spawnMonster('abissal', { x: 800, y: 1800 }); m.hp = 1;
-  engage(world, p, m.id); p.chase = false;
+  engage(world, p, m.id);
   ticks(world, 2);
   assert.equal(league.points(p.accountId), LEAGUE.creature(MONSTERS.abissal));
   // missão
-  Object.assign(p, { x: HARBOR.x + 40, y: HARBOR.y + 40 });
+  Object.assign(p, { x: CENTER.x + 40, y: CENTER.y + 40 });
   world.commandMission(p, 'accept', 'primeira_cacada');
   p.missions.active.primeira_cacada = MISSIONS.primeira_cacada.goal.count;
   world.commandMission(p, 'claim', 'primeira_cacada');
@@ -158,7 +158,7 @@ test('Maré Dourada dobra o ouro das caçadas enquanto dura', async () => {
   const rnd = Math.random; Math.random = () => 0.999;
   try {
     const m = world.spawnMonster('serpe', { x: 800, y: 1800 }); m.hp = 1;
-    engage(world, p, m.id); p.chase = false;
+    engage(world, p, m.id);
     ticks(world, 2);
     // dobra antes de arredondar: entre o máximo×2 e (máximo+1)×2
     assert.ok(p.gold >= MONSTERS.serpe.gold[1] * GOLD_TIDE_MUL && p.gold < (MONSTERS.serpe.gold[1] + 1) * GOLD_TIDE_MUL, String(p.gold));
@@ -180,7 +180,7 @@ test('Caçada ao Kraken: ele sobe no horário, e afundar encerra a caçada antes
   const p = await captain('Arpoador', 20);
   Object.assign(p, { x: k!.x - 200, y: k!.y });
   k!.hp = 1;
-  engage(world, p, k!.id); p.chase = false;
+  engage(world, p, k!.id);
   ticks(world, 2);
   assert.ok(k!.dead);
   assert.ok(p.pearls >= MONSTERS.kraken.pearls![0]);
@@ -206,7 +206,7 @@ test('Corrida das Pérolas: baús pelo mar, quem passa por cima pega', async () 
   const { world, events, captain, last } = env;
   events.startNow('perolas');
   assert.equal(world.chests.length, PEARL_RACE.chestsPerSea);
-  for (const c of world.chests) assert.ok(Math.hypot(c.x - HARBOR.x, c.y - HARBOR.y) > HARBOR.r + 200, 'longe do porto');
+  for (const c of world.chests) assert.ok(world.map.islands.every((is) => Math.hypot(c.x - is.x, c.y - is.y) > is.r), 'fora das ilhas');
   const p = await captain('Pegador');
   const c = world.chests[0]!;
   Object.assign(p, { x: c.x, y: c.y }); // em cima do baú (ao lado poderia cair numa ilha e ser empurrado)
@@ -220,7 +220,7 @@ test('Corrida das Pérolas: baús pelo mar, quem passa por cima pega', async () 
   assert.equal(world.chests.length, 0);
 });
 
-test('Regata das Boias: larga no porto, conta as boias na ordem, chega no farol e entra no ranking da semana', async () => {
+test('Regata das Boias: larga e chega na boia do meio do mar, conta as boias na ordem e entra no ranking da semana', async () => {
   const env = await setup();
   const { world, league, captain, last } = env;
   const finished: [PlayerShip, number, number][] = [];
@@ -228,8 +228,8 @@ test('Regata das Boias: larga no porto, conta as boias na ordem, chega no farol 
   const p = await captain('Velejador');
   Object.assign(p, { x: 600, y: 600 });
   world.commandRegatta(p, 'start');
-  assert.match(last(p), /largada é no porto/);
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y, destX: null, destY: null });
+  assert.match(last(p), /largada é na boia/);
+  Object.assign(p, { x: CENTER.x, y: CENTER.y, destX: null, destY: null });
   world.commandRegatta(p, 'start');
   assert.ok(p.regatta, 'largou');
   const pts = p.regatta!.pts;
@@ -259,7 +259,7 @@ test('Regata das Boias: larga no porto, conta as boias na ordem, chega no farol 
 test('Regata das Boias: desistir, afundar ou estourar o tempo encerram a corrida', async () => {
   const { world, captain, last } = await setup();
   const p = await captain('Ligeiro');
-  const start = () => { Object.assign(p, { x: HARBOR.x, y: HARBOR.y, destX: null, destY: null }); world.commandRegatta(p, 'start'); };
+  const start = () => { Object.assign(p, { x: CENTER.x, y: CENTER.y, destX: null, destY: null }); world.commandRegatta(p, 'start'); };
   start(); world.commandRegatta(p, 'stop');
   assert.equal(p.regatta, null);
   start(); p.regatta!.t = p.regatta!.lim; world.tick();
@@ -281,12 +281,12 @@ test('Regata das Boias: os três primeiros da semana ganham pérolas quando a li
   assert.deepEqual([a, b, c, d].map((p, i) => p.pearls - before[i]!), [...REGATTA.prizes, 0]);
 });
 
-test('percurso da regata: repetível, longe das ilhas e terminando no porto', () => {
+test('percurso da regata: repetível, longe das ilhas e terminando na largada', () => {
   const m = MAPS.principal;
-  const a = regattaCourse('2026-12-21', { w: m.w, h: m.h, islands: m.islands, harbor: HARBOR });
-  assert.deepEqual(a, regattaCourse('2026-12-21', { w: m.w, h: m.h, islands: m.islands, harbor: HARBOR }));
-  assert.notDeepEqual(a, regattaCourse('2026-12-28', { w: m.w, h: m.h, islands: m.islands, harbor: HARBOR }));
-  assert.deepEqual(a.at(-1), { x: HARBOR.x, y: HARBOR.y });
+  const a = regattaCourse('2026-12-21', { w: m.w, h: m.h, islands: m.islands, start: CENTER });
+  assert.deepEqual(a, regattaCourse('2026-12-21', { w: m.w, h: m.h, islands: m.islands, start: CENTER }));
+  assert.notDeepEqual(a, regattaCourse('2026-12-28', { w: m.w, h: m.h, islands: m.islands, start: CENTER }));
+  assert.deepEqual(a.at(-1), { x: CENTER.x, y: CENTER.y });
   for (const b of a.slice(0, -1)) assert.ok(m.islands.every((is) => Math.hypot(b.x - is.x, b.y - is.y) >= is.r + REGATTA.islandGap));
-  assert.ok(courseLength(a, HARBOR) > 3000);
+  assert.ok(courseLength(a, CENTER) > 3000);
 });

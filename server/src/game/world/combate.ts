@@ -1,6 +1,6 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
-  ADMIRAL, AMMO, BOARD, HARPOON, PASSIVE, RAID, REP, REPAIR, SHIELD, SMOKE, WEAPON_FX, absorb, boardChance, boardCrew, boardDefense, boardPower,
+  ADMIRAL, AMMO, BOARD, HARPOON, PASSIVE, RAID, REP, REPAIR, SHIELD, SMOKE, WEAPON_FX, absorb, ammoFor, boardChance, boardCrew, boardDefense, boardPower,
   elementMul, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoDef, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
@@ -13,21 +13,23 @@ export abstract class Combate extends Grupo {
     if (s.dead) return;
     const t = id == null ? undefined : this.ships.get(id), next = t && t.id !== s.id && !t.dead ? t.id : null;
     if (next === s.targetId) return; // clicar de novo no mesmo alvo não interrompe o ataque
-    if (s.chase) s.destX = s.destY = null; // ia atrás do alvo antigo
     s.targetId = next;
-    s.chase = s.attacking = false;
+    s.attacking = false;
   }
   commandAttack(s: PlayerShip, on: boolean) {
     if (s.dead) return;
-    if (!on) { s.attacking = false; s.chase = false; return; }
+    if (!on) { s.attacking = false; return; }
     if (s.targetId == null) { this.ev.notify(s, 'Escolha um alvo antes de atacar.', 'bad'); return; }
     const t = this.ships.get(s.targetId);
-    const fort = t ? this.fortOf(t) : undefined;
-    const why = t?.kind === 'player' ? this.pvpWhy(s, t) : fort ? this.fortWhy(s, fort) : null;
+    if (!t || t.dead || dist(s, t) > this.reach(s, t)) return; // fora do alcance a ordem não faz nada: chegar perto é com o capitão
+    const fort = this.fortOf(t);
+    const why = t.kind === 'player' ? this.pvpWhy(s, t) : fort ? this.fortWhy(s, fort) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return; }
-    s.attacking = s.chase = true;
+    s.attacking = true;
     this.stopRepair(s);
   }
+  /** Alcance contra este alvo: o do arpão nos monstros, o da munição com o canhão em uso no resto. */
+  protected reach(s: PlayerShip, t: Ship) { return t.kind === 'npc' && isBeast(t.def) ? HARPOON.range : ammoFor(s.ammo, s.weapon).range; }
   /** Lança os ganchos no navio pirata alvo (pouco casco e colado nele). A luta no convés dura BOARD.time. */
   commandBoard(s: PlayerShip) {
     if (s.dead || s.boarding) return;
@@ -35,19 +37,11 @@ export abstract class Combate extends Grupo {
     const no = (why: string) => { this.ev.notify(s, why, 'bad'); };
     if (!t || t.dead || t.kind !== 'npc' || !t.def.pirate) return no('Escolha um navio pirata para abordar.');
     if (t.def.admiral) return no('Almirantes não se rendem: afunde a nau capitânia a canhão.');
-    if (this.inPort(s)) return no('Não há abordagem dentro do porto.');
     if (s.boardCd > 0) return no(`Sua tripulação ainda se recupera: ${Math.ceil(s.boardCd)}s.`);
     if (t.hp > t.maxHp * BOARD.hpFrac) return no(`O ${t.name} ainda está forte: baixe o casco dele para menos de ${Math.round(BOARD.hpFrac * 100)}%.`);
-    const d = dist(s, t);
-    if (d > BOARD.approach) return no('Longe demais para abordar: chegue mais perto do navio.');
-    if (d > BOARD.range) { // encosta sozinho e lança os ganchos ao chegar
-      if (s.boardGoal !== t.id) this.ev.notify(s, `Encostando no ${t.name} para a abordagem...`);
-      s.boardGoal = t.id; s.attacking = s.chase = false;
-      return;
-    }
-    s.boardGoal = null;
+    if (dist(s, t) > BOARD.range) return no('Longe demais para abordar: encoste no navio.');
     s.boarding = { id: t.id, t: BOARD.time };
-    s.attacking = s.chase = false; s.destX = s.destY = null;
+    s.attacking = false; s.destX = s.destY = null;
     s.combatT = REPAIR.combatLock;
     this.stopRepair(s);
     this.ev.notify(s, `Ganchos lançados! Luta no convés do ${t.name} (${Math.round(this.boardOdds(s, t) * 100)}% de chance)...`);
@@ -93,7 +87,7 @@ export abstract class Combate extends Grupo {
   commandAmmo(s: PlayerShip, ammo: AmmoKey) {
     if (s.dead) return;
     if (ammo !== 'ferro' && s.stock[ammo] <= 0) {
-      this.ev.notify(s, `Sem ${SPECIAL_AMMO_NAME[ammo]}. Compre na loja do porto.`, 'bad');
+      this.ev.notify(s, `Sem ${SPECIAL_AMMO_NAME[ammo]}. Compre na loja.`, 'bad');
       return;
     }
     s.ammo = ammo;
@@ -112,17 +106,13 @@ export abstract class Combate extends Grupo {
     }
   }
 
-  /** Caça ao monstro: chega ao alcance e arpoa, com recarga própria; gasta 1 do estoque por tiro. */
+  /** Caça ao monstro: arpoa quando está no alcance, com recarga própria; gasta 1 do estoque por tiro. */
   protected harpoonAt(s: PlayerShip, t: NpcShip) {
     const d = dist(s, t);
-    if (s.chase) {
-      if (d > HARPOON.range * 0.85) { s.destX = t.x; s.destY = t.y; }
-      else s.destX = s.destY = null;
-    }
-    if (s.harpoonCd > 0 || d > HARPOON.range || this.inPort(s)) return;
+    if (s.harpoonCd > 0 || d > HARPOON.range) return;
     if (s.stock.arpao <= 0) {
-      s.attacking = s.chase = false; s.destX = s.destY = null;
-      this.ev.notify(s, `Sem arpões no porão: só eles ferem monstros. O porto completa até ${HARPOON.reserve} de graça.`, 'bad');
+      s.attacking = false;
+      this.ev.notify(s, `Sem arpões no porão: só eles ferem monstros. Fora de combate, a tripulação forja até ${HARPOON.reserve} de graça.`, 'bad');
       return;
     }
     s.stock.arpao--;
@@ -177,7 +167,7 @@ export abstract class Combate extends Grupo {
 
   /** Bala ou salva chegou: rola acerto e crítico contra a esquiva do alvo. */
   protected hitWith(target: Ship, h: PendingHit, total: number, from?: Vec) {
-    if (target.dead || this.inPort(target)) return;
+    if (target.dead) return;
     if (!h.att) { this.damage(target, total, h.shooterId, h.ammo, from); return; }
     const dodge = this.combatOf(target).dodge, r = rollSalvo(total, h.att, dodge, this.rng);
     if (r.hits === 0) {
@@ -200,7 +190,7 @@ export abstract class Combate extends Grupo {
   }
 
   protected damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec, crit = false) {
-    if (target.dead || this.inPort(target)) return;
+    if (target.dead) return;
     if (target.kind === 'npc' && target.merc) return; // mercenários não afundam: vão embora quando o contrato acaba
     if (target.kind === 'player' && this.pvpBlocked(target, shooterId, from)) return; // regra de PvP vale até para tiros já no ar
     if (target.kind === 'npc' && isBeast(target.def) && ammo && ammo !== 'arpao') return; // couro de monstro: só o arpão entra
@@ -274,12 +264,12 @@ export abstract class Combate extends Grupo {
       if (s.def.pirate && !s.def.admiral && this.map.persistent && ++this.pirateSunk >= (this.map.raid ? RAID.quota : ADMIRAL.quota) && !this.admiralAlive()) this.spawnAdmiral();
     }
     else if (killer?.kind === 'player') this.rewardPvp(killer, s);
-    if (s.kind === 'player') { s.deaths++; s.attacking = s.chase = s.repairing = false; s.shieldT = s.smokeT = s.siegeT = s.rallyT = s.rally = 0; this.ev.progress(s); }
+    if (s.kind === 'player') { s.deaths++; s.attacking = s.repairing = false; s.shieldT = s.smokeT = s.siegeT = s.rallyT = s.rally = 0; this.ev.progress(s); }
     s.poisonT = s.burnT = s.freezeT = 0;
     for (const o of this.ships.values()) {
       if (o.targetId !== s.id) continue;
       o.targetId = null;
-      if (o.kind === 'player') o.attacking = o.chase = false;
+      if (o.kind === 'player') o.attacking = false;
     }
     this.ev.near(s, { type: 'sunk', id: s.id, by: killer?.name });
     s.respawnT = s.kind === 'npc' ? (splitReward(s.def) || s.temp || !this.map.persistent ? 3 : respawnWait(s.def, Math.random())) : 5;

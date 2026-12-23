@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, HARBOR, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
+  AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, CENTER, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
   FORTS, FORT_KEYS, ZONES, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, hpForRank, levelPath, levelMissions, missionBlock, rankFor, topRank, xpGoal, respawnWait, PIRATE_MISSIONS, MAX_LEVEL, MAX_RANK, xpForRank, zoneAt,
   RESPAWN_HP,
 } from '@seawar/shared';
 import { doneAt, doneFor, levelOfXp, xpAt } from './niveis.ts';
-import { World, inHarbor, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
+import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
 /** marca o alvo e manda atacar */
 const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id); w.commandAttack(p, true); };
@@ -34,7 +34,7 @@ const player = (w: World, name = 'A', xp = 0) =>
   w.addPlayer({ accountId: nextAccount++, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: doneAt(levelOfXp(xp)) }, gold: 0, kills: 0, deaths: 0, xp,
                 stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
-/** Dois capitães num mar de combate livre, longe do porto e no alcance do ferro. */
+/** Dois capitães num mar de combate livre, no alcance do ferro. */
 function duel(w: World, level = 1) {
   Object.assign(w, { map: { ...w.map, pvp: true } });
   const a = player(w, 'A', xpAt(level)), b = player(w, 'B', xpAt(level));
@@ -65,7 +65,7 @@ test('parar o ataque mantém o alvo mas não dispara', () => {
   assert.equal(a.targetId, b.id);
   assert.equal(b.hp, b.maxHp);
   world.commandAttack(a, true);
-  a.chase = false;
+ 
   ticks(world, 3);
   assert.ok(b.hp < b.maxHp);
 });
@@ -85,7 +85,7 @@ test('reparo: bloqueado em combate, recupera o casco e é interrompido por dano'
   ticks(world, 2);
   assert.ok(a.hp > 40);
 
-  engage(world, b, a.id); b.chase = false;
+  engage(world, b, a.id);
   ticks(world, 2);
   assert.equal(a.repairing, false);
   assert.match(notices.join('|'), /interrompido/);
@@ -107,7 +107,7 @@ test('afundar dá XP e subir de posto aumenta o casco', () => {
   const { a, b } = duel(world);
   a.xp = xpForRank(2) - 10;
   const hpBefore = a.maxHp;
-  engage(world, a, b.id); a.chase = false;
+  engage(world, a, b.id);
   for (let i = 0; i < 30 * TICK_RATE && !b.dead; i++) world.tick();
   assert.equal(b.dead, true);
   assert.equal(a.rank, 2);
@@ -117,14 +117,17 @@ test('afundar dá XP e subir de posto aumenta o casco', () => {
   assert.equal(a.attacking, false); // alvo afundou: ataque desliga
 });
 
-test('jogador nasce no porto, fora dos píeres', () => {
+test('jogador nasce no meio do Mar do Farol; nos mares de combate livre, em qualquer ponto aberto', () => {
   const { world } = setup();
+  for (let i = 0; i < 50; i++) { const s = player(world); assert.ok(Math.hypot(s.x - CENTER.x, s.y - CENTER.y) < 200); }
+  const sea = new World((world as unknown as { ev: WorldEvents }).ev, false, MAPS.correntes, world.shared), far = new Set<string>();
   for (let i = 0; i < 50; i++) {
-    const s = player(world);
-    assert.ok(inHarbor(s));
-    const d = Math.hypot(s.x - HARBOR.x, s.y - HARBOR.y);
-    assert.ok(d >= 130 && d <= 190);
+    const s = player(sea);
+    assert.ok(MAPS.correntes.islands.every((is) => Math.hypot(s.x - is.x, s.y - is.y) > is.r + 30));
+    assert.ok(MAPS.correntes.passages.every((g) => Math.hypot(s.x - g.x, s.y - g.y) > g.r));
+    far.add(`${Math.floor(s.x / 1500)},${Math.floor(s.y / 1500)}`);
   }
+  assert.ok(far.size > 5, 'espalhados pelo mar');
 });
 
 test('navio anda até o destino', () => {
@@ -141,10 +144,10 @@ test('PvP: afundar outro capitão dá recompensa pelo posto dele, uma vez a cada
   const { a, b } = duel(world);
   const sinkB = () => {
     Object.assign(b, { x: a.x + AMMO.ferro.range - 50, y: a.y });
-    engage(world, a, b.id); a.chase = false;
+    engage(world, a, b.id);
     for (let i = 0; i < 40 * TICK_RATE && !b.dead; i++) world.tick();
     assert.equal(b.dead, true);
-    ticks(world, 6); // b renasce no porto
+    ticks(world, 6); // b renasce
   };
   sinkB();
   const r = pvpReward(b.rank);
@@ -162,7 +165,7 @@ test('PvP: afundar outro capitão dá recompensa pelo posto dele, uma vez a cada
   assert.match(notices.join('|'), /Sem recompensa/);
 });
 
-test('PvP: o primeiro mar é de paz; do segundo em diante vale qualquer diferença de nível, menos no porto', () => {
+test('PvP: o primeiro mar é de paz; do segundo em diante vale qualquer diferença de nível, em todo lugar', () => {
   const { world, notices } = setup();
   assert.equal(MAPS.principal.pvp, false);
   for (const k of SEA_KEYS) if (k !== 'principal') assert.equal(MAPS[k].pvp, true, k);
@@ -176,15 +179,11 @@ test('PvP: o primeiro mar é de paz; do segundo em diante vale qualquer diferen�
 
   const sea = new World((world as unknown as { ev: WorldEvents }).ev, false, MAPS.correntes, world.shared);
   sea.rng = () => 0.5;
-  const forte = player(sea, 'Forte', xpAt(8)), novo = player(sea, 'Novo', xpAt(2)), h = MAPS.correntes.harbor!;
+  const forte = player(sea, 'Forte', xpAt(8)), novo = player(sea, 'Novo', xpAt(2));
   Object.assign(forte, { x: 600, y: 1200 }); Object.assign(novo, { x: 600 + AMMO.ferro.range - 50, y: 1200 });
-  engage(sea, forte, novo.id); forte.chase = false;
-  ticks(sea, 1.5);
-  assert.ok(novo.hp < novo.maxHp, 'nível 8 contra nível 2');
-  Object.assign(novo, { x: h.x + 150, y: h.y + 150, hp: novo.maxHp }); Object.assign(forte, { x: h.x + 400, y: h.y + 150 });
   engage(sea, forte, novo.id);
   ticks(sea, 1.5);
-  assert.equal(novo.hp, novo.maxHp, 'o porto protege');
+  assert.ok(novo.hp < novo.maxHp, 'nível 8 contra nível 2');
 });
 
 test('PvP: mina não fere capitães no mar de paz', () => {
@@ -201,20 +200,41 @@ test('PvP: mina não fere capitães no mar de paz', () => {
   assert.equal(novato.hp, novato.maxHp);
 });
 
-test('não há dano dentro do porto', () => {
-  const { world } = setup();
-  const a = player(world, 'A'), b = player(world, 'B');
-  Object.assign(a, { x: 600, y: 1800 }); // a fora, b dentro do porto
-  engage(world, a, b.id); a.chase = false;
-  Object.assign(a, { x: b.x - 200, y: b.y });
-  for (let i = 0; i < 20 * 10; i++) world.tick();
-  assert.equal(b.hp, b.maxHp);
+test('atacar só vale no alcance: de longe nada acontece, e o navio nunca vai atrás do alvo', () => {
+  const { world, notices } = setup();
+  const { a, b } = duel(world), R = AMMO.ferro.range;
+  b.x = a.x + R + 40;
+  engage(world, a, b.id);
+  assert.equal(a.attacking, false);
+  assert.equal(notices.length, 0);
+  ticks(world, 2);
+  assert.deepEqual([a.x, a.y, a.destX, b.hp], [600, 1800, null, b.maxHp]);
+  // no alcance, atira
+  b.x = a.x + R - 40;
+  world.commandAttack(a, true);
+  assert.equal(a.attacking, true);
+  ticks(world, 1.5);
+  assert.ok(b.hp < b.maxHp);
+  // o alvo se afastou: os canhões esperam, o navio não se mexe
+  b.x = a.x + R + 200;
+  ticks(world, 2); // o que já estava no ar chega
+  const hp = b.hp;
+  ticks(world, 4);
+  assert.equal(b.hp, hp);
+  assert.deepEqual([a.x, a.y, a.destX], [600, 1800, null]);
+  // monstro: vale o alcance do arpão, menor que o dos canhões
+  const m = world.spawnMonster('abissal', { x: a.x + HARPOON.range + 30, y: a.y });
+  engage(world, a, m.id);
+  assert.equal(a.attacking, false);
+  m.x = a.x + HARPOON.range - 30;
+  world.commandAttack(a, true);
+  assert.equal(a.attacking, true);
 });
 
 // ---------- loja ----------
-test('loja: compra só no porto e com ouro suficiente', () => {
+test('loja: compra em qualquer lugar do mar, com ouro suficiente', () => {
   const { world, notices } = setup();
-  const s = player(world); // nasce no porto
+  const s = player(world);
   const corrente = SHOP_ITEMS.find((i) => i.key === 'corrente')!;
   s.gold = corrente.price * 2 - 1;
   world.commandBuy(s, 'corrente', 2);
@@ -225,13 +245,8 @@ test('loja: compra só no porto e com ouro suficiente', () => {
   assert.equal(s.stock.corrente, START_STOCK.corrente + corrente.pack);
   assert.equal(s.gold, corrente.price - 1);
 
-  Object.assign(s, { x: 600, y: 1800 }); // fora do porto
+  Object.assign(s, { x: 600, y: 1800 }); // longe do meio do mar também
   s.gold = 1000;
-  world.commandBuy(s, 'corrente', 1);
-  assert.match(notices.at(-1)!, /porto/);
-  assert.equal(s.gold, 1000);
-
-  Object.assign(s, { x: HARBOR.x + 150, y: HARBOR.y + 150 });
   world.commandBuy(s, 'corrente', 999); // acima do limite por compra: ignorado
   assert.equal(s.gold, 1000);
 });
@@ -255,7 +270,7 @@ test('canhões melhorados causam mais dano', () => {
   const { a, b } = duel(world);
   a.upgrades.canhoes = 5; a.dmgMul = 1 + UPGRADES.canhoes.perLevel * 5;
   b.ward = b.maxWard = 0; // só o casco
-  engage(world, a, b.id); a.chase = false;
+  engage(world, a, b.id);
   ticks(world, 1.5); // um tiro
   assert.ok(b.maxHp - b.hp > AMMO.ferro.dmg, `dano ${b.maxHp - b.hp}`);
 });
@@ -268,7 +283,7 @@ test('munição especial gasta estoque e volta ao ferro quando acaba', () => {
   a.stock.corrente = 2;
   world.commandAmmo(a, 'corrente');
   assert.equal(a.ammo, 'corrente');
-  engage(world, a, b.id); a.chase = false;
+  engage(world, a, b.id);
   ticks(world, 8);
   assert.equal(a.stock.corrente, 0);
   assert.equal(a.ammo, 'ferro');
@@ -296,8 +311,8 @@ test('kit de reparo cura em combate e tem recarga', () => {
 
 // ---------- zonas e criaturas ----------
 test('zonas pela distância do porto', () => {
-  assert.equal(zoneAt(HARBOR.x, HARBOR.y), 'calmas');
-  assert.equal(zoneAt(HARBOR.x + ZONES.aberto.from + 10, HARBOR.y), 'aberto');
+  assert.equal(zoneAt(CENTER.x, CENTER.y), 'calmas');
+  assert.equal(zoneAt(CENTER.x + ZONES.aberto.from + 10, CENTER.y), 'aberto');
   assert.equal(zoneAt(150, 150), 'bravo');
 });
 
@@ -328,7 +343,7 @@ test('saque da criatura vai para quem afundou', () => {
   Math.random = () => 0; // todo saque cai, valores mínimos
   try {
     const stock = { ...p.stock };
-    engage(world, p, m.id); p.chase = false;
+    engage(world, p, m.id);
     ticks(world, 1.5);
     assert.equal(m.dead, true);
     assert.equal(p.gold, MONSTERS.abissal.gold[0]);
@@ -351,7 +366,7 @@ test('chefão: aparece por evento, divide a recompensa pelo dano e não renasce 
   boss.dmgBy.set(a.id, 1500).set(b.id, 650).set(c.id, 50); // C não chega a 5%
   boss.hp = 1;
   Object.assign(a, { x: 600, y: 1800 }); Object.assign(boss, { x: 800, y: 1800 });
-  engage(world, a, boss.id); a.chase = false;
+  engage(world, a, boss.id);
   ticks(world, 1.5);
   assert.equal(boss.dead, true);
   assert.ok(a.gold > b.gold && b.gold > 0);
@@ -368,7 +383,7 @@ test('monstro: parado, não revida e só o arpão o fere', () => {
   const m = world.spawnMonster('brasa', { x: 800, y: 1800 });
   m.hp = m.maxHp = 1e6;
   ticks(world, 5);
-  engage(world, p, m.id); p.chase = false;
+  engage(world, p, m.id);
   ticks(world, 5);
   assert.deepEqual([m.x, m.y, m.targetId], [800, 1800, null]);
   assert.equal(p.hp, p.maxHp);
@@ -400,7 +415,7 @@ test('navio: só revida se atacado, persegue e desiste quando o capitão some', 
   assert.equal(c!.targetId, null);
   assert.equal(p.hp, p.maxHp);
   const harpoons = p.stock.arpao;
-  engage(world, p, c!.id); p.chase = false;
+  engage(world, p, c!.id);
   ticks(world, 2);
   assert.equal(c!.targetId, p.id);
   assert.equal(p.stock.arpao, harpoons, 'arpão não vai em navio');
@@ -409,7 +424,7 @@ test('navio: só revida se atacado, persegue e desiste quando o capitão some', 
   assert.equal(c!.targetId, null);
 });
 
-test('navios vagam pelo mar todo, dentro do limite, fora do porto e das ilhas; monstros não saem do lugar', () => {
+test('navios vagam pelo mar todo, dentro do limite; monstros não saem do lugar', () => {
   const { world } = setup(true);
   const npcs = [...world.ships.values()].filter((s): s is NpcShip => s.kind === 'npc' && !s.def.fort);
   const start = new Map(npcs.map((s) => [s.id, { x: s.x, y: s.y }])), zones = new Map<number, Set<string>>();
@@ -419,7 +434,6 @@ test('navios vagam pelo mar todo, dentro do limite, fora do porto e das ilhas; m
       if (!s.def.pirate) continue;
       zones.set(s.id, (zones.get(s.id) ?? new Set()).add(zoneAt(s.x, s.y)));
       assert.ok(s.x >= 40 && s.y >= 40 && s.x <= world.map.w - 40 && s.y <= world.map.h - 40);
-      assert.ok(!world.inPort(s), 'navio NPC no porto');
     }
   }
   const moved = (s: NpcShip) => Math.hypot(s.x - start.get(s.id)!.x, s.y - start.get(s.id)!.y);
@@ -495,43 +509,13 @@ test('navio contorna as ilhas sem encostar nem ficar preso, em todos os mares', 
   }
 });
 
-test('píer do porto é sólido: ninguém atravessa, o navio dá a volta e continua no porto', () => {
-  for (const key of ['principal', 'correntes', 'motim'] as const) {
-    const sea = new World((setup().world as unknown as { ev: WorldEvents }).ev, false, MAPS[key]), h = MAPS[key].harbor!;
-    const p = player(sea, key), l1 = () => Math.abs(p.x - h.x) + Math.abs(p.y - h.y);
-    assert.ok(sea.inPort(p) && l1() > 220, `${key}: nasce fora do píer`);
-    for (let i = 0; i < 16; i++) for (const off of [0, 0.4, -1]) {
-      const a = i / 16 * Math.PI * 2, R = 330;
-      Object.assign(p, { x: h.x + Math.cos(a) * R, y: h.y + Math.sin(a) * R, angle: a + Math.PI, vx: 0, vy: 0 });
-      sea.commandMove(p, h.x - Math.cos(a + off) * R, h.y - Math.sin(a + off) * R);
-      let t = 0, path = 0, low = Infinity;
-      for (; p.destX != null && t < 40; t += 1 / TICK_RATE) { const o = { x: p.x, y: p.y }; sea.tick(); path += Math.hypot(p.x - o.x, p.y - o.y); low = Math.min(low, l1()); }
-      assert.equal(p.destX, null, `${key} ${i} ${off}: não chegou`);
-      assert.ok(low > 221, `${key} ${i}: entrou no píer (${low})`);
-      assert.ok(path < R * 3.2, `${key} ${i}: volta longa (${path})`);
-    }
-    // clicar no farol: encosta e fica no porto
-    Object.assign(p, { x: h.x + 500, y: h.y + 120, vx: 0, vy: 0 });
-    sea.commandMove(p, h.x, h.y);
-    ticks(sea, 15);
-    assert.equal(p.destX, null);
-    assert.ok(sea.inPort(p) && l1() > 221, `${key}: encostou`);
-    if (key !== 'principal') continue;
-    // a regata termina ao chegar navegando no porto
-    Object.assign(p, { x: h.x + 420, y: h.y, vx: 0, vy: 0 });
-    p.regatta = { pts: [{ x: h.x, y: h.y }], i: 0, t: 0, lim: 600, len: 1000 };
-    sea.commandMove(p, h.x, h.y);
-    ticks(sea, 10);
-    assert.equal(p.regatta, null);
-  }
-});
 
 // ---------- estaleiro ----------
-test('estaleiro: comprar exige porto, nível e ouro; troca mantém o casco proporcional', () => {
+test('estaleiro: comprar exige nível e ouro; troca só fora de combate e mantém o casco proporcional', () => {
   const { world, notices } = setup();
   const p = player(world);
   const brig = SHIP_MODELS.bergantim;
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  Object.assign(p, { x: CENTER.x, y: CENTER.y });
 
   p.gold = brig.price * 2;
   world.commandBuyShip(p, 'bergantim'); // nível 1: recusado
@@ -560,7 +544,7 @@ test('estaleiro: comprar exige porto, nível e ouro; troca mantém o casco propo
   assert.equal(p.model, 'bergantim');
   assert.equal(p.gold, 0);
 
-  Object.assign(p, { x: 600, y: 1800 }); // longe do porto
+  p.combatT = 5; // em combate não troca
   world.commandSwitchShip(p, 'sloop');
   assert.equal(p.model, 'bergantim');
   world.commandSwitchShip(p, 'galeao');
@@ -568,22 +552,18 @@ test('estaleiro: comprar exige porto, nível e ouro; troca mantém o casco propo
 });
 
 // ---------- missões ----------
-test('missões: aceitar no porto, contar abates do tipo certo e receber uma vez', () => {
+test('missões: aceitar em qualquer lugar, contar abates do tipo certo e receber uma vez', () => {
   const { world, notices } = setup();
   const p = player(world);
   const kill = (type: 'serpe' | 'abissal') => {
     const m = world.spawnMonster(type, { x: p.x + 200, y: p.y });
     m.hp = 1;
-    engage(world, p, m.id); p.chase = false;
+    engage(world, p, m.id);
     for (let i = 0; i < 40 && !m.dead; i++) world.tick();
     assert.equal(m.dead, true);
   };
 
   Object.assign(p, { x: 600, y: 1800 });
-  world.commandMission(p, 'accept', 'primeira_cacada'); // fora do porto
-  assert.equal(p.missions.active.primeira_cacada, undefined);
-
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
   world.commandMission(p, 'accept', 'primeira_cacada');
   world.commandMission(p, 'accept', 'contrato_correntes'); // nível 2: recusado
   assert.deepEqual(p.missions.active, { primeira_cacada: 0 });
@@ -593,12 +573,12 @@ test('missões: aceitar no porto, contar abates do tipo certo e receber uma vez'
   assert.equal(p.missions.active.primeira_cacada, 0);
   const goal = MISSIONS.primeira_cacada.goal.count;
   for (let i = 0; i < goal - 1; i++) kill('serpe');
-  world.commandMission(p, 'claim', 'primeira_cacada'); // longe do porto
+  world.commandMission(p, 'claim', 'primeira_cacada'); // ainda não cumprida
   kill('serpe'); kill('serpe'); // passa do objetivo: fica no teto
   assert.equal(p.missions.active.primeira_cacada, goal);
   assert.ok(notices.some((t) => /Missão cumprida: Primeira caçada/.test(t)));
 
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  Object.assign(p, { x: CENTER.x, y: CENTER.y });
   const gold = p.gold, xp = p.xp, chain = p.stock.corrente;
   world.commandMission(p, 'claim', 'primeira_cacada');
   assert.equal(p.gold, gold + MISSIONS.primeira_cacada.reward.gold);
@@ -622,7 +602,7 @@ test('missões: aceitar no porto, contar abates do tipo certo e receber uma vez'
 test('missões: no máximo três ativas; dados do banco são corrigidos', () => {
   const { world } = setup();
   const p = player(world, 'A', xpForRank(12));
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  Object.assign(p, { x: CENTER.x, y: CENTER.y });
   for (const k of ['primeira_cacada', 'mar_aberto', 'fogo_horizonte', 'lenda_leviata'] as const) world.commandMission(p, 'accept', k);
   assert.equal(Object.keys(p.missions.active).length, MAX_ACTIVE_MISSIONS);
   assert.equal(p.missions.active.lenda_leviata, undefined);
@@ -661,7 +641,7 @@ test('foguete: precisa de alvo no alcance e não usa a recarga dos canhões', ()
   assert.match(notices.at(-1)!, /Escolha um alvo/);
   assert.equal(a.stock.foguete, START_STOCK.foguete);
 
-  engage(world, a, b.id); a.chase = false; a.attacking = false;
+  engage(world, a, b.id); a.attacking = false;
   b.ward = b.maxWard = 0; // só o casco
   world.commandUse(a, 'foguete');
   assert.equal(a.stock.foguete, START_STOCK.foguete - 1);
@@ -681,7 +661,7 @@ test('escudo: metade do dano enquanto dura', () => {
   b.ward = b.maxWard = 0; // só o casco
   world.commandUse(b, 'escudo');
   assert.equal(b.stock.escudo, START_STOCK.escudo - 1);
-  engage(world, a, b.id); a.chase = false;
+  engage(world, a, b.id);
   ticks(world, 1);
   assert.ok(Math.abs(b.hp - (b.maxHp - AMMO.ferro.dmg / SALVO_REF * SHIELD.pass)) < 1e-6, `casco ${b.hp}`);
   world.commandUse(b, 'escudo'); // acabou o estoque
@@ -696,7 +676,7 @@ test('criaturas nascem espalhadas pela faixa da zona, não amontoadas', () => {
     const list = [...world.ships.values()].filter((o): o is NpcShip => o.kind === 'npc' && o.type === k);
     assert.equal(list.length, MONSTERS[k].count);
     for (const m of list) {
-      const d = Math.hypot(m.x - HARBOR.x, m.y - HARBOR.y);
+      const d = Math.hypot(m.x - CENTER.x, m.y - CENTER.y);
       assert.ok(d >= lo && d <= hi, `${k} fora da faixa: ${d}`);
     }
     // nenhuma criatura colada em outra da mesma espécie
@@ -777,7 +757,7 @@ test('grupo: quem está perto divide a recompensa, com bônus; o saque fica com 
   Object.assign(far, { x: 2000, y: 1300 + PARTY.shareRange + 400 });
   const m = world.spawnMonster('serpe', { x: a.x + 150, y: a.y });
   m.cooldown = 99; m.hp = 1;
-  engage(world, a, m.id); a.chase = false;
+  engage(world, a, m.id);
   for (let i = 0; i < 5 * TICK_RATE && !m.dead; i++) world.tick();
   assert.equal(m.dead, true);
   assert.ok(a.gold > 0 && a.gold === b.gold, `${a.gold} x ${b.gold}`);
@@ -790,10 +770,10 @@ test('grupo: quem está perto divide a recompensa, com bônus; o saque fica com 
 });
 
 // ---------- armas ----------
-test('armeiro: comprar exige porto, nível e ouro; trocar atrasa o disparo', () => {
+test('armeiro: comprar exige nível e ouro; trocar atrasa o disparo', () => {
   const { world, notices } = setup();
   const p = player(world, 'A', xpAt(WEAPONS.longo.level));
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  Object.assign(p, { x: CENTER.x, y: CENTER.y });
   p.gold = WEAPONS.longo.price - 1;
   world.commandBuyWeapon(p, 'longo');
   assert.match(notices.at(-1)!, /Ouro insuficiente/);
@@ -801,9 +781,6 @@ test('armeiro: comprar exige porto, nível e ouro; trocar atrasa o disparo', () 
   assert.match(notices.at(-1)!, /requer nível/);
   p.gold = WEAPONS.longo.price;
   Object.assign(p, { x: 600, y: 1800 });
-  world.commandBuyWeapon(p, 'longo'); // fora do porto
-  assert.match(notices.at(-1)!, /só atende dentro do porto/);
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
   world.commandBuyWeapon(p, 'longo');
   assert.equal(p.gold, 0);
   assert.deepEqual(p.weapons, ['bronze', 'longo']);
@@ -825,11 +802,12 @@ test('canhão longo alcança onde o de bronze não chega', () => {
   const { a, b } = duel(world);
   const far = (AMMO.ferro.range + ammoFor('ferro', 'longo').range) / 2;
   Object.assign(b, { x: a.x + far, y: a.y });
-  engage(world, a, b.id); a.chase = false;
+  engage(world, a, b.id);
   ticks(world, 3);
   assert.equal(b.hp, b.maxHp); // bronze: fora de alcance
   a.weapons.push('longo');
   world.commandEquipWeapon(a, 'longo');
+  world.commandAttack(a, true);
   ticks(world, WEAPON_SWAP_DELAY + 2);
   assert.ok(b.hp < b.maxHp);
 });
@@ -846,7 +824,7 @@ test('morteiro: cai no ponto mirado, fere a área e poupa quem atirou e o grupo'
   const out = world.spawnMonster('corsario', { x: a.x + 300 + r + 60, y: a.y });
   for (const m of [m1, m2, out]) { m.hp = m.maxHp = 5000; m.cooldown = 99; m.heldT = 99; }
   Object.assign(ally, { x: m1.x, y: m1.y + 20 });
-  engage(world, a, m1.id); a.chase = false;
+  engage(world, a, m1.id);
   ticks(world, 2.5);
   assert.ok(m1.hp < m1.maxHp && m2.hp < m2.maxHp, 'a área não pegou');
   assert.ok(m1.maxHp - m1.hp > m2.maxHp - m2.hp, 'o centro deveria levar mais');
@@ -859,7 +837,7 @@ test('morteiro: alvo que sai do lugar escapa', () => {
   const { world } = setup();
   const { a, b } = duel(world, WEAPONS.morteiro.level);
   a.weapons.push('morteiro'); a.weapon = 'morteiro';
-  engage(world, a, b.id); a.chase = false;
+  engage(world, a, b.id);
   for (let i = 0; i < TICK_RATE && a.cooldown <= 0; i++) world.tick(); // disparou
   Object.assign(b, { y: b.y + 400, destX: null, destY: null }); // saiu de baixo
   ticks(world, 1.5);
@@ -875,12 +853,12 @@ function enter(world: World, inst: World, crew: PlayerShip[]) {
 type Hit = { damage: (t: NpcShip | PlayerShip, n: number, by: number | null, at: null) => void };
 const hit = (w: World, t: NpcShip | PlayerShip, n: number, by: number | null) => (w as unknown as Hit).damage(t, n, by, null);
 
-test('brumas: entrar exige porto, nível, bilhete e ser o líder; só vai quem está no porto', () => {
+test('brumas: entrar exige nível, bilhete e ser o líder; só vai quem está fora de combate', () => {
   const { world, sent, notices } = setup();
   const lead = player(world, 'Líder', xpAt(BONUS.minLevel)), mate = player(world, 'Junto', xpAt(BONUS.minLevel));
   const away = player(world, 'Longe', xpAt(BONUS.minLevel)), newbie = player(world, 'Novato');
-  for (const s of [lead, mate, away, newbie]) Object.assign(s, { x: HARBOR.x + 40, y: HARBOR.y });
-  Object.assign(away, { x: 600, y: 1800 });
+  for (const s of [lead, mate, away, newbie]) Object.assign(s, { x: CENTER.x + 40, y: CENTER.y });
+  away.combatT = 5;
   lead.stock.bilhete = 0;
   assert.equal(world.bonusCrew(lead), null);
   assert.match(notices.at(-1)!, /Bilhete das Brumas/);
@@ -891,10 +869,10 @@ test('brumas: entrar exige porto, nível, bilhete e ser o líder; só vai quem e
   const crew = world.bonusCrew(lead)!;
   assert.deepEqual(crew.map((c) => c.name).sort(), ['Junto', 'Líder']);
   assert.equal(lead.stock.bilhete, 0);
-  assert.ok(notices.some((t) => /só entra quem está no porto/.test(t)));
+  assert.ok(notices.some((t) => /só entra quem está no mesmo mar, fora de combate/.test(t)));
 });
 
-test('brumas: ondas em sequência, baú no fim e volta ao porto', () => {
+test('brumas: ondas em sequência, baú no fim e volta', () => {
   const { world, notices, exits, brumas } = setup();
   const a = player(world, 'A', xpAt(BONUS.minLevel)), b = player(world, 'B', xpAt(BONUS.minLevel));
   const inst = brumas();
@@ -931,8 +909,7 @@ test('brumas: afundar lá dentro manda de volta; o tempo esgotado encerra', () =
   assert.deepEqual(exits, [a]);
   inst.detach(a.id); world.attach(a); // o servidor de rede faz a troca
   assert.equal(a.dead, false);
-  assert.equal(a.hp, Math.ceil(a.maxHp * RESPAWN_HP)); // volta com parte do casco; o porto termina o conserto
-  assert.ok(world.inPort(a));
+  assert.equal(a.hp, Math.ceil(a.maxHp * RESPAWN_HP)); // volta com parte do casco
 
   b.hp = b.maxHp = 1e6;
   inst.run!.t = 1;
@@ -982,7 +959,7 @@ test('salva errada não fere, mas conta como combate', () => {
   const { world } = setup();
   const { a, b } = duel(world);
   world.rng = () => 0.99;
-  engage(world, a, b.id); a.chase = false; world.commandAttack(a, true);
+  engage(world, a, b.id); world.commandAttack(a, true);
   ticks(world, 1);
   assert.equal(b.hp, b.maxHp);
   assert.equal(b.ward, b.maxWard);
@@ -994,7 +971,7 @@ test('couraça segura parte do dano e volta fora de combate', () => {
   const { a, b } = duel(world);
   assert.ok(b.maxWard > 0);
   assert.equal(b.ward, b.maxWard);
-  engage(world, a, b.id); a.chase = false; world.commandAttack(a, true);
+  engage(world, a, b.id); world.commandAttack(a, true);
   ticks(world, 1);
   const total = AMMO.ferro.dmg / SALVO_REF; // salva cheia, sem crítico
   assert.ok(Math.abs((b.maxWard - b.ward) - total * WARD.absorb) < 1e-6);
@@ -1008,8 +985,8 @@ test('redução de dano, luneta e couraça de cobre', () => {
   const { world } = setup();
   const { a, b } = duel(world);
   const before = world.combatOf(a);
-  world.commandUpgrade(a, 'mira'); // fora do porto: recusado
-  a.gold = 100_000; Object.assign(a, { x: HARBOR.x, y: HARBOR.y });
+  world.commandUpgrade(a, 'mira'); // sem ouro: recusado
+  a.gold = 100_000; Object.assign(a, { x: CENTER.x, y: CENTER.y });
   world.commandUpgrade(a, 'mira');
   world.commandUpgrade(a, 'couraca');
   const after = world.combatOf(a);
@@ -1038,7 +1015,7 @@ function veteran(w: World, name: string, rank: number, done: MissionKey[] = []) 
 test('subir de nível: todas as missões, a meta de experiência e a missão pirata; o que passa da meta continua contando', () => {
   const { world, notices } = setup();
   const p = player(world, 'Grumete'), gain = (n: number) => (world as unknown as { gainXp: (s: PlayerShip, n: number) => void }).gainXp(p, n);
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  Object.assign(p, { x: CENTER.x, y: CENTER.y });
   gain(xpGoal(1) + 5000);
   assert.equal(p.xp, xpGoal(1) + 5000); // nada se perde
   assert.equal(p.level, 1);
@@ -1142,7 +1119,7 @@ test('toda passagem tem volta pelo lado oposto', () => {
   }
 });
 
-test('cada mar tem suas criaturas, longe do porto e das passagens', () => {
+test('cada mar tem suas criaturas, longe das passagens', () => {
   const { world } = setup();
   const ev = (world as unknown as { ev: WorldEvents }).ev;
   for (const key of ['correntes', 'tormenta'] as const) {
@@ -1157,7 +1134,6 @@ test('cada mar tem suas criaturas, longe do porto e das passagens', () => {
     assert.ok(pirates.length >= kinds.reduce((n, k) => n + (MONSTERS[k].pirate && !MONSTERS[k].admiral ? MONSTERS[k].count * MONSTERS[k].pirate!.fleet[0] : 0), 0));
     for (const n of npcs) {
       assert.equal(n.def.sea, key);
-      assert.ok(Math.hypot(n.x - m.harbor!.x, n.y - m.harbor!.y) > m.harbor!.r + 200, `${n.name} perto do porto`);
       if (!n.def.pirate) for (const g of m.passages) assert.ok(Math.hypot(n.x - g.x, n.y - g.y) > g.r + 200, `${n.name} na passagem`);
       assert.ok(n.x > 0 && n.y > 0 && n.x < m.w && n.y < m.h);
     }
@@ -1165,15 +1141,15 @@ test('cada mar tem suas criaturas, longe do porto e das passagens', () => {
   }
 });
 
-test('fora do mar inicial o combate entre capitães vale em todo lugar, menos no porto', () => {
+test('fora do mar inicial o combate entre capitães vale em todo lugar', () => {
   const { world } = setup();
   const ev = (world as unknown as { ev: WorldEvents }).ev;
   const sea = new World(ev, false, MAPS.correntes, world.shared);
   sea.rng = () => 0.5;
   const a = veteran(sea, 'A', 12), b = veteran(sea, 'B', 12);
-  const h = MAPS.correntes.harbor!;
+  const h = MAPS.correntes.spawn;
   Object.assign(a, { x: h.x + 500, y: h.y }); Object.assign(b, { x: h.x + 500 + AMMO.ferro.range - 60, y: h.y });
-  engage(sea, a, b.id); sea.commandAttack(a, true); a.chase = false;
+  engage(sea, a, b.id); sea.commandAttack(a, true);
   ticks(sea, 1);
   assert.ok(b.hp < b.maxHp || b.ward < b.maxWard);
   assert.equal(homeSea('correntes', 2), 'correntes');
@@ -1194,7 +1170,7 @@ test('arpão dispara contra monstros, com recarga própria e gasto de estoque', 
   const p = strong(world);
   const m = world.spawnMonster('abissal', { x: 600 + 200, y: 1800 });
   m.hp = m.maxHp = 1e6;
-  engage(world, p, m.id); p.chase = false;
+  engage(world, p, m.id);
   const start = p.stock.arpao;
   world.tick();
   assert.equal(p.stock.arpao, start - 1);
@@ -1207,9 +1183,12 @@ test('arpão dispara contra monstros, com recarga própria e gasto de estoque', 
   world.commandAttack(p, false);
   ticks(world, HARPOON.cooldown + 1);
   assert.equal(p.stock.arpao, start - 2); // parou de atacar
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y }); p.stock.arpao = 0;
-  world.tick();
-  assert.equal(p.stock.arpao, HARPOON.reserve); // o porto completa o mínimo
+  // fora de combate, a tripulação forja arpões até o mínimo, um de cada vez
+  p.stock.arpao = 0; p.combatT = 0;
+  ticks(world, HARPOON.forge * 2 + 0.2);
+  assert.equal(p.stock.arpao, 2);
+  ticks(world, HARPOON.forge * (HARPOON.reserve + 5));
+  assert.equal(p.stock.arpao, HARPOON.reserve);
 });
 
 test('arpão não fere navios piratas e para quando acaba', () => {
@@ -1217,13 +1196,13 @@ test('arpão não fere navios piratas e para quando acaba', () => {
   const p = strong(world);
   const [c] = world.spawnFleet('corsario', { x: 600 + 250, y: 1800 }, 1);
   c!.hp = c!.maxHp = 1e6;
-  engage(world, p, c!.id); p.chase = false;
+  engage(world, p, c!.id);
   ticks(world, 2);
   assert.equal(p.stock.arpao, START_STOCK.arpao);
   const m = world.spawnMonster('abissal', { x: 600, y: 1800 + 200 });
   m.hp = m.maxHp = 1e6;
   p.stock.arpao = 1;
-  engage(world, p, m.id); p.chase = false;
+  engage(world, p, m.id);
   ticks(world, HARPOON.cooldown * 2 + 0.5);
   assert.equal(p.stock.arpao, 0);
   assert.match(notices.join('|'), /Sem arpões no porão/);
@@ -1241,7 +1220,7 @@ test('navios piratas: cada um nasce longe, segue a própria rota e reage sozinho
   // lado a lado, só o atacado reage
   const [a, b] = world.spawnFleet('corsario', { x: 600 + 250, y: 1800 }, 2);
   for (const s of [a!, b!]) { s.hp = s.maxHp = 1e6; s.wanderT = 1e9; }
-  engage(world, p, a!.id); p.chase = false;
+  engage(world, p, a!.id);
   ticks(world, 1);
   assert.equal(a!.targetId, p.id);
   assert.equal(b!.targetId, null);
@@ -1255,7 +1234,7 @@ test('cota de piratas afundados traz o almirante; recompensa dividida pelo dano 
   world.pirateSunk = ADMIRAL.quota - 1;
   const [c] = world.spawnFleet('corsario', { x: 600 + 250, y: 1800 }, 1);
   c!.hp = 1;
-  engage(world, a, c!.id); a.chase = false;
+  engage(world, a, c!.id);
   ticks(world, 1);
   assert.ok(c!.dead);
   assert.match(announces.at(-1)!, /Almirante Corvo-Negro/);
@@ -1269,7 +1248,7 @@ test('cota de piratas afundados traz o almirante; recompensa dividida pelo dano 
   adm.dmgBy.set(a.id, 1500); adm.dmgBy.set(b.id, 900);
   for (const e of escort) e.dead = true; // escolta fora da conta
   const gold = [a.gold, b.gold];
-  engage(world, b, adm.id); b.chase = false; a.attacking = false;
+  engage(world, b, adm.id); a.attacking = false;
   ticks(world, 1);
   assert.ok(adm.dead);
   assert.ok(a.gold - gold[0]! > b.gold - gold[1]! && b.gold > gold[1]!);
@@ -1290,7 +1269,7 @@ test('abordagem: só pirata comum, fraco e perto; toma o navio com saque maior',
   world.commandBoard(p);
   assert.match(notices.at(-1)!, /ainda está forte/);
   c!.hp = c!.maxHp * 0.2;
-  c!.x = 600 + BOARD.approach + 100;
+  c!.x = 600 + BOARD.range + 100;
   world.commandBoard(p);
   assert.match(notices.at(-1)!, /Longe demais/);
   c!.x = 600 + 100;
@@ -1322,19 +1301,16 @@ test('abordagem: só pirata comum, fraco e perto; toma o navio com saque maior',
   assert.match(notices.at(-1)!, /não se rendem/);
 });
 
-test('abordagem pedida de longe: o navio encosta sozinho e lança os ganchos', () => {
+test('abordagem pedida de longe é recusada e o navio fica onde está', () => {
   const { world, notices } = setup();
-  const p = strong(world, 'Encosta', 12);
+  const p = strong(world, 'Parado', 12);
   const [c] = world.spawnFleet('corsario', { x: 600 + 350, y: 1800 }, 1);
   c!.hp = c!.maxHp * 0.2; c!.wanderT = 1e9; c!.heldT = 0;
-  engage(world, p, c!.id); world.commandAttack(p, false);
+  world.commandTarget(p, c!.id);
   world.commandBoard(p);
   assert.equal(p.boarding, null);
-  assert.equal(p.boardGoal, c!.id);
-  assert.match(notices.at(-1)!, /Encostando/);
-  ticks(world, 4);
-  assert.ok(p.boarding || c!.dead, 'chegou perto e abordou');
-  assert.equal(p.boardGoal, null);
+  assert.equal(p.destX, null);
+  assert.match(notices.at(-1)!, /encoste no navio/);
 });
 
 test('abordagem repelida custa casco; soltar os ganchos cancela', () => {
@@ -1362,14 +1338,14 @@ test('contrato de piratas conta navios; "criaturas" não conta piratas', () => {
   p.missions.active.contrato_piratas = 0; p.missions.active.contrato_cacador = 0;
   const [c] = world.spawnFleet('corsario', { x: 600 + 250, y: 1800 }, 1);
   c!.hp = 1;
-  engage(world, p, c!.id); p.chase = false;
+  engage(world, p, c!.id);
   ticks(world, 1);
   assert.equal(p.missions.active.contrato_piratas, 1);
   assert.equal(p.missions.active.contrato_cacador, 0);
 });
 
 // ---------- progressão profunda ----------
-const inPort = (p: PlayerShip) => Object.assign(p, { x: HARBOR.x + 40, y: HARBOR.y + 40 });
+const inPort = (p: PlayerShip) => Object.assign(p, { x: CENTER.x + 40, y: CENTER.y + 40 });
 
 test('árvore de habilidades: um ponto por posto, ramos liberados por pontos gastos', () => {
   const { world, notices } = setup();
@@ -1388,14 +1364,14 @@ test('árvore de habilidades: um ponto por posto, ramos liberados por pontos gas
   assert.ok(Math.abs(p.dmgMul - (1 + 2 * SKILLS.canhoneiro.per)) < 1e-9);
 });
 
-test('redistribuir: só no porto, a primeira grátis e depois em pérolas', () => {
+test('redistribuir: só fora de combate, a primeira grátis e depois em pérolas', () => {
   const { world, notices } = setup();
   const p = veteran(world, 'Indeciso', 4, []);
   world.commandSkill(p, 'learn', 'mercador');
-  Object.assign(p, { x: 600, y: 1800 });
+  p.combatT = 5;
   world.commandSkill(p, 'reset');
-  assert.match(notices.at(-1)!, /só no porto/);
-  inPort(p);
+  assert.match(notices.at(-1)!, /Em combate/);
+  p.combatT = 0;
   world.commandSkill(p, 'reset');
   assert.equal(spentPoints(p.skills.ranks), 0);
   assert.equal(p.skills.respecs, 1);
@@ -1433,9 +1409,9 @@ test('módulos: comprar com pérolas, encaixar no navio em uso e os bônus valem
   assert.equal(p.bonus.hp, MODULES.chapa_cobre.bonus.hp);
   world.commandModule(p, 'unfit', undefined, 0);
   assert.equal(p.bonus.hp, 0);
-  Object.assign(p, { x: 600, y: 1800 });
+  p.combatT = 5;
   world.commandModule(p, 'fit', 'chapa_cobre', 0);
-  assert.match(notices.at(-1)!, /só se encaixam no porto/);
+  assert.match(notices.at(-1)!, /Em combate/);
 });
 
 test('pechincha baixa o preço da loja; mercador aumenta o ouro das caçadas', () => {
@@ -1454,7 +1430,7 @@ test('pechincha baixa o preço da loja; mercador aumenta o ouro das caçadas', (
   const rnd = Math.random; Math.random = () => 0.999; // ouro máximo, sem saque
   try {
     const g0 = p.gold;
-    engage(world, p, m.id); p.chase = false;
+    engage(world, p, m.id);
     ticks(world, 1);
     assert.equal(p.gold - g0, Math.round(MONSTERS.serpe.gold[1] * (1 + p.bonus.gold)));
   } finally { Math.random = rnd; }
@@ -1466,7 +1442,7 @@ test('pérolas: almirante dá pérolas a todos e módulo raro a quem mais bateu'
   const adm = world.spawnMonster('alm_farol', { x: 850, y: 1820 });
   adm.wanderT = 1e9; adm.hp = 1;
   adm.dmgBy.set(a.id, 2000); adm.dmgBy.set(b.id, 600);
-  engage(world, b, adm.id); b.chase = false;
+  engage(world, b, adm.id);
   ticks(world, 1);
   assert.ok(adm.dead);
   for (const p of [a, b]) assert.ok(p.pearls >= MONSTERS.alm_farol.pearls![0]);
@@ -1477,7 +1453,7 @@ test('pérolas: almirante dá pérolas a todos e módulo raro a quem mais bateu'
 
 test('capitão mantém a mesma velocidade na curva e na chegada, e para no ponto', () => {
   const { world } = setup();
-  const s = player(world), open = { x: HARBOR.x, y: HARBOR.y - 900 };
+  const s = player(world), open = { x: CENTER.x, y: CENTER.y - 900 };
   // para trás, de lado e bem perto: os casos em que o navio freava ou poderia ficar dando voltas
   for (const [dx, dy] of [[-400, 0], [0, 400], [400, 10], [-60, 0], [0, 30], [-20, 5]] as const) for (const speed of [90, 200, 320]) {
     Object.assign(s, { x: open.x, y: open.y, angle: 0, vx: 0, vy: 0, speed });
@@ -1497,7 +1473,7 @@ test('capitão mantém a mesma velocidade na curva e na chegada, e para no ponto
 test('parar segura o navio onde está, sem deslizar nem perseguir', () => {
   const { world } = setup();
   const s = player(world);
-  Object.assign(s, { x: HARBOR.x, y: HARBOR.y - 900 });
+  Object.assign(s, { x: CENTER.x, y: CENTER.y - 900 });
   world.commandMove(s, s.x + 600, s.y);
   for (let i = 0; i < 20; i++) world.tick();
   assert.ok(Math.hypot(s.vx, s.vy) > 0);

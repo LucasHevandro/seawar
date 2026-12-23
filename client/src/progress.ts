@@ -24,7 +24,7 @@ const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
 export function renderProgress(force = false) {
   const me = state.me;
   if (!me || $('win-progresso').hidden) return;
-  const key = JSON.stringify([me.sk, me.mods, me.lvl, me.rk, me.pearls, me.port, me.model, picked, pickedExt, me.gear, me.cr, me.wpn]);
+  const key = JSON.stringify([me.sk, me.mods, me.lvl, me.rk, me.pearls, me.combat > 0, me.model, picked, pickedExt, me.gear, me.cr, me.wpn]);
   if (!force && key === lastKey) return;
   lastKey = key;
   const sk = me.sk, pts = skillPoints(me.rk, me.gear.forged), used = spentPoints(sk.ranks), free = pts - used, fcost = forgeCost(me.gear.forged);
@@ -70,31 +70,31 @@ export function renderProgress(force = false) {
     return `<button class="mod-item${pickedExt === k ? ' on' : ''}" data-ext="${k}" ${freeN <= 0 ? 'disabled' : ''}
       title="${d.name}\n${d.desc}\n${Object.entries(d.bonus).map(([s, v]) => bonusText(s as BonusKey, v)).join(', ')}">
       <span class="mod-ico">${d.icon}</span><small>${d.name}</small><i>${freeN}/${have} livre${freeN === 1 ? '' : 's'}</i></button>`;
-  }).join('') : '<p class="shop-note">Nenhuma extensão ainda. Compre na loja do porto.</p>';
+  }).join('') : '<p class="shop-note">Nenhuma extensão ainda. Compre na loja.</p>';
 
   $('progressBody').innerHTML = `
     <div class="v-skills"><div class="pg-head"><span>Pontos livres: <b>${free}</b> de ${pts}${me.gear.forged ? ` (${me.gear.forged} forjados)` : ''}</span>
       <button class="shop-btn" id="forge" ${fcost == null || me.cr < fcost ? 'disabled' : ''} title="Forja um ponto de habilidade extra com cristais (até ${FORGE.max}).">${fcost == null ? 'Forja completa' : `Forjar ponto ${me.gear.forged + 1}/${FORGE.max}<span>${crystal(fcost)}</span>`}</button>
       <span>${pearl(me.pearls)} · ${crystal(me.cr)}</span></div>
-    <div class="sk-sheets" title="Cada folha tem todos os seus pontos, distribuídos à parte. Trocar é grátis, no porto.">${SKILL_SHEETS.map((nm, i) => { const on = i === (sk.sheet ?? 0), p = spentPoints(sheetRanks(sk, i)); return `<button class="shop-btn${on ? ' on' : ''}" data-sheet="${i}" ${on || me.port !== 1 ? 'disabled' : ''}>${nm}<span>${p} pts</span></button>`; }).join('')}<small>${me.port === 1 ? 'Troque de folha conforme a atividade (caça, guerra, comércio).' : 'Trocar de folha só no porto.'}</small></div>
+    <div class="sk-sheets" title="Cada folha tem todos os seus pontos, distribuídos à parte. Trocar é grátis, fora de combate.">${SKILL_SHEETS.map((nm, i) => { const on = i === (sk.sheet ?? 0), p = spentPoints(sheetRanks(sk, i)); return `<button class="shop-btn${on ? ' on' : ''}" data-sheet="${i}" ${on || me.combat > 0 ? 'disabled' : ''}>${nm}<span>${p} pts</span></button>`; }).join('')}<small>${me.combat <= 0 ? 'Troque de folha conforme a atividade (caça, guerra, comércio).' : 'Em combate não dá para trocar de folha.'}</small></div>
     <div class="sk-grid">${branches}</div>
-    <div class="pg-reset"><button class="shop-btn" id="skReset" ${used === 0 || me.port !== 1 || me.pearls < cost ? 'disabled' : ''}
-      title="${me.port !== 1 ? 'Só no porto' : used === 0 ? 'Nenhum ponto gasto' : 'Devolve os pontos da folha em uso'}">Redistribuir<span>${cost ? pearl(cost) : 'grátis'}</span></button>
-      <small>${cost ? `A próxima custa ${cost} pérolas.` : 'A primeira redistribuição é grátis.'} Só no porto.</small></div>
+    <div class="pg-reset"><button class="shop-btn" id="skReset" ${used === 0 || me.combat > 0 || me.pearls < cost ? 'disabled' : ''}
+      title="${me.combat > 0 ? 'Só fora de combate' : used === 0 ? 'Nenhum ponto gasto' : 'Devolve os pontos da folha em uso'}">Redistribuir<span>${cost ? pearl(cost) : 'grátis'}</span></button>
+      <small>${cost ? `A próxima custa ${cost} pérolas.` : 'A primeira redistribuição é grátis.'} Só fora de combate.</small></div>
     </div><div class="v-equip">
     <h4>Módulos · ${SHIP_MODELS[me.model].name} (${n} encaixe${n === 1 ? '' : 's'})</h4>
-    <p class="shop-note${me.port !== 1 || picked ? ' keep' : ''}">${me.port === 1 ? (picked ? `Escolha o encaixe para ${MODULES[picked].name}.` : 'Clique num módulo e depois num encaixe. Cada navio guarda os próprios módulos.') : 'Encaixar e tirar módulos só no porto.'}</p>
+    <p class="shop-note${me.combat > 0 || picked ? ' keep' : ''}">${me.combat <= 0 ? (picked ? `Escolha o encaixe para ${MODULES[picked].name}.` : 'Clique num módulo e depois num encaixe. Cada navio guarda os próprios módulos.') : 'Em combate não dá para mexer nos módulos.'}</p>
     <div class="mod-slots">${slots}</div>
     <div class="mod-inv">${inv}</div>
     <h4>Extensões · ${SHIP_MODELS[me.model].name} (${en} encaixe${en === 1 ? '' : 's'})</h4>
-    <p class="shop-note${me.port !== 1 || pickedExt ? ' keep' : ''}">${me.port === 1 ? (pickedExt ? `Escolha o encaixe para ${EXTENSIONS[pickedExt].name}.` : 'Clique numa extensão e depois num encaixe. Compre no porto, na loja.') : 'Encaixar e tirar extensões só no porto.'}</p>
+    <p class="shop-note${me.combat > 0 || pickedExt ? ' keep' : ''}">${me.combat <= 0 ? (pickedExt ? `Escolha o encaixe para ${EXTENSIONS[pickedExt].name}.` : 'Clique numa extensão e depois num encaixe. Compre na loja.') : 'Em combate não dá para mexer nas extensões.'}</p>
     <div class="mod-slots">${extSlots}</div>
     <div class="mod-inv">${extInv}</div>
     ${total ? `<h4>Bônus somados</h4><div class="pg-total">${total}</div>` : ''}
     <h4>Predefinições de equipamento</h4>
-    <p class="shop-note">Guarde as extensões e os módulos encaixados neste navio e troque de uma vez entre velocidade, defesa e dano. Só no porto.</p>
+    <p class="shop-note">Guarde as extensões e os módulos encaixados neste navio e troque de uma vez entre velocidade, defesa e dano. Só fora de combate.</p>
     <div class="eq-presets">${PRESET_NAMES.map((def, i) => { const p = me.mods.pre?.[i]; const parts = p ? [...p.ext, ...p.mod].filter(Boolean).length : 0; return `<div class="eq-pre"><b>${p ? esc(p.n) : def}</b><small>${p ? `${parts} peça${parts === 1 ? '' : 's'}` : 'vazia'}</small>
-      <button class="shop-btn" data-preload="${i}" ${p && me.port === 1 ? '' : 'disabled'}>Encaixar</button><button class="shop-btn" data-presave="${i}" ${me.port === 1 ? '' : 'disabled'}>Guardar atual</button></div>`; }).join('')}</div>
+      <button class="shop-btn" data-preload="${i}" ${p && me.combat <= 0 ? '' : 'disabled'}>Encaixar</button><button class="shop-btn" data-presave="${i}">Guardar atual</button></div>`; }).join('')}</div>
     </div>`;
 
   $('progressBody').querySelectorAll<HTMLButtonElement>('[data-skill]').forEach((el) => {

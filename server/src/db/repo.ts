@@ -39,7 +39,7 @@ export interface Progress {
   weapon: WeaponKey;
   /** mar permanente onde o capitão estava (volta lá ao entrar) */
   sea: MapKey;
-  /** ponto do mar onde parou (ausente ou null = volta pelo porto, com o casco cheio) */
+  /** ponto do mar onde parou (ausente ou null = volta pelo meio do mar, com o casco cheio) */
   spot?: Spot | null;
   /** moeda rara */
   pearls: number;

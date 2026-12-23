@@ -1,5 +1,5 @@
 // Moedas regionais: cada mar alto tem a sua, que só as criaturas de lá soltam
-// e só o mercado do porto de lá aceita.
+// e só o mercado de lá aceita.
 import type { Stock } from './constants.ts';
 import type { MapKey } from './maps.ts';
 import type { BonusMapKey } from './bonus.ts';
@@ -7,7 +7,7 @@ import type { DesignKey } from './trophies.ts';
 
 export type CoinKey = 'obsidiana' | 'ambar' | 'estilha' | 'selo' | 'ficha' | 'insignia'
   | 'floco' | 'concha' | 'medalha' | 'vela';
-export interface CoinDef { name: [string, string]; sea: MapKey; icon: string; desc: string; /** mercado em todos os portos, com este nome */ anyPort?: true; shop?: string;
+export interface CoinDef { name: [string, string]; sea: MapKey; icon: string; desc: string; /** mercado em todos os mares, com este nome */ anyPort?: true; shop?: string;
   /** moeda de temporada: o mercado só abre na temporada e a sobra vira ouro depois */ season?: true }
 export const COINS: Record<CoinKey, CoinDef> = {
   obsidiana: { name: ['obsidiana', 'obsidianas'], sea: 'cinzas', icon: '◆',
@@ -15,7 +15,7 @@ export const COINS: Record<CoinKey, CoinDef> = {
   ambar: { name: ['âmbar', 'âmbares'], sea: 'miragens', icon: '⬢',
     desc: 'Resina fóssil que brilha ao sol. Só as criaturas do Mar das Miragens soltam, e só o Mercado das Miragens aceita.' },
   ficha: { name: ['ficha de festa', 'fichas de festa'], sea: 'principal', icon: '✪', anyPort: true, shop: 'Barraca do Festival',
-    desc: 'Ficha dos eventos: o Kraken, os baús da Corrida das Pérolas e as caçadas da Maré Dourada. A Barraca do Festival, em todos os portos, aceita.' },
+    desc: 'Ficha dos eventos: o Kraken, os baús da Corrida das Pérolas e as caçadas da Maré Dourada. A Barraca do Festival, na loja, aceita.' },
   floco: { name: ['floco de lanterna', 'flocos de lanterna'], sea: 'principal', icon: '❄', anyPort: true, season: true, shop: 'Mercado das Lanternas Geladas',
     desc: 'Moeda do Festival das Lanternas Geladas. Sai das caçadas e da Baleia das Lanternas; o que sobrar vira ouro quando a temporada acaba.' },
   concha: { name: ['concha de sol', 'conchas de sol'], sea: 'principal', icon: '🐚', anyPort: true, season: true, shop: 'Mercado da Regata',
@@ -25,9 +25,9 @@ export const COINS: Record<CoinKey, CoinDef> = {
   vela: { name: ['vela de breu', 'velas de breu'], sea: 'principal', icon: '🕯', anyPort: true, season: true, shop: 'Mercado das Brumas',
     desc: 'Moeda da Noite das Brumas Mortas. Sai das caçadas e do Galeão Afogado; o que sobrar vira ouro quando a temporada acaba.' },
   insignia: { name: ['insígnia da liga', 'insígnias da liga'], sea: 'principal', icon: '✠', anyPort: true, shop: 'Salão da Liga',
-    desc: 'Vem com o prêmio de fim de temporada da liga (três por pérola do prêmio). O Salão da Liga, em todos os portos, aceita.' },
+    desc: 'Vem com o prêmio de fim de temporada da liga (três por pérola do prêmio). O Salão da Liga, na loja, aceita.' },
   selo: { name: ['selo da Fenda', 'selos da Fenda'], sea: 'fenda', icon: '⬣', anyPort: true, shop: 'Loja da Fenda',
-    desc: 'Selo de lava esfriada. Vem das ondas e do baú da Fenda Vulcânica e da Garganta Abissal; a Loja da Fenda, em todos os portos, aceita.' },
+    desc: 'Selo de lava esfriada. Vem das ondas e do baú da Fenda Vulcânica e da Garganta Abissal; a Loja da Fenda, na loja, aceita.' },
   estilha: { name: ['estilha de eclipse', 'estilhas de eclipse'], sea: 'eclipse', icon: '✦',
     desc: 'Lasca de metal negro que não reflete luz. Só as criaturas do Mar do Eclipse soltam, e só o Mercado do Eclipse aceita.' },
 };
@@ -104,5 +104,5 @@ export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
 };
 export const REGION_OFFER_KEYS = Object.keys(REGION_SHOP) as RegionOfferKey[];
 export const isRegionOfferKey = (k: unknown): k is RegionOfferKey => typeof k === 'string' && Object.hasOwn(REGION_SHOP, k);
-/** Moeda aceita no porto deste mar (null = mar sem mercado regional). */
+/** Moeda aceita neste mar (null = mar sem mercado regional). */
 export const seaCoin = (sea: MapKey): CoinKey | null => COIN_KEYS.find((k) => COINS[k].sea === sea) ?? null;

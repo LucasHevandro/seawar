@@ -62,7 +62,7 @@ export abstract class Inimigos extends Movimento {
     s.destX = s.destY = null;
     const range = s.def.range * (1 + tw.range);
     const hostile = (o: Ship | undefined): o is PlayerShip => {
-      if (!o || o.kind !== 'player' || o.dead || this.inPort(o) || dist(s, o) > range) return false;
+      if (!o || o.kind !== 'player' || o.dead || dist(s, o) > range) return false;
       const rel = f.owner != null ? this.shared.clanRel(o.clanId, f.owner) : null;
       if (isFriendlyRel(rel)) return false;
       return s.dmgBy.has(o.id) || (rel === 'guerra' && this.map.pvp); // no mar inicial, só revida
@@ -92,7 +92,7 @@ export abstract class Inimigos extends Movimento {
     for (const o of this.ships.values()) {
       if (o.targetId !== s.id) continue;
       o.targetId = null;
-      if (o.kind === 'player') o.attacking = o.chase = false;
+      if (o.kind === 'player') o.attacking = false;
     }
     this.ev.near(s, { type: 'blast', x: s.x, y: s.y, r: 200 });
     if (winner == null) return; // ninguém de clã derrubou: o forte só se reergue
@@ -160,9 +160,9 @@ export abstract class Inimigos extends Movimento {
     this.ev.broadcast({ type: 'announce', kind: 'boss', text: `${withArticle(boss.name)} emergiu ${where}! Siga a ☠ na carta náutica e junte a frota.` });
   }
 
-  /** Navios só brigam com quem atirou neles (ou na frota) e está fora do porto. */
+  /** Navios só brigam com quem atirou neles (ou na frota). */
   protected foeOf(s: NpcShip, o: Ship | undefined): o is PlayerShip {
-    return !!o && o.kind === 'player' && !o.dead && !this.inPort(o) && s.dmgBy.has(o.id);
+    return !!o && o.kind === 'player' && !o.dead && s.dmgBy.has(o.id);
   }
 
   protected npcThink(s: NpcShip) {
@@ -182,7 +182,7 @@ export abstract class Inimigos extends Movimento {
   // ---------- frota mercenária ----------
   /** Põe a frota mercenária em volta do capitão. false fora do mar aberto. */
   spawnMercs(p: PlayerShip, clan: { tag: string; color: string }, n: number, seconds: number): boolean {
-    if (!this.map.persistent || this.inPort(p) || p.dead || !this.ships.has(p.id)) return false;
+    if (!this.map.persistent || p.dead || !this.ships.has(p.id)) return false;
     for (const o of [...this.ships.values()]) if (o.kind === 'npc' && o.merc?.owner === p.id) this.removeShip(o.id); // contrato novo troca a frota
     for (let i = 0; i < n; i++) {
       const a = p.angle + Math.PI + (i - (n - 1) / 2) * 0.9;
@@ -201,7 +201,7 @@ export abstract class Inimigos extends Movimento {
       return;
     }
     const t = owner.targetId != null ? this.ships.get(owner.targetId) : undefined;
-    const valid = owner.attacking && t && !t.dead && !(t.kind === 'npc' && t.merc) && !this.inPort(t) && dist(owner, t) < 1200
+    const valid = owner.attacking && t && !t.dead && !(t.kind === 'npc' && t.merc) && dist(owner, t) < 1200
       && (t.kind === 'npc' ? !this.fortOf(t) || !this.fortWhy(owner, this.fortOf(t)!) : !this.pvpWhy(owner, t));
     if (valid) {
       const d = dist(s, t);

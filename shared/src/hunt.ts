@@ -8,8 +8,10 @@ export const HARPOON = {
   range: 240,
   /** segundos entre arpões, independente da recarga dos canhões */
   cooldown: 1.6,
-  /** o porto completa o porão até aqui, de graça: ninguém fica sem ter como caçar */
+  /** fora de combate, a tripulação forja arpões até este tanto, de graça: ninguém fica sem ter como caçar */
   reserve: 20,
+  /** segundos para forjar cada um */
+  forge: 3,
   speed: 700,
 } as const;
 
@@ -19,8 +21,6 @@ export const BOARD = {
   hpFrac: 0.25,
   /** distância máxima para lançar os ganchos (e para manter a abordagem) */
   range: 150,
-  /** até esta distância, pedir a abordagem faz o navio encostar sozinho no pirata */
-  approach: 600,
   /** segundos de luta no convés */
   time: 3,
   /** limites da chance de tomar o navio */

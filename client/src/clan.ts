@@ -157,7 +157,7 @@ function diploHtml(c: ClanSnap) {
   return `
     ${props ? `<h4>Propostas recebidas</h4>${props}` : ''}
     <h4>Relações</h4>${rels ? `<table>${rels}</table>` : '<p class="shop-note">Nenhuma aliança, pacto nem guerra.</p>'}
-    <p class="shop-note">Aliados não se atacam e são protegidos pelos fortes uns dos outros. No Mar do Farol ninguém se enfrenta, nem em guerra; nos outros mares só o porto protege, e o forte inimigo atira em vocês. Num <b>pacto de não agressão</b> os clãs não se atacam (navios nem fortes), mas não dividem nada. Até ${CLAN.maxAllies} aliados e ${CLAN.maxPacts} pactos.</p>
+    <p class="shop-note">Aliados não se atacam e são protegidos pelos fortes uns dos outros. No Mar do Farol ninguém se enfrenta, nem em guerra; nos outros mares o combate é livre, e o forte inimigo atira em vocês. Num <b>pacto de não agressão</b> os clãs não se atacam (navios nem fortes), mas não dividem nada. Até ${CLAN.maxAllies} aliados e ${CLAN.maxPacts} pactos.</p>
     ${off ? `<div class="cl-form"><input id="clDiplo" maxlength="4" placeholder="Sigla" class="cl-tag-in">
       <button class="shop-btn" data-cl="ally">Propor aliança</button><button class="shop-btn" data-cl="pact">Propor pacto</button><button class="shop-btn danger" data-cl="war">Declarar guerra</button></div>` : ''}
     ${listHtml()}`;
@@ -196,7 +196,7 @@ function fortsHtml(c: ClanSnap) {
   }).join('');
   const mine = FORT_KEYS.filter((k) => clanState.forts[k]?.clan === c.id);
   const upAll = off && mine.some((k) => clanState.forts[k]?.tower && towerUpCost(k, clanState.forts[k]!.lvl ?? 1));
-  return `<p class="shop-note cl-perks">🏰 Cada forte do clã dá a todos os membros ${Math.round(FORT_PERKS.pricePerFort * 100)}% de desconto na loja do porto (até ${Math.round(FORT_PERKS.priceMax * 100)}%) e +1 ponto no teto do imposto. No mar de um forte do clã, os brilhos rendem ${Math.round(FORT_PERKS.glintGold * 100)}% mais ouro (às vezes em dobro) e ${Math.round(FORT_PERKS.ammoSave * 100)}% das balas especiais saem de graça.${mine.length ? ` Agora: ${mine.length} forte${mine.length === 1 ? '' : 's'}, ${Math.round(fortDiscount(mine.length) * 100)}% de desconto.` : ''}</p>
+  return `<p class="shop-note cl-perks">🏰 Cada forte do clã dá a todos os membros ${Math.round(FORT_PERKS.pricePerFort * 100)}% de desconto na loja (até ${Math.round(FORT_PERKS.priceMax * 100)}%) e +1 ponto no teto do imposto. No mar de um forte do clã, os brilhos rendem ${Math.round(FORT_PERKS.glintGold * 100)}% mais ouro (às vezes em dobro) e ${Math.round(FORT_PERKS.ammoSave * 100)}% das balas especiais saem de graça.${mine.length ? ` Agora: ${mine.length} forte${mine.length === 1 ? '' : 's'}, ${Math.round(fortDiscount(mine.length) * 100)}% de desconto.` : ''}</p>
     ${upAll ? '<p class="shop-note"><button class="shop-btn" data-cl="towerUpAll">⬆ Melhorar todas as torres</button> sobe um nível em cada torre, das mais baratas às mais caras, enquanto o cofre pagar.</p>' : ''}
     <p class="shop-note">Ataque o forte com capitães do seu clã: o clã que mais causar dano quando o casco cair vira dono. Depois de trocar de dono, o forte fica ${FORT.shield / 60} min em trégua.
     O clã dono pode construir uma torre (com o cofre): canhões, muralha ou feitoria. Trocar custa de novo e volta ao nível 1. Cada nível (até ${TOWER.maxLevel}) soma metade do efeito. A torre cai se o forte for tomado.</p>${rows}`;

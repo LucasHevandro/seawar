@@ -1,8 +1,8 @@
-// Navegação: rumo, desvio de ilhas e píeres, e o deslocamento de cada navio.
+// Navegação: rumo, desvio de ilhas, e o deslocamento de cada navio.
 import {
   patchMul,
 } from '@seawar/shared';
-import { DT, SKIRT, DOCK, dockDist, crossesDock, dist, clamp, type Vec, type PlayerShip, type Ship } from './comum.ts';
+import { DT, SKIRT, dist, clamp, type Vec, type PlayerShip, type Ship } from './comum.ts';
 import { Itens } from './itens.ts';
 
 export abstract class Movimento extends Itens {
@@ -12,19 +12,16 @@ export abstract class Movimento extends Itens {
     if (s.dead || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const p = this.shore({ x: clamp(x, 0, this.map.w), y: clamp(y, 0, this.map.h) }, s);
     s.destX = p.x; s.destY = p.y;
-    s.chase = false;
     if (s.boarding) { s.boarding = null; this.ev.notify(s, 'Abordagem cancelada: você soltou os ganchos.', 'bad'); }
-    s.boardGoal = null;
     this.stopRepair(s);
   }
-  /** Para o navio onde está, sem deslizar, e desiste de perseguir ou abordar. */
+  /** Para o navio onde está, sem deslizar. */
   commandStop(s: PlayerShip) {
     s.destX = s.destY = null; s.vx = s.vy = 0;
-    s.chase = false; s.boardGoal = null;
   }
-  /** Ponto sorteado no mar todo, com caminho reto livre de ilhas e do porto. */
+  /** Ponto sorteado no mar todo, com caminho reto livre de ilhas. */
   protected course(s: Vec): Vec | null {
-    const blocks = [...this.map.islands.map((i) => ({ ...i, r: i.r + 70 })), ...(this.map.harbor ? [{ ...this.map.harbor, r: this.map.harbor.r + 120 }] : [])]
+    const blocks = this.map.islands.map((i) => ({ ...i, r: i.r + 70 }))
       .filter((c) => dist(s, c) > c.r); // o que já está em volta do navio não conta
     let spare: Vec | null = null;
     for (let k = 0; k < 30; k++) {
@@ -37,37 +34,8 @@ export abstract class Movimento extends Itens {
     return spare;
   }
 
-  /** Leva o ponto para fora do píer, pelo lado (quadrante) em que ele está. */
-  protected offDock(p: Vec, v: number, side: Vec = p): Vec {
-    const h = this.map.harbor;
-    if (!h || dockDist(p, h) >= v) return { x: p.x, y: p.y };
-    const sx = side.x < h.x ? -1 : 1, sy = side.y < h.y ? -1 : 1, push = (v - sx * (p.x - h.x) - sy * (p.y - h.y)) / 2;
-    return { x: p.x + sx * push, y: p.y + sy * push };
-  }
-  /** Com o píer no caminho, o próximo ponto do rodeio mais curto pelas pontas; senão, o próprio destino. */
-  protected aroundDock(s: Vec, to: Vec): Vec {
-    const h = this.map.harbor;
-    if (!h) return to;
-    const v = clamp(Math.min(dockDist(s, h), dockDist(to, h)) - 1, DOCK.solid - 4, DOCK.skirt);
-    if (!crossesDock(s, to, h, v)) return to;
-    const tips = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([x, y]) => ({ x: h.x + x! * (DOCK.skirt + 1), y: h.y + y! * (DOCK.skirt + 1) }));
-    let best = to, len = Infinity;
-    for (let i = 0; i < 4; i++) {
-      const a = tips[i]!;
-      if (crossesDock(s, a, h, v)) continue;
-      const first = dist(s, a);
-      if (!crossesDock(a, to, h, v) && first + dist(a, to) < len) { len = first + dist(a, to); best = a; }
-      for (const j of [(i + 1) % 4, (i + 3) % 4]) { // duas pontas: destino do outro lado
-        const b = tips[j]!;
-        if (!crossesDock(b, to, h, v) && first + dist(a, b) + dist(b, to) < len) { len = first + dist(a, b) + dist(b, to); best = a; }
-      }
-    }
-    return best;
-  }
   /** Clicou em terra: o destino passa a ser a praia mais próxima do clique (no meio da ilha, a do lado do navio). */
   protected shore(p: Vec, s: Vec): Vec {
-    const h = this.map.harbor;
-    if (h && dockDist(p, h) < DOCK.skirt) return this.offDock(dockDist(p, h) < 60 ? h : p, DOCK.skirt, dockDist(p, h) < 60 ? s : p);
     for (const is of this.map.islands) {
       const min = is.r + SKIRT, d = dist(p, is);
       if (d >= min) continue;
@@ -107,7 +75,7 @@ export abstract class Movimento extends Itens {
       else if (d < 12) { s.destX = s.destY = null; }
       else {
         // gira aos poucos em direção ao destino (sensação de navio)
-        let diff = this.heading(s, this.aroundDock(s, { x: s.destX, y: s.destY })) - s.angle;
+        let diff = this.heading(s, { x: s.destX, y: s.destY }) - s.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         // perto do destino gira mais rápido: com o raio de curva maior que a distância, o navio ficaria orbitando o ponto
@@ -118,7 +86,6 @@ export abstract class Movimento extends Itens {
     }
     s.x = clamp(s.x + s.vx * DT, 40, this.map.w - 40);
     s.y = clamp(s.y + s.vy * DT, 40, this.map.h - 40);
-    if (this.onDock(s)) Object.assign(s, this.offDock(s, DOCK.solid));
     for (const is of this.map.islands) { // garantia: ninguém entra na ilha (o rumo já a contorna)
       const d = dist(s, is), min = is.r + 30;
       if (d < min && d > 0) { s.x = is.x + (s.x - is.x) / d * min; s.y = is.y + (s.y - is.y) / d * min; }

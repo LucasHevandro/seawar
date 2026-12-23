@@ -29,7 +29,6 @@ export abstract class Oficina extends Tesouros {
       w.on = msg.pet; return done(`${PETS[msg.pet].name} a bordo.`);
     }
     if (msg.action === 'petOff') { w.on = null; return done(); }
-    if (!this.inPort(s)) return no('A oficina só atende no porto.');
     const slot = Math.floor(Number(msg.slot));
     switch (msg.action) {
       case 'slotUp': {
@@ -148,11 +147,10 @@ export abstract class Oficina extends Tesouros {
     this.ev.notify(s, `Título: «${achDef(key).title}».`, 'good');
     this.ev.progress(s);
   }
-  /** Contrata (ou renova) um oficial na taverna do porto, pagando em ouro ou pérolas. */
+  /** Contrata (ou renova) um oficial na taverna, pagando em ouro ou pérolas. */
   commandHire(s: PlayerShip, key: unknown, pay: unknown) {
     if (!isHireKey(key)) return;
     const d = HIRES[key], now = this.now(), cur = s.hires[key] ?? 0;
-    if (!this.inPort(s)) { this.ev.notify(s, 'Oficiais se contratam na taverna do porto.', 'bad'); return; }
     if (s.level < d.level) { this.ev.notify(s, `O ${d.name} só embarca com capitães a partir do nível ${d.level}.`, 'bad'); return; }
     const aboard = Object.values(s.hires).filter((t) => (t ?? 0) > now).length;
     if (cur <= now && aboard >= HIRE.max) { this.ev.notify(s, `Cabem só ${HIRE.max} oficiais a bordo. Espere um contrato acabar.`, 'bad'); return; }
@@ -177,11 +175,10 @@ export abstract class Oficina extends Tesouros {
     this.ev.notify(p, `🎨 Design novo: ${DESIGNS[k].name}! Use em Navio › Oficina, aba Designs.`, 'good');
     return `o design ${DESIGNS[k].name}`;
   }
-  /** Caldeirão das Marés: lances de pérolas por prêmios sorteados (no porto). */
+  /** Caldeirão das Marés: lances de pérolas por prêmios sorteados. */
   commandCauldron(s: PlayerShip, n: unknown) {
     const no = (t: string) => this.ev.notify(s, t, 'bad');
     const count = n === 10 ? 10 : 1, cost = cauldronCost(count);
-    if (!this.inPort(s)) return no('O Caldeirão das Marés fica no porto.');
     if (s.level < CAULDRON.level) return no(`O caldeirão só aceita capitães a partir do nível ${CAULDRON.level}.`);
     if (s.pearls < cost) return no(`Faltam pérolas: o lance custa ${cost}.`);
     s.pearls -= cost;
@@ -238,11 +235,10 @@ export abstract class Oficina extends Tesouros {
     this.ev.notify(s, `${TROPHIES[key].icon} ${TROPHIES[key].name} na estante.`, 'good');
     this.ev.progress(s);
   }
-  /** Liga de Capitães: contratar, mandar em expedição e receber na volta (no porto). */
+  /** Liga de Capitães: contratar, mandar em expedição e receber na volta. */
   commandCrew(s: PlayerShip, action: unknown, key: unknown, exp?: unknown) {
     if (!isCaptainKey(key) || s.dead) return;
     const d = CAPTAINS[key], m = s.crew[key], no = (t: string) => this.ev.notify(s, t, 'bad');
-    if (!this.inPort(s)) { no('A Liga de Capitães se reúne no porto.'); return; }
     if (action === 'recruit') {
       if (m) return;
       if (s.level < d.level) { no(`${d.name} só navega com capitães a partir do nível ${d.level}.`); return; }

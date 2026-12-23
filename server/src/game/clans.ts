@@ -28,7 +28,7 @@ export interface ClanHooks {
   order?(accountId: number, fn: () => Promise<void>): Promise<void>;
   /** dono (ou torre) de um forte mudou: avisa o mar dele */
   fortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT: number, tower: TowerKey | null, lvl: number): void;
-  /** põe a frota mercenária ao lado do capitão (false se não deu: porto, mapa bônus) */
+  /** põe a frota mercenária ao lado do capitão (false se não deu: mapa bônus) */
   mercs?(p: PlayerShip, clan: { tag: string; color: string }, ships: number, seconds: number): boolean;
   /** o clã do capitão ou os benefícios dele mudaram: recalcular os bônus do navio */
   restat?(p: PlayerShip): void;
@@ -543,7 +543,7 @@ export class ClanService {
     if (lvl < MERC.clanLevel) return this.bad(p, `Mercenários só trabalham para clãs a partir do nível ${MERC.clanLevel}.`);
     if (wait > now) return this.bad(p, `A frota mercenária ainda está descansando: ${Math.ceil((wait - now) / 60000)} min.`);
     if (c.gold < MERC.gold || c.pearls < MERC.pearls) return this.bad(p, `O cofre não tem ${money(MERC.gold, MERC.pearls)}.`);
-    if (!this.hooks.mercs?.(p, { tag: c.tag, color: c.color }, MERC.ships, MERC.minutes * 60)) return this.bad(p, 'Os mercenários só zarpam ao seu lado em mar aberto (fora do porto e dos mapas bônus).');
+    if (!this.hooks.mercs?.(p, { tag: c.tag, color: c.color }, MERC.ships, MERC.minutes * 60)) return this.bad(p, 'Os mercenários só zarpam ao seu lado em mar aberto (fora dos mapas bônus).');
     c.gold -= MERC.gold; c.pearls -= MERC.pearls;
     this.mercAt.set(c.id, now + MERC.cooldown * 60_000);
     this.saveClan(c);

@@ -33,7 +33,7 @@ export abstract class Grupo extends Loja {
     if (rel === 'mesmo') return `${vic.name} é do seu clã.`;
     if (rel === 'alianca') return `${vic.name} é de um clã aliado.`;
     if (rel === 'pacto') return `${vic.name} é de um clã com quem vocês têm pacto de não agressão.`;
-    return pvpBlock(this.map); // fora do porto, o mar inteiro vale (o porto protege à parte)
+    return pvpBlock(this.map); // o mar inteiro vale
   }
   protected tellParty(partyId: number, text: string, kind?: 'bad' | 'good', except?: PlayerShip) {
     const party = this.shared.parties.get(partyId);
@@ -84,7 +84,7 @@ export abstract class Grupo extends Loja {
     // companheiros que se miravam param de atirar
     for (const m of this.partyOf(s)) {
       const t = m.targetId != null ? this.shared.players.get(m.targetId) : undefined;
-      if (t?.kind === 'player' && t.partyId === party.id) { m.targetId = null; m.attacking = m.chase = false; }
+      if (t?.kind === 'player' && t.partyId === party.id) { m.targetId = null; m.attacking = false; }
     }
     this.tellParty(party.id, `${s.name} entrou no grupo.`, 'good', s);
     this.ev.notify(s, `Você entrou no grupo de ${from.name}. A recompensa das criaturas é dividida entre quem estiver perto.`, 'good');
@@ -278,7 +278,7 @@ export abstract class Grupo extends Loja {
   /** Avisa quando a missão pirata do nível abre; na meta de experiência, diz o que ainda falta. */
   protected checkPath(s: PlayerShip, reachedGoal = false) {
     const p = levelPath(s.level, s.xp, s.missions.done), open = p.open && !s.missions.done.includes(p.pirate);
-    if (open && !s.pathOpen) this.ev.notify(s, `Missão pirata liberada! Pegue "${missionDef(p.pirate).name}" no quadro de missões do porto.`, 'good');
+    if (open && !s.pathOpen) this.ev.notify(s, `Missão pirata liberada! Pegue "${missionDef(p.pirate).name}" na janela de Missões.`, 'good');
     else if (reachedGoal && p.missing.length) this.ev.notify(s, `Meta de experiência do nível ${s.level} alcançada! Para liberar a missão pirata, falta receber: ${p.missing.map((k) => missionDef(k).name).join(', ')}.`, 'good');
     s.pathOpen = open;
   }

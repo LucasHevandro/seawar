@@ -15,7 +15,6 @@ const PANELS: { id: string; name: string; fold?: boolean }[] = [
   { id: 'party', name: 'Grupo', fold: true },
   { id: 'eventBar', name: 'Evento' },
   { id: 'missionPanel', name: 'Missões', fold: true },
-  { id: 'quickbar2', name: 'Barra 2 e conjuntos', fold: true },
 ];
 const STORE = 'seawar-hud';
 type Saved = Record<string, { x?: number; y?: number; folded?: boolean }>;
@@ -79,8 +78,7 @@ function stackRight() {
 
 function applyLock() {
   document.body.classList.toggle('hud-free', !settings.ui.locked);
-  const b = el('lockBtn');
-  if (b) { b.textContent = settings.ui.locked ? '🔒' : '🔓'; b.classList.toggle('on', !settings.ui.locked); }
+  for (const b of [el('lockBtn'), el('barLock')]) if (b) { b.textContent = settings.ui.locked ? '🔒' : '🔓'; b.classList.toggle('on', !settings.ui.locked); }
 }
 function applyScale() {
   const z = Math.min(HUD_SCALE.max, Math.max(HUD_SCALE.min, settings.ui.scale));
@@ -128,6 +126,7 @@ export function initLayout() {
     }
   }
   el('lockBtn')?.addEventListener('click', toggleHudLock);
+  el('barLock')?.addEventListener('click', toggleHudLock);
   el('muteBtn')?.addEventListener('click', toggleMute);
   const muteIcon = () => { const b = el('muteBtn'); if (b) { b.textContent = settings.audio.mute ? '🔇' : '🔊'; b.classList.toggle('on', settings.audio.mute); } };
   muteIcon(); onSettings(muteIcon);

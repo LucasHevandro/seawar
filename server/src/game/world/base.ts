@@ -1,12 +1,12 @@
 // O mar em si: estado, criação e retirada de navios, e como eles viajam nos snapshots.
 import type { Spot } from '../../db/repo.ts';
 import {
-  BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, HARBOR, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_GEAR, NO_MODULES, NO_PIECES,
+  BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, CENTER, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_GEAR, NO_MODULES, NO_PIECES,
   NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, bonusOf, cloneAch, cloneCrew, cloneGear, cloneModules, cloneSkills, cloneWorkshop,
   hireBonus, isBonusKey, levelPath, monsterBand, newWorkshop, playerLevel, rankFor, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type CoinKey,
   type FortKey, type MapDef, type ModuleState, type MonsterDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
 } from '@seawar/shared';
-import { DOCK, dockDist, dist, clamp, rand, newShared, type Vec, type ShipBase, type PlayerShip, type PlayerInit, type NpcShip, type Ship, type WorldEvents, type PendingHit, type Mine, type SharedState, type Fort } from './comum.ts';
+import { dist, clamp, rand, newShared, type Vec, type ShipBase, type PlayerShip, type PlayerInit, type NpcShip, type Ship, type WorldEvents, type PendingHit, type Mine, type SharedState, type Fort } from './comum.ts';
 
 export abstract class Base {
   readonly ships = new Map<number, Ship>();
@@ -49,39 +49,47 @@ export abstract class Base {
   }
 
   // ---------- criação ----------
-  /** Nasce entre os píeres do porto (diagonais), nunca em cima deles. */
-  harborSpawn() {
-    const h = this.map.harbor;
-    if (!h) { // mar sem porto: chegam em volta do ponto de entrada
-      const a = rand(0, Math.PI * 2), d = rand(60, 160);
-      return { x: this.map.spawn.x + Math.cos(a) * d, y: this.map.spawn.y + Math.sin(a) * d, angle: a };
-    }
-    const a = Math.PI / 4 + Math.floor(Math.random() * 4) * Math.PI / 2 + rand(-0.25, 0.25), d = rand(168, 190);
-    return { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, angle: a };
+  /** Onde o navio aparece: no Mar do Farol e nas instâncias, em volta do meio; nos mares de combate livre, em qualquer ponto aberto (ninguém fica esperando na chegada). */
+  startSpot() {
+    const a = rand(0, Math.PI * 2), p = this.map.persistent && this.map.pvp && !this.map.raid ? this.openSpot() : null;
+    if (p) return { ...p, angle: a };
+    const d = rand(60, 160);
+    return { x: this.map.spawn.x + Math.cos(a) * d, y: this.map.spawn.y + Math.sin(a) * d, angle: a };
   }
-  /** Em cima do píer? */
-  protected onDock(p: Vec) { const h = this.map.harbor; return !!h && dockDist(p, h) < DOCK.solid; }
-  /** Dentro do porto deste mar? */
-  inPort(s: Vec) { const h = this.map.harbor; return !!h && dist(s, h) < h.r; }
+  /** Ponto em mar aberto: longe das ilhas e das passagens (null = não achou). */
+  protected openSpot(): Vec | null {
+    for (let k = 0; k < 60; k++) {
+      const p = { x: rand(200, this.map.w - 200), y: rand(200, this.map.h - 200) };
+      if (this.map.islands.some((is) => dist(p, is) < is.r + 80)) continue;
+      if (this.map.passages.some((g) => dist(p, g) < g.r + 150)) continue;
+      return p;
+    }
+    return null;
+  }
+  /** Em combate não se troca de navio nem de equipamento (avisa e devolve true). */
+  protected fighting(s: PlayerShip) {
+    if (s.combatT <= 0) return false;
+    this.ev.notify(s, 'Em combate não dá para mexer no navio: espere o canhoneio acabar.', 'bad');
+    return true;
+  }
 
-  /** Faixa onde a criatura vive: no mar inicial, o anel da zona; nos outros, o mar todo longe do porto. */
+  /** Faixa onde a criatura vive: no mar inicial, o anel da zona; nos outros, o mar todo. */
   protected band(def: MonsterDef) {
-    if ((def.sea ?? 'principal') === 'principal') return { c: HARBOR as Vec, ...monsterBand(def.zone) };
-    const h = this.map.harbor;
-    return { c: (h ?? this.map.spawn) as Vec, lo: (h?.r ?? 0) + 350, hi: Math.hypot(this.map.w, this.map.h) };
+    if ((def.sea ?? 'principal') === 'principal') return { c: CENTER as Vec, ...monsterBand(def.zone) };
+    return { c: this.map.spawn as Vec, lo: 0, hi: Math.hypot(this.map.w, this.map.h) };
   }
 
   /** Ponto válido para a criatura: dentro da faixa, no mapa, fora das ilhas e longe das passagens. */
   protected validSpot(p: Vec, def: MonsterDef) {
-    const { c, lo, hi } = this.band(def), d = dist(p, c), h = this.map.harbor;
-    // navio anda pelo mar todo (só não nasce colado no porto); monstro fica na faixa da zona dele
-    return (def.pirate ? !h || dist(p, h) > h.r + 250 : d >= lo && d <= hi) && p.x >= 150 && p.y >= 150 && p.x <= this.map.w - 150 && p.y <= this.map.h - 150
+    const { c, lo, hi } = this.band(def), d = dist(p, c);
+    // navio anda pelo mar todo; monstro fica na faixa da zona dele
+    return (def.pirate || (d >= lo && d <= hi)) && p.x >= 150 && p.y >= 150 && p.x <= this.map.w - 150 && p.y <= this.map.h - 150
       && !this.map.islands.some((is) => dist(p, is) < is.r + 80)
       && !this.map.passages.some((g) => dist(p, g) < g.r + 250);
   }
 
   /**
-   * Ponto livre na faixa da zona, espalhado: sorteia por área (não por raio, que amontoa perto do porto)
+   * Ponto livre na faixa da zona, espalhado: sorteia por área (não por raio, que amontoa no meio)
    * e, entre `picks` candidatos, fica com o mais longe das outras criaturas (poucos candidatos = mais acaso).
    */
   freeSpot(def: MonsterDef, picks = 30): Vec {
@@ -112,12 +120,12 @@ export abstract class Base {
     const bonus = bonusOf(skills, modules, p.model, gear, p.weapon, addBonus(addBonus(addBonus(this.shared.clanBonus(p.clanId ?? null), hireBonus(p.hires ?? {})), workshopBonus(p.workshop ?? newWorkshop())), trophyBonus(p.trophies ?? [])));
     const level = playerLevel(p.missions.done), rank = rankFor(level, p.xp), st = shipStats(def, rank, p.upgrades, bonus);
     const s: PlayerShip = {
-      ...this.base(), ...this.harborSpawn(), id: this.shared.nextId++, kind: 'player',
+      ...this.base(), ...this.startSpot(), id: this.shared.nextId++, kind: 'player',
       accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet], weapons: [...p.weapons], weapon: p.weapon,
       missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def, ward: st.maxWard, maxWard: st.maxWard,
-      ammo: 'ferro', chase: false, attacking: false, repairing: false, combatT: 0,
-      harpoonCd: 0, boarding: null, boardCd: 0, boardGoal: null,
+      ammo: 'ferro', attacking: false, repairing: false, combatT: 0,
+      harpoonCd: 0, boarding: null, boardCd: 0, forgeT: 0,
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, siegeT: 0, rallyT: 0, rally: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, rank, pathOpen: levelPath(level, p.xp, p.missions.done).open, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
@@ -134,12 +142,12 @@ export abstract class Base {
   /** Recoloca o navio onde ele parou; se o ponto virou terra ou píer, no lugar navegável mais próximo. */
   protected resume(s: PlayerShip, at: Spot) {
     let p: Vec = { x: clamp(at.x, 40, this.map.w - 40), y: clamp(at.y, 40, this.map.h - 40) };
-    if (this.onDock(p) || this.map.islands.some((is) => dist(p, is) < is.r + 29)) p = this.shore(p, p);
+    if (this.map.islands.some((is) => dist(p, is) < is.r + 29)) p = this.shore(p, p);
     s.x = p.x; s.y = p.y; s.angle = at.angle;
     // o casco não volta cheio: senão bastaria reconectar no meio da luta para se reparar
     s.hp = Math.max(1, Math.round(s.maxHp * at.hp)); s.ward = Math.round(s.maxWard * at.ward);
   }
-  /** Onde e como o navio está, para ser salvo (null = afundado: volta pelo porto). */
+  /** Onde e como o navio está, para ser salvo (null = afundado: volta pelo meio do mar). */
   spotOf(s: PlayerShip): Spot | null {
     if (s.dead || !this.map.persistent) return null;
     return { x: Math.round(s.x), y: Math.round(s.y), angle: +s.angle.toFixed(2), hp: s.hp / s.maxHp, ward: s.maxWard ? s.ward / s.maxWard : 0 };
@@ -183,15 +191,15 @@ export abstract class Base {
     for (const o of this.ships.values()) {
       if (o.targetId !== id) continue;
       o.targetId = null;
-      if (o.kind === 'player') o.attacking = o.chase = false;
+      if (o.kind === 'player') o.attacking = false;
     }
   }
 
   /** Recebe um capitão vindo de outro mar, no ponto de chegada deste. */
   attach(s: PlayerShip, at?: Vec) {
-    Object.assign(s, at && !this.onDock(at) ? { x: at.x, y: at.y } : this.harborSpawn());
+    Object.assign(s, at ? { x: at.x, y: at.y } : this.startSpot());
     s.vx = s.vy = 0; s.destX = s.destY = null; s.targetId = null;
-    s.attacking = s.chase = s.repairing = false; s.regatta = null; // trocar de mar encerra a regata
+    s.attacking = s.repairing = false; s.regatta = null; // trocar de mar encerra a regata
     s.dead = false; s.respawnT = 0; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.burnBy = s.poisonBy = null;
     if (s.hp <= 0) { s.hp = Math.ceil(s.maxHp * RESPAWN_HP); s.ward = s.maxWard; }
     this.ships.set(s.id, s);
@@ -215,7 +223,7 @@ export abstract class Base {
   run: { wave: number; st: RunSnap['st']; next: number; t: number; crew: Set<number>; scale: number; endT: number } | null = null;
 
   /**
-   * Quem entra nas Brumas com `s`: ele e os companheiros que estão no porto (nível mínimo).
+   * Quem entra nas Brumas com `s`: ele e os companheiros que estão no mesmo mar, fora de combate (nível mínimo).
    * Gasta o bilhete do líder. null = não pode (o motivo já foi avisado).
    */
   /** Mapa bônus desta instância (null nos mares permanentes). */
@@ -223,7 +231,7 @@ export abstract class Base {
 
   protected respawn(s: Ship) {
     s.dead = false; s.hp = s.kind === 'player' ? Math.ceil(s.maxHp * RESPAWN_HP) : s.maxHp; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.vx = s.vy = 0;
-    if (s.kind === 'player') { Object.assign(s, this.harborSpawn()); s.ward = s.maxWard; this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) }); }
+    if (s.kind === 'player') { Object.assign(s, this.startSpot()); s.ward = s.maxWard; this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) }); }
     else {
       const p = this.freeSpot(s.def, 4); // num ponto qualquer do mar, só não em cima de outra
       s.x = p.x; s.y = p.y; s.dmgBy.clear(); s.heldT = 0; s.destX = s.destY = null; s.wanderT = 0; s.roaming = false; s.calmT = 0;

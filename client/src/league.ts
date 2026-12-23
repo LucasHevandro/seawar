@@ -1,6 +1,6 @@
 // Liga e eventos no cliente: janela da liga (tecla L), quadro do evento sob a carta náutica e baús da Corrida das Pérolas.
 import { esc } from './dom.ts';
-import {
+import { CENTER,
   REGATTA, MEDAL_ICON, fmtRace, regattaMedal, regattaTimes, DIVISIONS, DIVISION_KEYS, EVENTS, SEASONS, LEAGUE, PODIUM_PEARLS, divisionOf, eventSlots,
   type EventsSnap, type LeagueSnap,
 } from '@seawar/shared';
@@ -60,14 +60,15 @@ export function openLeague() {
 /** Regata das Boias: largada, marca da semana, medalhas e ranking próprio. */
 function regattaHtml(l: LeagueSnap | null) {
   const rg = l?.regatta, me = state.me, running = !!me?.rg, t = rg ? regattaTimes(rg.len) : null;
-  const canStart = !!me && me.port === 1 && state.mapKey === 'principal' && !running;
+  const mine = state.myId != null ? state.ships.get(state.myId)?.next : undefined;
+  const canStart = !!me && !!mine && state.mapKey === 'principal' && !running && Math.hypot(mine.x - CENTER.x, mine.y - CENTER.y) <= REGATTA.radius * 2;
   const rows = (rg?.top ?? []).map((r, i) => `<tr${r.name === state.myName ? ' class="on"' : ''}><td>${i + 1}</td><td>${esc(r.name)}</td><td>${(() => { const m = rg ? regattaMedal(r.ms / 1000, rg.len) : null; return m ? MEDAL_ICON[m] : ''; })()} ${fmtRace(r.ms)}</td><td>${i < REGATTA.prizes.length ? pearl(REGATTA.prizes[i]!) : ''}</td></tr>`).join('');
   return `<h4>🚩 Regata das Boias</h4>
-    <p class="shop-note">Minigame da semana: saia do porto do Mar do Farol, passe pelas ${REGATTA.buoys - 1} boias na ordem e volte ao farol. O percurso é o mesmo para todos até a liga virar.
+    <p class="shop-note">Minigame da semana: saia da boia no meio do Mar do Farol, passe pelas ${REGATTA.buoys - 1} boias na ordem e volte à largada. O percurso é o mesmo para todos até a liga virar.
       ${t ? `Medalhas: ${MEDAL_ICON.ouro} ${fmtRace(t.ouro * 1000)} · ${MEDAL_ICON.prata} ${fmtRace(t.prata * 1000)} · ${MEDAL_ICON.bronze} ${fmtRace(t.bronze * 1000)}.` : ''}
       Melhorar a sua marca com medalha dá ${REGATTA.pearls.ouro}, ${REGATTA.pearls.prata} ou ${REGATTA.pearls.bronze} pérolas; os três primeiros da semana levam ${REGATTA.prizes.join(', ')}.</p>
     <div class="rg-start"><button class="shop-btn" data-rg="${running ? 'stop' : 'start'}" ${running || canStart ? '' : 'disabled'}>${running ? 'Desistir' : 'Largar'}</button>
-      <small>${running ? 'Você está correndo: siga as boias.' : canStart ? 'Pronto para largar.' : 'A largada é no porto do Mar do Farol.'}${rg?.me.best ? ` Sua marca: <b>${fmtRace(rg.me.best)}</b>${rg.me.rank ? ` (${rg.me.rank}º)` : ''}.` : ''}</small></div>
+      <small>${running ? 'Você está correndo: siga as boias.' : canStart ? 'Pronto para largar.' : 'A largada é na boia do meio do Mar do Farol.'}${rg?.me.best ? ` Sua marca: <b>${fmtRace(rg.me.best)}</b>${rg.me.rank ? ` (${rg.me.rank}º)` : ''}.` : ''}</small></div>
     ${rows ? `<table><tr><th>#</th><th>Capitão</th><th>Tempo</th><th>Prêmio</th></tr>${rows}</table>` : '<p class="shop-note">Ninguém correu ainda nesta semana.</p>'}`;
 }
 

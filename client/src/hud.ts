@@ -1,238 +1,94 @@
-// Barra inferior: status (casco, XP, canhões, reparo), barra de atalhos (1–0),
-// botões de ação (atacar, parar, reparar) e bandejas por categoria.
+// Barra de baixo: medidores (Couraça, casco, canhões e experiência), atalhos 1 a 0 em várias
+// páginas, fileira de comandos e os menus suspensos (munição, arpão, itens...) que abrem acima dela.
 import { play } from './audio.ts';
-import { MAPS, levelPath, RAID, AMMO_KEYS, BONUS, BONUS_MAPS, PIECE_MAPS, BONUS_RULES, bonusName, piecesNeeded, isBonusKey, BOARD, HARPOON, isBeast, passageAt, seaBlock, seaName, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, type WeaponKey, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, USE_COOLDOWN, USE_KEYS, isStockKey, xpGoal, type AmmoKey,
-  AMMO, AMULET, SMOKE, BELL, FROST, PASSIVE, PASSIVE_KEYS, SHIP_MODELS, MONSTERS, type MonsterKey, type PassiveKey } from '@seawar/shared';
+import { BONUS_MAPS, HARPOON, PASSIVE_KEYS, SHIP_MODELS, WEAPONS, ammoFor, bonusName, levelPath, passageAt, seaBlock, seaName, xpGoal, type AmmoKey, type PassiveKey, type WeaponKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 import { $live, live } from './dom.ts';
 import { icon } from './icons.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
+import { AMMO_LOOK, ICON, ITEMS, PASSIVE_LOOK, byId, hunting, present, shortOf, stateOf, type ItemDef, type Pop } from './itens.ts';
+import { openWindow } from './ui.ts';
+import { t } from './i18n.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-// ---------- ícones (SVG simples, traço claro) ----------
-const svg = (body: string) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-const ICON = {
-  attack: svg('<path d="M4 4l9 9M4 4h4M4 4v4M20 4l-9 9M20 4h-4M20 4v4"/><path d="M9 15l-4 4M15 15l4 4M7.5 12.5l4 4M16.5 12.5l-4 4"/>'),
-  stop: svg('<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M9 12h6"/>'),
-  repair: svg('<path d="M14.5 6.5a4 4 0 0 0 5 5l-8.5 8.5a2.1 2.1 0 0 1-3-3z"/><path d="M4 4l4.5 4.5M3 7l4-4"/>'),
-  ammo: svg('<circle cx="8" cy="15" r="4"/><circle cx="16" cy="15" r="4"/><circle cx="12" cy="8" r="4"/>'),
-  weapon: svg('<path d="M3 13l13-6 2 4-13 6z"/><circle cx="7" cy="18" r="3"/><path d="M18 11l3-1.5"/>'),
-  consumable: svg('<path d="M7 4h10M8 4c-2 3-2 13 0 16h8c2-3 2-13 0-16"/><path d="M7 9h10M7 15h10"/>'),
-  map: svg('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/><path d="M17 10l2 2m0-2l-2 2"/>'),
-} as const;
-
-// ---------- catálogo ----------
-type Category = 'ammo' | 'weapon' | 'consumable' | 'map';
-interface ItemDef {
-  id: string;
-  name: string;
-  desc: string;
-  icon: string;
-  cat: Category | 'action';
-  locked?: boolean;
-  use?: () => void;
-}
-
-const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: string }> = {
-  ferro:    { name: 'Bala de ferro', ball: 'ball-iron', desc: 'Sólida. Maior dano.' },
-  corrente: { name: 'Bala de corrente', ball: 'ball-chain', desc: 'Rasga as velas: deixa o alvo lento.' },
-  brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: 'Fogo 🔥: incendeia o alvo e fere muito mais as criaturas de gelo.' },
-  peconha:  { name: 'Bala de peçonha', ball: 'ball-poison', desc: `Elite: mais dano que o ferro e envenena por ${AMMO.peconha.poison}s, mesmo fora do alcance. Compre com pérolas.` },
-  sangria:  { name: 'Bala sangradora', ball: 'ball-blood', desc: `Elite: mais dano que o ferro, e ${Math.round(AMMO.sangria.drain! * 100)}% do dano causado volta como casco. Compre com pérolas.` },
-  presa:    { name: 'Bala de presa', ball: 'ball-fang', desc: `Elite: ${Math.round((AMMO.presa.beast! - 1) * 100)}% a mais de dano em criaturas. Compre com pérolas.` },
-  geada:    { name: 'Bala de geada', ball: 'ball-frost', desc: 'Gelo ❄️: muito mais dano em criaturas de fogo, menos nas de gelo. Deixa o alvo um pouco lento.' },
-  centelha: { name: 'Bala de centelha', ball: 'ball-spark', desc: 'Raio ⚡: muito mais dano em criaturas de terra, menos nas de raio. Voa mais rápido.' },
-  lastro:   { name: 'Bala de lastro', ball: 'ball-stone', desc: 'Terra ⛰️: muito mais dano em criaturas de raio, menos nas de terra.' },
-};
-const PASSIVE_LOOK: Record<PassiveKey, { name: string; icon: string; desc: string }> = {
-  polvora: { name: 'Pólvora fina', icon: '⚫', desc: `Passivo: clique para ligar ou desligar. Ligada, gasta 1 por salva: +${Math.round(PASSIVE.polvora.dmg * 100)}% de dano e +${Math.round(PASSIVE.polvora.acc * 100)}% de acerto.` },
-  placa: { name: 'Placas de blindagem', icon: '🔩', desc: `Passivo: clique para ligar ou desligar. Ligadas, gastam 1 por golpe recebido e seguram ${Math.round(PASSIVE.placa.cut * 100)}% do dano.` },
-};
-const emoji = (e: string) => `<span>${e}</span>`;
-const pct = (m: number) => `${Math.round(m * 100)}%`;
-export const WEAPON_ICON: Record<WeaponKey, string> = { bronze: '💥', longo: '🔭', morteiro: '🌋', sentinela: '🏯', estandarte: '🚩', cometa: '☄️' };
-/** sublegenda da arma na bandeja */
-function weaponSub(k: WeaponKey) {
-  const me = state.me;
-  if (!me) return '';
-  return me.wpn === k ? 'equipada' : me.wp.includes(k) ? 'clique para equipar' : `nível ${WEAPONS[k].level} · loja`;
-}
-
-const ITEMS: ItemDef[] = [
-  { id: 'act:attack', name: 'Atacar', desc: `Ataca o alvo ({attack}): canhões contra navios, arpão contra monstros (alcance ${HARPOON.range}, 1 arpão por tiro).`, icon: ICON.attack, cat: 'action', use: () => send({ type: 'attack', on: true }) },
-  { id: 'act:stop', name: 'Parar', desc: 'Para de disparar, mantendo o alvo ({attack}).', icon: ICON.stop, cat: 'action', use: () => send({ type: 'attack', on: false }) },
-  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco; pedindo a até ${BOARD.approach} de distância, o navio encosta sozinho. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (posto + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
-    icon: emoji('🏴‍☠️'), cat: 'action', use: () => send({ type: 'board' }) },
-  { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate ({repair}).`, icon: ICON.repair, cat: 'action', use: () => send({ type: 'repair' }) },
-  ...AMMO_KEYS.map((k): ItemDef => ({
-    id: `ammo:${k}`, name: AMMO_LOOK[k].name, desc: AMMO_LOOK[k].desc, cat: 'ammo',
-    icon: `<span class="ball ${AMMO_LOOK[k].ball}"></span>`, use: () => send({ type: 'ammo', ammo: k }),
-  })),
-  ...WEAPON_KEYS.map((k): ItemDef => ({
-    id: `wpn:${k}`, name: WEAPONS[k].name, cat: 'weapon', icon: emoji(WEAPON_ICON[k]),
-    desc: `${WEAPONS[k].desc}\nDano ${pct(WEAPONS[k].dmg)} · alcance ${pct(WEAPONS[k].range)} · recarga ${pct(WEAPONS[k].cooldown)}${WEAPONS[k].splash ? ` · área ${WEAPONS[k].splash}` : ''}` +
-      (WEAPONS[k].price ? `\nNível ${WEAPONS[k].level} · ${WEAPONS[k].price} de ouro na loja do porto.` : '') + `\nTrocar de arma deixa os canhões ${WEAPON_SWAP_DELAY}s sem disparar.`,
-    use: () => {
-      if (state.me?.wp.includes(k)) send({ type: 'weapon', action: 'equip', key: k });
-      else toast(`${WEAPONS[k].name}: compre na loja do porto (nível ${WEAPONS[k].level}).`, 'bad');
-    },
-  })),
-  { id: 'item:kit', name: 'Kit de reparo', desc: `Recupera ${Math.round(REPAIR_KIT.heal * 100)}% do casco na hora, mesmo em combate. Recarga de ${REPAIR_KIT.cooldown}s.`, icon: emoji('🧰'), cat: 'consumable', use: () => send({ type: 'use', item: 'kit' }) },
-  { id: 'item:mina', name: 'Mina', desc: `Cai na água atrás do navio e explode quando um inimigo passa (${MINE.dmg} de dano em área). Até ${MINE.maxPerPlayer} no mar. Recarga de ${USE_COOLDOWN.mina}s.`, icon: emoji('💣'), cat: 'consumable', use: () => send({ type: 'use', item: 'mina' }) },
-  { id: 'item:foguete', name: 'Foguete', desc: `Tiro de ${ROCKET.dmg} de dano no alvo, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), cat: 'consumable', use: () => send({ type: 'use', item: 'foguete' }) },
-  { id: 'item:escudo', name: 'Escudo', desc: `Reduz o dano recebido pela metade por ${SHIELD.time}s. Recarga de ${USE_COOLDOWN.escudo}s.`, icon: emoji('🛡️'), cat: 'consumable', use: () => send({ type: 'use', item: 'escudo' }) },
-  { id: 'item:amuleto', name: 'Amuleto de coral', desc: `Recarrega ${Math.round(AMULET.ward * 100)}% da Couraça na hora, mesmo em combate. Recarga de ${USE_COOLDOWN.amuleto}s.`, icon: emoji('🔷'), cat: 'consumable', use: () => send({ type: 'use', item: 'amuleto' }) },
-  { id: 'item:fumaca', name: 'Bomba de fumaça', desc: `Cobre o navio por ${SMOKE.time}s: quem atira em você tem ${Math.round(SMOKE.dodge * 100)}% a menos de acerto. Boa para fugir. Recarga de ${USE_COOLDOWN.fumaca}s.`, icon: emoji('💨'), cat: 'consumable', use: () => send({ type: 'use', item: 'fumaca' }) },
-  { id: 'item:sino', name: 'Sino das Marés', desc: `Salta até ${BELL.range} na direção em que o navio navega (ou à frente), sem cair em ilhas. Bom para escapar. Recarga de ${USE_COOLDOWN.sino}s.`, icon: emoji('🔔'), cat: 'consumable', use: () => send({ type: 'use', item: 'sino' }) },
-  { id: 'item:gelo', name: 'Corrente de gelo', desc: `Prende o alvo no lugar: ${FROST.npc}s em criaturas e piratas, ${FROST.player}s em capitães e chefões. Alcance ${FROST.range}. Recarga de ${USE_COOLDOWN.gelo}s.`, icon: emoji('❄️'), cat: 'consumable', use: () => send({ type: 'use', item: 'gelo' }) },
-  ...PASSIVE_KEYS.map((k): ItemDef => ({
-    id: `pas:${k}`, name: PASSIVE_LOOK[k].name, desc: PASSIVE_LOOK[k].desc, icon: emoji(PASSIVE_LOOK[k].icon), cat: 'consumable',
-    use: () => send({ type: 'passive', item: k, on: !state.me?.pv.includes(k) }),
-  })),
-  { id: 'map:bilhete', name: 'Mar das Brumas', cat: 'map', icon: emoji('🌫️'),
-    desc: `Use um Bilhete das Brumas no porto para abrir uma expedição só sua (e do seu grupo que estiver no porto): ${BONUS.waves.length} ondas de criaturas e um baú no fim. Nível ${BONUS.minLevel}+, ${BONUS.timeLimit / 60} minutos. A partida leva ${BONUS_RULES.countdown}s. Afundar lá dentro leva você de volta ao porto.`,
-    use: () => send({ type: 'bonus', action: 'enter' }) },
-  ...PIECE_MAPS.map((k): ItemDef => {
-    const d = BONUS_MAPS[k];
-    return { id: `map:${k}`, name: d.name, cat: 'map', icon: emoji(d.icon),
-      desc: `${d.minCrew ? `Mapa de grupo: pede ${d.minCrew} capitães do grupo no porto. As criaturas miram quem mais as fere (a postura de cerco do Sentinela atrai), e o kit de reparo conserta também os companheiros perto. ` : ''}Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, abra no porto: ${d.waves.length} ondas e um baú no fim${d.waveCoin ? `, mais ${d.waveCoin.n} selos da Fenda por onda` : ''}. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
-      use: () => send({ type: 'bonus', action: 'enter', key: k }) };
-  }),
-  { id: 'map:motim', name: MAPS.motim.name, cat: 'map', icon: emoji('🏅'),
-    desc: `Raide aberto a todos os capitães (nível ${MAPS.motim.minLevel}+), com combate entre capitães. Use um Medalhão do Motim no porto para partir. A cada ${RAID.quota} amotinados afundados surge o Capitão Motineiro; a cada ${RAID.bossEvery / 3600} horas, o Rei das Marés Negras. Afundar lá dentro leva você ao Mar do Farol; para sair inteiro, use a passagem ao sul.`,
-    use: () => send({ type: 'raid' }) },
-  { id: 'map:sair', name: 'Sair da expedição', cat: 'map', icon: emoji('⚓'),
-    desc: `Volta ao porto depois de ${BONUS_RULES.countdown}s. A expedição continua para quem ficar.`, use: () => send({ type: 'bonus', action: 'leave' }) },
-];
-const byId = new Map(ITEMS.map((i) => [i.id, i]));
-
-const CATEGORIES: { cat: Category; label: string; icon: string }[] = [
-  { cat: 'ammo', label: 'Munições', icon: ICON.ammo },
-  { cat: 'weapon', label: 'Canhões', icon: ICON.weapon },
-  { cat: 'consumable', label: 'Consumíveis', icon: ICON.consumable },
-  { cat: 'map', label: 'Mapas bônus', icon: ICON.map },
-];
-
-/** Tem este item agora? Sem estoque (ou sem ter comprado o canhão), ele some do inventário e dos atalhos. */
-function owned(id: string): boolean {
-  const me = state.me, [cat, key] = id.split(':') as [string, string];
-  if (!me || cat === 'act' || id === 'ammo:ferro') return true;
-  if (cat === 'wpn') return me.wp.includes(key as WeaponKey);
-  if (id === 'map:sair') return !MAPS[state.mapKey].persistent;
-  if (cat === 'map' && isBonusKey(key)) return me.pc[key] > 0;
-  const sk = id === 'map:motim' ? 'medalhao' : key;
-  return !isStockKey(sk) || me.stock[sk] > 0;
-}
-
-// ---------- barra de atalhos ----------
-const SLOTS = 10, ALL_SLOTS = 20;
-// só munição e itens: atacar, reparar, arpão e abordar já têm botão e tecla próprios logo abaixo
-const DEFAULT_QUICK = ['ammo:ferro', 'ammo:corrente', 'ammo:brasa', 'item:kit', 'item:escudo', 'item:mina', 'item:foguete', 'item:amuleto', 'item:fumaca', 'item:gelo',
-  null, null, null, null, null, null, null, null, null, null];
-let quick: (string | null)[] = DEFAULT_QUICK.map((id) => (id && byId.has(id) ? id : null));
+// ---------- atalhos ----------
+/** Páginas de atalhos; cada uma tem 10 espaços, usados pelas teclas 1 a 0. */
+const PAGES = 4, SLOTS = 10, ALL_SLOTS = PAGES * SLOTS;
+// só munição e itens: os comandos já têm botão e tecla próprios logo abaixo
+const DEFAULT_QUICK = ['ammo:ferro', 'ammo:corrente', 'ammo:brasa', 'item:kit', 'item:escudo', 'item:mina', 'item:foguete', 'item:amuleto', 'item:fumaca', 'item:gelo'];
+const pad = (list: (string | null)[]) => Array.from({ length: ALL_SLOTS }, (_, i) => list[i] ?? null);
+let quick: (string | null)[] = pad(DEFAULT_QUICK);
+let page = 0;
 const quickKey = () => `seawar.quickbar.${state.myName.toLowerCase()}`;
-const saveQuick = () => localStorage.setItem(quickKey(), JSON.stringify(quick));
+const saveQuick = () => { try { localStorage.setItem(quickKey(), JSON.stringify(quick)); } catch { /* sem espaço: vale só nesta visita */ } };
 
 function loadQuick() {
+  page = 0;
+  quick = pad(DEFAULT_QUICK);
   try {
     const saved = JSON.parse(localStorage.getItem(quickKey()) ?? 'null') as unknown;
-    if (Array.isArray(saved) && (saved.length === SLOTS || saved.length === ALL_SLOTS)) {
-      quick = saved.map((id) => (typeof id === 'string' && byId.has(id) && !byId.get(id)!.locked ? id : null));
-      // barra salva antes da segunda barra existir: a segunda começa com o padrão
-      if (quick.length === SLOTS) quick.push(...DEFAULT_QUICK.slice(SLOTS).map((id) => (id && byId.has(id) && !quick.includes(id) ? id : null)));
-      // uma vez só: itens que acabaram de ser liberados vão para os espaços vazios da barra salva
-      const newsKey = quickKey() + '.novos';
-      if (!localStorage.getItem(newsKey)) {
-        for (const id of ['item:mina', 'item:foguete', 'item:escudo']) {
-          const free = quick.indexOf(null);
-          if (free < 0) break;
-          if (!quick.includes(id)) quick[free] = id;
-        }
-        localStorage.setItem(newsKey, '1');
-        saveQuick();
-      }
-      tidyQuick();
-      return;
-    }
+    // barras salvas antes das páginas tinham 10 ou 20 espaços: viram a primeira e a segunda página
+    if (Array.isArray(saved) && saved.length >= SLOTS && saved.length % SLOTS === 0) quick = pad(saved.map((id) => (typeof id === 'string' && byId.has(id) ? id : null)));
   } catch { /* usa o padrão */ }
-  quick = DEFAULT_QUICK.map((id) => (id && byId.has(id) ? id : null));
-}
-
-/** Uma vez só: tira da barra salva os comandos repetidos e preenche o lugar deles com o que estava na segunda barra. */
-function tidyQuick() {
-  const key = quickKey() + '.enxuta';
-  if (localStorage.getItem(key)) return;
-  const free = quick.flatMap((id, i) => (id?.startsWith('act:') ? [i] : []));
-  for (const i of free) quick[i] = null;
-  for (const i of free.filter((x) => x < SLOTS)) {
-    const j = quick.findIndex((id, n) => n >= SLOTS && id != null);
-    if (j < 0) break;
-    quick[i] = quick[j]!; quick[j] = null;
-  }
-  localStorage.setItem(key, '1');
-  saveQuick();
-}
-
-function useItem(it: ItemDef | undefined) {
-  if (!it) return;
-  if (it.locked) { toast(`${it.name}: em breve.`); return; }
-  it.use?.();
 }
 
 /** Troca {ação} pela tecla configurada. */
-const withKeys = (t: string) => t.replace(/\{(\w+)\}/g, (_, a: string) => a in settings.keys ? keyLabel(settings.keys[a as KeyAction]) : a);
+const withKeys = (s: string) => s.replace(/\{(\w+)\}/g, (_, a: string) => a in settings.keys ? keyLabel(settings.keys[a as KeyAction]) : a);
 const tooltip = (it: ItemDef) => `${it.name}\n${withKeys(it.desc)}`;
-const slotIcon = (it: ItemDef) => `<span class="slot-ico">${it.icon}</span>`;
+const face = (ico: string) => `<span class="slot-ico">${ico}</span><span class="qty"></span><span class="cdmask"></span>`;
+
+/** Com o cadeado fechado nada se arrasta; o aviso explica por quê. */
+function mayDrag(e: DragEvent) {
+  if (!settings.ui.locked) return true;
+  e.preventDefault();
+  toast('Barra travada: abra o cadeado ao lado dela para arrastar.');
+  return false;
+}
+function dragItem(el: HTMLElement, id: string) {
+  el.draggable = true;
+  el.ondragstart = (e) => { if (!mayDrag(e)) return; e.dataTransfer!.setData('text/plain', `item:${id}`); e.dataTransfer!.effectAllowed = 'copy'; };
+}
 
 function renderQuick() {
-  renderBar($('quickbar'), 0);
-  renderBar($('quickbar2'), SLOTS);
-  renderSets();
-  markBar2();
-}
-/** A segunda barra só aparece se tiver algo nela, ou com os itens abertos (para arrastar). */
-function markBar2() { $live('quickbar2').cls('vazia', !quick.slice(SLOTS).some((id) => id && owned(id)) && !sets.some(Boolean)); }
-/** Desenha os 10 espaços de uma barra a partir do espaço `from`. */
-function renderBar(bar: HTMLElement, from: number) {
-  bar.querySelectorAll('.qslot').forEach((el) => el.remove());
-  quick.slice(from, from + SLOTS).forEach((id, j) => {
-    const i = from + j;
-    const it = id ? byId.get(id) : undefined;
+  const bar = $('quickbar');
+  bar.innerHTML = '';
+  $('quickPage').textContent = String(page + 1);
+  for (let j = 0; j < SLOTS; j++) {
+    const i = page * SLOTS + j, id = quick[i], it = id ? byId.get(id) : undefined;
     const b = document.createElement('button');
     b.className = 'qslot' + (it ? '' : ' empty');
-    b.dataset.slot = String(i);
     if (it) { b.dataset.item = it.id; b.title = tooltip(it); }
-    const key = settings.keys[`slot${i + 1}` as KeyAction];
-    b.innerHTML = `<span class="key">${key ? keyLabel(key) : ''}</span>${it ? slotIcon(it) : ''}<span class="qty"></span><span class="cdmask"></span>`;
+    const key = settings.keys[`slot${j + 1}` as KeyAction], own = i >= SLOTS && i < SLOTS * 2 ? settings.keys[`slot${i + 1}` as KeyAction] : '';
+    b.innerHTML = `${own ? `<span class="own">${keyLabel(own)}</span>` : ''}<span class="key">${key ? keyLabel(key) : ''}</span>${it ? face(it.icon) : ''}`;
+    b.onclick = () => it?.use();
+    b.oncontextmenu = (e) => { e.preventDefault(); if (it && !settings.ui.locked) { quick[i] = null; saveQuick(); renderQuick(); } };
     b.draggable = !!it;
-    b.onclick = () => { if (it && owned(it.id)) useItem(it); };
-    b.oncontextmenu = (e) => { e.preventDefault(); if (it) { quick[i] = null; saveQuick(); renderQuick(); } };
-    b.ondragstart = (e) => { if (!it || !owned(it.id)) { e.preventDefault(); return; } e.dataTransfer!.setData('text/plain', `slot:${i}`); e.dataTransfer!.effectAllowed = 'move'; };
+    b.ondragstart = (e) => { if (!it || !mayDrag(e)) return; e.dataTransfer!.setData('text/plain', `slot:${i}`); e.dataTransfer!.effectAllowed = 'move'; };
     // arrastou um atalho para fora da barra: remove
-    b.ondragend = (e) => { if (e.dataTransfer!.dropEffect === 'none' && !bar.matches(':hover')) { quick[i] = null; saveQuick(); renderQuick(); } };
-    b.ondragover = (e) => { e.preventDefault(); b.classList.add('drop'); };
+    b.ondragend = (e) => { if (!settings.ui.locked && e.dataTransfer!.dropEffect === 'none' && !bar.matches(':hover')) { quick[i] = null; saveQuick(); renderQuick(); } };
+    b.ondragover = (e) => { if (settings.ui.locked) return; e.preventDefault(); b.classList.add('drop'); };
     b.ondragleave = () => b.classList.remove('drop');
     b.ondrop = (e) => {
       e.preventDefault(); b.classList.remove('drop');
+      if (settings.ui.locked) return;
       const data = e.dataTransfer!.getData('text/plain');
       if (data.startsWith('slot:')) {
         const from = Number(data.slice(5));
+        if (!(from >= 0 && from < ALL_SLOTS)) return;
         [quick[from], quick[i]] = [quick[i]!, quick[from]!];
-      } else if (data.startsWith('item:')) {
-        const dropped = byId.get(data.slice(5));
-        if (!dropped || dropped.locked) { toast('Esse item ainda não está disponível.', 'bad'); return; }
-        const existing = quick.indexOf(dropped.id);
-        if (existing >= 0) quick[existing] = quick[i]!; // já estava na barra: troca de lugar
-        quick[i] = dropped.id;
-      }
-      saveQuick(); renderQuick();
+      } else if (data.startsWith('item:') && byId.has(data.slice(5))) {
+        const id = data.slice(5), was = quick.indexOf(id, page * SLOTS);
+        if (was >= 0 && was < (page + 1) * SLOTS) quick[was] = quick[i]!; // já estava nesta página: troca de lugar
+        quick[i] = id;
+      } else return;
+      saveQuick(); renderQuick(); updateDock();
     };
     bar.appendChild(b);
-  });
+  }
 }
+function turnQuick(by: number) { page = (page + by + PAGES) % PAGES; renderQuick(); updateDock(); }
 
 // ---------- conjuntos (munição, canhão e passivos salvos) ----------
 interface GearSet { ammo: AmmoKey; wpn: WeaponKey; pv: PassiveKey[] }
@@ -253,7 +109,7 @@ export function saveSet(i: number) {
   sets[i] = { ammo: me.ammo, wpn: me.wpn, pv: [...me.pv] };
   localStorage.setItem(setsKey(), JSON.stringify(sets));
   toast(`Conjunto ${ROMAN[i]} salvo: ${setText(sets[i]!)}.`, 'good');
-  renderSets();
+  refreshQuickKeys();
 }
 /** Troca para a munição, o canhão e os passivos do conjunto. */
 export function applySet(i: number) {
@@ -268,104 +124,137 @@ export function applySet(i: number) {
   for (const k of PASSIVE_KEYS) if (me.pv.includes(k) !== g.pv.includes(k)) send({ type: 'passive', item: k, on: g.pv.includes(k) });
   toast(`Conjunto ${ROMAN[i]}: ${setText(g)}.`);
 }
-function renderSets() {
-  const box = $('gearSets');
-  box.innerHTML = sets.map((g, i) => {
-    const key = settings.keys[`set${i + 1}` as KeyAction];
-    return `<button class="gset${g ? '' : ' empty'}" data-set="${i}" title="${g ? `Conjunto ${ROMAN[i]}: ${setText(g)}` : `Conjunto ${ROMAN[i]} vazio`}\nClique: usar · botão direito ou Shift + clique: guardar o atual${key ? ` · tecla ${keyLabel(key)}` : ''}">${ROMAN[i]}</button>`;
-  }).join('');
-  box.querySelectorAll<HTMLButtonElement>('[data-set]').forEach((b) => {
-    const i = Number(b.dataset.set);
-    b.onclick = (e) => (e.shiftKey ? saveSet(i) : applySet(i));
-    b.oncontextmenu = (e) => { e.preventDefault(); saveSet(i); };
-  });
-  markSet();
-  markBar2();
-}
-/** Destaca o conjunto igual ao que está em uso. */
-function markSet() {
-  const me = state.me;
-  if (!me) return;
-  document.querySelectorAll<HTMLElement>('#gearSets [data-set]').forEach((b) => {
-    const g = sets[Number(b.dataset.set)];
-    b.classList.toggle('on', !!g && g.ammo === me.ammo && g.wpn === me.wpn && PASSIVE_KEYS.every((k) => me.pv.includes(k) === g.pv.includes(k)));
-  });
-}
 
-// ---------- barra principal e bandejas ----------
-let openCat: Category | null = null;
+const setTitle = (i: number) => { const g = sets[i], key = settings.keys[`set${i + 1}` as KeyAction];
+  return `${g ? `Conjunto ${ROMAN[i]}: ${setText(g)}` : `Conjunto ${ROMAN[i]} vazio`}\nClique: usar · botão direito ou Shift + clique: guardar o atual${key ? ` · tecla ${keyLabel(key)}` : ''}`; };
+/** O conjunto é igual ao que está em uso? */
+const setOn = (g: GearSet | null) => { const me = state.me; return !!g && !!me && g.ammo === me.ammo && g.wpn === me.wpn && PASSIVE_KEYS.every((k) => me.pv.includes(k) === g.pv.includes(k)); };
 
-function mainButton(label: string, icon: string, cls: string, onClick: () => void, title: string) {
-  const b = document.createElement('button');
-  b.className = `mbtn ${cls}`;
-  b.title = title;
-  b.innerHTML = `<span class="slot-ico">${icon}</span><span class="lbl">${label}</span>`;
-  b.onclick = onClick;
-  return b;
-}
-
-/** Tecla de cada comando, mostrada no canto do botão. */
-const ACT_KEY: Record<string, KeyAction> = { 'act:attack': 'attack', 'act:repair': 'repair', 'act:board': 'board' };
+// ---------- fileira de comandos ----------
+interface Cmd { label: string; icon: string; title?: string; key?: KeyAction; item?: string; pop?: Pop; win?: string; set?: number; use?: () => void }
+const act = (id: string, key?: KeyAction): Cmd => { const it = byId.get(id)!; return { label: it.name, icon: it.icon, title: tooltip(it), key, item: id, use: it.use }; };
+const POPS: Record<Pop, { label: string; title: string; icon: string }> = {
+  municao: { label: 'Munição', title: 'Escolher munição', icon: '' },
+  arpao: { label: 'Arpão', title: 'Escolher arpão', icon: icon('tridente') },
+  outros: { label: 'Nos outros', title: 'Usar item em outros', icon: icon('alvo') },
+  voce: { label: 'Em você', title: 'Usar item em você', icon: icon('escudo') },
+  diversos: { label: 'Outros itens', title: 'Usar outros itens', icon: icon('caixa') },
+  canhao: { label: 'Canhões', title: 'Trocar de canhão', icon: icon('canhao') },
+};
+const menu = (p: Pop, item?: string): Cmd => ({ label: POPS[p].label, icon: POPS[p].icon, title: POPS[p].title, pop: p, item });
+const win = (name: string, label: string, ico: string, key?: KeyAction): Cmd => ({ label, icon: icon(ico), title: label, key, win: name, item: `win:${name}`, use: () => openWindow(name) });
+const cmdPages = (): Cmd[][] => [
+  [act('act:attack', 'attack'), act('act:stop'), act('act:board', 'board'), menu('municao', `ammo:${state.me?.ammo ?? 'ferro'}`), menu('arpao', 'arp:arpao'), menu('outros'), menu('voce'), menu('diversos'),
+    win('caldeirao', 'Caldeirão', 'frasco'), act('act:repair', 'repair')],
+  [menu('canhao'), ...ROMAN.map((r, i): Cmd => ({ label: `Conjunto ${r}`, icon: `<b class="roman">${r}</b>`, title: setTitle(i), key: `set${i + 1}` as KeyAction, set: i })),
+    win('loja', 'Loja', 'balanca', 'shop'), win('missoes', 'Missões', 'pergaminho', 'missions'), win('oficina', 'Oficina', 'martelo', 'workshop'), win('mundo', 'Mapa-múndi', 'globo', 'world'), win('progresso', 'Habilidades', 'estrela', 'skills')],
+];
+let cmdPage = 0;
 function renderMainbar() {
-  const acts = $('actionBtns'); acts.innerHTML = '';
-  for (const id of ['act:attack', 'act:repair', 'act:board']) {
-    const it = byId.get(id)!;
-    // atacar e parar são o mesmo botão
-    const use = id === 'act:attack' ? () => send({ type: 'attack', on: !state.me?.att }) : () => useItem(it);
-    const b = mainButton(it.name, it.icon, id.slice(4), use, tooltip(it)), key = settings.keys[ACT_KEY[id]!];
-    if (key) b.insertAdjacentHTML('beforeend', `<span class="key">${keyLabel(key)}</span>`);
-    b.draggable = true;
-    b.ondragstart = (e) => e.dataTransfer!.setData('text/plain', `item:${id}`);
-    acts.appendChild(b);
+  const bar = $('mainbar'), pages = cmdPages();
+  bar.innerHTML = '';
+  $('cmdPage').textContent = String(cmdPage + 1);
+  for (const c of pages[cmdPage]!) {
+    const b = document.createElement('button'), key = c.key && settings.keys[c.key];
+    b.className = 'mbtn';
+    b.title = c.title ?? c.label;
+    b.setAttribute('aria-label', c.label);
+    b.innerHTML = `${key ? `<span class="key">${keyLabel(key)}</span>` : ''}${face(c.icon)}<span class="wait"></span>${c.pop ? '<span class="caret">▲</span>' : ''}`;
+    if (c.item) b.dataset.item = c.item;
+    if (c.pop) { b.dataset.pop = c.pop; b.onclick = () => togglePop(c.pop!); }
+    else if (c.set != null) {
+      const i = c.set;
+      b.dataset.set = String(i);
+      b.onclick = (e) => (e.shiftKey ? saveSet(i) : applySet(i));
+      b.oncontextmenu = (e) => { e.preventDefault(); saveSet(i); };
+    } else b.onclick = () => c.use?.();
+    if (c.item && !c.pop && byId.has(c.item)) dragItem(b, c.item);
+    bar.appendChild(b);
   }
-  const cats = $('catBtns'); cats.innerHTML = '';
-  const bag = mainButton('Itens', icon('caixa'), 'cat', () => (openCat ? closeTray() : toggleTray(lastCat)), 'Munições, canhões, consumíveis e mapas bônus: clique para usar ou arraste para os atalhos');
-  bag.insertAdjacentHTML('beforeend', '<span class="caret">▲</span>');
-  cats.appendChild(bag);
+}
+function turnCmds(by: number) {
+  const n = cmdPages().length;
+  cmdPage = (cmdPage + by + n) % n;
+  closeLoose(); renderMainbar(); updateDock();
 }
 
-/** Última categoria aberta, para a janela de itens voltar onde estava. */
-let lastCat: Category = 'ammo';
-function toggleTray(cat: Category) {
-  openCat = openCat === cat ? null : cat;
-  lastCat = cat;
-  renderTray();
-}
-export function closeTray() {
-  if (!openCat) return false;
-  openCat = null; renderTray();
-  return true;
-}
+// ---------- menus suspensos ----------
+/** Acima disto o menu ganha a segunda coluna; e a busca. */
+const ONE_COL = 5, SEARCH_FROM = 7;
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const pops = new Map<Pop, { el: HTMLElement; pinned: boolean; ids: string }>();
+const itemsOf = (p: Pop) => ITEMS.filter((i) => i.pop === p && present(i.id));
 
-/** O que a janela de itens está mostrando: mudou o estoque, redesenha. */
-let trayIds = '';
-function renderTray() {
-  document.querySelectorAll<HTMLElement>('#catBtns .mbtn').forEach((b) => b.classList.toggle('on', !!openCat));
-  document.body.classList.toggle('tray-open', !!openCat);
-  const tray = $('tray');
-  tray.hidden = !openCat;
-  if (!openCat) return;
-  $('trayTitle').innerHTML = CATEGORIES.map((c) => `<button data-tcat="${c.cat}" class="${c.cat === openCat ? 'on' : ''}">${c.icon}${c.label}</button>`).join('');
-  $('trayTitle').querySelectorAll<HTMLButtonElement>('button').forEach((b) => { b.onclick = () => { if (b.dataset.tcat !== openCat) toggleTray(b.dataset.tcat as Category); }; });
-  const list = $('trayItems'), mine = ITEMS.filter((i) => i.cat === openCat && owned(i.id));
-  list.innerHTML = mine.length ? '' : '<p class="tray-empty">Nada aqui por enquanto. A loja do porto vende e a caçada também traz.</p>';
-  trayIds = mine.map((i) => i.id).join();
-  for (const it of mine) {
-    const wrap = document.createElement('div'); wrap.className = 'titem-wrap';
+function togglePop(p: Pop) {
+  if (pops.has(p)) { closePop(p); return; }
+  closeLoose();
+  const el = document.createElement('section');
+  el.className = 'pop panel';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', POPS[p].title);
+  el.innerHTML = `<header><b>${POPS[p].title}</b><button class="pin"></button><button class="x" title="Fechar">✕</button></header>
+    <label class="pop-search">${icon('lupa')}<input type="text" maxlength="30" placeholder="Buscar…" aria-label="Buscar"><button title="Limpar a busca" hidden>✕</button></label>
+    <div class="pop-items"></div>`;
+  const me = { el, pinned: false, ids: '' };
+  pops.set(p, me);
+  $('pops').appendChild(el);
+  el.querySelector<HTMLButtonElement>('.x')!.onclick = () => closePop(p);
+  const pin = el.querySelector<HTMLButtonElement>('.pin')!;
+  const showPin = () => { pin.innerHTML = icon(me.pinned ? 'cadeado' : 'aberto'); pin.classList.toggle('on', me.pinned); pin.title = me.pinned ? 'Fixado: continua aberto. Clique para soltar.' : 'Fixar: continua aberto ao clicar fora ou usar um item.'; };
+  pin.onclick = () => { me.pinned = !me.pinned; showPin(); };
+  showPin();
+  const input = el.querySelector('input')!, clear = el.querySelector<HTMLButtonElement>('.pop-search button')!;
+  input.oninput = () => { clear.hidden = !input.value; filterPop(el); };
+  clear.onclick = () => { input.value = ''; clear.hidden = true; filterPop(el); input.focus(); };
+  input.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (input.value) clear.click(); else closePop(p); } };
+  fillPop(p); placePops(); updateDock();
+}
+/** Cartões do menu: miniatura, nome, efeito e quantidade. */
+function fillPop(p: Pop) {
+  const me = pops.get(p)!, list = itemsOf(p), box = me.el.querySelector<HTMLElement>('.pop-items')!;
+  me.ids = list.map((i) => i.id).join();
+  me.el.classList.toggle('two', list.length > ONE_COL);
+  me.el.querySelector<HTMLElement>('.pop-search')!.hidden = list.length < SEARCH_FROM;
+  box.innerHTML = '';
+  for (const it of list) {
     const b = document.createElement('button');
-    const notOwned = it.id.startsWith('wpn:') && !state.me?.wp.includes(it.id.slice(4) as WeaponKey);
-    b.className = 'titem' + (it.locked ? ' locked' : '') + (notOwned ? ' unowned' : '');
-    b.dataset.item = it.id; b.title = tooltip(it);
-    b.innerHTML = slotIcon(it) + (it.locked ? '<span class="lockbadge">🔒</span>' : '') + '<span class="qty"></span><span class="cdmask"></span>';
-    b.draggable = !it.locked;
-    b.ondragstart = (e) => { e.dataTransfer!.setData('text/plain', `item:${it.id}`); e.dataTransfer!.effectAllowed = 'copy'; };
-    b.onclick = () => useItem(it);
-    const sub = it.locked ? 'em breve' : it.id.startsWith('wpn:') ? weaponSub(it.id.slice(4) as WeaponKey) : '';
-    wrap.append(b);
-    wrap.insertAdjacentHTML('beforeend', `<div class="nm">${it.name}${sub ? `<small>${sub}</small>` : ''}</div>`);
-    list.appendChild(wrap);
+    b.className = 'card'; b.dataset.item = it.id; b.title = tooltip(it);
+    b.innerHTML = `<span class="thumb"><span class="slot-ico">${it.icon}</span><span class="cdmask"></span></span><span class="txt"><b>${it.name}</b><small></small></span><span class="qty"></span>`;
+    b.onclick = () => { it.use(); if (!me.pinned) closePop(p); };
+    dragItem(b, it.id);
+    box.appendChild(b);
   }
-  updateDock();
+  box.insertAdjacentHTML('beforeend', '<p class="pop-none" hidden>Nada encontrado.</p>');
+  filterPop(me.el);
+}
+/** Filtra pelo nome e pela descrição, no idioma em uso e sem ligar para acentos. */
+function filterPop(el: HTMLElement) {
+  const q = plain(el.querySelector('input')!.value.trim());
+  let n = 0;
+  el.querySelectorAll<HTMLElement>('.card').forEach((c) => {
+    const it = byId.get(c.dataset.item!)!, hit = !q || plain(t(`${it.name}\n${it.desc}`)).includes(q);
+    c.hidden = !hit; if (hit) n++;
+  });
+  el.querySelector<HTMLElement>('.pop-none')!.hidden = n > 0;
+}
+function closePop(p: Pop) { pops.get(p)?.el.remove(); pops.delete(p); placePops(); updateDock(); }
+/** Fecha os que não estão fixados. */
+function closeLoose() { let any = false; for (const [p, m] of [...pops]) if (!m.pinned) { any = true; closePop(p); } return any; }
+/** Esc: fecha os soltos; sem nenhum, os fixados. */
+export function closeTray() {
+  if (closeLoose()) return true;
+  const any = pops.size > 0;
+  for (const p of [...pops.keys()]) closePop(p);
+  return any;
+}
+/** Um menu só: em cima do botão dele. Vários: lado a lado, no meio da barra. */
+function placePops() {
+  const box = $('pops'), dock = $('dock'), W = dock.offsetWidth;
+  document.body.classList.toggle('pop-open', pops.size > 0);
+  if (!pops.size) return;
+  const w = box.offsetWidth, only = pops.size === 1 ? document.querySelector<HTMLElement>(`#mainbar [data-pop="${[...pops.keys()][0]}"]`) : null;
+  const left = only ? Math.max(0, Math.min(W - w, only.offsetLeft + only.offsetWidth / 2 - w / 2)) : (W - w) / 2;
+  box.style.left = `${Math.round(left)}px`;
+  box.classList.toggle('down', dock.getBoundingClientRect().top < innerHeight * 0.45); // barra movida para o alto: abre para baixo
 }
 
 // ---------- aviso rápido ----------
@@ -381,114 +270,69 @@ export function toast(text: string, kind?: 'good' | 'bad') {
 
 // ---------- atualização a cada snapshot ----------
 const bar = (id: string, frac: number) => $live(id).css('width', (Math.max(0, Math.min(1, frac)) * 100).toFixed(1) + '%');
+/** 950 · 12,5k · 3,2M */
+export function brief(n: number) {
+  const f = (v: number, u: string) => (v >= 100 ? String(Math.floor(v)) : (Math.floor(v * 10) / 10).toString().replace('.', ',')) + u;
+  return n >= 1e6 ? f(n / 1e6, 'M') : n >= 1e4 ? f(n / 1e3, 'k') : String(Math.round(n));
+}
 let lastLvl = 0;
 
-let lastWeapons = '';
 export function updateDock() {
   const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
   if (!me || !mine) return;
-  markSet();
-  if (openCat && ITEMS.filter((i) => i.cat === openCat && owned(i.id)).map((i) => i.id).join() !== trayIds) renderTray();
-  document.querySelectorAll<HTMLElement>('.qslot[data-item]').forEach((el) => { // atalho sem estoque: o espaço fica vazio até o item voltar
-    const has = owned(el.dataset.item!);
-    if (el.classList.contains('empty') !== has) return;
-    el.classList.toggle('empty', !has);
-    el.title = has ? tooltip(byId.get(el.dataset.item!)!) : '';
-  });
-  markBar2();
-  $live('quickbar2').hidden = !settings.ui.bar2;
 
+  const wd = mine.wd ?? 0, mwd = mine.mwd ?? 0;
+  bar('dWard', mwd ? wd / mwd : 0);
+  $live('dWardText').textContent = mwd ? `${brief(wd)} / ${brief(mwd)}` : 'sem Couraça';
+  live($('dWard').parentElement!).title = `Couraça ${wd} / ${mwd}: segura parte de cada dano antes do casco e se recupera fora de combate`;
   bar('dHp', mine.hp / mine.mhp);
-  $live('dWard').css('width', `${mine.mwd ? Math.max(0, Math.min(1, (mine.wd ?? 0) / mine.mwd)) * 100 : 0}%`);
-  $live('dHpText').textContent = `${mine.hp} / ${mine.mhp}`;
-  live($('dHp').parentElement!).title = `Casco ${mine.hp} / ${mine.mhp}${mine.mwd ? ` · Couraça (faixa azul) ${mine.wd ?? 0} / ${mine.mwd}: segura parte de cada dano e se recupera fora de combate` : ''}`;
+  $live('dHpText').textContent = `${brief(mine.hp)} / ${brief(mine.mhp)}`;
+  live($('dHp').parentElement!).title = `Casco ${mine.hp} / ${mine.mhp}`;
 
   const base = me.lvl > 1 ? xpGoal(me.lvl - 1) : 0, path = levelPath(me.lvl, me.xp, me.ms.done), ended = me.ms.done.includes(path.pirate);
   const pct = Math.max(0, me.xp - base) / (path.goal - base);
   bar('dXp', Math.min(1, pct));
-  $live('dXpText').textContent = ended ? 'Jornada completa' : path.open ? 'Missão pirata liberada!' : path.xpOk ? `Meta alcançada · missões ${path.need.length - path.missing.length}/${path.need.length}` : `${Math.floor(pct * 100)}%`;
-  live($('dXp').parentElement!).title = `Experiência: ${me.xp} · meta do nível ${me.lvl}: ${path.goal} (o que passar da meta continua contando)\nMissões do nível: ${path.need.length - path.missing.length} de ${path.need.length}\nPosto ${me.rk}: cada posto dá um ponto de habilidade e mais casco`;
-  live($('dXp').parentElement!).cls('capped', path.open && !ended);
-  $live('dLvl').textContent = String(me.lvl);
+  $live('dLvl').textContent = `Nível ${me.lvl}`;
+  $live('dXpText').textContent = ended ? 'Jornada completa' : path.open ? 'Missão pirata liberada!' : path.xpOk ? `Missões ${path.need.length - path.missing.length}/${path.need.length}` : `${brief(me.xp)} / ${brief(path.goal)}`;
+  const xp = $('dXp').parentElement!;
+  live(xp).title = `Experiência: ${me.xp} · meta do nível ${me.lvl}: ${path.goal} (o que passar da meta continua contando)\nMissões do nível: ${path.need.length - path.missing.length} de ${path.need.length}\nPosto ${me.rk}: cada posto dá um ponto de habilidade e mais casco`;
+  live(xp).cls('capped', path.open && !ended);
   $live('capLvl').textContent = String(me.lvl);
-  if (lastLvl && me.lvl > lastLvl) { const b = $('lvlBadge'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); play('level'); }
+  if (lastLvl && me.lvl > lastLvl) { xp.classList.remove('up'); void xp.offsetWidth; xp.classList.add('up'); play('level'); }
   lastLvl = me.lvl;
 
-  const tgt = me.target != null ? state.ships.get(me.target)?.info : undefined;
-  const mon = tgt?.k === 1 && tgt.m && tgt.m in MONSTERS ? MONSTERS[tgt.m as MonsterKey] : undefined;
   // caçando monstro, o medidor é o do arpão
-  const hunting = !!mon && isBeast(mon), cd = hunting ? me.hcd : me.cd;
-  const ammo = state.ammo[me.ammo] ? ammoFor(me.ammo, me.wpn) : undefined;
-  const cdFrac = hunting ? Math.min(1, me.hcd / HARPOON.cooldown) : ammo ? Math.min(1, me.cd / Math.max(ammo.cooldown, me.cd)) : 0;
-  $live('dCdName').textContent = hunting ? 'Arpão' : 'Canhões';
-  // arma trocada ou comprada: refaz a bandeja aberta e marca a equipada
-  const wkey = me.wpn + me.wp.join();
-  if (wkey !== lastWeapons) { lastWeapons = wkey; if (openCat === 'weapon') renderTray(); }
-  document.querySelectorAll<HTMLElement>('[data-item^="wpn:"]').forEach((el) => live(el).cls('on', el.dataset.item === `wpn:${me.wpn}`));
-  bar('dCd', 1 - cdFrac);
+  const hunt = hunting(), cd = hunt ? me.hcd : me.cd, full = hunt ? HARPOON.cooldown : Math.max(ammoFor(me.ammo, me.wpn).cooldown, me.cd);
+  bar('dCd', 1 - Math.min(1, cd / full));
+  $live('dCdName').textContent = hunt ? 'Arpão' : 'Canhões';
+  $live('dCdText').textContent = cd > 0 ? `${cd.toFixed(1)}s` : me.att ? 'Disparando' : 'Pronto';
   live($('dCd').parentElement!).cls('ready', cd <= 0);
-  $live('dCdText').textContent = hunting ? `${me.stock.arpao} arpões` : cd > 0 ? `${cd.toFixed(1)}s` : me.att ? 'Disparando' : '';
 
-  const rep = $('dRep').parentElement!, full = mine.hp >= mine.mhp;
-  live(rep).cls('busy', !!me.rep);
-  live(rep).cls('locked', !me.rep && me.combat > 0);
-  if (me.rep) { bar('dRep', mine.hp / mine.mhp); $live('dRepText').textContent = `Reparando ${Math.floor(mine.hp / mine.mhp * 100)}%`; }
-  else if (me.combat > 0) { bar('dRep', 1 - me.combat / REPAIR.combatLock); $live('dRepText').textContent = `Em combate ${Math.ceil(me.combat)}s`; }
-  else { bar('dRep', 1); $live('dRepText').textContent = full ? '' : `Disponível (${keyLabel(settings.keys.repair)})`; }
+  // botão da munição: sempre a que está em uso, com a quantidade do porão
+  const ab = document.querySelector<HTMLElement>('#mainbar [data-pop="municao"]'), aid = `ammo:${me.ammo}`;
+  if (ab && ab.dataset.ico !== aid) { ab.dataset.item = ab.dataset.ico = aid; ab.querySelector('.slot-ico')!.innerHTML = byId.get(aid)!.icon; ab.title = `${POPS.municao.title}\nEm uso: ${AMMO_LOOK[me.ammo].name}`; }
+  const kb = document.querySelector<HTMLElement>('#mainbar [data-item="act:attack"]'), look = hunt ? 'arpao' : 'canhao';
+  if (kb && kb.dataset.ico !== look) { kb.dataset.ico = look; kb.querySelector('.slot-ico')!.innerHTML = hunt ? icon('tridente') : ICON.attack; }
+  const bb = document.querySelector<HTMLElement>('#mainbar [data-item="act:board"]'), crew = SHIP_MODELS[me.model].crew;
+  if (bb) live(bb).title = `Abordar (${keyLabel(settings.keys.board)}) · valor de abordagem ${me.bp}: posto ${me.rk} + ${Math.min(me.stock.marujo, crew)} marujos (de ${crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, crew)} sabres`;
 
-  // estados dos botões e slots
-  const setOn = (sel: string, on: boolean) => document.querySelectorAll<HTMLElement>(sel).forEach((el) => live(el).cls('on', on));
-  setOn('.mbtn.attack, [data-item="act:attack"]', !!me.att);
-  const atkBtn = document.querySelector<HTMLElement>('.mbtn.attack');
-  const beast = !!mon && isBeast(mon), atkState = me.att ? 'Parar' : beast ? 'Arpoar' : 'Atacar';
-  if (atkBtn && atkBtn.dataset.att !== atkState) { // o mesmo botão ataca (canhão ou arpão) e para
-    atkBtn.dataset.att = atkState;
-    atkBtn.querySelector('.lbl')!.textContent = atkState;
-    atkBtn.querySelector('.slot-ico')!.innerHTML = me.att ? ICON.stop : beast ? icon('tridente') : ICON.attack;
-  }
-  // comandos que não fariam nada agora ficam apagados
-  const dim = (sel: string, on: boolean) => { const el = document.querySelector<HTMLElement>(sel); if (el) live(el).cls('dim', on); };
-  dim('.mbtn.attack', !me.att && !tgt);
-  dim('.mbtn.repair', full && !me.rep);
-  dim('.mbtn.board', me.brd == null && !(mon?.pirate && !mon.admiral && tgt!.hp < tgt!.mhp * BOARD.hpFrac));
-  setOn('.mbtn.stop, [data-item="act:stop"]', !me.att && me.target != null);
-  setOn('.mbtn.repair, [data-item="act:repair"]', !!me.rep);
-  const brdBtn = document.querySelector<HTMLElement>('.mbtn.board');
-  if (brdBtn) {
-    live(brdBtn).cls('on', me.brd != null);
-    live(brdBtn).cls('wait', me.brd != null || me.bcd > 0);
-    live(brdBtn).data('wait', me.brd != null ? ` ${Math.ceil(me.brd)}s` : ` ${Math.ceil(me.bcd)}s`);
-  }
-  document.querySelectorAll<HTMLElement>('[data-item="act:board"] .cdmask').forEach((m) => { live(m).css('transform', `scaleY(${me.brd != null ? 1 : me.bcd / BOARD.cooldown})`); });
-  const repBtn = document.querySelector<HTMLElement>('.mbtn.repair')!;
-  live(repBtn).cls('wait', !me.rep && me.combat > 0);
-  live(repBtn).data('wait', ` ${Math.ceil(me.combat)}s`);
-  for (const k of AMMO_KEYS) setOn(`[data-item="ammo:${k}"]`, me.ammo === k);
-  for (const k of PASSIVE_KEYS) setOn(`[data-item="pas:${k}"]`, me.pv.includes(k));
-  if (brdBtn) live(brdBtn).title = `Abordar (${keyLabel(settings.keys.board)}) · valor de abordagem ${me.bp}: posto ${me.rk} + ${Math.min(me.stock.marujo, SHIP_MODELS[me.model].crew)} marujos (de ${SHIP_MODELS[me.model].crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, SHIP_MODELS[me.model].crew)} sabres`;
-  document.querySelectorAll<HTMLElement>('[data-item^="ammo:"] .cdmask').forEach((m) => { live(m).css('transform', `scaleY(${cdFrac})`); });
-  for (const k of USE_KEYS) {
-    document.querySelectorAll<HTMLElement>(`[data-item="item:${k}"] .cdmask`).forEach((m) => { live(m).css('transform', `scaleY(${me.icd[k] / USE_COOLDOWN[k]})`); });
-  }
-  // quantidades: ferro é infinito; o resto vem do estoque
-  document.querySelectorAll<HTMLElement>('[data-item]').forEach((el) => {
-    const q = el.querySelector<HTMLElement>('.qty');
-    if (!q) return;
-    const key = el.dataset.item!.split(':')[1]!;
-    if (el.dataset.item === 'ammo:ferro') { live(q).textContent = '∞'; return; }
-    if (el.dataset.item!.startsWith('map:') && isBonusKey(key)) { // peças do mapa: tenho/preciso
-      const need = piecesNeeded(key);
-      live(q).textContent = `${me.pc[key]}/${need}`;
-      live(el).cls('out', me.pc[key] < need);
-      return;
-    }
-    const sk = el.dataset.item === 'map:motim' ? 'medalhao' : key; // o raide mostra os medalhões
-    if (!isStockKey(sk)) { live(q).textContent = ''; return; }
-    live(q).textContent = String(me.stock[sk]);
-    live(el).cls('out', me.stock[sk] <= 0);
-    if (sk !== key) return;
-    live(el).cls('out', me.stock[key] <= 0);
+  for (const [p, m] of pops) if (itemsOf(p).map((i) => i.id).join() !== m.ids) { fillPop(p); placePops(); }
+  // atalhos, comandos e cartões: tudo sai do mesmo estado
+  const seen = new Map<string, ReturnType<typeof stateOf>>();
+  document.querySelectorAll<HTMLElement>('#dock [data-item]').forEach((el) => {
+    const id = el.dataset.item!;
+    let s = seen.get(id);
+    if (!s) seen.set(id, s = stateOf(id));
+    const l = live(el), q = el.querySelector<HTMLElement>('.qty'), mask = el.querySelector<HTMLElement>('.cdmask'), wait = el.querySelector<HTMLElement>('.wait');
+    if (q) live(q).textContent = s.qty;
+    if (mask) live(mask).css('transform', `scaleY(${s.cd.toFixed(3)})`);
+    if (wait) live(wait).textContent = s.wait > 0 ? String(Math.ceil(s.wait)) : '';
+    l.cls('off', s.off);
+    if (!el.dataset.pop) l.cls('on', s.on);
+    if (el.classList.contains('card')) live(el.querySelector<HTMLElement>('small')!).textContent = shortOf(byId.get(id)!);
   });
+  document.querySelectorAll<HTMLElement>('#mainbar [data-pop]').forEach((b) => live(b).cls('on', pops.has(b.dataset.pop as Pop)));
+  document.querySelectorAll<HTMLElement>('#mainbar [data-set]').forEach((b) => { const g = sets[Number(b.dataset.set)]!; live(b).cls('on', setOn(g)); live(b).cls('off', !g); });
 }
 
 /** Encostado na borda que leva a outro mar: botão de viajar (com o motivo, quando não dá). */
@@ -510,7 +354,7 @@ export function updateBonusCountdown() {
   live(el).hidden = !c;
   if (!c) return;
   const what = c.k === 'entrar' ? `Partida para ${bonusName(c.m)}` : `Deixando ${bonusName(c.m)}`;
-  const text = `${BONUS_MAPS[c.m].icon} ${what} em <b>${c.t}s</b>${c.k === 'entrar' ? ' · fique no porto' : ''}`;
+  const text = `${BONUS_MAPS[c.m].icon} ${what} em <b>${c.t}s</b>${c.k === 'entrar' ? ' · fique fora de combate' : ''}`;
   if (el.dataset.text !== text) { el.dataset.text = text; el.innerHTML = `<span>${text}</span><button id="bonusCdX" title="Cancelar">✕</button>`; }
 }
 
@@ -526,26 +370,36 @@ export function dockAction(a: KeyAction) {
   const set = /^set(\d)$/.exec(a);
   if (set) { applySet(Number(set[1]) - 1); return true; }
   const slot = /^slot(\d+)$/.exec(a);
-  if (slot) { const i = Number(slot[1]) - 1; const id = quick[i]; if (id && owned(id)) useItem(byId.get(id)); return true; }
+  if (slot) { // 1 a 10: a página à mostra; 11 a 20: teclas próprias da segunda página
+    const n = Number(slot[1]) - 1, id = quick[n < SLOTS ? page * SLOTS + n : n];
+    if (id) byId.get(id)?.use();
+    return true;
+  }
   return false;
 }
-/** Redesenha a barra de atalhos (as teclas mudaram nas opções). */
-export function refreshQuickKeys() { if (state.myId != null) { renderQuick(); renderMainbar(); } }
+/** Redesenha a barra (as teclas ou os conjuntos mudaram). */
+export function refreshQuickKeys() { if (state.myId != null) { renderQuick(); renderMainbar(); updateDock(); } }
 
 /** Chamado a cada entrada no jogo (o nome do capitão define os atalhos salvos). */
+// o clique não deixa o botão com o foco: senão a barra de espaço o apertaria de novo em vez de atacar
+document.getElementById('dock')!.addEventListener('click', () => { const el = document.activeElement; if (el instanceof HTMLButtonElement) el.blur(); });
+
 export function initDock() {
   loadQuick();
   loadSets();
+  cmdPage = 0;
+  for (const p of [...pops.keys()]) closePop(p);
   renderQuick();
   renderMainbar();
-  openCat = null; renderTray();
   lastLvl = 0;
 }
 
-// clicar fora fecha a bandeja
-document.addEventListener('mousedown', (e) => {
-  if (openCat && !(e.target as HTMLElement).closest('#tray, #catBtns, #quickbar, #quickbar2')) closeTray();
-});
+for (const [id, turn] of [['quickPager', turnQuick], ['cmdPager', turnCmds]] as const) {
+  $(id).querySelectorAll<HTMLButtonElement>('button').forEach((b) => { b.onclick = () => { turn(Number(b.dataset.by)); b.blur(); }; });
+  $(id).parentElement!.addEventListener('wheel', (e) => { e.preventDefault(); if (e.deltaY) turn(Math.sign(e.deltaY)); }, { passive: false });
+}
+// clicar fora fecha os menus que não estão fixados
+document.addEventListener('mousedown', (e) => { if (pops.size && !(e.target as HTMLElement).closest('#pops, #mainbar, #quickbar, #barLock')) closeLoose(); });
 
 // cancelar a contagem do mapa bônus
 document.addEventListener('click', (e) => {

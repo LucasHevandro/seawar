@@ -15,7 +15,6 @@ export const state = {
   myName: '',
   world: null as { w: number; h: number } | null,
   islands: [] as readonly Circle[],
-  harbor: null as Circle | null,
   /** mapa atual (o principal ou uma instância, como o Mar das Brumas) */
   mapKey: 'principal' as MapKey,
   /** passagens nas bordas do mar atual */

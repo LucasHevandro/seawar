@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CAULDRON, CAULDRON_KEYS, CAULDRON_PRIZES, HARBOR, MAPS, NO_UPGRADES, START_STOCK, WRECK, cauldronCost, rollCauldron, xpForRank,
+  CAULDRON, CAULDRON_KEYS, CAULDRON_PRIZES, CENTER, MAPS, NO_UPGRADES, START_STOCK, WRECK, cauldronCost, rollCauldron, xpForRank,
   type CauldronPrize, type CauldronPrizeKey, type ServerMsg,
 } from '@seawar/shared';
 import { doneFor } from './niveis.ts';
@@ -19,7 +19,7 @@ const captain = (w: World, lvl = 20) => {
     missions: { active: {}, done: doneFor(lvl) }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(lvl), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   return p;
 };
-const toPort = (p: PlayerShip) => Object.assign(p, { x: HARBOR.x, y: HARBOR.y, destX: null, destY: null });
+const toPort = (p: PlayerShip) => Object.assign(p, { x: CENTER.x, y: CENTER.y, destX: null, destY: null });
 type Cauldron = { cauldronPrize: (s: PlayerShip, k: CauldronPrizeKey) => string };
 
 test('destroços: passar por cima recolhe ouro, some do mar e volta depois', () => {
@@ -57,16 +57,11 @@ test('caldeirão: sorteio por peso, do mais comum ao design raro', () => {
   assert.ok(cauldronCost(10) < cauldronCost(1) * 10, 'dez lances saem mais baratos');
 });
 
-test('caldeirão: só no porto, com nível e pérolas; dez lances dão dez prêmios', () => {
+test('caldeirão: de qualquer mar, com nível e pérolas; dez lances dão dez prêmios', () => {
   const { world, sent, last } = setup();
   const p = captain(world);
   p.pearls = 200;
   Object.assign(p, { x: 2600, y: 1500 });
-  world.commandCauldron(p, 1);
-  assert.match(last(), /porto/);
-  assert.equal(p.pearls, 200);
-
-  toPort(p);
   world.commandCauldron(p, 10);
   const msg = sent.find((m) => m.type === 'cauldron') as { prizes: CauldronPrize[] } | undefined;
   assert.ok(msg, 'resultado do caldeirão');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, CRYSTAL, EXTENSIONS, EXT_SLOTS, FORGE, HARBOR, MONSTERS, NO_UPGRADES, SHIP_MODELS, START_STOCK, TICK_RATE, WEAPON_UP, WEAPONS,
+  AMMO, CRYSTAL, EXTENSIONS, EXT_SLOTS, FORGE, CENTER, MONSTERS, NO_UPGRADES, SHIP_MODELS, START_STOCK, TICK_RATE, WEAPON_UP, WEAPONS,
   MAX_LEVEL, ammoFor, forgeCost, normalizeGear, skillPoints, weaponUpCost, xpForRank,
 } from '@seawar/shared';
 import { doneFor } from './niveis.ts';
@@ -22,7 +22,7 @@ let acc = 1;
 const captain = (w: World, level = 20) => {
   const p = w.addPlayer({ accountId: acc++, name: 'Armeiro', pvpKills: 0, weapons: ['bronze', 'longo'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop', 'bergantim'],
     missions: { active: {}, done: doneFor(level) }, gold: 50_000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
-  Object.assign(p, { x: HARBOR.x, y: HARBOR.y });
+  Object.assign(p, { x: CENTER.x, y: CENTER.y });
   return p;
 };
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
@@ -55,10 +55,10 @@ test('nível de canhão: custa ouro e cristais, pede nível do capitão e melhor
   // armas mais fortes custam mais
   assert.ok(weaponUpCost('morteiro', 0)!.gold > weaponUpCost('bronze', 0)!.gold);
   assert.equal(weaponUpCost('bronze', WEAPON_UP.max), null);
-  // fora do porto não
-  p.x = 600; p.y = 1800;
-  world.commandGear(p, { action: 'weaponUp', key: 'bronze' });
-  assert.match(notices.at(-1)!, /só atendem no porto/);
+  // em combate, compra; mas não mexe nas extensões
+  p.combatT = 5;
+  world.commandGear(p, { action: 'extUnfit', slot: 0 });
+  assert.match(notices.at(-1)!, /Em combate/);
   assert.ok(ammoFor('ferro', 'bronze').cooldown === AMMO.ferro.cooldown * WEAPONS.bronze.cooldown);
 });
 
@@ -100,7 +100,7 @@ test('forja: cristais viram pontos de habilidade extras, até o limite', () => {
   for (let i = 0; i < 4; i++) world.commandSkill(p, 'learn', 'canhoneiro');
   world.commandSkill(p, 'learn', 'canhoneiro');
   assert.match(notices.at(-1)!, /Sem pontos livres/);
-  world.commandGear(p, { action: 'forge' }); // funciona fora do porto também
+  world.commandGear(p, { action: 'forge' }); // vale em qualquer lugar
   assert.equal(p.gear.forged, 1);
   assert.equal(p.crystals, 1000 - forgeCost(0)!);
   world.commandSkill(p, 'learn', 'canhoneiro');
@@ -116,7 +116,7 @@ test('cristais caem de chefões (para todos que ajudaram) e às vezes de criatur
   const p = captain(world);
   Object.assign(p, { x: 600, y: 1800 });
   const b = world.spawnMonster('leviata', { x: 800, y: 1800 }); b.hp = 1;
-  engage(world, p, b.id); p.chase = false;
+  engage(world, p, b.id);
   ticks(world, 2);
   assert.ok(b.dead);
   assert.ok(p.crystals >= CRYSTAL.boss[0] && p.crystals <= CRYSTAL.boss[1], String(p.crystals));

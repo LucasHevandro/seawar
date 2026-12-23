@@ -29,8 +29,6 @@ export const WARD = {
   absorb: 0.6,
   /** fração da Couraça máxima recuperada por segundo fora de combate */
   regen: 0.08,
-  /** no porto a recuperação é mais rápida */
-  regenPort: 0.25,
 } as const;
 
 export interface CombatStats {

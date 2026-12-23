@@ -58,7 +58,7 @@ function drawPalm(g: Ctx, x: number, y: number, s: number, r: () => number) {
   g.restore();
 }
 /** Ilha de um bioma: rochedo nevado com plataforma de gelo (polar) ou atol com coral (tropical). */
-/** Tom rústico: tira a saturação, escurece e puxa para o terroso (ilhas, porto e enfeites procedurais). */
+/** Tom rústico: tira a saturação, escurece e puxa para o terroso (ilhas e enfeites procedurais). */
 export const WEATHER = 'saturate(0.5) brightness(0.82) sepia(0.18) contrast(1.05)';
 export function weathered(sp: StaticSprite): StaticSprite {
   const c = offscreen(sp.canvas.width, sp.canvas.height), g = ctx2d(c);
@@ -239,43 +239,6 @@ function makePalmIsland(is: Circle): StaticSprite {
   }
   return { canvas: c, ox: cx, oy: cy };
 }
-
-export function makeHarborSprite(h: Circle): StaticSprite { return weathered(makeHarborRaw(h)); }
-function makeHarborRaw(h: Circle): StaticSprite {
-  const size = h.r * 2 + 120, c = offscreen(size, size), g = ctx2d(c), cx = size / 2, cy = size / 2;
-  // água calma
-  let grd = g.createRadialGradient(cx, cy, 0, cx, cy, h.r + 40);
-  grd.addColorStop(0, 'rgba(110,210,230,0.35)'); grd.addColorStop(1, 'rgba(110,210,230,0)');
-  g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, h.r + 40, 0, TAU); g.fill();
-  // boias ao redor
-  for (let i = 0; i < 16; i++) {
-    const a = i / 16 * TAU, x = cx + Math.cos(a) * h.r, y = cy + Math.sin(a) * h.r;
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.arc(x + 2, y + 3, 6, 0, TAU); g.fill();
-    g.fillStyle = i % 2 ? '#e94f37' : '#f6f7eb'; g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.arc(x - 2, y - 2, 2, 0, TAU); g.fill();
-  }
-  // píeres de madeira em cruz
-  const plank = (x: number, y: number, w: number, hgt: number) => {
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 4, y + 5, w, hgt);
-    grd = g.createLinearGradient(x, y, x, y + hgt); grd.addColorStop(0, '#a77b4f'); grd.addColorStop(1, '#7b5634');
-    g.fillStyle = grd; g.fillRect(x, y, w, hgt);
-    g.strokeStyle = 'rgba(60,35,15,0.5)'; g.lineWidth = 1;
-    if (w > hgt) for (let i = x; i < x + w; i += 9) { g.beginPath(); g.moveTo(i, y); g.lineTo(i, y + hgt); g.stroke(); }
-    else for (let i = y; i < y + hgt; i += 9) { g.beginPath(); g.moveTo(x, i); g.lineTo(x + w, i); g.stroke(); }
-  };
-  plank(cx - 34, cy - 34, 68, 68);
-  plank(cx - 120, cy - 9, 86, 18); plank(cx + 34, cy - 9, 86, 18);
-  plank(cx - 9, cy - 120, 18, 86); plank(cx - 9, cy + 34, 18, 86);
-  // farol no centro
-  g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(cx + 6, cy + 8, 20, 0, TAU); g.fill();
-  grd = g.createRadialGradient(cx - 5, cy - 5, 2, cx, cy, 20);
-  grd.addColorStop(0, '#fff'); grd.addColorStop(0.5, '#e9e2d0'); grd.addColorStop(1, '#b8ad95');
-  g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, 18, 0, TAU); g.fill();
-  g.strokeStyle = '#c0392b'; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 12, 0, TAU); g.stroke();
-  g.fillStyle = '#ffd166'; g.beginPath(); g.arc(cx, cy, 6, 0, TAU); g.fill();
-  return { canvas: c, ox: cx, oy: cy };
-}
-
 
 function drawSail(g: Ctx, x: number, halfW: number, bulge: number, trim: string) {
   // vela vista de cima: arco inflado pelo vento

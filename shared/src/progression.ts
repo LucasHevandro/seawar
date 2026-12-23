@@ -85,7 +85,7 @@ export interface SkillState {
   sheet?: number; sheets?: (SkillRanks | null)[];
 }
 export const NO_SKILLS: SkillState = { ranks: {}, respecs: 0 };
-/** Folhas de habilidade: cada uma tem os mesmos pontos, distribuídos à parte. Trocar é grátis, no porto. */
+/** Folhas de habilidade: cada uma tem os mesmos pontos, distribuídos à parte. Trocar é grátis, fora de combate. */
 export const SKILL_SHEETS = ['Folha I', 'Folha II', 'Folha III'] as const;
 export const cloneSkills = (s: SkillState): SkillState => ({ ranks: { ...s.ranks }, respecs: s.respecs,
   ...(s.sheet ? { sheet: s.sheet } : {}), ...(s.sheets ? { sheets: s.sheets.map((r) => (r ? { ...r } : null)) } : {}) });
@@ -138,7 +138,7 @@ export interface ModuleDef {
   name: string; desc: string; icon: string;
   rare?: true;
   bonus: Partial<Bonus>;
-  /** preço em pérolas no joalheiro do porto */
+  /** preço em pérolas no joalheiro */
   pearls: number;
 }
 export const MODULES: Record<ModuleKey, ModuleDef> = {

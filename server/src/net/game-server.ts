@@ -131,7 +131,7 @@ export class GameServer {
     });
     this.market = new MarketService(repo, {
       online: (id) => this.shipOf(id), send: (p, msg) => this.sendTo(p, msg), changed: (p) => this.dirty.add(p),
-      progress: (p) => this.progressOf(p), inPort: (p) => this.sea(p).inPort(p), order,
+      progress: (p) => this.progressOf(p), order,
     });
     this.moderation = new ModerationService(repo, config.admins, {
       send: (p, msg) => this.sendTo(p, msg), broadcast: (msg) => this.broadcast(msg),
@@ -185,10 +185,10 @@ export class GameServer {
   private sendMap(s: PlayerShip, m: MapDef) {
     const c = this.connOf.get(s);
     if (c) { c.seen.clear(); c.rank = ''; } // o cliente esquece os navios e o ranking do mar antigo
-    this.sendTo(s, { type: 'map', key: m.key, name: m.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor, passages: m.passages });
+    this.sendTo(s, { type: 'map', key: m.key, name: m.name, world: { w: m.w, h: m.h }, islands: m.islands, passages: m.passages });
   }
 
-  /** A contagem do líder acabou (já pago): cria a instância do mapa bônus e leva o grupo que está no porto. */
+  /** A contagem do líder acabou (já pago): cria a instância do mapa bônus e leva o grupo que está no mesmo mar. */
   private openBonus(s: PlayerShip, crew: PlayerShip[], key: BonusMapKey) {
     const from = this.sea(s);
     if (!from.map.persistent) return;
@@ -302,7 +302,7 @@ export class GameServer {
     console.error(`[save] ${this.dirty.size + this.unsaved.size} capitães ficaram sem gravar ao desligar`);
   }
 
-  /** Mar permanente do capitão (de uma instância, o porto do mar de onde ele saiu) e o ponto em que está. */
+  /** Mar permanente do capitão (de uma instância, o mar de onde ele saiu) e o ponto em que está. */
   private homeOf(s: PlayerShip): Pick<Progress, 'sea' | 'spot'> {
     const w = this.sea(s);
     return { sea: (w.map.persistent ? w : this.origin.get(s) ?? this.world).map.key, spot: w.spotOf(s) };
@@ -364,7 +364,7 @@ export class GameServer {
       c.ship = null;
       this.unlink(s);
       // fugir fechando a aba não funciona: em combate, o navio fica parado no mar até a luta esfriar
-      if (s.combatT > 0 && !s.dead && this.sea(s).map.persistent && !this.sea(s).inPort(s)) {
+      if (s.combatT > 0 && !s.dead && this.sea(s).map.persistent) {
         this.sea(s).commandStop(s);
         s.attacking = false;
         this.linger.set(s, Date.now() + LINGER_MS);
@@ -450,7 +450,7 @@ export class GameServer {
     this.sendTo(ship, { type: 'events', events: this.events.snap() });
     this.league.onLogin(ship).catch((e) => console.error('[liga]', e));
     const m = MAPS.principal;
-    this.send(c.ws, { type: 'welcome', id: ship.id, name: ship.name, world: { w: m.w, h: m.h }, islands: m.islands, harbor: m.harbor!, passages: m.passages, ammo: AMMO });
+    this.send(c.ws, { type: 'welcome', id: ship.id, name: ship.name, world: { w: m.w, h: m.h }, islands: m.islands, passages: m.passages, ammo: AMMO });
     if (sea !== this.world) this.sendMap(ship, sea.map);
   }
 
@@ -644,7 +644,7 @@ export class GameServer {
               cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
               xp: me.xp, lvl: me.level, rk: me.rank, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
-              icd: cds(me.itemCd), port: world.inPort(me) ? 1 : 0, fleet: me.fleet, model: me.model, ms: me.missions,
+              icd: cds(me.itemCd), fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), wp: me.weapons, wpn: me.weapon, ...(run ? { run } : {}),
               pearls: me.pearls, sk: me.skills, mods: me.modules, lp: (me.div = divisionOf(this.league.points(me.accountId)), this.league.points(me.accountId)), pv: [...me.passives], ...(me.weapon === 'estandarte' ? { rl: Math.round(me.rally * 100) } : {}), ...(me.rallyT > 0 ? { ryt: Math.ceil(me.rallyT) } : {}), ...(me.siegeT > 0 ? { sgt: Math.ceil(me.siegeT) } : {}), cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, hi: me.hires, fr: me.rep, spd: Math.round(me.speed), tr: me.trophies, cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }),
         ...(captains ? { online, ...(boss ? { boss } : {}), mini: captains.filter((p) => p !== me && this.onChart(me, p)).map((p): ChartMark => (mates(me, p) ? [p.id, Math.round(p.x), Math.round(p.y), 1] : [p.id, Math.round(p.x), Math.round(p.y)])) } : {}),

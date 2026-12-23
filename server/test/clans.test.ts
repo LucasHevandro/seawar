@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, CLAN, FORT, FORTS, HARBOR, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, xpForRank, type ServerMsg,
+  AMMO, CLAN, FORT, FORTS, CENTER, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, xpForRank, type ServerMsg,
   CLAN_XP, FORT_KEYS, ISLANDS, MAPS, MONSTERS, PERKS, TOWERS, clanLevel, towerCost,
 } from '@seawar/shared';
 import { doneFor } from './niveis.ts';
@@ -159,8 +159,8 @@ test('diplomacia: mesmo clã e aliados não se atacam; no mar de paz, nem em gue
   const { clans, captain, world, last } = env;
   const a = await captain('Aldo'), a2 = await captain('Alice'), b = await captain('Breno');
   const ca = await clanWith(env, 'AAA', a, a2), cb = await clanWith(env, 'BBB', b);
-  Object.assign(a, { x: HARBOR.x + 500, y: HARBOR.y }); Object.assign(b, { x: HARBOR.x + 500 + AMMO.ferro.range - 60, y: HARBOR.y });
-  Object.assign(a2, { x: HARBOR.x + 500, y: HARBOR.y + 100 });
+  Object.assign(a, { x: CENTER.x + 500, y: CENTER.y }); Object.assign(b, { x: CENTER.x + 500 + AMMO.ferro.range - 60, y: CENTER.y });
+  Object.assign(a2, { x: CENTER.x + 500, y: CENTER.y + 100 });
   engage(world, a, a2.id); world.commandAttack(a, true);
   assert.match(last(a), /é do seu clã/);
   engage(world, a, b.id); world.commandAttack(a, true);
@@ -171,7 +171,7 @@ test('diplomacia: mesmo clã e aliados não se atacam; no mar de paz, nem em gue
   engage(world, a, b.id); world.commandAttack(a, true);
   assert.match(last(a), /No Mar do Farol/, 'nem a guerra vale no mar de paz');
   Object.assign(world, { map: { ...world.map, pvp: true } }); // do segundo mar em diante
-  engage(world, a, b.id); world.commandAttack(a, true); a.chase = false;
+  engage(world, a, b.id); world.commandAttack(a, true);
   ticks(world, 3);
   assert.ok(b.hp < b.maxHp);
   // paz: proposta e aceite
@@ -207,7 +207,7 @@ test('forte: só capitão de clã fere; quem derruba vira dono, ganha trégua e 
   assert.equal(npc.hp, npc.maxHp);
   // o clã A derruba
   Object.assign(a, near);
-  engage(world, a, npc.id); a.chase = false;
+  engage(world, a, npc.id);
   ticks(world, 3);
   assert.ok(npc.hp < npc.maxHp);
   assert.equal(npc.targetId, a.id, 'o forte revida');
@@ -243,7 +243,7 @@ test('forte: só capitão de clã fere; quem derruba vira dono, ganha trégua e 
   // depois da trégua, B toma o forte
   fort.shieldT = 0;
   Object.assign(b, near);
-  engage(world, b, npc.id); b.chase = false;
+  engage(world, b, npc.id);
   ticks(world, 2);
   npc.hp = 1;
   ticks(world, 3);
@@ -363,15 +363,15 @@ test('torres: o clã dono constrói com o cofre; muralha, canhões e feitoria; p
   assert.equal(clans.forts.get('farol')?.tower, null);
 });
 
-test('fortes: catorze no total, dois ou três por mar, na borda de uma ilha e longe do porto', () => {
+test('fortes: catorze no total, dois ou três por mar, na borda de uma ilha e longe do meio do mar', () => {
   assert.equal(FORT_KEYS.length, 14);
   for (const sea of ['principal', 'correntes', 'tormenta', 'cinzas', 'miragens', 'eclipse'] as const) {
     const here = FORT_KEYS.filter((k) => FORTS[k].sea === sea);
     assert.ok(here.length >= 2 && here.length <= 3, sea);
-    const m = MAPS[sea], islands = sea === 'principal' ? ISLANDS : m.islands, h = m.harbor!;
+    const m = MAPS[sea], islands = sea === 'principal' ? ISLANDS : m.islands, h = m.spawn;
     for (const k of here) {
       const at = FORTS[k].at;
-      assert.ok(Math.hypot(at.x - h.x, at.y - h.y) > 900, `${k} perto do porto`);
+      assert.ok(Math.hypot(at.x - h.x, at.y - h.y) > 900, `${k} perto da chegada`);
       const gap = Math.min(...islands.map((is) => Math.hypot(at.x - is.x, at.y - is.y) - is.r));
       assert.ok(gap > 0 && gap < 120, `${k} longe da borda de uma ilha (${gap})`);
       assert.equal(MONSTERS[FORTS[k].monster].sea ?? 'principal', sea);

@@ -1,4 +1,4 @@
-// Busca e filtro por seção para janelas de lista (loja do porto e mercado).
+// Busca e filtro por seção para janelas de lista (loja e mercado).
 // A barra fica fora do corpo da janela, então sobrevive aos redesenhos; depois de cada
 // redesenho, chame applySearch(corpo) para reaplicar o que está digitado.
 

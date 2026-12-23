@@ -22,19 +22,7 @@ export abstract class Tesouros extends Base {
   removeEventMonsters(type?: MonsterKey) {
     for (const o of [...this.ships.values()]) if (o.kind === 'npc' && o.def.event && (!type || o.type === type)) this.removeShip(o.id);
   }
-  /** Ponto em mar aberto: longe do porto, das ilhas e das passagens (null = não achou). */
-  protected openSpot(): Vec | null {
-    const h = this.map.harbor;
-    for (let k = 0; k < 60; k++) {
-      const p = { x: rand(200, this.map.w - 200), y: rand(200, this.map.h - 200) };
-      if (h && dist(p, h) < h.r + 250) continue;
-      if (this.map.islands.some((is) => dist(p, is) < is.r + 80)) continue;
-      if (this.map.passages.some((g) => dist(p, g) < g.r + 150)) continue;
-      return p;
-    }
-    return null;
-  }
-  /** Corrida das Pérolas: espalha baús fora do porto e das ilhas. */
+  /** Corrida das Pérolas: espalha baús longe das ilhas. */
   spawnChests(n: number = PEARL_RACE.chestsPerSea) {
     for (let i = 0; i < n; i++) {
       const p = this.openSpot();
@@ -105,7 +93,7 @@ export abstract class Tesouros extends Base {
     } else {
       const k = open[Math.floor(Math.random() * open.length)]!, need = piecesNeeded(k);
       s.pieces[k]++;
-      this.ev.notify(s, `Peça de mapa: ${BONUS_MAPS[k].name} (${s.pieces[k]}/${need}).${s.pieces[k] === need ? ' Mapa completo! Abra pela barra (Mapa bônus) quando estiver no porto.' : ''}`, 'good');
+      this.ev.notify(s, `Peça de mapa: ${BONUS_MAPS[k].name} (${s.pieces[k]}/${need}).${s.pieces[k] === need ? ' Mapa completo! Abra pela barra, em Outros itens.' : ''}`, 'good');
     }
   }
   clearChests() { this.chests.length = 0; }
@@ -120,7 +108,7 @@ export abstract class Tesouros extends Base {
   }
 
   // ---------- Regata das Boias ----------
-  /** Larga (no porto do Mar do Farol) ou desiste da regata. */
+  /** Larga (na boia do meio do Mar do Farol) ou desiste da regata. */
   commandRegatta(s: PlayerShip, action: 'start' | 'stop') {
     if (action === 'stop') {
       if (!s.regatta) return;
@@ -130,25 +118,24 @@ export abstract class Tesouros extends Base {
     }
     if (s.dead) return;
     if (s.regatta) { this.ev.notify(s, 'Você já está na regata: siga as boias.', 'bad'); return; }
-    if (this.map.key !== 'principal' || !this.map.harbor) { this.ev.notify(s, 'A Regata das Boias larga do porto do Mar do Farol.', 'bad'); return; }
-    if (!this.inPort(s)) { this.ev.notify(s, 'A largada é no porto: volte ao farol para correr.', 'bad'); return; }
+    if (this.map.key !== 'principal') { this.ev.notify(s, 'A Regata das Boias larga do meio do Mar do Farol.', 'bad'); return; }
+    if (dist(s, this.map.spawn) > REGATTA.radius * 2) { this.ev.notify(s, 'A largada é na boia do meio do mar: chegue perto dela para correr.', 'bad'); return; }
     if (s.bonusCd) { this.ev.notify(s, 'Termine a viagem para o mapa bônus antes.', 'bad'); return; }
-    const pts = regattaCourse(seasonKey(Date.now()), { w: this.map.w, h: this.map.h, islands: this.map.islands, harbor: this.map.harbor });
-    const len = courseLength(pts, this.map.harbor), times = regattaTimes(len);
+    const pts = regattaCourse(seasonKey(Date.now()), { w: this.map.w, h: this.map.h, islands: this.map.islands, start: this.map.spawn });
+    const len = courseLength(pts, this.map.spawn), times = regattaTimes(len);
     s.regatta = { i: 0, t: 0, pts, len, lim: times.limit };
-    this.ev.notify(s, `🚩 Largada! Passe pelas ${pts.length - 1} boias na ordem e volte ao farol. Ouro em ${fmtRace(times.ouro * 1000)}, prata em ${fmtRace(times.prata * 1000)}, bronze em ${fmtRace(times.bronze * 1000)}.`, 'good');
+    this.ev.notify(s, `🚩 Largada! Passe pelas ${pts.length - 1} boias na ordem e volte à largada. Ouro em ${fmtRace(times.ouro * 1000)}, prata em ${fmtRace(times.prata * 1000)}, bronze em ${fmtRace(times.bronze * 1000)}.`, 'good');
   }
   protected tickRegatta(s: PlayerShip) {
     const r = s.regatta!;
     if (s.dead) { s.regatta = null; this.ev.notify(s, 'Seu navio afundou: a regata acabou.', 'bad'); return; }
     r.t += DT;
-    if (r.t > r.lim) { s.regatta = null; this.ev.notify(s, 'O tempo da regata acabou. Tente de novo pelo porto.', 'bad'); return; }
+    if (r.t > r.lim) { s.regatta = null; this.ev.notify(s, 'O tempo da regata acabou. Tente de novo pela largada.', 'bad'); return; }
     const b = r.pts[r.i]!;
-    // a chegada é entrar no porto: o farol fica em cima do píer
-    if (r.i === r.pts.length - 1 ? !this.inPort(s) : dist(s, b) > REGATTA.radius) return;
+    if (dist(s, b) > REGATTA.radius) return;
     r.i++;
     if (r.i < r.pts.length) {
-      this.ev.notify(s, r.i === r.pts.length - 1 ? `🚩 Boia ${r.i}/${r.pts.length - 1}! Agora volte ao farol.` : `🚩 Boia ${r.i}/${r.pts.length - 1} · ${fmtRace(r.t * 1000)}`);
+      this.ev.notify(s, r.i === r.pts.length - 1 ? `🚩 Boia ${r.i}/${r.pts.length - 1}! Agora volte à largada.` : `🚩 Boia ${r.i}/${r.pts.length - 1} · ${fmtRace(r.t * 1000)}`);
       return;
     }
     // chegada

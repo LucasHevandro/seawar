@@ -1,6 +1,6 @@
 // Mapas: os mares permanentes, ligados por passagens nas bordas, e os mares de
 // instância (como o Mar das Brumas). A viagem é um pedido do capitão encostado na borda. Cada nível do capitão abre um mar.
-import { HARBOR, ISLANDS, WORLD, type Circle } from './constants.ts';
+import { CENTER, ISLANDS, WORLD, type Circle } from './constants.ts';
 import type { CoinKey } from './regions.ts';
 
 export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'sargaco' | 'degelo' | 'cinzas' | 'miragens' | 'eclipse' | 'motim' | 'brumas' | 'naufragios' | 'fenda' | 'abismo';
@@ -25,21 +25,19 @@ export interface MapDef {
   name: string;
   w: number; h: number;
   islands: readonly Circle[];
-  /** porto seguro (null = mar sem porto) */
-  harbor: Circle | null;
-  /** onde os navios chegam quando não há porto */
+  /** meio do mar: onde os navios chegam sem passagem */
   spawn: { x: number; y: number };
   /** mar fixo do mundo (true) ou instância temporária (false) */
   persistent: boolean;
   /** nível do capitão para entrar */
   minLevel: number;
   passages: Passage[];
-  /** combate livre entre capitães fora do porto (o mar inicial é só contra criaturas e piratas) */
+  /** combate livre entre capitães (o mar inicial é só contra criaturas e piratas) */
   pvp: boolean;
   /** cores da água (topo, meio, fundo) e da carta náutica (centro, borda) */
   water: [string, string, string];
   chart: [string, string];
-  /** moeda regional aceita no mercado do porto (veja regions.ts) */
+  /** moeda regional aceita no mercado deste mar (veja regions.ts) */
   coin?: CoinKey;
   /** nome feminino ("a Baía", "na Garganta") */
   g?: 'f';
@@ -57,16 +55,16 @@ const SEA_W = 7200, SEA_H = 7200, MID = 3600;
 
 export const MAPS: Record<MapKey, MapDef> = {
   principal: {
-    key: 'principal', name: 'Mar do Farol', w: WORLD.w, h: WORLD.h, islands: ISLANDS, harbor: HARBOR, spawn: { x: HARBOR.x, y: HARBOR.y },
+    key: 'principal', name: 'Mar do Farol', w: WORLD.w, h: WORLD.h, islands: ISLANDS, spawn: { x: CENTER.x, y: CENTER.y },
     persistent: true, minLevel: 1, pvp: false, grid: [0, 0],
-    passages: [{ x: WORLD.w - 120, y: HARBOR.y, r: 110, to: 'correntes', arrive: { x: 280, y: MID } }],
+    passages: [{ x: WORLD.w - 120, y: CENTER.y, r: 110, to: 'correntes', arrive: { x: 280, y: MID } }],
     water: ['#2b4446', '#213739', '#172a2b'], chart: ['#4e6a66', '#1e2e2e'],
   },
   correntes: {
-    key: 'correntes', name: 'Mar das Correntes', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    key: 'correntes', name: 'Mar das Correntes', w: SEA_W, h: SEA_H, spawn: { x: MID, y: MID },
     persistent: true, minLevel: 2, pvp: true, grid: [1, 0],
     passages: [
-      { x: 120, y: MID, r: 110, to: 'principal', arrive: { x: WORLD.w - 280, y: HARBOR.y } },
+      { x: 120, y: MID, r: 110, to: 'principal', arrive: { x: WORLD.w - 280, y: CENTER.y } },
       { x: SEA_W - 120, y: MID, r: 110, to: 'tormenta', arrive: { x: 280, y: MID } },
       { x: MID, y: SEA_H - 120, r: 110, to: 'sargaco', arrive: { x: MID, y: 280 } },
     ],
@@ -80,7 +78,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#2c4f4c', '#23423f', '#193331'], chart: ['#557a6e', '#1d3430'], biome: 'tropical',
   },
   tormenta: {
-    key: 'tormenta', name: 'Mar da Tormenta', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    key: 'tormenta', name: 'Mar da Tormenta', w: SEA_W, h: SEA_H, spawn: { x: MID, y: MID },
     persistent: true, minLevel: 4, pvp: true, grid: [2, 0],
     passages: [
       { x: 120, y: MID, r: 110, to: 'correntes', arrive: { x: SEA_W - 280, y: MID } },
@@ -98,7 +96,7 @@ export const MAPS: Record<MapKey, MapDef> = {
   },
   // ---------- segunda fileira: mares ao sul da rota principal ----------
   sargaco: {
-    key: 'sargaco', name: 'Mar do Sargaço', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    key: 'sargaco', name: 'Mar do Sargaço', w: SEA_W, h: SEA_H, spawn: { x: MID, y: MID },
     persistent: true, minLevel: 3, pvp: true, grid: [1, 1], biome: 'tropical',
     passages: [
       { x: MID, y: 120, r: 110, to: 'correntes', arrive: { x: MID, y: SEA_H - 280 } },
@@ -118,7 +116,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#2e4a3a', '#253e31', '#1a2f25'], chart: ['#5e7048', '#1e2c1c'],
   },
   degelo: {
-    key: 'degelo', name: 'Mar do Degelo', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    key: 'degelo', name: 'Mar do Degelo', w: SEA_W, h: SEA_H, spawn: { x: MID, y: MID },
     persistent: true, minLevel: 5, pvp: true, grid: [2, 1], biome: 'polar',
     passages: [
       { x: MID, y: 120, r: 110, to: 'tormenta', arrive: { x: MID, y: SEA_H - 280 } },
@@ -138,7 +136,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#34464e', '#2a3a42', '#1e2c33'], chart: ['#7a8a90', '#26343a'],
   },
   cinzas: {
-    key: 'cinzas', name: 'Mar das Cinzas', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    key: 'cinzas', name: 'Mar das Cinzas', w: SEA_W, h: SEA_H, spawn: { x: MID, y: MID },
     persistent: true, minLevel: 6, pvp: true, grid: [3, 0], coin: 'obsidiana',
     passages: [
       { x: 120, y: MID, r: 110, to: 'tormenta', arrive: { x: SEA_W - 280, y: MID } },
@@ -154,7 +152,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#2a2523', '#221d1b', '#171312'], chart: ['#5e4636', '#261a14'], biome: 'vulcanico',
   },
   miragens: {
-    key: 'miragens', name: 'Mar das Miragens', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    key: 'miragens', name: 'Mar das Miragens', w: SEA_W, h: SEA_H, spawn: { x: MID, y: MID },
     persistent: true, minLevel: 7, pvp: true, grid: [4, 0], coin: 'ambar',
     passages: [
       { x: 120, y: MID, r: 110, to: 'cinzas', arrive: { x: SEA_W - 280, y: MID } },
@@ -170,7 +168,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#33483f', '#2a3c35', '#1f2e29'], chart: ['#8a7a52', '#3a301e'], biome: 'deserto',
   },
   eclipse: {
-    key: 'eclipse', name: 'Mar do Eclipse', w: SEA_W, h: SEA_H, harbor: { x: MID, y: MID, r: 240 }, spawn: { x: MID, y: MID },
+    key: 'eclipse', name: 'Mar do Eclipse', w: SEA_W, h: SEA_H, spawn: { x: MID, y: MID },
     persistent: true, minLevel: 8, pvp: true, grid: [5, 0], coin: 'estilha',
     passages: [{ x: 120, y: MID, r: 110, to: 'miragens', arrive: { x: SEA_W - 280, y: MID } }],
     // ruínas de um império afundado
@@ -183,9 +181,9 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#24222c', '#1c1a24', '#13121a'], chart: ['#55506a', '#1c1a26'], biome: 'ruinas',
   },
   motim: {
-    key: 'motim', name: 'Baía do Motim', w: 4200, h: 4200, harbor: { x: 2100, y: 3710, r: 200 }, spawn: { x: 2100, y: 3710 },
+    key: 'motim', name: 'Baía do Motim', w: 4200, h: 4200, spawn: { x: 2100, y: 3710 },
     persistent: true, raid: true, g: 'f', minLevel: 5, pvp: true,
-    passages: [{ x: 2100, y: 4080, r: 100, to: 'principal', arrive: { x: HARBOR.x + 330, y: HARBOR.y + 330 } }],
+    passages: [{ x: 2100, y: 4080, r: 100, to: 'principal', arrive: { x: CENTER.x + 330, y: CENTER.y + 330 } }],
     // recifes de uma baía fechada, com a saída ao sul
     islands: [
       { x: 840, y: 840, r: 120 }, { x: 3360, y: 840, r: 120 }, { x: 2100, y: 1820, r: 140 }, { x: 840, y: 2660, r: 100 },
@@ -194,7 +192,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#283632', '#202d2a', '#16211f'], chart: ['#625a42', '#262014'],
   },
   brumas: {
-    key: 'brumas', name: 'Mar das Brumas', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
+    key: 'brumas', name: 'Mar das Brumas', w: 2400, h: 2400, spawn: { x: 1200, y: 1200 },
     persistent: false, minLevel: 2, pvp: false, passages: [],
     // rochedos espalhados: abrigo para fugir do morteiro e das ondas
     islands: [
@@ -204,7 +202,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#2b4446', '#213739', '#172a2b'], chart: ['#4e4c5e', '#22212c'],
   },
   naufragios: {
-    key: 'naufragios', name: 'Cemitério de Naufrágios', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
+    key: 'naufragios', name: 'Cemitério de Naufrágios', w: 2400, h: 2400, spawn: { x: 1200, y: 1200 },
     persistent: false, minLevel: 3, pvp: false, passages: [],
     // cascos encalhados
     islands: [
@@ -214,7 +212,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#26393a', '#1e2f30', '#152223'], chart: ['#46605a', '#162424'],
   },
   fenda: {
-    key: 'fenda', name: 'Fenda Vulcânica', g: 'f', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
+    key: 'fenda', name: 'Fenda Vulcânica', g: 'f', w: 2400, h: 2400, spawn: { x: 1200, y: 1200 },
     persistent: false, minLevel: 6, pvp: false, passages: [], coin: 'obsidiana', // o Senhor da Fenda solta obsidiana
     // cones de lava esfriada
     islands: [
@@ -224,7 +222,7 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#2a201c', '#221915', '#18110e'], chart: ['#64402c', '#281810'], biome: 'vulcanico',
   },
   abismo: {
-    key: 'abismo', name: 'Garganta Abissal', g: 'f', w: 2400, h: 2400, harbor: null, spawn: { x: 1200, y: 1200 },
+    key: 'abismo', name: 'Garganta Abissal', g: 'f', w: 2400, h: 2400, spawn: { x: 1200, y: 1200 },
     persistent: false, minLevel: 6, pvp: false, passages: [],
     // paredões de uma fossa: pouco abrigo, a frota precisa se proteger junto
     islands: [

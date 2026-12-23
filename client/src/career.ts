@@ -1,4 +1,4 @@
-// Janela Carreira: conquistas (progresso, pérolas, títulos) e a taverna do porto
+// Janela Carreira: conquistas (progresso, pérolas, títulos) e a taverna
 // (oficiais contratados por tempo), e a reputação com as facções elementais.
 import {
   ELEMENTS, FACTIONS, FACTION_KEYS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, REP, missionDef, repTier,
@@ -38,7 +38,7 @@ const left = (t: number) => { const min = Math.max(0, Math.ceil((t - Date.now())
 export function renderCareer(force = false) {
   const me = state.me;
   if (!me || $('win-carreira').hidden) return;
-  const key = JSON.stringify([tab, me.ach, me.hi, me.fr, me.tr, me.cw, me.gold, me.pearls, me.port, me.lvl, Math.floor(Date.now() / 30000)]);
+  const key = JSON.stringify([tab, me.ach, me.hi, me.fr, me.tr, me.cw, me.gold, me.pearls, me.lvl, Math.floor(Date.now() / 30000)]);
   if (!force && key === lastKey) return;
   lastKey = key;
   const names: [Tab, string][] = [['conquistas', 'Conquistas'], ['trofeus', 'Troféus'], ['taverna', 'Taverna'], ['liga', 'Liga de Capitães'], ['faccoes', 'Facções']];
@@ -66,8 +66,8 @@ function tavernHtml() {
   const rows = HIRE_KEYS.map((k: HireKey) => {
     const d = HIRES[k], until = on[k], lvlOk = me.lvl >= d.level, full = !until && n >= HIRE.max;
     const renewed = until != null && until - Date.now() > HIRE.hours * 3600e3;
-    const can = me.port && lvlOk && !full && !renewed;
-    const why = !me.port ? 'Só no porto' : !lvlOk ? `Pede nível ${d.level}` : full ? `Cabem só ${HIRE.max} oficiais` : renewed ? 'Já renovado' : '';
+    const can = lvlOk && !full && !renewed;
+    const why = !lvlOk ? `Pede nível ${d.level}` : full ? `Cabem só ${HIRE.max} oficiais` : renewed ? 'Já renovado' : '';
     const bonus = (Object.entries(d.bonus) as [BonusKey, number][]).map(([s, v]) => bonusText(s, v)).join(', ');
     return `<div class="shop-row${until ? ' done' : ''}"><div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
       <div class="shop-info"><b>${d.name}</b><small>${d.desc} ${bonus}. Nível ${d.level}.</small>
@@ -77,7 +77,7 @@ function tavernHtml() {
         <button class="shop-btn" data-hire="${k}" data-pay="pearls" ${can && me.pearls >= d.pearls ? '' : 'disabled'} title="${why}">${until ? 'Renovar' : 'Contratar'}<span>${pearl(d.pearls)}</span></button>
       </div></div>`;
   }).join('');
-  return `<p class="shop-note">Oficiais embarcam por ${HIRE.hours} h (contadas no relógio, mesmo fora do jogo) e dão o bônus enquanto estão a bordo. Até ${HIRE.max} ao mesmo tempo. Renovar soma mais ${HIRE.hours} h. ${me.port ? '' : '<b>Contrate no porto.</b>'}</p>${rows}`;
+  return `<p class="shop-note">Oficiais embarcam por ${HIRE.hours} h (contadas no relógio, mesmo fora do jogo) e dão o bônus enquanto estão a bordo. Até ${HIRE.max} ao mesmo tempo. Renovar soma mais ${HIRE.hours} h.</p>${rows}`;
 }
 
 function trophiesHtml() {
@@ -105,24 +105,24 @@ function crewHtml() {
   const rows = CAPTAIN_KEYS.map((k: CaptainKey) => {
     const d = CAPTAINS[k], m = cw[k];
     if (!m) {
-      const can = me.port && me.lvl >= d.level && (d.gold ? me.gold >= d.gold : me.pearls >= (d.pearls ?? 0));
+      const can = me.lvl >= d.level && (d.gold ? me.gold >= d.gold : me.pearls >= (d.pearls ?? 0));
       return `<div class="shop-row locked"><div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
         <div class="shop-info"><b>${d.name}</b><small>${d.desc} Nível ${d.level}.</small></div>
         <div class="shop-buy"><button class="shop-btn" data-crew="recruit" data-cap="${k}" ${can ? '' : 'disabled'}>Recrutar<span>${d.gold ? coin(d.gold) : pearl(d.pearls ?? 0)}</span></button></div></div>`;
     }
     const t = m.trip, back = t && t.end <= Date.now();
     const xp = m.lvl >= CREW.maxLevel ? 'nível máximo' : `${m.xp} / ${CREW.xpPerLevel} exp`;
-    const action = t ? (back ? `<button class="shop-btn on" data-crew="collect" data-cap="${k}" ${me.port ? '' : 'disabled'}>Receber</button>`
+    const action = t ? (back ? `<button class="shop-btn on" data-crew="collect" data-cap="${k}" >Receber</button>`
         : `<small class="have">${EXPEDITIONS[t.exp].icon} ${EXPEDITIONS[t.exp].name}: volta em <b>${left(t.end)}</b></small>`)
       : `<select data-crewexp="${k}">${EXPEDITION_KEYS.filter((e) => me.lvl >= EXPEDITIONS[e].level && m.lvl >= EXPEDITIONS[e].capLevel)
           .map((e: ExpeditionKey) => `<option value="${e}">${EXPEDITIONS[e].icon} ${EXPEDITIONS[e].name} (${tripHours(k, e)} h)</option>`).join('')}</select>
-        <button class="shop-btn" data-crew="send" data-cap="${k}" ${me.port ? '' : 'disabled'}>Enviar</button>`;
+        <button class="shop-btn" data-crew="send" data-cap="${k}" >Enviar</button>`;
     return `<div class="shop-row${t ? ' done' : ''}"><div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
       <div class="shop-info"><b>${d.name} <em class="rep-tier t${Math.min(4, Math.floor(m.lvl / 2))}">Nv ${m.lvl}</em></b><small>${d.desc} ${xp}.</small></div>
       <div class="shop-buy crew-act">${action}</div></div>`;
   }).join('');
   const exps = EXPEDITION_KEYS.map((e) => { const x = EXPEDITIONS[e]; return `${x.icon} <b>${x.name}</b> ${x.hours} h · nível ${x.level} · capitão Nv ${x.capLevel}`; }).join('<br>');
-  return `<p class="shop-note">Capitães da sua Liga viajam sozinhos, mesmo com você fora do jogo, e voltam com ouro, pérolas, moedas e peças. Cada viagem dá experiência ao capitão (+${Math.round(CREW.perLevel * 100)}% de recompensa por nível). ${me.port ? '' : '<b>Envie e receba no porto.</b>'}</p>
+  return `<p class="shop-note">Capitães da sua Liga viajam sozinhos, mesmo com você fora do jogo, e voltam com ouro, pérolas, moedas e peças. Cada viagem dá experiência ao capitão (+${Math.round(CREW.perLevel * 100)}% de recompensa por nível).</p>
     ${rows}<p class="shop-note">${exps}</p>`;
 }
 

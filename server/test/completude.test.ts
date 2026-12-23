@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { patchMul, MONSTERS, MONSTER_KEYS, MISSIONS, MISSION_KEYS, type MonsterKey, BELL, HARBOR, MODULE_SLOTS, normalizeModules, normalizeSkills, spentPoints, MAPS, NO_UPGRADES, RESPAWN_HP, SEA_KEYS, START_STOCK, USE_COOLDOWN, xpForRank, type ServerMsg } from '@seawar/shared';
+import { patchMul, MONSTERS, MONSTER_KEYS, MISSIONS, MISSION_KEYS, type MonsterKey, BELL, CENTER, MODULE_SLOTS, normalizeModules, normalizeSkills, spentPoints, MAPS, NO_UPGRADES, RESPAWN_HP, SEA_KEYS, START_STOCK, USE_COOLDOWN, xpForRank, type ServerMsg } from '@seawar/shared';
 import { World, newShared, type WorldEvents } from '../src/game/world.ts';
 
 function setup() {
@@ -64,9 +64,9 @@ test('afundar: o navio volta com parte do casco, não inteiro', () => {
   assert.equal(p.hp, Math.ceil(p.maxHp * RESPAWN_HP));
 });
 
-const inPort = (p: { x: number; y: number }) => Object.assign(p, { x: HARBOR.x, y: HARBOR.y, destX: null, destY: null });
+const inPort = (p: { x: number; y: number }) => Object.assign(p, { x: CENTER.x, y: CENTER.y, destX: null, destY: null });
 
-test('folhas de habilidade: cada uma guarda seus pontos; trocar só no porto; redistribuir mexe só na folha em uso', () => {
+test('folhas de habilidade: cada uma guarda seus pontos; trocar só fora de combate; redistribuir mexe só na folha em uso', () => {
   const { world, last } = setup();
   const p = captain(world, 20);
   inPort(p);
@@ -84,9 +84,10 @@ test('folhas de habilidade: cada uma guarda seus pontos; trocar só no porto; re
   world.commandSkill(p, 'sheet', undefined, 0);
   assert.equal(p.skills.ranks.canhoneiro, 2, 'a folha I continua intacta');
   assert.equal(p.bonus.dmg, dmg);
-  Object.assign(p, { x: 2600, y: 3800 });
+  p.combatT = 5;
   world.commandSkill(p, 'sheet', undefined, 2);
-  assert.match(last(), /só no porto/);
+  assert.equal(p.skills.sheet ?? 0, 0);
+  assert.match(last(), /Em combate/);
   // o banco devolve as folhas
   const back = normalizeSkills(JSON.parse(JSON.stringify({ ...p.skills, sheet: 1, ranks: {}, sheets: [{ canhoneiro: 2 }, null, { remendo: 1 }] })), 20);
   assert.equal(back.sheet, 1);
@@ -127,7 +128,7 @@ test('predefinições: guarda extensões e módulos do navio e encaixa de volta;
 test('segunda fileira: Sargaço e Degelo ligados à rota principal e entre si, nos dois sentidos', () => {
   for (const k of ['sargaco', 'degelo'] as const) {
     const m = MAPS[k];
-    assert.ok(m.persistent && m.harbor && m.grid?.[1] === 1, `${k} na segunda fileira`);
+    assert.ok(m.persistent && m.grid?.[1] === 1, `${k} na segunda fileira`);
     for (const p of m.passages) {
       const back = MAPS[p.to].passages.find((q) => q.to === k);
       assert.ok(back, `${p.to} volta para ${k}`);
@@ -138,9 +139,9 @@ test('segunda fileira: Sargaço e Degelo ligados à rota principal e entre si, n
     assert.ok(MONSTER_KEYS.some((t) => MONSTERS[t].sea === k && MONSTERS[t].count > 0 && !MONSTERS[t].pirate), `${k} tem criaturas`);
     assert.ok(MONSTER_KEYS.some((t) => MONSTERS[t].sea === k && MONSTERS[t].pirate), `${k} tem piratas`);
     assert.ok(MISSION_KEYS.some((q) => { const g = MISSIONS[q].goal; return g.kind === 'kill' && 'monster' in g && MONSTERS[g.monster as MonsterKey]?.sea === k; }), `${k} tem contrato`);
-    // as manchas não cobrem o porto nem as passagens
+    // as manchas não cobrem a chegada nem as passagens
     for (const z of m.patches ?? []) {
-      assert.ok(Math.hypot(z.x - m.harbor!.x, z.y - m.harbor!.y) > z.r + m.harbor!.r);
+      assert.ok(Math.hypot(z.x - m.spawn.x, z.y - m.spawn.y) > z.r + 200);
       for (const p of m.passages) assert.ok(Math.hypot(z.x - p.x, z.y - p.y) > z.r + p.r);
     }
   }
@@ -152,7 +153,7 @@ test('variantes do mar: algas prendem o casco e o degelo empurra', () => {
     const w = new World(ev, false, MAPS[k], newShared());
     const p = captain(w);
     const z = MAPS[k].patches![0]!;
-    const at = inPatch ? { x: z.x - 80, y: z.y } : { x: MAPS[k].harbor!.x + 300, y: MAPS[k].harbor!.y };
+    const at = inPatch ? { x: z.x - 80, y: z.y } : { x: MAPS[k].spawn.x + 300, y: MAPS[k].spawn.y };
     Object.assign(p, { ...at, angle: 0, destX: at.x + 150, destY: at.y });
     for (let i = 0; i < 4; i++) w.tick();
     return p.x - at.x;

@@ -1,4 +1,4 @@
-// Compras e melhorias do porto: munição, habilidades, módulos, equipamento, missões e estaleiro.
+// Compras e melhorias: munição, habilidades, módulos, equipamento, missões e estaleiro.
 import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, EXT_SLOTS, FACTIONS, FORGE, LEAGUE, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, MODULES, MODULE_SLOTS, PRESET_NAMES, PRESET_NAME_MAX, REGION_SHOP, REP, SEASON, SEASONS,
@@ -12,11 +12,10 @@ import { Oficina } from './oficina.ts';
 
 export abstract class Loja extends Oficina {
 
-  // ---------- loja (só dentro do porto) ----------
+  // ---------- loja (em qualquer lugar do mar) ----------
   commandBuy(s: PlayerShip, key: StockKey, packs: number) {
     const item = SHOP_ITEMS.find((i) => i.key === key);
     if (!item || s.dead) return;
-    if (!this.inPort(s)) { this.ev.notify(s, 'A loja só atende dentro do porto.', 'bad'); return; }
     const n = Math.floor(packs);
     if (!(n >= 1 && n <= MAX_PACKS_PER_BUY)) return;
     const qty = Math.min(item.pack * n, MAX_STOCK - s.stock[key]);
@@ -41,7 +40,6 @@ export abstract class Loja extends Oficina {
   commandUpgrade(s: PlayerShip, key: UpgradeKey) {
     const def = UPGRADES[key];
     if (!def || s.dead) return;
-    if (!this.inPort(s)) { this.ev.notify(s, 'Melhorias só são feitas no porto.', 'bad'); return; }
     const lvl = s.upgrades[key];
     if (lvl >= upgradeMax(key)) { this.ev.notify(s, `${def.name} já está no máximo.`); return; }
     const price = priceWith(def.costs[lvl]!, s.bonus);
@@ -59,7 +57,7 @@ export abstract class Loja extends Oficina {
     if (action === 'sheet') {
       const i = Math.floor(Number(sheet)), cur = s.skills.sheet ?? 0;
       if (!(i >= 0 && i < SKILL_SHEETS.length) || i === cur) return;
-      if (!this.inPort(s)) { this.ev.notify(s, 'Trocar de folha de habilidades só no porto.', 'bad'); return; }
+      if (this.fighting(s)) return;
       const sheets = SKILL_SHEETS.map((_, j) => (j === cur ? { ...s.skills.ranks } : s.skills.sheets?.[j] ?? null));
       const ranks = sheets[i] ?? {};
       sheets[i] = null;
@@ -80,7 +78,7 @@ export abstract class Loja extends Oficina {
       this.ev.progress(s);
       return;
     }
-    if (!this.inPort(s)) { this.ev.notify(s, 'Redistribuir habilidades só no porto.', 'bad'); return; }
+    if (this.fighting(s)) return;
     if (spentPoints(s.skills.ranks) === 0) { this.ev.notify(s, 'Nenhum ponto gasto para redistribuir.'); return; }
     const cost = respecCost(s.skills.respecs);
     if (s.pearls < cost) { this.ev.notify(s, `Redistribuir custa ${cost} pérolas.`, 'bad'); return; }
@@ -94,7 +92,7 @@ export abstract class Loja extends Oficina {
   // ---------- módulos ----------
   commandModule(s: PlayerShip, action: 'buy' | 'fit' | 'unfit', key?: ModuleKey, slot?: number) {
     if (s.dead) return;
-    if (!this.inPort(s)) { this.ev.notify(s, action === 'buy' ? 'O joalheiro só atende no porto.' : 'Módulos só se encaixam no porto.', 'bad'); return; }
+    if (action !== 'buy' && this.fighting(s)) return;
     const m = s.modules;
     if (action === 'buy') {
       const d = key ? MODULES[key] : undefined;
@@ -130,7 +128,7 @@ export abstract class Loja extends Oficina {
     if (s.dead) return;
     const i = Math.floor(Number(slot));
     if (!(i >= 0 && i < PRESET_NAMES.length)) return;
-    if (!this.inPort(s)) { this.ev.notify(s, 'Predefinições de equipamento só se trocam no porto.', 'bad'); return; }
+    if (action === 'load' && this.fighting(s)) return;
     const m = s.modules, g = s.gear;
     const pre = PRESET_NAMES.map((_, j) => m.pre?.[j] ?? null);
     if (action === 'save') {
@@ -178,7 +176,7 @@ export abstract class Loja extends Oficina {
       this.ev.progress(s);
       return;
     }
-    if (!this.inPort(s)) return no('Armeiro e estaleiro só atendem no porto.');
+    if ((msg.action === 'extFit' || msg.action === 'extUnfit') && this.fighting(s)) return;
     if (msg.action === 'weaponUp') {
       const k = msg.key;
       if (!isWeaponKey(k)) return;
@@ -271,7 +269,6 @@ export abstract class Loja extends Oficina {
       this.ev.progress(s);
       return;
     }
-    if (!this.inPort(s)) { this.ev.notify(s, 'O quadro de missões fica no porto.', 'bad'); return; }
     if (action === 'accept') {
       if (prog != null) return;
       if (ms.done.includes(id)) { this.ev.notify(s, 'Você já cumpriu esta missão.', 'bad'); return; }
@@ -320,31 +317,30 @@ export abstract class Loja extends Oficina {
         : g.element ? victim.def.element === g.element : g.monster ? g.monster === victim.type : !victim.def.pirate; // "criaturas" não conta navios
       if (!counts) continue;
       p.missions.active[id] = cur + 1;
-      if (cur + 1 >= g.count) this.ev.notify(p, `Missão cumprida: ${def.name}! Receba a recompensa no porto.`, 'good');
+      if (cur + 1 >= g.count) this.ev.notify(p, `Missão cumprida: ${def.name}! Receba a recompensa na janela de Missões.`, 'good');
     }
   }
 
   // ---------- estaleiro ----------
-  /** Compra um navio novo (porto, nível e ouro) e já embarca nele. */
+  /** Compra um navio novo (nível e ouro) e já embarca nele. */
   commandBuyShip(s: PlayerShip, model: ShipModelKey) {
     const def = SHIP_MODELS[model];
     if (!def || s.dead) return;
-    if (!this.inPort(s)) { this.ev.notify(s, 'O estaleiro só atende dentro do porto.', 'bad'); return; }
     if (s.fleet.includes(model)) { this.commandSwitchShip(s, model); return; }
     if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
     if (s.gold < def.price) { this.ev.notify(s, `Ouro insuficiente: faltam ${def.price - s.gold}.`, 'bad'); return; }
     s.gold -= def.price;
     s.fleet.push(model);
     this.ev.notify(s, `Você comprou: ${def.name}!`, 'good');
+    this.ev.progress(s);
     this.commandSwitchShip(s, model, true);
   }
 
-  /** Compra uma arma no porto e já a equipa. */
+  /** Compra uma arma e já a equipa. */
   commandBuyWeapon(s: PlayerShip, key: WeaponKey) {
     const def = WEAPONS[key];
     if (!def || s.dead) return;
     if (s.weapons.includes(key)) { this.commandEquipWeapon(s, key); return; }
-    if (!this.inPort(s)) { this.ev.notify(s, 'O armeiro só atende dentro do porto.', 'bad'); return; }
     if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
     if (s.gold < def.price) { this.ev.notify(s, `Ouro insuficiente: faltam ${def.price - s.gold}.`, 'bad'); return; }
     if (def.crystals && s.crystals < def.crystals) { this.ev.notify(s, `Cristais insuficientes: faltam ${def.crystals - s.crystals}.`, 'bad'); return; }
@@ -362,7 +358,7 @@ export abstract class Loja extends Oficina {
   commandEquipWeapon(s: PlayerShip, key: WeaponKey) {
     const def = WEAPONS[key];
     if (!def || s.dead || s.weapon === key) return;
-    if (!s.weapons.includes(key)) { this.ev.notify(s, `Você ainda não tem: ${def.name}. Compre no porto.`, 'bad'); return; }
+    if (!s.weapons.includes(key)) { this.ev.notify(s, `Você ainda não tem: ${def.name}. Compre na loja.`, 'bad'); return; }
     s.weapon = key;
     this.refreshStats(s); // o nível da arma entra nos bônus
     s.cooldown = Math.max(s.cooldown, WEAPON_SWAP_DELAY);
@@ -370,11 +366,11 @@ export abstract class Loja extends Oficina {
     this.ev.progress(s);
   }
 
-  /** Troca de navio no porto. O casco proporcional é mantido (o porto repara o resto). */
+  /** Troca de navio, fora de combate. O casco proporcional é mantido. */
   commandSwitchShip(s: PlayerShip, model: ShipModelKey, quiet = false) {
     const def = SHIP_MODELS[model];
     if (!def || s.dead) return;
-    if (!this.inPort(s)) { this.ev.notify(s, 'Só dá para trocar de navio dentro do porto.', 'bad'); return; }
+    if (this.fighting(s)) return;
     if (!s.fleet.includes(model)) { this.ev.notify(s, `Você ainda não tem: ${def.name}.`, 'bad'); return; }
     if (s.model === model) return;
     const frac = s.hp / s.maxHp;
@@ -404,11 +400,11 @@ export abstract class Loja extends Oficina {
     return gold;
   }
 
-  /** Compra no mercado regional: só no porto do mar dono da moeda. */
+  /** Compra no mercado regional: só no mar dono da moeda. */
   commandRegion(s: PlayerShip, offer: unknown) {
     if (!isRegionOfferKey(offer)) return;
     const o = REGION_SHOP[offer];
-    if (!this.inPort(s) || (this.map.coin !== o.coin && !COINS[o.coin].anyPort)) { this.ev.notify(s, `Esse mercado fica no porto do ${MAPS[COINS[o.coin].sea].name}.`, 'bad'); return; }
+    if (this.map.coin !== o.coin && !COINS[o.coin].anyPort) { this.ev.notify(s, `Esse mercado só atende no ${MAPS[COINS[o.coin].sea].name}.`, 'bad'); return; }
     const sk = seasonOfCoin(o.coin);
     if (sk && this.shared.season !== sk) { this.ev.notify(s, `O ${COINS[o.coin].shop} só abre durante ${SEASONS[sk].name}.`, 'bad'); return; }
     if (s.coins[o.coin] < o.price) { this.ev.notify(s, `Faltam ${coinName(o.coin, o.price - s.coins[o.coin])}.`, 'bad'); return; }

@@ -14,7 +14,6 @@ export interface MarketHooks {
   changed(p: PlayerShip): void;
   /** retrato do capitão para gravar agora */
   progress(p: PlayerShip): Progress;
-  inPort(p: PlayerShip): boolean;
   now?(): number;
   /** fila da conta: uma gravação por vez, na ordem dos pedidos */
   order?(accountId: number, fn: () => Promise<void>): Promise<void>;
@@ -75,7 +74,6 @@ export class MarketService {
 
   sell(p: PlayerShip, item: unknown, qty: number, price: number) {
     return this.run(p, async () => {
-      if (!this.hooks.inPort(p)) { this.say(p, 'O mercado fica no porto.', 'bad'); return; }
       const why = listingBlock(item, qty, price);
       if (why) { this.say(p, why, 'bad'); return; }
       const k = item as StockKey;
@@ -92,7 +90,6 @@ export class MarketService {
 
   buy(p: PlayerShip, id: number) {
     return this.run(p, async () => {
-      if (!this.hooks.inPort(p)) { this.say(p, 'O mercado fica no porto.', 'bad'); return; }
       const row = Number.isInteger(id) ? await this.repo.marketGet(id) : null;
       if (row?.state !== 'open') { this.say(p, 'Esse anúncio já não está aberto.', 'bad'); return; }
       if (row.seller === p.accountId) { this.say(p, 'Esse anúncio é seu: tire-o pela lista.', 'bad'); return; }
@@ -108,7 +105,7 @@ export class MarketService {
       this.say(p, `Comprado de ${row.sellerName}: ${itemText(row.item, row.qty)} por ${fmt(row.price)} de ouro.`, 'good');
       const seller = this.hooks.online(row.seller);
       if (!seller) return;
-      this.say(seller, `💰 ${p.name} comprou ${itemText(row.item, row.qty)}. Recolha ${fmt(marketNet(row.price))} de ouro no mercado do porto.`, 'good');
+      this.say(seller, `💰 ${p.name} comprou ${itemText(row.item, row.qty)}. Recolha ${fmt(marketNet(row.price))} de ouro no mercado.`, 'good');
       await this.refresh(seller);
     });
   }
@@ -122,7 +119,6 @@ export class MarketService {
 
   collect(p: PlayerShip) {
     return this.run(p, async () => {
-      if (!this.hooks.inPort(p)) { this.say(p, 'O balcão do mercado fica no porto.', 'bad'); return; }
       const rows = await this.repo.marketPending(p.accountId);
       if (!rows.length) { this.say(p, 'Nada esperando no balcão.'); return; }
       const sum = summary(rows);
@@ -138,7 +134,7 @@ export class MarketService {
       try { ok = await this.repo.marketCollect(p.accountId, rows.map((r) => r.id), this.hooks.progress(p)); } finally { if (!ok) apply(-1); }
       if (!ok) { this.say(p, 'O balcão mudou enquanto você recolhia. Tente de novo.', 'bad'); return; }
       this.hooks.changed(p);
-      const parts = [sum.gold ? `${fmt(sum.gold)} de ouro (${sum.sold} venda${sum.sold === 1 ? '' : 's'}, já sem a taxa do porto)` : '',
+      const parts = [sum.gold ? `${fmt(sum.gold)} de ouro (${sum.sold} venda${sum.sold === 1 ? '' : 's'}, já sem a taxa)` : '',
         ...(Object.entries(sum.items) as [StockKey, number][]).map(([k, n]) => itemText(k, n))].filter(Boolean);
       this.say(p, `Recolhido no balcão: ${parts.join(', ')}.`, 'good');
     });

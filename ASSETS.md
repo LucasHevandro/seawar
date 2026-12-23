@@ -19,7 +19,7 @@ A inclinação aparece no manifesto como `"projection": { "elevation": 45 }`. Se
 ## Fluxo de trabalho
 
 1. Rode o projeto com `npm run dev` e abra `http://localhost:5173/tools/bake.html`.
-2. Clique em **Gerar e salvar sprites**. Isso renderiza modelos 3D provisórios (navio, serpente, ilhas, porto) com a câmera e a luz descritas acima e grava os PNGs e o `manifest.json` em `client/public/assets/`. Use os arquivos gerados como **gabarito** de tamanho, âncora e ordem das direções.
+2. Clique em **Gerar e salvar sprites**. Isso renderiza modelos 3D provisórios (navio, serpente, ilhas) com a câmera e a luz descritas acima e grava os PNGs e o `manifest.json` em `client/public/assets/`. Use os arquivos gerados como **gabarito** de tamanho, âncora e ordem das direções.
 3. Substitua cada PNG pela arte final com o mesmo nome, ou crie um nome novo e aponte o manifesto para ele.
 4. Aumente o campo `"version"` do manifesto. Isso força o navegador a baixar as imagens novas.
 
@@ -50,7 +50,7 @@ dir N-1
 
 Uma linha só, com a proa para a direita. **Não combina com a câmera inclinada**, porque o navio "deita". Use só para objetos rasos e planos, como manchas ou destroços.
 
-### `static`: ilhas, porto, construções
+### `static`: ilhas e construções
 
 Uma imagem única, renderizada com a mesma câmera. A âncora é o pixel que fica sobre o **centro do objeto ao nível da água**.
 
@@ -118,7 +118,6 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `cinzas_island_0` … `cinzas_island_7` | ilhas de basalto do Mar das Cinzas (nível 30+), na ordem de `MAPS.cinzas.islands` | raio do campo `r` de cada ilha |
 | `naufragios_island_0` … `naufragios_island_7` | cascos encalhados do Cemitério de Naufrágios (mapa bônus), na ordem de `MAPS.naufragios.islands` | raio do campo `r` de cada casco |
 | `fenda_island_0` … `fenda_island_7` | cones de lava esfriada da Fenda Vulcânica (mapa bônus), na ordem de `MAPS.fenda.islands` | raio do campo `r` de cada cone |
-| `harbor` | Porto Seguro | píeres até 180 unidades do centro; boias no raio 260 |
 
 O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servidor. Uma ilha desenhada muito maior ou menor que `r` fica estranha, porque o navio para "no meio da areia" ou "longe da praia".
 
@@ -126,7 +125,7 @@ Para um **navio novo**, acrescente o modelo em `SHIP_MODELS` (`shared/src/consta
 
 Uma **criatura nova** (ou um navio pirata) pode ganhar arte própria: crie a entrada com a mesma chave de `MONSTERS` (por exemplo `abissal` ou `corsario`) e o jogo deixa de usar a serpente recolorida ou o navio escurecido.
 
-Entradas com `"lazy": true` só são baixadas quando aparecem no mar. Use isso para navios e criaturas que poucos jogadores veem; o navio inicial e o porto devem vir no carregamento.
+Entradas com `"lazy": true` só são baixadas quando aparecem no mar. Use isso para navios e criaturas que poucos jogadores veem; o navio inicial deve vir no carregamento.
 
 ## Render no Blender, passo a passo
 

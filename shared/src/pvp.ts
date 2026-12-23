@@ -1,5 +1,5 @@
 // Regras de combate entre capitães. O servidor aplica; o cliente usa as mesmas regras
-// para mostrar quem pode ser atacado. Vale para o mar inteiro, fora do porto, sem limite de nível.
+// para mostrar quem pode ser atacado. Vale para o mar inteiro, sem limite de nível.
 import { seaName, type MapDef } from './maps.ts';
 
 export const PVP = {

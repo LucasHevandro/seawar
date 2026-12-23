@@ -48,7 +48,7 @@ function handle(m: ServerMsg) {
   const now = performance.now();
   switch (m.type) {
     case 'welcome':
-      Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, harbor: m.harbor, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
+      Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
       state.ships.clear(); state.me = null; cam.look = null; resetClock();
       prepareWorldArt();
       initDock();
@@ -56,7 +56,7 @@ function handle(m: ServerMsg) {
       sys(`Bem-vindo a bordo, capitão ${m.name}. Boa caçada!`);
       break;
     case 'map': // o navio passou para outro mar
-      Object.assign(state, { world: m.world, islands: m.islands, harbor: m.harbor, mapKey: m.key, mapName: m.name, passages: m.passages });
+      Object.assign(state, { world: m.world, islands: m.islands, mapKey: m.key, mapName: m.name, passages: m.passages });
       state.ships.clear(); state.mines = []; state.mini = []; state.boss = null; cam.look = null;
       effects.length = 0;
       prepareWorldArt();
@@ -359,7 +359,7 @@ mini.addEventListener('mousedown', (e) => {
   effects.push({ kind: 'marker', x: p.x, y: p.y, t0: performance.now(), dur: 700 });
 });
 export function centerCamera() { cam.look = null; document.body.classList.remove('cam-free'); }
-document.getElementById('centerBtn')?.addEventListener('click', centerCamera);
+for (const id of ['centerBtn', 'dockCenter']) document.getElementById(id)?.addEventListener('click', centerCamera);
 document.getElementById('camFreeBtn')?.addEventListener('click', (e) => { toggleCamFree(); (e.currentTarget as HTMLElement).blur(); });
 syncCamMode();
 document.getElementById('zoomInBtn')?.addEventListener('click', () => setZoom(cam.zoom * ZOOM.step));

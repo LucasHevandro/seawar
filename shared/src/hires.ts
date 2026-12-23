@@ -1,4 +1,4 @@
-// Capitães contratados: oficiais da taverna do porto que embarcam por um tempo
+// Capitães contratados: oficiais da taverna que embarcam por um tempo
 // (relógio real) e dão um bônus enquanto o contrato dura.
 import type { Bonus, BonusKey } from './progression.ts';
 

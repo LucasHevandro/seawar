@@ -1,4 +1,4 @@
-// Caldeirão das Marés: no porto, o capitão joga pérolas no caldeirão e tira um prêmio sorteado.
+// Caldeirão das Marés: o capitão joga pérolas no caldeirão e tira um prêmio sorteado.
 // Prêmios com peso: quanto maior o peso, mais comum. O design Espuma das Marés só sai daqui.
 import type { StockKey } from './constants.ts';
 

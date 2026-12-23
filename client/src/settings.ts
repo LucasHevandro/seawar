@@ -1,6 +1,6 @@
 // Configurações do jogador (gráficos, interface, atalhos, preferências), guardadas no navegador.
 
-/** Ações com tecla própria. Barra 1: `slot1`..`slot10`; barra 2: `slot11`..`slot20`; conjuntos: `set1`..`set4`. */
+/** Ações com tecla própria. Página à mostra: `slot1`..`slot10`; segunda página: `slot11`..`slot20`; conjuntos: `set1`..`set4`. */
 export const KEY_ACTIONS = {
   attack: 'Atacar / parar',
   repair: 'Reparar em alto-mar',
@@ -13,7 +13,7 @@ export const KEY_ACTIONS = {
   center: 'Centralizar a câmera',
   zoomIn: 'Aproximar',
   zoomOut: 'Afastar',
-  shop: 'Loja do porto',
+  shop: 'Loja',
   world: 'Mapa-múndi',
   skills: 'Habilidades',
   league: 'Liga e eventos',
@@ -23,8 +23,8 @@ export const KEY_ACTIONS = {
   mute: 'Silenciar o som',
   slot1: 'Atalho 1', slot2: 'Atalho 2', slot3: 'Atalho 3', slot4: 'Atalho 4', slot5: 'Atalho 5',
   slot6: 'Atalho 6', slot7: 'Atalho 7', slot8: 'Atalho 8', slot9: 'Atalho 9', slot10: 'Atalho 10',
-  slot11: 'Barra 2 · 1', slot12: 'Barra 2 · 2', slot13: 'Barra 2 · 3', slot14: 'Barra 2 · 4', slot15: 'Barra 2 · 5',
-  slot16: 'Barra 2 · 6', slot17: 'Barra 2 · 7', slot18: 'Barra 2 · 8', slot19: 'Barra 2 · 9', slot20: 'Barra 2 · 10',
+  slot11: 'Página 2 · 1', slot12: 'Página 2 · 2', slot13: 'Página 2 · 3', slot14: 'Página 2 · 4', slot15: 'Página 2 · 5',
+  slot16: 'Página 2 · 6', slot17: 'Página 2 · 7', slot18: 'Página 2 · 8', slot19: 'Página 2 · 9', slot20: 'Página 2 · 10',
   ship: 'Navio', missions: 'Missões', clan: 'Clã', equip: 'Equipamento do navio',
   set1: 'Conjunto I', set2: 'Conjunto II', set3: 'Conjunto III', set4: 'Conjunto IV',
   untarget: 'Soltar o alvo',
@@ -42,7 +42,7 @@ const DEFAULT_KEYS: Record<KeyAction, string> = {
 
 export interface Settings {
   gfx: { water: boolean; particles: boolean; weather: boolean; glints: boolean; shake: boolean; shots: boolean; pets: boolean };
-  ui: { names: boolean; tags: boolean; titles: boolean; bars: boolean; myBar: boolean; numbers: boolean; scale: number; locked: boolean; bar2: boolean };
+  ui: { names: boolean; tags: boolean; titles: boolean; bars: boolean; myBar: boolean; numbers: boolean; scale: number; locked: boolean };
   keys: Record<KeyAction, string>;
   prefs: { confirmPearls: boolean; autoCenter: boolean; camFree: boolean; camSpeed: number; zoom: number; combatLog: boolean; alertAttack: boolean; alertMention: boolean; alertPrivate: boolean };
   /** chat: canais que aparecem na aba Todos e capitães ignorados (nomes em minúsculas) */
@@ -56,7 +56,7 @@ export type ChatShowKey = 'geral' | 'mapa' | 'grupo' | 'cla' | 'privado' | 'sist
 export const CHAT_SHOW_NAME: Record<ChatShowKey, string> = { geral: 'Geral', mapa: 'Mapa', grupo: 'Grupo', cla: 'Clã', privado: 'Privado', sistema: 'Sistema', combate: 'Combate' };
 const DEFAULTS: Settings = {
   gfx: { water: true, particles: true, weather: true, glints: true, shake: true, shots: true, pets: true },
-  ui: { names: true, tags: true, titles: true, bars: true, myBar: true, numbers: true, scale: 1, locked: true, bar2: true },
+  ui: { names: true, tags: true, titles: true, bars: true, myBar: true, numbers: true, scale: 1, locked: true },
   keys: { ...DEFAULT_KEYS },
   prefs: { confirmPearls: true, autoCenter: true, camFree: false, camSpeed: 1, zoom: 1, combatLog: true, alertAttack: true, alertMention: true, alertPrivate: true },
   chat: { show: { geral: true, mapa: true, grupo: true, cla: true, privado: true, sistema: true, combate: false }, ignore: [] },

@@ -19,7 +19,7 @@ const captain = (w: World, level = 30) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(level) }, gold: 500_000, kills: 0, deaths: 0, xp: xpForRank(level),
     stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 200, crystals: 500 });
-  const h = w.map.harbor!;
+  const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
 };
@@ -50,10 +50,10 @@ test('conveses: abrir o encaixe, comprar, subir e encaixar a peça; vale o menor
   cmd(world, p, { action: 'slotUp', deck: 'gavea', slot: 1 });
   cmd(world, p, { action: 'pieceFit', deck: 'gavea', slot: 1, piece: 'astrolabio' });
   assert.deepEqual(p.ws.fit.gavea, [null, 'astrolabio', null]);
-  // fora do porto, nada
+  // atende em qualquer lugar do mar
   Object.assign(p, { x: p.x + 3000 });
   cmd(world, p, { action: 'slotUp', deck: 'gavea', slot: 2 });
-  assert.match(last(), /só atende no porto/);
+  assert.equal(p.ws.slots.gavea[2], 1);
 });
 
 test('conveses: o encaixe pede nível do capitão e não passa do 8', () => {

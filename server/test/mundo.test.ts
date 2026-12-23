@@ -25,8 +25,7 @@ let acc = 1;
 const captain = (w: World, rank = 32) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(rank) }, gold: 1000, kills: 0, deaths: 0, xp: xpForRank(rank), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
-  const h = w.map.harbor;
-  if (h) Object.assign(p, { x: h.x, y: h.y });
+  Object.assign(p, w.map.spawn);
   return p;
 };
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
@@ -50,7 +49,7 @@ test('Mar das Cinzas: criaturas, piratas e forte próprios; almirante e chefes d
   assert.equal(world.glints.length, GLINT.perSea);
 });
 
-test('obsidiana: só as criaturas das Cinzas soltam; o mercado só abre no porto de lá', () => {
+test('obsidiana: só as criaturas das Cinzas soltam; o mercado só abre naquele mar', () => {
   const { world, notices } = setup('cinzas');
   const p = captain(world);
   Object.assign(p, { x: 600, y: 1600 });
@@ -59,16 +58,14 @@ test('obsidiana: só as criaturas das Cinzas soltam; o mercado só abre no porto
   assert.ok(p.coins.obsidiana >= MONSTERS.cinzenta.coin![0]);
   assert.match(notices.find((t) => t.startsWith('Saque'))!, /obsidiana/);
 
-  // fora do porto, ou em outro mar, o mercado não vende
+  // em outro mar, o mercado não vende
   p.coins.obsidiana = 100;
-  world.commandRegion(p, 'cristais');
-  assert.match(notices.at(-1)!, /porto do Mar das Cinzas/);
   const other = setup('tormenta'), q = captain(other.world);
   q.coins.obsidiana = 100;
   other.world.commandRegion(q, 'cristais');
   assert.equal(q.coins.obsidiana, 100);
+  assert.match(other.notices.at(-1)!, /só atende no Mar das Cinzas/);
 
-  Object.assign(p, { x: MAPS.cinzas.harbor!.x, y: MAPS.cinzas.harbor!.y });
   const cr = p.crystals;
   world.commandRegion(p, 'cristais');
   assert.equal(p.crystals, cr + REGION_SHOP.cristais.give.crystals!);
@@ -114,7 +111,7 @@ test('brilhos: dão peça de um mapa liberado para o nível, voltam depois; sem 
   assert.equal(world.glints.length, 2);
 });
 
-test('mapa bônus de peças: pede o mapa completo, conta 15s no porto e leva o grupo; sair do porto cancela', () => {
+test('mapa bônus de peças: pede o mapa completo, conta 15s e leva o grupo; entrar em combate cancela', () => {
   const { world, notices, entered } = setup();
   const p = captain(world, 15);
   const need = piecesNeeded('naufragios');
@@ -127,13 +124,15 @@ test('mapa bônus de peças: pede o mapa completo, conta 15s no porto e leva o g
   world.commandBonus(p, 'enter', 'naufragios');
   assert.equal(p.bonusCd?.k, 'entrar');
   ticks(world, BONUS_RULES.countdown / 2);
-  Object.assign(p, { x: 600, y: 1800 }); // saiu do porto
+  p.combatT = 1;
   ticks(world, 0.2);
   assert.equal(p.bonusCd, null);
   assert.match(notices.at(-1)!, /foi cancelada/);
   assert.equal(p.pieces.naufragios, need); // nada gasto
 
-  Object.assign(p, { x: MAPS.principal.harbor!.x, y: MAPS.principal.harbor!.y });
+  world.commandBonus(p, 'enter', 'naufragios');
+  assert.equal(p.bonusCd, null, 'em combate não parte');
+  p.combatT = 0;
   world.commandBonus(p, 'enter', 'naufragios');
   ticks(world, BONUS_RULES.countdown - 1);
   assert.equal(entered.length, 0);

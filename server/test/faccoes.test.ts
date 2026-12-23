@@ -119,7 +119,7 @@ test('reputação alta dá mais moeda regional e mais dano nas presas da facçã
 test('contrato de facção: pede Aliado, conta criaturas do elemento e paga reputação', () => {
   const { world, notices } = setup();
   const p = captain(world);
-  const h = world.map.harbor!;
+  const h = world.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   world.commandMission(p, 'accept', 'contrato_geada');
   assert.match(notices.at(-1)!, /requer ser Aliado da Vigília da Geada/);

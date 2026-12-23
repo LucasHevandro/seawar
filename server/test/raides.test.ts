@@ -21,7 +21,7 @@ const captain = (w: World, level = 40) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level),
     stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
-  const h = w.map.harbor ?? w.map.spawn;
+  const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
 };
@@ -30,18 +30,17 @@ type Hit = { damage: (t: NpcShip | PlayerShip, n: number, by: number | null, at:
 const hit = (w: World, t: NpcShip | PlayerShip, n: number, by: PlayerShip | null) => (w as unknown as Hit).damage(t, n, by?.id ?? null, null);
 const party = (w: World, ...ps: PlayerShip[]) => { for (const q of ps.slice(1)) { w.commandPartyInvite(ps[0]!, q.id); w.commandPartyAnswer(q, ps[0]!.id, true); } };
 
-test('raide: o medalhão leva do porto à Baía do Motim e é gasto', () => {
+test('raide: o medalhão leva à Baía do Motim e é gasto', () => {
   const { world, trips, last } = setup();
   const p = captain(world, 30);
   world.commandRaid(p);
   assert.match(last(), /Medalhão do Motim/);
   assert.equal(trips.length, 0);
   p.stock.medalhao = 2;
-  Object.assign(p, { x: p.x + 2000 });
+  p.combatT = 5;
   world.commandRaid(p);
-  assert.match(last(), /dentro do porto/);
-  const h = world.map.harbor!;
-  Object.assign(p, { x: h.x, y: h.y });
+  assert.match(last(), /Em combate/);
+  p.combatT = 0;
   world.commandRaid(p);
   assert.deepEqual(trips.map((t) => t.to), ['motim']);
   assert.equal(p.stock.medalhao, 1);
@@ -69,7 +68,7 @@ test('raide: cem amotinados chamam o Capitão Motineiro; o superchefe tem relóg
 test('raide: quem afunda lá dentro volta ao Mar do Farol', () => {
   const { world, trips, notices } = setup(MAPS.motim);
   const p = captain(world, 40);
-  Object.assign(p, { x: 1500, y: 1800 }); // fora do porto
+  Object.assign(p, { x: 1500, y: 1800 });
   hit(world, p, p.hp + p.ward + 1e5, null);
   assert.ok(p.dead);
   ticks(world, 6);
@@ -77,7 +76,7 @@ test('raide: quem afunda lá dentro volta ao Mar do Farol', () => {
   assert.ok(notices.some((n) => /outro Medalhão/.test(n)));
 });
 
-test('mapa de grupo: a Garganta Abissal pede três capitães do grupo no porto', () => {
+test('mapa de grupo: a Garganta Abissal pede três capitães do grupo no mesmo mar', () => {
   const { world } = setup();
   const a = captain(world), b = captain(world), c = captain(world);
   a.pieces.abismo = 8;
@@ -85,7 +84,7 @@ test('mapa de grupo: a Garganta Abissal pede três capitães do grupo no porto',
   assert.match(world.bonusBlock(a, 'abismo')!, /pede 3 capitães/);
   party(world, a, c);
   assert.equal(world.bonusBlock(a, 'abismo'), null);
-  Object.assign(c, { x: c.x + 2000 }); // saiu do porto
+  c.combatT = 5; // em combate não conta
   assert.match(world.bonusBlock(a, 'abismo')!, /agora: 2/);
   assert.equal(BONUS_MAPS.fenda.minCrew, undefined);
 });
@@ -132,7 +131,7 @@ test('Fenda: cada onda vencida paga selos, e o baú também', () => {
   assert.equal(BONUS_MAPS.fenda.chest.coins?.key, 'selo');
 });
 
-test('Loja da Fenda: os selos valem em qualquer porto; as moedas dos mares, só no porto delas', () => {
+test('Loja da Fenda: os selos valem em qualquer mar; as moedas dos mares, só no mar delas', () => {
   const { world, last } = setup();
   const p = captain(world, 30);
   p.coins.selo = 100; p.coins.obsidiana = 100;

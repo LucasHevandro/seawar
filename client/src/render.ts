@@ -1,13 +1,13 @@
 // Desenho do mundo: mar, objetos em pé (ordenados por profundidade) e efeitos (a carta náutica fica em minimap.ts).
 import {
-  TAU, ctx2d, drawSerpent, drawShipBody, makeHarborSprite, makeIslandSprite, offscreen, rnd, seeded, type StaticSprite,
+  TAU, ctx2d, drawSerpent, drawShipBody, makeIslandSprite, offscreen, rnd, seeded, type StaticSprite,
 } from './art.ts';
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
 import { engraveFilter, fillIcons, iconsReady, measureIcons } from './engrave.ts';
 import { t } from './i18n.ts';
-import { EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { CENTER, EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
@@ -15,7 +15,6 @@ import { isMate } from './party.ts';
 import { clanRel } from './clan.ts';
 import { leagueState } from './league.ts';
 import { settings } from './settings.ts';
-import { missionMark } from './missions.ts';
 import type { ShipSnap } from '@seawar/shared';
 
 /** Navios afundando: o casco inclina e desce sob a linha d'água. */
@@ -106,7 +105,6 @@ function makeDecor(biome?: Biome): Decor[] {
   for (let i = 0; i < n * 3 && out.length < n; i++) {
     const x = rr() * state.world.w, y = rr() * state.world.h, r = biome === 'polar' ? 14 + rr() * 34 : biome === 'tropical' ? 18 + rr() * 30 : 10 + rr() * 22;
     if (state.islands.some((is) => Math.hypot(is.x - x, is.y - y) < is.r * 1.4 + r)) continue;
-    if (state.harbor && Math.hypot(state.harbor.x - x, state.harbor.y - y) < state.harbor.r + 60) continue;
     out.push({ x, y, r, a: rr() * TAU, k: rr() });
   }
   return out;
@@ -196,12 +194,10 @@ function drawPatches(now: number) {
 
 // ---------- fallbacks procedurais das peças estáticas ----------
 let islandFallbacks: (StaticSprite & { i: number })[] = [];
-let harborFallback: StaticSprite | null = null;
 export function prepareWorldArt() {
   const biome = MAPS[state.mapKey].biome;
   islandFallbacks = state.islands.map((is, i) => ({ i, ...makeIslandSprite(is, biome) }));
   decor = makeDecor(biome);
-  harborFallback = state.harbor ? makeHarborSprite(state.harbor) : null;
 }
 /** Chave do sprite da ilha: os mares de instância têm arte própria (ou o desenho procedural). */
 const islandKey = (i: number) => state.mapKey === 'principal' ? `island_${i % 8}` : `${state.mapKey}_island_${i}`;
@@ -276,7 +272,7 @@ export function canAttack(s: ShipView, pos: { x: number; y: number }) {
   if (!me || !mine) return false;
   const rel = clanRel(s.info.ci);
   if (rel === 'mesmo' || rel === 'alianca') return false;
-  return !pvpBlock(MAPS[state.mapKey]) && !(state.harbor && Math.hypot(pos.x - state.harbor.x, pos.y - state.harbor.y) < state.harbor.r);
+  return !pvpBlock(MAPS[state.mapKey]);
 }
 
 function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: number, size: number) { // dentro de groundBegin
@@ -494,27 +490,18 @@ function drawSinking(o: (typeof sinking)[number], now: number) {
     emit({ type: 'foam', x: o.x + rnd(-40, 40) * size, y: o.y + rnd(-25, 25) * size, vx: rnd(-20, 20), vy: rnd(-20, 20), life: 0.8, size: rnd(2, 4) });
 }
 
-/** Quadro de missões do porto: ! (missão nova), ? com lacre (pronta para entregar), ? desbotado (em andamento). */
-function drawMissionMark(now: number) {
-  const h = state.harbor, mark = missionMark();
-  if (!h || !mark) return;
-  const p = toScreen(h.x + h.r * 0.35, h.y - h.r * 0.2, 175 + Math.sin(now / 380) * 6);
-  // aviso de papel pregado: tinta escura, cravo em cima e lacre quando há recompensa a receber
-  const off = mark === 'andamento';
-  ctx.save();
-  ctx.translate(p.x, p.y); ctx.rotate(Math.sin(now / 900) * 0.04);
-  if (off) ctx.globalAlpha = 0.65;
-  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-13, -17, 30, 39);
-  ctx.beginPath(); // borda rasgada
-  ctx.moveTo(-15, -19); ctx.lineTo(-4, -20); ctx.lineTo(6, -18.5); ctx.lineTo(15, -19.5); ctx.lineTo(14.5, 6); ctx.lineTo(15.5, 18);
-  ctx.lineTo(7, 19.5); ctx.lineTo(1, 17.5); ctx.lineTo(-6, 20); ctx.lineTo(-15.5, 18); ctx.lineTo(-14.5, 3); ctx.closePath();
-  const paper = ctx.createLinearGradient(-15, -19, 15, 20); paper.addColorStop(0, off ? '#a8a08c' : '#d6c498'); paper.addColorStop(1, off ? '#857c68' : '#a88e5e');
-  ctx.fillStyle = paper; ctx.fill(); ctx.strokeStyle = '#3a2814'; ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.fillStyle = '#2e2014'; ctx.font = "bold 27px 'Palatino Linotype', Palatino, Georgia, serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(mark === 'nova' ? '!' : '?', 0, 2);
-  ctx.fillStyle = '#2a2722'; ctx.beginPath(); ctx.arc(0, -16, 2.4, 0, TAU); ctx.fill();
-  if (mark === 'pronta') { ctx.fillStyle = '#7a2418'; ctx.beginPath(); ctx.arc(10, 14, 5.5, 0, TAU); ctx.fill(); ctx.strokeStyle = '#4a120c'; ctx.stroke(); }
-  ctx.restore(); ctx.textBaseline = 'alphabetic';
+/** Boia da largada da Regata, no meio do Mar do Farol: flutuador listrado com mastro e flâmula. */
+function drawStartBuoy(now: number) {
+  const p = toScreen(CENTER.x, CENTER.y, Math.sin(now / 620) * 3);
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.sin(now / 900) * 0.05);
+  ctx.fillStyle = 'rgba(8,22,30,0.35)'; ctx.beginPath(); ctx.ellipse(0, 5, 25, 11, 0, 0, TAU); ctx.fill();
+  const hull = ctx.createLinearGradient(-18, 0, 18, 0); hull.addColorStop(0, '#6e2a1e'); hull.addColorStop(0.45, '#b0553c'); hull.addColorStop(1, '#4c1a12');
+  ctx.fillStyle = hull; ctx.beginPath(); ctx.moveTo(-18, 2); ctx.quadraticCurveTo(0, 13, 18, 2); ctx.lineTo(9, -26); ctx.lineTo(-9, -26); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d9cba6'; ctx.beginPath(); ctx.moveTo(-14.5, -9); ctx.lineTo(14.5, -9); ctx.lineTo(12, -18); ctx.lineTo(-12, -18); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#33241a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(0, -66); ctx.stroke();
+  const w = Math.sin(now / 260) * 3;
+  ctx.fillStyle = '#c9a456'; ctx.beginPath(); ctx.moveTo(1, -66); ctx.quadraticCurveTo(16, -62 + w, 30, -56 + w); ctx.quadraticCurveTo(16, -52 + w, 1, -48); ctx.closePath(); ctx.fill();
+  ctx.restore();
 }
 
 /** Preso no gelo: placa de gelo azulada sob o navio, com cristais. */
@@ -839,7 +826,7 @@ let lastFrame = performance.now(), lastMini = 0;
 export function frame() {
   const now = performance.now();
   const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
-  const { ships, me, world, harbor } = state;
+  const { ships, me, world } = state;
   const mine = state.myId != null ? ships.get(state.myId) : undefined;
   moveCam(mine && renderPos(mine, now), dt);
   clampCam();
@@ -880,7 +867,6 @@ export function frame() {
     drawPatches(now);
     const list: { y: number; draw: () => void }[] = [];
     for (const g of state.passages) if (near(g.x, g.y)) list.push({ y: g.y, draw: () => drawPassage(g, now) });
-    if (harbor && near(harbor.x, harbor.y)) list.push({ y: harbor.y, draw: () => drawStatic('harbor', harbor.x, harbor.y, harborFallback) });
     for (const f of islandFallbacks) {
       const is = state.islands[f.i]!;
       if (near(is.x, is.y)) list.push({ y: is.y, draw: () => drawStatic(islandKey(f.i), is.x, is.y, f) });
@@ -894,7 +880,7 @@ export function frame() {
     }
     for (let i = sinking.length - 1; i >= 0; i--) if (now - sinking[i]!.t0 > SINK_MS) sinking.splice(i, 1);
     for (const o of sinking) list.push({ y: o.y, draw: () => drawSinking(o, now) });
-    if (harbor && near(harbor.x, harbor.y)) list.push({ y: harbor.y + 1, draw: () => drawMissionMark(now) });
+    if (state.mapKey === 'principal' && near(CENTER.x, CENTER.y)) list.push({ y: CENTER.y, draw: () => drawStartBuoy(now) });
     for (const m of state.mines) if (near(m[1], m[2])) list.push({ y: m[2], draw: () => drawMine(m, now) });
     for (const c of leagueState.chests) if (near(c[1], c[2])) list.push({ y: c[2], draw: () => drawChest(c, now) });
     for (const g of state.glints) if (near(g[1], g[2])) list.push({ y: g[2], draw: () => drawGlint(g, now) });

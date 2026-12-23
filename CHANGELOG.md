@@ -1,5 +1,22 @@
 # Mudanças
 
+## 0.4.0 — sem porto seguro, barra nova
+
+### Regras
+- O porto seguro acabou em todos os mares. Loja, missões, mercado, oficina, taverna, caldeirão e expedições atendem de qualquer lugar.
+- Mexer no navio (trocar de navio, folha de habilidades, módulos e extensões) e partir para expedições só pede estar fora de combate.
+- Atacar e abordar só valem com o alvo dentro do alcance: de longe nada acontece, e o navio nunca vai atrás do alvo sozinho. Se o alvo se afasta, os tiros esperam ele voltar ao alcance.
+- No Mar do Farol os capitães surgem no meio do mar; nos mares de combate livre, num ponto aberto qualquer.
+- Fora de combate, a tripulação forja arpões de graça até o mínimo de 20, um de cada vez.
+- A Regata das Boias larga e termina na boia de bandeira, no meio do Mar do Farol.
+
+### Barra de baixo
+- Medidores de Couraça, Casco, recarga e experiência, com o botão de centralizar a câmera no meio.
+- Quatro páginas de dez atalhos (teclas 1 a 0), trocadas pelas setas ou pela roda do mouse.
+- Fileira de comandos: atacar, parar, abordar, munição, arpão, itens nos outros, itens em você, outros itens, caldeirão e reparar. A segunda página traz canhões, conjuntos e janelas.
+- Menus suspensos com busca, alfinete para ficar abertos e quantidades sempre atualizadas. Com o cadeado aberto, os itens podem ser arrastados para os atalhos.
+- Reparar de novo interrompe o reparo.
+
 ## 0.3.1
 - Evento e missões não ficam mais por cima da carta náutica quando ela é movida: os painéis da direita desviam dos que o jogador arrastou.
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import WebSocket from 'ws';
-import { HARBOR, ISLANDS, type ServerMsg } from '@seawar/shared';
+import { CENTER, ISLANDS, type ServerMsg } from '@seawar/shared';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { GameServer } from '../src/net/game-server.ts';
@@ -35,12 +35,12 @@ async function setup() {
   const end = async () => { await new Promise<void>((r) => { http.close(() => r()); http.closeAllConnections(); }); await repo.close(); };
   return { repo, game, id, enter, leave, end };
 }
-const OPEN = { x: HARBOR.x, y: HARBOR.y - 900 };
+const OPEN = { x: CENTER.x, y: CENTER.y - 900 };
 
 test('reconectar volta ao ponto onde o navio parou, com o casco como estava', async () => {
   const g = await setup();
   const a = await g.enter();
-  assert.ok(g.game.world.inPort(a.ship)); // conta nova nasce no porto
+  assert.ok(Math.hypot(a.ship.x - CENTER.x, a.ship.y - CENTER.y) < 200); // conta nova nasce no meio do Mar do Farol
   Object.assign(a.ship, { ...OPEN, angle: 1.2, hp: a.ship.maxHp * 0.4 });
   await g.leave(a.ws, a.ship);
   const b = await g.enter();
@@ -58,13 +58,13 @@ test('reconectar volta ao ponto onde o navio parou, com o casco como estava', as
   await g.end();
 });
 
-test('quem sai afundado volta pelo porto; ponto que virou terra vai para a água', async () => {
+test('quem sai afundado volta pelo meio do mar; ponto que virou terra vai para a água', async () => {
   const g = await setup();
   const a = await g.enter();
   Object.assign(a.ship, { ...OPEN, hp: 0, dead: true });
   await g.leave(a.ws, a.ship);
   const b = await g.enter();
-  assert.ok(g.game.world.inPort(b.ship));
+  assert.ok(Math.hypot(b.ship.x - CENTER.x, b.ship.y - CENTER.y) < 200);
   assert.equal(b.ship.hp, b.ship.maxHp);
   const is = ISLANDS[0]!;
   Object.assign(b.ship, { x: is.x + 10, y: is.y });

@@ -1,4 +1,4 @@
-// Mapas bônus em instância. O grupo entra a partir do porto, enfrenta ondas de
+// Mapas bônus em instância. O grupo entra junto, enfrenta ondas de
 // criaturas e, vencendo a última, abre o baú. O Mar das Brumas pede um bilhete;
 // os outros pedem um mapa completo, montado com peças achadas nos brilhos do mar.
 import type { StockKey } from './constants.ts';
@@ -35,7 +35,7 @@ export interface BonusDef {
   chest: BonusChest;
   /** frase do baú na vitória */
   win: string;
-  /** mapa de grupo: só abre com pelo menos tantos capitães do grupo no porto */
+  /** mapa de grupo: só abre com pelo menos tantos capitães do grupo no mesmo mar */
   minCrew?: number;
   /** moeda para cada capitão a cada onda vencida */
   waveCoin?: { key: CoinKey; n: number };
@@ -49,13 +49,13 @@ export const BONUS_RULES = {
   siegeThreat: 3,
   /** segundos de folga entre uma onda e a próxima */
   pause: 8,
-  /** segundos no mar depois do fim, antes de voltar ao porto */
+  /** segundos no mar depois do fim, antes de voltar */
   exitDelay: 12,
   /** vida das criaturas cresce com o grupo: × (1 + hpPerExtra × (capitães − 1)) */
   hpPerExtra: 0.5,
   /** as criaturas chegam em bando: cada uma bate mais fraco que no mar aberto */
   dmgMul: 0.5,
-  /** contagem para partir do porto e para sair da expedição */
+  /** contagem para partir e para sair da expedição */
   countdown: 15,
 } as const;
 

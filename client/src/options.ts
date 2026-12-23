@@ -18,7 +18,7 @@ const KEY_GROUPS: [string, (a: KeyAction) => boolean][] = [
   ['Câmera', (a) => ['camUp', 'camLeft', 'camDown', 'camRight', 'camFree', 'center', 'zoomIn', 'zoomOut'].includes(a)],
   ['Tela e som', (a) => ['hud', 'mute'].includes(a)],
   ['Barra de atalhos', (a) => /^slot\d$|^slot10$/.test(a)],
-  ['Segunda barra e conjuntos', (a) => /^slot1[1-9]$|^slot20$|^set/.test(a)],
+  ['Segunda página e conjuntos', (a) => /^slot1[1-9]$|^slot20$|^set/.test(a)],
 ];
 /** ação esperando uma tecla nova (null = nenhuma) */
 let capturing: KeyAction | null = null;
@@ -65,8 +65,7 @@ export function renderOptions() {
     <h4>Painéis</h4>
     <label class="opt range"><span>Tamanho dos painéis <b>${Math.round(settings.ui.scale * 100)}%</b></span>
       <input type="range" data-range="ui.scale" min="${HUD_SCALE.min}" max="${HUD_SCALE.max}" step="0.05" value="${settings.ui.scale}"></label>
-    ${check('ui', 'bar2', 'Segunda barra de atalhos', 'aparece com os Itens abertos, ou quando você guarda algo nela')}
-    ${check('ui', 'locked', 'Travar os painéis', 'desmarque para arrastar e recolher os painéis pela alça ⠿')}
+    ${check('ui', 'locked', 'Travar os painéis', 'desmarque para arrastar itens na barra e mover ou recolher os painéis pela alça ⠿')}
     <button class="shop-btn" data-act="resetLayout">Voltar os painéis ao lugar original</button>
     <h4>Sobre os navios</h4>
     ${check('ui', 'names', 'Nomes')}
