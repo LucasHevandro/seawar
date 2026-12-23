@@ -7,7 +7,7 @@ import {
 } from './fx.ts';
 import { fillIcons, iconsReady, measureIcons } from './engrave.ts';
 import { t } from './i18n.ts';
-import { CENTER, EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
@@ -825,11 +825,11 @@ export function frame() {
     groundBegin();
     drawEdges(world, now);
     const hunted = me?.target != null ? ships.get(me.target)?.info : undefined; // caçando monstro, o círculo é o do arpão
-    const ammo = hunted && monsterOf(hunted) && isBeast(monsterOf(hunted)!) ? HARPOON : me && state.ammo[me.ammo];
+    const ammo = hunted && monsterOf(hunted) && isBeast(monsterOf(hunted)!) ? HARPOONS[me!.harp] : me && state.ammo[me.ammo];
     if (mine && !mine.info.d && ammo) {
       const p = renderPos(mine, now);
       ctx.strokeStyle = 'rgba(255,230,170,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([6, 12]); ctx.lineDashOffset = -now / 60;
-      ctx.beginPath(); ctx.arc(p.x, p.y, ammo.range + (ammo === HARPOON ? 0 : me!.rx), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(p.x, p.y, ammo.range + ('color' in ammo ? 0 : me!.rx), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     }
     for (const s of ships.values()) spawnWake(s, renderPos(s, now), dt);
     drawGroundParticles();

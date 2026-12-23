@@ -22,7 +22,7 @@ export type Effect =
   | { kind: 'marker'; x: number; y: number; t0: number; dur: number }
   | { kind: 'rocket'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
   /** arpão: ponta voando com a corda presa ao navio (que segue o navio enquanto dura) */
-  | { kind: 'harpoon'; from: number; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
+  | { kind: 'harpoon'; color: string; from: number; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number }
   | { kind: 'blastRing'; x: number; y: number; r: number; t0: number; dur: number }
   | { kind: 'ring'; x: number; y: number; r: number; color: string; t0: number; dur: number }
   /** pilar de luz: navio chegou por uma passagem ou renasceu */
@@ -284,7 +284,7 @@ export function drawAirEffects(now: number) {
       ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.quadraticCurveTo((o.x + s.x) / 2, (o.y + s.y) / 2 + 14, s.x, s.y); ctx.stroke();
       const ang = Math.atan2(s.y - o.y, s.x - o.x);
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(ang);
-      ctx.fillStyle = '#e9eef2'; ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 1;
+      ctx.fillStyle = e.color; ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-3, -5); ctx.lineTo(-1, 0); ctx.lineTo(-3, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore(); ctx.globalAlpha = 1;
     } else if (e.kind === 'rocket') { // foguete: sobe pouco, rápido, com rastro de fumaça e brilho

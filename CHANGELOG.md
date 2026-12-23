@@ -1,6 +1,10 @@
 # Mudanças
 
-## Em preparação — economia e missões do dia
+## Em preparação — economia, missões do dia e arpões
+
+### Tipos de arpão
+- Além do arpão comum, forjado de graça, há três à venda: de corda longa (1.000 de ouro por 25; alcança 380 no lugar de 240, com 10% a menos de dano), farpado (500 pérolas; 40% a mais de dano) e de obsidiana (10 dobrões; 80% a mais de dano e alcance 280).
+- A escolha é no menu Arpão da barra, e a ponta de cada um tem uma cor no mar. Quando o especial acaba, o navio segue com o comum. A munição de presa e as elementais continuam valendo na ponta de todos.
 
 ### Missões do dia
 - Três por dia a partir do nível 5: caçar uma criatura, enfrentar piratas (afundar ou abordar) e recolher brilhos ou destroços. São as mesmas para todos da mesma faixa de nível e trocam à meia-noite de Brasília.

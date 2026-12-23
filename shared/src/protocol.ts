@@ -1,4 +1,5 @@
 // Mensagens trocadas pelo WebSocket (/ws). Todas em JSON com campo `type`.
+import type { HarpoonKey } from './hunt.ts';
 import type { CauldronPrize } from './cauldron.ts';
 import type { PartyMember } from './party.ts';
 import type { ClanListEntry, ClanSnap, FortKey, FortOwner, PerkKey, TowerKey } from './clan.ts';
@@ -28,6 +29,7 @@ export type ClientMsg =
   | { type: 'target'; id: number | null }
   | { type: 'stop' }                              // para o navio onde está (ao começar a sair do jogo)
   | { type: 'ammo'; ammo: AmmoKey }
+  | { type: 'harpoon'; key: HarpoonKey } // tipo de arpão em uso
   | { type: 'attack'; on: boolean }               // liga/desliga os disparos no alvo atual
   | { type: 'repair' }                            // começa a reparar (parado e fora de combate)
   | { type: 'buy'; item: StockKey; packs: number }   // loja
@@ -191,6 +193,7 @@ export interface MeSnap {
   pk: number;            // capitães afundados (com recompensa)
   ws: Workshop;          // oficina: gemas e mascotes
   /** recarga do arpão (s) */
+  harp: HarpoonKey;      // tipo de arpão em uso
   hcd: number;           // segundos até o próximo arpão
   bcd: number;           // segundos até poder abordar de novo
   brd?: number;          // abordagem em andamento: segundos restantes
@@ -250,7 +253,7 @@ export type ServerMsg =
   /** efeito de item: amuleto e fumaça no próprio navio, gelo de `from` em `id` */
   | { type: 'fx'; kind: 'amuleto' | 'fumaca' | 'gelo' | 'kit' | 'escudo'; id: number; from?: number }
   | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' | 'arpao'; crit?: 1; miss?: 1; wd?: number; dg?: 1 }
-  | { type: 'harpoon'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
+  | { type: 'harpoon'; key: HarpoonKey; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'blast'; x: number; y: number; r: number }                     // explosão de mina
   | { type: 'cauldron'; prizes: CauldronPrize[] }                          // o que saiu do caldeirão

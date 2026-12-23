@@ -4,7 +4,7 @@ import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { RADAR_RADIUS, extraReach, splitShip, cloneWorkshop, cloneCrew, cloneDesigns, RENAME_WAIT, USERNAME_RE, type AccountInfo, cloneSkills, clonePresets, cloneAch,
   isCannonKey, isSkillKey, FORTS,
-  AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, cloneMissions, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey,
+  AMMO, CHAT_MAX, MAPS, isBonusKey, isHarpoonKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, cloneMissions, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type ChartMark, type RankEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
@@ -507,6 +507,7 @@ export class GameServer {
       case 'move': world.commandMove(me, Number(msg.x), Number(msg.y)); break;
       case 'stop': world.commandStop(me); break;
       case 'target': world.commandTarget(me, typeof msg.id === 'number' ? msg.id : null); break;
+      case 'harpoon': if (isHarpoonKey(msg.key)) world.commandHarpoon(me, msg.key); break;
       case 'ammo': if (isAmmoKey(msg.ammo)) world.commandAmmo(me, msg.ammo); break;
       case 'attack': world.commandAttack(me, msg.on === true); break;
       case 'repair': world.commandRepair(me); break;
@@ -657,7 +658,7 @@ export class GameServer {
         type: 'snap', t: this.tickCount * TICK_MS,
         mines: world.mines.filter((m) => World.distance(me, m) < VIEW_RADIUS)
           .map((m): MineSnap => [m.id, Math.round(m.x), Math.round(m.y), m.owner === me.id ? 1 : 0]),
-        me: onlyChanged(c, { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, target: me.targetId,
+        me: onlyChanged(c, { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, harp: me.harpoon, target: me.targetId,
               cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
               xp: me.xp, lvl: me.level, rk: me.rank, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock,

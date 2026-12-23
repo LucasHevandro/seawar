@@ -1,6 +1,6 @@
 // Ponto de entrada do cliente: login → conexão → loop de render.
 // O cliente só desenha e envia intenções; quem decide tudo é o servidor.
-import { SHIP_MODELS, isShipKey, joinShip, seaName, type MeSnap, type ServerMsg } from '@seawar/shared';
+import { HARPOONS, SHIP_MODELS, isShipKey, joinShip, seaName, type MeSnap, type ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
 import { initMarket, setMarket } from './market.ts';
@@ -144,7 +144,7 @@ function handle(m: ServerMsg) {
       break;
     }
     case 'harpoon': {
-      effects.push({ kind: 'harpoon', from: m.from, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 * 2.2 });
+      effects.push({ kind: 'harpoon', color: HARPOONS[m.key].color, from: m.from, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 * 2.2 });
       break;
     }
     case 'rocket': {

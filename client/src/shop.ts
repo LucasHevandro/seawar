@@ -13,6 +13,7 @@ import {
   type ShipModelKey, type ShopItem, type StockKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
+import { harpoonIcon } from './itens.ts';
 import { leagueState } from './league.ts';
 import { brief } from './hud.ts';
 import { state } from './state.ts';
@@ -46,7 +47,7 @@ const ITEM_ICON: Record<StockKey, string> = {
   escudo: '<span class="shop-emoji">🛡️</span>',
   bilhete: '<span class="shop-emoji">🎫</span>',
   medalhao: '<span class="shop-emoji">🏅</span>',
-  arpao: '<span class="shop-emoji">🔱</span>',
+  arpao: harpoonIcon('arpao'), arpao_longo: harpoonIcon('arpao_longo'), arpao_farpado: harpoonIcon('arpao_farpado'), arpao_obsidiana: harpoonIcon('arpao_obsidiana'),
 };
 const BULK = 5;
 /** munição sai aos milhares por luta: ganha um pacote maior */
@@ -100,7 +101,7 @@ export function renderShop() {
         </div>`; }).join('')}</div>`).join('')}
     </div></section>
     <section data-scat="suprimentos">
-    ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas (a de cinza viva, com dobrões). Escolha em Munição, na barra de baixo.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: força do nível + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
+    ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas (cinza viva e obsidiana, com dobrões). Escolha em Munição ou em Arpão, na barra de baixo.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: força do nível + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
       <div class="shop-row" data-stock="${it.key}">
         <div class="shop-ico">${ITEM_ICON[it.key]}</div>
         <div class="shop-info"><b>${it.name}</b><small>${it.desc}</small><small class="have">No porão: <b data-have></b></small></div>

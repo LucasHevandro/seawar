@@ -1,10 +1,10 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
-  admiralQuota, AMMO, BOARD, BURN, HARPOON, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardCrew, boardDefense, boardPower,
+  admiralQuota, AMMO, BOARD, BURN, HARPOON, HARPOONS, type HarpoonKey, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardCrew, boardDefense, boardPower,
   elementMul, extraReach, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
-import { DT, NO_IRON, AMMO_NAME, dist, type Vec, type PlayerShip, type NpcShip, type Ship, type HitSource, type PendingHit } from './comum.ts';
+import { DT, STOCK_NAME, NO_IRON, AMMO_NAME, dist, type Vec, type PlayerShip, type NpcShip, type Ship, type HitSource, type PendingHit } from './comum.ts';
 import { Grupo } from './grupo.ts';
 
 export abstract class Combate extends Grupo {
@@ -29,7 +29,7 @@ export abstract class Combate extends Grupo {
     this.stopRepair(s);
   }
   /** Alcance contra este alvo: o do arpão nos monstros, o da munição no resto. */
-  protected reach(s: PlayerShip, t: Ship) { return t.kind === 'npc' && isBeast(t.def) ? HARPOON.range : AMMO[s.ammo].range + extraReach(s.bat, s.bonus); }
+  protected reach(s: PlayerShip, t: Ship) { return t.kind === 'npc' && isBeast(t.def) ? HARPOONS[s.harpoon].range : AMMO[s.ammo].range + extraReach(s.bat, s.bonus); }
   /** Lança os ganchos no navio pirata alvo (pouco casco e colado nele). A luta no convés dura BOARD.time. */
   commandBoard(s: PlayerShip) {
     if (s.dead || s.boarding) return;
@@ -93,17 +93,26 @@ export abstract class Combate extends Grupo {
     s.ammo = ammo;
   }
 
+  /** Escolhe o tipo de arpão. */
+  commandHarpoon(s: PlayerShip, key: HarpoonKey) {
+    if (s.dead) return;
+    if (s.stock[key] <= 0) { this.ev.notify(s, `Sem ${STOCK_NAME[key][1]}. Compre na loja.`, 'bad'); return; }
+    s.harpoon = key;
+  }
+
   /** Caça ao monstro: arpoa quando está no alcance, com recarga própria; gasta 1 do estoque por tiro. */
   protected harpoonAt(s: PlayerShip, t: NpcShip) {
     const d = dist(s, t);
-    if (s.harpoonCd > 0 || d > HARPOON.range) return;
-    if (s.stock.arpao <= 0) {
+    if (s.harpoonCd > 0 || d > HARPOONS[s.harpoon].range) return;
+    if (s.stock[s.harpoon] <= 0) {
+      // acabou o especial: volta para o comum (e, se ele não alcança, espera o navio chegar)
+      if (s.harpoon !== 'arpao') { this.ev.notify(s, `Acabaram os ${STOCK_NAME[s.harpoon][1]}: voltando aos arpões comuns.`, 'bad'); s.harpoon = 'arpao'; return; }
       s.attacking = false;
       this.ev.notify(s, `Sem arpões no porão: só eles ferem monstros. Fora de combate, a tripulação forja até ${HARPOON.reserve} de graça.`, 'bad');
       return;
     }
-    s.stock.arpao--;
-    let dmg = HARPOON.salvos * plainSalvo(s.bat) * (1 + s.bonus.harpoon);
+    s.stock[s.harpoon]--;
+    let dmg = HARPOON.salvos * HARPOONS[s.harpoon].dmg * plainSalvo(s.bat) * (1 + s.bonus.harpoon);
     // a ponta leva a munição escolhida: presa e elementais gastam por arpão o mesmo que uma salva
     const a = AMMO[s.ammo], tip = Math.max(1, s.bat.n);
     if (s.ammo !== 'ferro' && (a.beast || (a.element && t.def.element)) && s.stock[s.ammo] >= tip) {
@@ -113,13 +122,13 @@ export abstract class Combate extends Grupo {
     if (t.def.element && repTier(s.rep[factionHunting(t.def.element)] ?? 0) >= REP.dmgTier) dmg *= 1 + REP.dmg; // facção Honrada: as presas dela sofrem mais
     s.harpoonCd = HARPOON.cooldown * (1 - s.bonus.cooldown);
     s.combatT = REPAIR.combatLock;
-    this.throwHarpoon(s, t, s.id, dmg, this.combatOf(s));
+    this.throwHarpoon(s, t, s.id, dmg, this.combatOf(s), s.harpoon);
     this.ev.progress(s);
   }
-  protected throwHarpoon(from: Ship, t: NpcShip, shooterId: number, dmg: number, att: CombatStats) {
+  protected throwHarpoon(from: Ship, t: NpcShip, shooterId: number, dmg: number, att: CombatStats, key: HarpoonKey = 'arpao') {
     const flight = dist(from, t) / HARPOON.speed;
     this.pending.push({ t: flight, shooterId, targetId: t.id, dmg, ammo: 'arpao', att });
-    this.ev.near(from, { type: 'harpoon', from: from.id, to: t.id, x1: from.x, y1: from.y, x2: t.x, y2: t.y, flight });
+    this.ev.near(from, { type: 'harpoon', key, from: from.id, to: t.id, x1: from.x, y1: from.y, x2: t.x, y2: t.y, flight });
   }
 
   protected fire(shooter: Ship, target: Ship, ammo: AmmoKey, dmg: number, att: CombatStats = this.combatOf(shooter)) {

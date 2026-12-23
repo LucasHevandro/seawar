@@ -140,7 +140,7 @@ const POPS: Record<Pop, { label: string; title: string; icon: string }> = {
 const menu = (p: Pop, item?: string): Cmd => ({ label: POPS[p].label, icon: POPS[p].icon, title: POPS[p].title, pop: p, item });
 const win = (name: string, label: string, ico: string, key?: KeyAction): Cmd => ({ label, icon: icon(ico), title: label, key, win: name, item: `win:${name}`, use: () => openWindow(name) });
 const cmdPages = (): Cmd[][] => [
-  [act('act:attack', 'attack'), act('act:stop'), act('act:board', 'board'), menu('municao', `ammo:${state.me?.ammo ?? 'ferro'}`), menu('arpao', 'arp:arpao'), menu('outros'), menu('voce'), menu('diversos'),
+  [act('act:attack', 'attack'), act('act:stop'), act('act:board', 'board'), menu('municao', `ammo:${state.me?.ammo ?? 'ferro'}`), menu('arpao', `arp:${state.me?.harp ?? 'arpao'}`), menu('outros'), menu('voce'), menu('diversos'),
     win('caldeirao', 'Caldeirão', 'frasco'), act('act:repair', 'repair')],
   [win('equipamento', 'Canhões', 'canhao'), ...ROMAN.map((r, i): Cmd => ({ label: `Conjunto ${r}`, icon: `<b class="roman">${r}</b>`, title: setTitle(i), key: `set${i + 1}` as KeyAction, set: i })),
     win('loja', 'Loja', 'balanca', 'shop'), win('missoes', 'Missões', 'pergaminho', 'missions'), win('oficina', 'Oficina', 'martelo', 'workshop'), win('mundo', 'Mapa-múndi', 'globo', 'world'), win('progresso', 'Talentos', 'estrela', 'skills')],
@@ -306,6 +306,8 @@ export function updateDock() {
   // botão da munição: sempre a que está em uso, com a quantidade do porão
   const ab = document.querySelector<HTMLElement>('#mainbar [data-pop="municao"]'), aid = `ammo:${me.ammo}`;
   if (ab && ab.dataset.ico !== aid) { ab.dataset.item = ab.dataset.ico = aid; ab.querySelector('.slot-ico')!.innerHTML = byId.get(aid)!.icon; ab.title = `${POPS.municao.title}\nEm uso: ${AMMO_LOOK[me.ammo].name}`; }
+  const hb = document.querySelector<HTMLElement>('#mainbar [data-pop="arpao"]'), hid = `arp:${me.harp}`;
+  if (hb && hb.dataset.ico !== hid) { hb.dataset.item = hb.dataset.ico = hid; hb.querySelector('.slot-ico')!.innerHTML = byId.get(hid)!.icon; hb.title = `${POPS.arpao.title}\nEm uso: ${byId.get(hid)!.name}`; }
   const kb = document.querySelector<HTMLElement>('#mainbar [data-item="act:attack"]'), look = hunt ? 'arpao' : 'canhao';
   if (kb && kb.dataset.ico !== look) { kb.dataset.ico = look; kb.querySelector('.slot-ico')!.innerHTML = hunt ? icon('tridente') : ICON.attack; }
   const bb = document.querySelector<HTMLElement>('#mainbar [data-item="act:board"]'), crew = SHIP_MODELS[me.model].crew;

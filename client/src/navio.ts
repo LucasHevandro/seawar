@@ -2,7 +2,7 @@
 // e Propulsor). O servidor decide tudo; aqui se mostra o que está em `state.me` e se pede a mudança.
 import {
   AVATARS, AVATAR_KEYS, BONUS_KEYS, BONUS_MAPS, COINS, COIN_KEYS, DESIGNS, DESIGN_KEYS, DIVISIONS, EQUIP_CATS, EQUIP_KEYS, EXTENSIONS, EXTRA_SLOTS, EXT_KEYS, GEM, GEMS,
-  PETS, PLAIN, PRESET_MAX, PRESET_NAME_MAX, RENAME_WAIT, TESTS, SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, STOCK_KEYS, WARD, AMMO, CANNONS, CANNON_KEYS, HARPOON, achDef,
+  PETS, PLAIN, PRESET_MAX, PRESET_NAME_MAX, RENAME_WAIT, TESTS, SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, STOCK_KEYS, WARD, AMMO, CANNONS, CANNON_KEYS, HARPOON, HARPOONS, achDef,
   bonusOf, cannonAt, cannonSlots, plainSalvo, reloadOf, salvoDmg, spareCannons, bonusText, eliteLevel, extSlots, extraSlotCost, gemName, gemStat, GEM_SLOTS, parseGem, playerCombat, presetsOf, shipStats, addPrice, countExt, extBonus, extKinds, extName, extStats, parseExt, spareExt, EXT_IDS, EXT_MAX_LEVEL, type Price,
   type AmmoKey, type AvatarKey, type Bonus, type BonusKey, type DesignKey, type EquipCat, type GemId, type ShipModelKey, type StockKey,
 } from '@seawar/shared';
@@ -11,7 +11,7 @@ import { extraBonus, showCareer } from './career.ts';
 import { esc } from './dom.ts';
 import { brief, toast } from './hud.ts';
 import { t } from './i18n.ts';
-import { AMMO_LOOK, byId, myBattery } from './itens.ts';
+import { AMMO_LOOK, HARPOON_LOOK, byId, myBattery } from './itens.ts';
 import { send } from './net.ts';
 import { showOptions } from './options.ts';
 import { portrait } from './retratos.ts';
@@ -179,9 +179,9 @@ function valuesHtml() {
     const old = before[n], d = old == null || Math.abs(old - v) < 1e-6 ? '' : (v > old) !== low ? ' up' : ' down';
     return `<div class="stat${d}"${tip ? ` title="${tip}"` : ''}><span>${n}</span><b>${text}</b></div>`;
   };
-  const cd = reloadOf(bat, b.cooldown), mul = 1 + cb.dmg, harpoon = HARPOON.salvos * plainSalvo(bat) * (1 + b.harpoon) * mul, html = `<div class="nv-values" data-keep="val">
+  const cd = reloadOf(bat, b.cooldown), mul = 1 + cb.dmg, harpoon = HARPOON.salvos * HARPOONS[me.harp].dmg * plainSalvo(bat) * (1 + b.harpoon) * mul, html = `<div class="nv-values" data-keep="val">
     ${row('Recarga', cd, `${cd.toFixed(1).replace('.', ',')} s`, `Com ${AMMO_LOOK[me.ammo].name}`, true)}${row('Alcance', am.range + me.rx, String(am.range + me.rx), 'Munição, canhões e o talento Vista da gávea')}${row('Velocidade', st.speed, String(st.speed))}
-    ${row('Canhões', bat.n, `${bat.n}/${cannonSlots(me.gear.cn, me.model)}`, 'Canhões equipados e slots do navio')}${row('Dano por salva', salvo * mul, brief(salvo * mul), `Com ${AMMO_LOOK[me.ammo].name}, se todos os canhões acertarem`)}${row('Dano extra', cb.dmg, `+${pct(cb.dmg)}`, 'Talentos, extensões, gemas e conquistas; menos a prevenção do alvo')}${row('Dano do arpão', harpoon, brief(harpoon))}
+    ${row('Canhões', bat.n, `${bat.n}/${cannonSlots(me.gear.cn, me.model)}`, 'Canhões equipados e slots do navio')}${row('Dano por salva', salvo * mul, brief(salvo * mul), `Com ${AMMO_LOOK[me.ammo].name}, se todos os canhões acertarem`)}${row('Dano extra', cb.dmg, `+${pct(cb.dmg)}`, 'Talentos, extensões, gemas e conquistas; menos a prevenção do alvo')}${row('Dano do arpão', harpoon, brief(harpoon), `Com ${HARPOON_LOOK[me.harp].name}`)}
     ${row('Impedimento de dano', cb.dr, pct(cb.dr), 'Parte de todo dano recebido que o casco ignora')}${row('Casco', st.maxHp, fmt(st.maxHp))}${row('Couraça', st.maxWard, fmt(st.maxWard), `Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate`)}
     ${row('Acerto', cb.acc, pct(cb.acc), 'Chance de cada bala acertar, antes da esquiva do alvo')}${row('Esquiva', cb.dodge, pct(cb.dodge), 'Chance de uma bala inimiga errar você')}${row('Crítico', cb.crit, `${pct(cb.crit)} · +${pct(cb.critMul - 1)}`, 'Chance de cada bala que acerta ser crítica, e quanto ela multiplica')}
     ${(['repair', 'board', 'gold', 'pearls', 'xp', 'loot'] as const).filter((k) => b[k] > 0 || before[k]).map((k) => row(t(bonusText(k, 0)).replace(/^\S+\s/, ''), b[k], `+${pct(b[k])}`)).join('')}
@@ -216,7 +216,7 @@ function things(): Thing[] {
   const me = state.me!, out: Thing[] = [];
   for (const k of STOCK_KEYS) {
     const n = me.stock[k], shop = SHOP_ITEMS.find((i) => i.key === k), it = byId.get(`ammo:${k}`) ?? byId.get(`arp:${k}`) ?? byId.get(`item:${k}`) ?? byId.get(`pas:${k}`);
-    if (n > 0) out.push({ kind: k in AMMO_LOOK || k === 'arpao' ? 'municao' : 'itens', name: shop?.name ?? it?.name ?? k, desc: shop?.desc ?? it?.short ?? '', icon: it?.icon ?? EXTRA_ICON[k] ?? '📦', n });
+    if (n > 0) out.push({ kind: k in AMMO_LOOK || k in HARPOONS ? 'municao' : 'itens', name: shop?.name ?? it?.name ?? k, desc: shop?.desc ?? it?.short ?? '', icon: it?.icon ?? EXTRA_ICON[k] ?? '📦', n });
   }
   for (const c of EQUIP_KEYS) for (const p of pieces(c)) out.push({ kind: c, name: p.name, desc: p.desc, icon: p.icon, n: p.stored + p.worn });
   for (const k of me.dsn.owned) out.push({ kind: 'designs', name: DESIGNS[k].name, desc: DESIGNS[k].desc, icon: `<span class="design-swatch" style="--dz:${DESIGNS[k].tint};--dg:${DESIGNS[k].glow}"></span>`, n: 1 });

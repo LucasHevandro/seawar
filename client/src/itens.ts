@@ -1,7 +1,7 @@
 // Catálogo do que se usa pela barra de baixo (comandos, munição, arpão, canhões, itens e mapas)
 // e o estado de cada um agora: quantidade, recarga, em uso ou indisponível. A barra, os atalhos e
 // os menus suspensos leem daqui, por isso mostram sempre a mesma coisa.
-import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CARTAS, CAULDRON, FROST, HARPOON, IRON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
+import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CARTAS, CAULDRON, FROST, HARPOON, HARPOONS, HARPOON_KEYS, type HarpoonKey, IRON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
   SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, pieceOf, piecesNeeded, pvpBlock,
   type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type Battery } from '@seawar/shared';
 import { send } from './net.ts';
@@ -45,6 +45,14 @@ export const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: stri
   centelha: { name: 'Bala de centelha', ball: 'ball-spark', desc: 'Raio ⚡: muito mais dano em criaturas de terra, menos nas de raio. Voa mais rápido.' },
   lastro:   { name: 'Bala de lastro', ball: 'ball-stone', desc: 'Terra ⛰️: muito mais dano em criaturas de raio, menos nas de terra.' },
 };
+export const HARPOON_LOOK: Record<HarpoonKey, { name: string; desc: string }> = {
+  arpao: { name: 'Arpão', desc: `A única arma que fere os monstros do mar. Ataque um e o navio arpoa sozinho, 1 arpão por tiro, a até ${HARPOON.range} de distância. Fora de combate, a tripulação forja até ${HARPOON.reserve} de graça.` },
+  arpao_longo: { name: 'Arpão de corda longa', desc: `Alcança monstros a até ${HARPOONS.arpao_longo.range} de distância, com ${Math.round((1 - HARPOONS.arpao_longo.dmg) * 100)}% a menos de dano. Compre com ouro.` },
+  arpao_farpado: { name: 'Arpão farpado', desc: `Elite: ${Math.round((HARPOONS.arpao_farpado.dmg - 1) * 100)}% a mais de dano em monstros. Compre com pérolas.` },
+  arpao_obsidiana: { name: 'Arpão de obsidiana', desc: `Elite: o mais forte. ${Math.round((HARPOONS.arpao_obsidiana.dmg - 1) * 100)}% a mais de dano em monstros, a até ${HARPOONS.arpao_obsidiana.range} de distância. Compre com dobrões.` },
+};
+/** Tridente na cor da ponta de cada tipo. */
+export const harpoonIcon = (k: HarpoonKey) => `<span class="arp" style="color:${HARPOONS[k].color}">${icon('tridente')}</span>`;
 export const PASSIVE_LOOK: Record<PassiveKey, { name: string; icon: string; desc: string }> = {
   polvora: { name: 'Pólvora fina', icon: '⚫', desc: `Passivo: clique para ligar ou desligar. Ligada, gasta 1 por salva: +${Math.round(PASSIVE.polvora.dmg * 100)}% de dano e +${Math.round(PASSIVE.polvora.acc * 100)}% de acerto.` },
   placa: { name: 'Placas de blindagem', icon: '🔩', desc: `Passivo: clique para ligar ou desligar. Ligadas, gastam 1 por golpe recebido e seguram ${Math.round(PASSIVE.placa.cut * 100)}% do dano.` },
@@ -69,8 +77,10 @@ export const ITEMS: ItemDef[] = [
     id: `ammo:${k}`, name: AMMO_LOOK[k].name, desc: AMMO_LOOK[k].desc, pop: 'municao',
     icon: `<span class="ball ${AMMO_LOOK[k].ball}"></span>`, use: () => send({ type: 'ammo', ammo: k }),
   })),
-  { id: 'arp:arpao', name: 'Arpão', desc: `A única arma que fere os monstros do mar. Ataque um e o navio arpoa sozinho, 1 arpão por tiro, a até ${HARPOON.range} de distância. Fora de combate, a tripulação forja até ${HARPOON.reserve} de graça.`,
-    icon: icon('tridente'), pop: 'arpao', use: () => { if (!hunting()) toast('Arpão pronto: escolha um monstro e ataque.'); else send({ type: 'attack', on: true }); } },
+  ...HARPOON_KEYS.map((k): ItemDef => ({
+    id: `arp:${k}`, name: HARPOON_LOOK[k].name, desc: HARPOON_LOOK[k].desc, pop: 'arpao', icon: harpoonIcon(k),
+    use: () => { if (state.me?.harp !== k) send({ type: 'harpoon', key: k }); else if (hunting()) send({ type: 'attack', on: true }); else toast('Arpão pronto: escolha um monstro e ataque.'); },
+  })),
   { id: 'item:kit', name: 'Kit de reparo', desc: `Recupera ${Math.round(REPAIR_KIT.heal * 100)}% do casco na hora, mesmo em combate. Recarga de ${REPAIR_KIT.cooldown}s.`, icon: emoji('🧰'), pop: 'voce', short: 'Recupera casco na hora', use: () => send({ type: 'use', item: 'kit' }) },
   { id: 'item:mina', name: 'Mina', desc: `Cai na água atrás do navio e explode quando um inimigo passa (${MINE.salvos} salvas comuns de dano em área). Até ${MINE.maxPerPlayer} no mar. Recarga de ${USE_COOLDOWN.mina}s.`, icon: emoji('💣'), pop: 'outros', short: 'Explode quando um inimigo passa', use: () => send({ type: 'use', item: 'mina' }) },
   { id: 'item:foguete', name: 'Foguete', desc: `Tiro que vale ${String(ROCKET.salvos).replace('.', ',')} salva comum do seu navio, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), pop: 'outros', short: 'Tiro extra no alvo', use: () => send({ type: 'use', item: 'foguete' }) },
@@ -137,7 +147,7 @@ export function stateOf(id: string): ItemState {
   const [cat, key] = id.split(':') as [string, string], dead = !!mine.d;
   const stock = (k: string) => { if (!isStockKey(k)) return 0; st.qty = brief(me.stock[k]); return me.stock[k]; };
   if (cat === 'act') {
-    if (key === 'attack') { st.on = !!me.att; st.off = dead || truce() || !near(hunting() ? HARPOON.range : AMMO[me.ammo].range + me.rx); }
+    if (key === 'attack') { st.on = !!me.att; st.off = dead || truce() || !near(hunting() ? HARPOONS[me.harp].range : AMMO[me.ammo].range + me.rx); }
     if (key === 'stop') st.off = !me.att;
     if (key === 'repair') {
       st.on = !!me.rep; st.off = dead || (!me.rep && (me.combat > 0 || mine.hp >= mine.mhp));
@@ -157,7 +167,7 @@ export function stateOf(id: string): ItemState {
     if (st.on) st.cd = Math.min(1, me.cd / Math.max(reloadOf(myBattery()), me.cd));
     return st;
   }
-  if (cat === 'arp') { st.off = stock('arpao') <= 0 || dead; st.on = hunting(); st.cd = Math.min(1, me.hcd / HARPOON.cooldown); return st; }
+  if (cat === 'arp') { st.off = stock(key) <= 0 || dead; st.on = me.harp === key; if (st.on) st.cd = Math.min(1, me.hcd / HARPOON.cooldown); return st; }
   if (cat === 'pas') { st.off = stock(key) <= 0; st.on = me.pv.includes(key as PassiveKey); return st; }
   if (cat === 'item') {
     st.off = stock(key) <= 0 || dead;
@@ -188,7 +198,7 @@ export function shortOf(it: ItemDef) {
   const me = state.me, [cat, key] = it.id.split(':') as [string, string];
   if (!me) return '';
   if (cat === 'ammo') { const a = AMMO[key as AmmoKey], b = myBattery(); return `Dano: ${brief(salvoDmg(b, a))} · Tiro: ${secs(reloadOf(b))} · Alcance: ${a.range + (state.me?.rx ?? 0)}`; }
-  if (cat === 'arp') return `Dano: ${brief(HARPOON.salvos * plainSalvo(myBattery()))} · Tiro: ${secs(HARPOON.cooldown)} · Alcance: ${HARPOON.range}`;
+  if (cat === 'arp') { const h = HARPOONS[key as HarpoonKey]; return `Dano: ${brief(HARPOON.salvos * h.dmg * plainSalvo(myBattery()))} · Alcance: ${h.range}`; }
   if (cat === 'pas') return me.pv.includes(key as PassiveKey) ? 'Ligado: ' + it.short!.toLowerCase() : it.short!;
   return it.short ?? '';
 }

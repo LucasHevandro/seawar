@@ -16,6 +16,20 @@ export const HARPOON = {
   speed: 700,
 } as const;
 
+/**
+ * Tipos de arpão: o comum é forjado de graça; os outros se compram. `dmg` multiplica o dano de HARPOON.salvos.
+ * A munição escolhida continua valendo na ponta de qualquer um deles.
+ */
+export const HARPOONS = {
+  arpao: { dmg: 1, range: HARPOON.range, color: '#e9eef2' },
+  arpao_longo: { dmg: 0.9, range: 380, color: '#9ad1ff' },
+  arpao_farpado: { dmg: 1.4, range: HARPOON.range, color: '#ff9c7a' },
+  arpao_obsidiana: { dmg: 1.8, range: 280, color: '#c08cff' },
+} as const;
+export type HarpoonKey = keyof typeof HARPOONS;
+export const HARPOON_KEYS = Object.keys(HARPOONS) as HarpoonKey[];
+export const isHarpoonKey = (k: unknown): k is HarpoonKey => typeof k === 'string' && Object.hasOwn(HARPOONS, k);
+
 /** Abordagem: só em navios piratas comuns (almirantes não se rendem), com pouco casco e colado neles. */
 export const BOARD = {
   /** o pirata precisa estar abaixo desta fração do casco */

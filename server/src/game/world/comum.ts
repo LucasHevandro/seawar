@@ -1,7 +1,7 @@
 // Tipos e contas usados por todas as camadas do mar.
 import type { Spot } from '../../db/repo.ts';
 import {
-  IRON, TICK_RATE, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
+  IRON, TICK_RATE, type HarpoonKey, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
   type DesignState, type FortKey, type GearState, type ItemCooldowns, type LeagueStanding, type MapKey, type MissionState, type PresetState,
   type MonsterDef, type MonsterKey, type PassiveKey, type Pieces, type Rep, type SeasonKey, type ServerMsg, type ShipModelDef, type ShipModelKey,
   type SkillState, type Stock, type StockKey, type TowerKey, type UseKey, type Battery, type Workshop,
@@ -63,6 +63,8 @@ export interface PlayerShip extends ShipBase {
   ward: number; maxWard: number;
   /** arpão automático contra criaturas, e segundos até o próximo */
   harpoonCd: number;
+  /** tipo de arpão em uso */
+  harpoon: HarpoonKey;
   /** abordagem em andamento (alvo e segundos restantes) e espera até a próxima */
   boarding: { id: number; t: number } | null; boardCd: number;
   /** fora de combate: conta até a próxima ponta de arpão forjada a bordo */
@@ -185,6 +187,9 @@ export const STOCK_NAME: Record<StockKey, [string, string]> = {
   escudo: ['escudo', 'escudos'],
   bilhete: ['Bilhete das Brumas', 'Bilhetes das Brumas'],
   arpao: ['arpão', 'arpões'],
+  arpao_longo: ['arpão de corda longa', 'arpões de corda longa'],
+  arpao_farpado: ['arpão farpado', 'arpões farpados'],
+  arpao_obsidiana: ['arpão de obsidiana', 'arpões de obsidiana'],
   medalhao: ['Medalhão do Motim', 'Medalhões do Motim'],
 };
 

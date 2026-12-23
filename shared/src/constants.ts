@@ -143,14 +143,14 @@ export const repairGold = (hp: number, level: number) => (level < REPAIR.freeBel
 // ---------- Loja ----------
 /** Itens com estoque. */
 export type StockKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'cinza' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
-  | 'amuleto' | 'fumaca' | 'gelo' | 'sino' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'medalhao';
+  | 'amuleto' | 'fumaca' | 'gelo' | 'sino' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'arpao_longo' | 'arpao_farpado' | 'arpao_obsidiana' | 'medalhao';
 export const STOCK_KEYS: StockKey[] = ['ferro', 'corrente', 'brasa', 'peconha', 'sangria', 'presa', 'geada', 'cinza', 'centelha', 'lastro', 'kit', 'mina', 'foguete', 'escudo',
-  'amuleto', 'fumaca', 'gelo', 'sino', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao', 'medalhao'];
+  'amuleto', 'fumaca', 'gelo', 'sino', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao', 'arpao_longo', 'arpao_farpado', 'arpao_obsidiana', 'medalhao'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 999_999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
 export const START_STOCK: Stock = { ferro: 3000, corrente: 1200, brasa: 800, peconha: 0, sangria: 0, presa: 0, geada: 0, cinza: 0, centelha: 0, lastro: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
-  amuleto: 0, fumaca: 0, gelo: 0, sino: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30, medalhao: 0 };
+  amuleto: 0, fumaca: 0, gelo: 0, sino: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30, arpao_longo: 0, arpao_farpado: 0, arpao_obsidiana: 0, medalhao: 0 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
 /** `pearls` e `dobrao`: o preço é em pérolas ou dobrões (munição de elite), sem desconto. */
@@ -161,6 +161,9 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'centelha', group: 'municao', name: 'Balas de centelha', desc: 'Elemento raio: muito mais dano em criaturas de terra, menos nas de raio. Voam mais rápido.', pack: 1000, price: 5000 },
   { key: 'lastro', group: 'municao', name: 'Balas de lastro', desc: 'Elemento terra: muito mais dano em criaturas de raio, menos nas de terra.', pack: 1000, price: 5000 },
   { key: 'arpao', group: 'municao', name: 'Arpões', desc: 'A única arma que fere os monstros do mar: ataque um e o navio dispara sozinho. Não ferem navios. Fora de combate, a tripulação forja até 20 de graça.', pack: 25, price: 600 },
+  { key: 'arpao_longo', group: 'municao', name: 'Arpões de corda longa', desc: 'Alcançam monstros de muito mais longe, com 10% a menos de dano.', pack: 25, price: 1000 },
+  { key: 'arpao_farpado', group: 'elite', name: 'Arpões farpados', desc: 'Pontas que não soltam: 40% a mais de dano em monstros.', pack: 25, price: 500, pearls: true },
+  { key: 'arpao_obsidiana', group: 'elite', name: 'Arpões de obsidiana', desc: 'Os mais fortes: 80% a mais de dano em monstros e alcance um pouco maior.', pack: 25, price: 10, dobrao: true },
   { key: 'brasa', group: 'elite', name: 'Balas de brasa', desc: 'Elite, elemento fogo: 10% a mais de dano em navios piratas e muito mais nas criaturas de gelo.', pack: 1000, price: 450, pearls: true },
   { key: 'geada', group: 'elite', name: 'Balas de geada', desc: 'Elite, elemento gelo: tiram 15% da velocidade do alvo por 3 segundos. Muito mais dano em criaturas de fogo, menos nas de gelo.', pack: 1000, price: 550, pearls: true },
   { key: 'peconha', group: 'elite', name: 'Balas de peçonha', desc: 'Mais dano que o ferro e envenenam: o alvo segue perdendo casco mesmo fora do alcance.', pack: 1000, price: 700, pearls: true },

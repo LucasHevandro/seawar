@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, AMULET, BOARD, FROST, CENTER, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
+  AMMO, HARPOONS, MAPS, type HarpoonKey, AMULET, BOARD, FROST, CENTER, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
   boardChance, boardCrew, boardDefense, boardPower, type ServerMsg,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -218,4 +218,41 @@ test('kit e escudo avisam quem está perto, para os anéis na água', () => {
   world.commandUse(p, 'kit');
   world.commandUse(p, 'escudo');
   assert.deepEqual(fx.filter((m) => m.type === 'fx').map((m) => m.type === 'fx' && m.kind), ['kit', 'escudo']);
+});
+
+test('tipos de arpão: dano, alcance e estoque próprios; acabou o especial, volta ao comum', (ctx) => {
+  ctx.mock.method(Math, 'random', () => 0.5); // sem sorteio no dano, nem crítico
+  const notices: string[] = [];
+  const world = new World({ near: () => {}, progress: () => {}, notify: (_s, t) => notices.push(t), to: () => {}, broadcast: () => {} }, false, MAPS.principal);
+  const p = world.addPlayer({ accountId: 91, name: 'Arpoador', pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: 0, stock: { ...START_STOCK } });
+  const m = world.spawnMonster('serpe', { x: 3000, y: 3000 });
+  m.def = { ...m.def, dodge: 0, dr: 0 };
+  /** Dano por acerto e quantos arpões saíram a esta distância. */
+  const shoot = (key: HarpoonKey, dist: number, secs = 40) => {
+    Object.assign(p, { x: 3000 - dist, y: 3000, destX: null, destY: null, harpoonCd: 0 });
+    p.stock[key] = 100; world.commandHarpoon(p, key); assert.equal(p.harpoon, key);
+    m.x = m.y = 3000; m.maxHp = m.hp = 1e9; world.commandTarget(p, m.id); world.commandAttack(p, true);
+    const hits: number[] = []; let hp = m.hp;
+    for (let i = 0; i < secs * TICK_RATE; i++) { world.tick(); if (m.hp < hp) hits.push(hp - m.hp); hp = m.hp; }
+    world.commandAttack(p, false);
+    for (let i = 0; i < 2 * TICK_RATE; i++) world.tick();
+    return { hit: Math.min(...hits), used: 100 - p.stock[key] };
+  };
+  const base = shoot('arpao', 150);
+  assert.ok(base.used > 8);
+  for (const k of ['arpao_longo', 'arpao_farpado', 'arpao_obsidiana'] as const) {
+    const r = shoot(k, 150);
+    assert.ok(Math.abs(r.hit / base.hit - HARPOONS[k].dmg) < 0.02, `${k}: ${(r.hit / base.hit).toFixed(2)}`);
+  }
+  assert.equal(shoot('arpao', 330, 8).used, 0, 'o comum não alcança');
+  assert.ok(shoot('arpao_longo', 330, 8).used > 0, 'o de corda longa alcança');
+
+  p.x = 2850; p.stock.arpao_farpado = 1; p.stock.arpao = 50;
+  world.commandHarpoon(p, 'arpao_farpado'); world.commandTarget(p, m.id); world.commandAttack(p, true);
+  for (let i = 0; i < 12 * TICK_RATE; i++) world.tick();
+  assert.equal(p.harpoon, 'arpao'); assert.equal(p.stock.arpao_farpado, 0);
+  assert.ok(p.attacking && p.stock.arpao < 50, 'segue caçando com o comum');
+  assert.ok(notices.some((t) => /Acabaram os arpões farpados/.test(t)));
+  world.commandHarpoon(p, 'arpao_farpado');
+  assert.equal(p.harpoon, 'arpao'); assert.match(notices.at(-1)!, /Sem arpões farpados/);
 });
