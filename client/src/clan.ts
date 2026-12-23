@@ -249,6 +249,7 @@ export function updateClanInviteButton(target: { k: number; n: string; ci?: numb
 const val = (id: string) => ($(id) as HTMLInputElement | null)?.value ?? '';
 
 export function initClan() {
+  $('clanBody').addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement; if (d.isConnected && d.classList.contains('il-help')) helpOpen = d.open; }, true);
   $('clanBody').addEventListener('click', (e) => {
     const el = e.target as HTMLElement;
     const t = el.closest<HTMLButtonElement>('.cl-tabs button');

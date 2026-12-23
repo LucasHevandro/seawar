@@ -9,15 +9,14 @@ test('fechar a aba em combate deixa o navio no mar; quem volta retoma o mesmo na
   const g = await startServer(), a = await g.join('Fujao');
   Object.assign(a.ship, { x: CENTER.x, y: CENTER.y - 1500, combatT: 4, destX: 10, destY: 10 });
   a.ws.close();
-  await wait(60);
+  await until(() => a.ship.destX === null, 'parar o navio');
   assert.deepEqual(g.players(), [a.ship]);
-  assert.equal(a.ship.destX, null);
   a.ship.gold = 123; // continua valendo enquanto está no mar
   const b = await g.enter(a);
   assert.equal(b.ship, a.ship);
-  b.ship.combatT = 4;
+  Object.assign(b.ship, { combatT: 4, destX: 10, destY: 10 });
   b.ws.close();
-  await wait(60);
+  await until(() => b.ship.destX === null, 'parar o navio de novo');
   for (let i = 0; i < 20; i++) g.game.tick();
   assert.equal(g.players().length, 1);
   b.ship.combatT = 0;

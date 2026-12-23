@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — loja, missões, taverna e talentos redesenhados, castelos do navio e ilhas de clã
+## 0.12.0 — loja, missões, taverna e talentos redesenhados, castelos do navio e ilhas de clã
 
 - **Navio › Trocar navio ou design:** a tela mostra lado a lado todos os navios que você já tem e os seus designs. Clicar num navio assume o comando dele, fora de combate. A tela continua aberta depois da escolha, para acertar navio e design de uma vez.
 - **Loja:** virou uma barraca do cais. As prateleiras mostram os itens em quadros, com preço e quantos você já tem; o item escolhido aparece grande no balcão, com os detalhes e os botões de compra. Tripulação, itens de bordo e navios ganharam prateleiras próprias, e a busca procura em todas.
