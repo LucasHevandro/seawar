@@ -149,9 +149,13 @@ export abstract class Instancias extends Inimigos {
       r.next -= DT;
       if (r.next <= 0) this.spawnWave();
     } else if (![...this.ships.values()].some((o) => o.kind === 'npc' && !o.dead)) {
-      if (r.wave >= def.waves.length) { this.endRun(true); return; }
-      r.st = 'pausa'; r.next = def.pause ?? BONUS_RULES.pause;
       const wc = def.waveCoin;
+      if (r.wave >= def.waves.length) { // a última onda também paga, junto do baú
+        if (wc) for (const p of crew) if (!p.dead) this.ev.notify(p, `Onda ${r.wave} vencida! +${this.addCoins(p, wc.key, wc.n)}.`, 'good');
+        this.endRun(true);
+        return;
+      }
+      r.st = 'pausa'; r.next = def.pause ?? BONUS_RULES.pause;
       for (const p of crew) {
         const got = wc && !p.dead ? ` +${this.addCoins(p, wc.key, wc.n)}.` : '';
         this.ev.notify(p, `Onda ${r.wave} vencida!${got} A próxima vem em ${r.next}s.`, 'good');

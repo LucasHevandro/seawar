@@ -130,7 +130,7 @@ test('Fenda: cada onda vencida paga selos, e o baú também', () => {
   assert.equal(p.coins.selo, BONUS_MAPS.fenda.waveCoin!.n);
   const def = BONUS_MAPS.fenda, before = { ...p.coins }, pearls = p.pearls;
   for (let n = 1; n < def.waves.length; n++) {
-    ticks(world, def.pause + 1);
+    ticks(world, def.pause! + 1);
     assert.equal(world.runSnap()!.wave, n + 1);
     for (let k = 0; k < 5 && wave().length; k++) for (const m of wave()) hit(world, m, 1e8, p);
     ticks(world, 1);

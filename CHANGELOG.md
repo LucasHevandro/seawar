@@ -27,7 +27,7 @@ Quatro primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de
 - Canhão soberano (nível 32, 350 dobrões por peça): alcança mais longe e, a cada dez salvas de elite, a seguinte sai em sobrecarga, com 25% a mais de dano. Cada melhoria gasta uma planta da Fenda Vulcânica; as duas últimas pedem o nível 35.
 - Gemas do nível 1 ao 10, com encaixes por tipo em cada design: dois de ataque (rubi, esmeralda, topázio), dois de defesa (água-marinha, ametista) e um especial (granada, opala). A fusão custa ouro até o nível 4, pérolas do 5 ao 7 e dobrões do 8 ao 10, e dá para fundir e comprar várias de uma vez. Os encaixes do mascote saíram.
 - Inimigos da Tormenta soltam gemas de nível 2 e os das Cinzas, de nível 3.
-- Fenda Vulcânica refeita: 30 cartas náuticas, 15 ondas de criaturas e piratas em 40 minutos, e baú com 32 mil pérolas, 650 dobrões, uma planta e gemas de nível 5 ou 6.
+- Fenda Vulcânica refeita: 30 cartas náuticas, 15 ondas de criaturas e piratas em 40 minutos, e baú com 32 mil pérolas, 650 dobrões, uma planta e gemas de nível 5 ou 6. A última onda das expedições de grupo também paga selos.
 - A forja de pontos, as folhas de habilidade e as extensões antigas saíram.
 
 ### Combate
