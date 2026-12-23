@@ -7,9 +7,9 @@ import {
   type PartyMember,
 } from '@seawar/shared';
 import { STOCK_NAME, cap, dist, rand, type Vec, type PlayerShip, type NpcShip, type Ship } from './comum.ts';
-import { Loja } from './loja.ts';
+import { Equipar } from './equipar.ts';
 
-export abstract class Grupo extends Loja {
+export abstract class Grupo extends Equipar {
 
   // ---------- grupo de caça ----------
 

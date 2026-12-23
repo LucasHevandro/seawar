@@ -4,6 +4,8 @@ import type { Bonus } from './progression.ts';
 import type { StockKey } from './constants.ts';
 import type { CoinKey } from './regions.ts';
 import type { BonusMapKey } from './bonus.ts';
+import { GEM, gemId, parseGem, type GemId, type Workshop } from './workshop.ts';
+import { isAvatarKey, type AvatarKey } from './perfil.ts';
 
 // ---------- troféus ----------
 /** Marcos de longo prazo. Liberado, o troféu vai para uma estante e dá o bônus enquanto estiver lá. */
@@ -117,9 +119,40 @@ export const DESIGN_KEYS = Object.keys(DESIGNS) as DesignKey[];
 export const isDesignKey = (k: unknown): k is DesignKey => typeof k === 'string' && Object.hasOwn(DESIGNS, k);
 /** Chance de cada fonte soltar o design dela. */
 export const DESIGN_DROP = { motim: 0.25, abismo: 0.3, brasa: 0.15, capitania: 0.05 } as const;
-export interface DesignState { owned: DesignKey[]; on: DesignKey | null }
+/** Navio sem design: as velas na cor do capitão. */
+export const PLAIN = 'padrao';
+export interface DesignState {
+  owned: DesignKey[]; on: DesignKey | null;
+  /** retrato do capitão */
+  av?: AvatarKey;
+  fav?: DesignKey[];
+  /** gemas presas em cada design fora de uso (as do design em uso ficam em `Workshop.ship`) */
+  gems?: Partial<Record<DesignKey | typeof PLAIN, (GemId | null)[]>>;
+}
+export const cloneDesigns = (d: DesignState): DesignState => ({
+  owned: [...d.owned], on: d.on, ...(d.av ? { av: d.av } : {}), ...(d.fav ? { fav: [...d.fav] } : {}), ...(d.gems ? { gems: structuredClone(d.gems) } : {}),
+});
 export function normalizeDesigns(raw: unknown): DesignState {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { owned?: unknown; on?: unknown };
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const owned = Array.isArray(o.owned) ? [...new Set(o.owned.filter(isDesignKey))] : [];
-  return { owned, on: isDesignKey(o.on) && owned.includes(o.on) ? o.on : null };
+  const out: DesignState = { owned, on: isDesignKey(o.on) && owned.includes(o.on) ? o.on : null };
+  if (isAvatarKey(o.av)) out.av = o.av;
+  if (Array.isArray(o.fav)) out.fav = owned.filter((k) => (o.fav as unknown[]).includes(k));
+  const src = (o.gems && typeof o.gems === 'object' ? o.gems : {}) as Record<string, unknown>;
+  for (const k of [PLAIN, ...DESIGN_KEYS] as const) {
+    if (k === (out.on ?? PLAIN) || !Array.isArray(src[k])) continue;
+    const list = Array.from({ length: GEM.shipSlots }, (_, i) => { const g = parseGem((src[k] as unknown[])[i]); return g ? gemId(g.k, g.lvl) : null; });
+    if (list.some(Boolean)) (out.gems ??= {})[k] = list;
+  }
+  return out;
+}
+/** Troca o design em uso. Cada design tem as próprias gemas: as do antigo ficam presas nele. */
+export function swapDesign(d: DesignState, w: Workshop, to: DesignKey | null) {
+  if (d.on === to) return;
+  const gems = { ...d.gems }, old = d.on ?? PLAIN, now = to ?? PLAIN;
+  if (w.ship.some(Boolean)) gems[old] = w.ship; else delete gems[old];
+  w.ship = Array.from({ length: GEM.shipSlots }, (_, i) => gems[now]?.[i] ?? null);
+  delete gems[now];
+  if (Object.keys(gems).length) d.gems = gems; else delete d.gems;
+  d.on = to;
 }

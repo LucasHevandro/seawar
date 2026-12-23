@@ -27,6 +27,8 @@ export function extraBonus(): Partial<Bonus> {
 
 type Tab = 'conquistas' | 'trofeus' | 'taverna' | 'liga' | 'faccoes';
 let tab: Tab = 'conquistas';
+/** Escolhe a aba antes de abrir a janela. */
+export const showCareer = (t: string) => { tab = t as Tab; };
 let lastKey = '';
 
 function value(m: AchMeasure) {

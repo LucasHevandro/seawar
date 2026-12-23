@@ -204,6 +204,7 @@ test('Caçada ao Kraken: ele sobe no horário, e afundar encerra a caçada antes
 test('Corrida das Pérolas: baús pelo mar, quem passa por cima pega', async () => {
   const env = await setup();
   const { world, events, captain, last } = env;
+  events.now = () => brt(16, 10); // longe da agenda: perto das 18h e das 22h a corrida de verdade começaria
   events.startNow('perolas');
   assert.equal(world.chests.length, PEARL_RACE.chestsPerSea);
   for (const c of world.chests) assert.ok(world.map.islands.every((is) => Math.hypot(c.x - is.x, c.y - is.y) > is.r), 'fora das ilhas');
@@ -215,7 +216,7 @@ test('Corrida das Pérolas: baús pelo mar, quem passa por cima pega', async () 
   assert.ok(p.pearls >= PEARL_RACE.pearls[0]);
   assert.match(last(p), /Baú das pérolas/);
   assert.equal(env.league.points(p.accountId), LEAGUE.chest);
-  events.now = () => Date.now() + 16 * 60_000;
+  events.now = () => brt(16, 10, 16);
   events.tick();
   assert.equal(world.chests.length, 0);
 });

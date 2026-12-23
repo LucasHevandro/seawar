@@ -8,6 +8,8 @@ export interface Account {
   username: string;
   passHash: string;
   createdAt: number;
+  /** última troca de nome (ms); 0 = nunca */
+  renamedAt: number;
   /** hash do código de recuperação (null = nunca criou) */
   recoveryHash: string | null;
   /** punições em vigor até (ms); 0 = nenhuma */
@@ -79,6 +81,8 @@ export interface LeagueRow { accountId: number; name: string; points: number }
 
 export interface Repo {
   createAccount(username: string, passHash: string, progress: Omit<Progress, 'accountId'>): Promise<Account>;
+  /** Troca o nome (UsernameTakenError se já for de alguém). */
+  renameAccount(accountId: number, username: string, at: number): Promise<void>;
   findAccountByUsername(username: string): Promise<Account | null>;
   getProgress(accountId: number): Promise<Progress | null>;
   saveProgress(p: Progress): Promise<void>;

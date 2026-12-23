@@ -2,15 +2,15 @@ import { RARE_ME, TICK_RATE, type MeDelta, type MeSnap, type RareMe } from '@sea
 // Liga a simulação (World) aos jogadores conectados e ao banco.
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { RADAR_RADIUS, splitShip, cloneWorkshop, cloneCrew, cloneSkills, cloneModules, divisionOf,
+import { RADAR_RADIUS, splitShip, cloneWorkshop, cloneCrew, cloneDesigns, RENAME_WAIT, USERNAME_RE, type AccountInfo, cloneSkills, cloneModules, divisionOf,
   isWeaponKey, isSkillKey, isModuleKey, FORTS,
   AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type ChartMark, type RankEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
-import type { Account, Progress, Repo } from '../db/repo.ts';
+import { UsernameTakenError, type Account, type Progress, type Repo } from '../db/repo.ts';
 import { alertOwner } from '../alerta.ts';
-import { cleanChat } from '../filtro.ts';
+import { cleanChat, nameProblem } from '../filtro.ts';
 import { ModerationService, banText } from '../game/moderation.ts';
 import { config } from '../config.ts';
 import { clientIp } from './ip.ts';
@@ -52,6 +52,8 @@ const cds = (c: ItemCooldowns) => Object.fromEntries(USE_KEYS.map((k) => [k, +c[
 
 /** Moedas que um pedido nunca pode deixar inválidas. */
 const WALLET = ['gold', 'pearls', 'crystals'] as const;
+
+const accInfo = (a: Account): AccountInfo => ({ id: a.id, since: a.createdAt, rename: a.renamedAt ? a.renamedAt + RENAME_WAIT : 0 });
 
 const TICK_MS = 1000 / TICK_RATE;
 /** Tira do snapshot as partes raras iguais às que o cliente já tem. */
@@ -320,7 +322,7 @@ export class GameServer {
   private progressOf(s: PlayerShip, home = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
       stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], weapons: [...s.weapons], weapon: s.weapon, pvpKills: s.pvpKills, ...home, pearls: s.pearls, skills: cloneSkills(s.skills),
-      modules: cloneModules(s.modules), crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, trophies: [...s.trophies], crew: cloneCrew(s.crew), designs: { owned: [...s.designs.owned], on: s.designs.on }, missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
+      modules: cloneModules(s.modules), crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, trophies: [...s.trophies], crew: cloneCrew(s.crew), designs: cloneDesigns(s.designs), missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
   }
 
   // ---------- conexões ----------
@@ -420,7 +422,7 @@ export class GameServer {
       }
       this.linger.delete(old);
       this.link(c, old);
-      this.welcome(c, old);
+      this.welcome(c, old, account);
       return;
     }
     const kept = this.unsaved.get(account.id), progress = kept ?? await this.repo.getProgress(account.id);
@@ -438,11 +440,33 @@ export class GameServer {
     this.seaOf.set(ship, sea);
     this.link(c, ship);
     if (kept) { this.unsaved.delete(account.id); this.dirty.add(ship); } // agora quem grava é o navio
-    this.welcome(c, ship);
+    this.welcome(c, ship, account);
+  }
+
+  /** O nome é o mesmo da entrada: precisa ser livre, sem ofensas e só muda de tempos em tempos. */
+  private async rename(me: PlayerShip, raw: unknown) {
+    const name = String(typeof raw === 'string' ? raw : '').trim(), old = me.name, no = (text: string) => this.sendTo(me, { type: 'notice', text, kind: 'bad' });
+    if (name === old) return;
+    if (!USERNAME_RE.test(name)) return no('O nome deve ter de 3 a 16 caracteres: letras, números ou _.');
+    const bad = nameProblem(name);
+    if (bad) return no(bad);
+    // moderador é reconhecido pelo nome: nem larga o dele, nem alguém pega um
+    if (config.admins.includes(old.toLowerCase())) return no('Nome de moderador não muda por aqui.');
+    if (config.admins.includes(name.toLowerCase())) return no('Esse nome é reservado. Escolha outro.');
+    const acc = await this.repo.findAccountByUsername(old), now = Date.now();
+    if (!acc || acc.id !== me.accountId) return;
+    const wait = acc.renamedAt ? acc.renamedAt + RENAME_WAIT - now : 0;
+    if (wait > 0) return no(`Você já trocou de nome há pouco: espere mais ${Math.ceil(wait / 86_400_000)} dias.`);
+    try { await this.repo.renameAccount(acc.id, name, now); } catch (e) { if (e instanceof UsernameTakenError) return no('Esse nome de capitão já existe.'); throw e; }
+    me.name = name;
+    this.clans.renamed(me);
+    await this.repo.addModLog(now, name, 'nome', old, ''); // para a moderação saber quem era quem
+    this.sendTo(me, { type: 'renamed', name, acc: accInfo({ ...acc, renamedAt: now }) });
+    this.sendTo(me, { type: 'notice', text: `Agora você é ${name}. Use esse nome para entrar no jogo.`, kind: 'good' });
   }
 
   /** Manda ao cliente tudo de que ele precisa para começar. */
-  private welcome(c: Conn, ship: PlayerShip) {
+  private welcome(c: Conn, ship: PlayerShip, account: Account) {
     const sea = this.sea(ship);
     this.clans.onLogin(ship);
     this.shared.season = this.events.season();
@@ -450,7 +474,7 @@ export class GameServer {
     this.sendTo(ship, { type: 'events', events: this.events.snap() });
     this.league.onLogin(ship).catch((e) => console.error('[liga]', e));
     const m = MAPS.principal;
-    this.send(c.ws, { type: 'welcome', id: ship.id, name: ship.name, world: { w: m.w, h: m.h }, islands: m.islands, passages: m.passages, ammo: AMMO });
+    this.send(c.ws, { type: 'welcome', id: ship.id, name: ship.name, world: { w: m.w, h: m.h }, islands: m.islands, passages: m.passages, ammo: AMMO, acc: accInfo(account) });
     if (sea !== this.world) this.sendMap(ship, sea.map);
   }
 
@@ -495,7 +519,10 @@ export class GameServer {
       case 'upgrade': if (isUpgradeKey(msg.key)) world.commandUpgrade(me, msg.key); break;
       case 'use': if (isUseKey(msg.item)) world.commandUse(me, msg.item); break;
       case 'gear': world.commandGear(me, msg); break;
-      case 'preset': if (msg.action === 'save' || msg.action === 'load') world.commandPreset(me, msg.action, msg.slot, typeof msg.name === 'string' ? msg.name : undefined); break;
+      case 'preset': world.commandPreset(me, msg.action, 'slot' in msg ? msg.slot : undefined, 'name' in msg ? msg.name : undefined); break;
+      case 'equip': world.commandEquip(me, msg); break;
+      case 'profile': world.commandProfile(me, msg); break;
+      case 'rename': this.inOrder(me.accountId, () => this.rename(me, msg.name)).catch((e) => console.error('[nome]', e)); break;
       case 'passive': if (isPassiveKey(msg.item)) world.commandPassive(me, msg.item, !!msg.on); break;
         case 'buyShip': if (isShipKey(msg.model)) world.commandBuyShip(me, msg.model); break;
         case 'mission': if (isMissionKey(msg.id)) world.commandMission(me, msg.action, msg.id); break;

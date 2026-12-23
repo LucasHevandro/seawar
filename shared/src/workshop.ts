@@ -89,8 +89,8 @@ export const GEM = {
   /** fundir 3 gemas iguais do nível n dá uma do nível n+1 */
   fuse: 3,
   fuseGold: (n: number) => 400 * n * n,
-  /** encaixes: no navio e no mascote */
-  shipSlots: 4,
+  /** encaixes: em cada design do navio e no mascote */
+  shipSlots: 5,
   petSlots: 2,
   /** gema de nível 1 no joalheiro */
   pearls: 3,
@@ -132,6 +132,7 @@ export interface Workshop {
   fit: Record<DeckKey, (PieceKey | null)[]>;
   /** gemas guardadas (fora dos encaixes) */
   bag: Partial<Record<GemId, number>>;
+  /** gemas do design em uso */
   ship: (GemId | null)[];
   pet: (GemId | null)[];
   pets: PetKey[];

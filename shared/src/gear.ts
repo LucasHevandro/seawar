@@ -70,19 +70,20 @@ export interface GearState {
   /** nível de cada arma (ausente = 0) */
   wl: Partial<Record<WeaponKey, number>>;
   /** extensões possuídas e encaixadas em cada navio */
-  ext: { owned: Partial<Record<ExtKey, number>>; fit: Partial<Record<ShipModelKey, (ExtKey | null)[]>> };
+  ext: { /** encaixes extras comprados (valem em todos os navios) */ x?: number; owned: Partial<Record<ExtKey, number>>; fit: Partial<Record<ShipModelKey, (ExtKey | null)[]>> };
   /** pontos de habilidade forjados */
   forged: number;
 }
 export const NO_GEAR: GearState = { wl: {}, ext: { owned: {}, fit: {} }, forged: 0 };
 export const cloneGear = (g: GearState): GearState => ({
   wl: { ...g.wl }, forged: g.forged,
-  ext: { owned: { ...g.ext.owned }, fit: Object.fromEntries(Object.entries(g.ext.fit).map(([k, v]) => [k, [...(v ?? [])]])) },
+  ext: { ...(g.ext.x ? { x: g.ext.x } : {}), owned: { ...g.ext.owned }, fit: Object.fromEntries(Object.entries(g.ext.fit).map(([k, v]) => [k, [...(v ?? [])]])) },
 });
 
-/** Quantas desta extensão estão encaixadas em todos os navios. */
-export const extFitted = (g: GearState, k: ExtKey) =>
-  Object.values(g.ext.fit).reduce((n, list) => n + (list ?? []).filter((x) => x === k).length, 0);
+/** Quantas desta extensão estão encaixadas neste navio. Só um navio está no mar de cada vez, então a mesma peça serve a toda a frota. */
+export const extFitted = (g: GearState, k: ExtKey, ship: ShipModelKey) => (g.ext.fit[ship] ?? []).filter((x) => x === k).length;
+/** Encaixes extras de extensão que dá para comprar (preços em perfil.ts). */
+const EXT_EXTRA_MAX = 3;
 
 const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
 
@@ -97,13 +98,15 @@ export function normalizeGear(raw: unknown): GearState {
   const srcOwned = (ext.owned && typeof ext.owned === 'object' ? ext.owned : {}) as Record<string, unknown>;
   for (const k of EXT_KEYS) { const n = int(srcOwned[k], 0, MAX_EXT); if (n) owned[k] = n; }
   const out: GearState = { wl, ext: { owned, fit: {} }, forged: int(o.forged, 0, FORGE.max) };
+  const x = int((ext as { x?: unknown }).x, 0, EXT_EXTRA_MAX);
+  if (x) out.ext.x = x;
   const fit = (ext.fit && typeof ext.fit === 'object' ? ext.fit : {}) as Record<string, unknown>;
   for (const ship of SHIP_KEYS) {
     const list = Array.isArray(fit[ship]) ? fit[ship] as unknown[] : [];
     const slots: (ExtKey | null)[] = [];
-    for (let i = 0; i < EXT_SLOTS[ship]; i++) {
+    for (let i = 0; i < EXT_SLOTS[ship] + x; i++) {
       const k = list[i];
-      slots.push(isExtKey(k) && extFitted(out, k) + slots.filter((x) => x === k).length < (owned[k] ?? 0) ? k : null);
+      slots.push(isExtKey(k) && slots.filter((x) => x === k).length < (owned[k] ?? 0) ? k : null);
     }
     if (slots.some(Boolean)) out.ext.fit[ship] = slots;
   }

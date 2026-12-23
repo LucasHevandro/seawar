@@ -2,7 +2,7 @@
 import type { Spot } from '../../db/repo.ts';
 import {
   BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, CENTER, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_GEAR, NO_MODULES, NO_PIECES,
-  NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, bonusOf, cloneAch, cloneCrew, cloneGear, cloneModules, cloneSkills, cloneWorkshop,
+  NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, cloneModules, cloneSkills, cloneWorkshop,
   hireBonus, isBonusKey, levelPath, monsterBand, newWorkshop, playerLevel, rankFor, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type CoinKey,
   type FortKey, type MapDef, type ModuleState, type MonsterDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
 } from '@seawar/shared';
@@ -131,7 +131,7 @@ export abstract class Base {
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
       coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null, regatta: null,
       ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, rep: { ...p.rep }, trophies: [...(p.trophies ?? [])], crew: cloneCrew(p.crew ?? {}),
-      designs: { owned: [...(p.designs?.owned ?? [])], on: p.designs?.on ?? null }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), div: null, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
+      designs: cloneDesigns(p.designs ?? { owned: [], on: null }), ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), div: null, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
     if (p.spot) this.resume(s, p.spot);
     this.ships.set(s.id, s);

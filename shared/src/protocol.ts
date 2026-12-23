@@ -10,6 +10,7 @@ import type { AchKey, AchState } from './achievements.ts';
 import type { HireKey, Hires } from './hires.ts';
 import type { DeckKey, GemId, GemKey, PetKey, PieceKey, Workshop } from './workshop.ts';
 import type { Rep } from './factions.ts';
+import type { AvatarKey, EquipCat } from './perfil.ts';
 import type { MarketSnap, MarketSort } from './market.ts';
 import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey, TrophyKey } from './trophies.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
@@ -37,7 +38,15 @@ export type ClientMsg =
   | { type: 'gear'; action: 'extBuy' | 'extFit'; key: ExtKey; slot?: number } // extensões (encaixe só fora de combate)
   | { type: 'gear'; action: 'extUnfit'; slot: number }
   | { type: 'gear'; action: 'forge' }                           // forja um ponto de habilidade com cristais
-  | { type: 'preset'; action: 'save' | 'load'; slot: number; name?: string } // predefinição de extensões e módulos (usar, só fora de combate)
+  | { type: 'preset'; action: 'new'; name?: string }                       // predefinição nova, com o que está no navio
+  | { type: 'preset'; action: 'use' | 'delete'; slot: number }              // usar: só fora de combate
+  | { type: 'preset'; action: 'rename'; slot: number; name: string }
+  | { type: 'equip'; action: 'add' | 'remove'; cat: EquipCat; id: string }  // equipar ou guardar uma peça (fora de combate)
+  | { type: 'equip'; action: 'fill' | 'clear'; cat: EquipCat }              // enche ou esvazia a categoria
+  | { type: 'equip'; action: 'clearAll' }
+  | { type: 'equip'; action: 'slots'; ext: number; mod: number }            // compra encaixes extras
+  | { type: 'profile'; avatar?: AvatarKey; fav?: DesignKey }                // retrato, ou marca/desmarca um design favorito
+  | { type: 'rename'; name: string }                                        // troca o nome do capitão (também o de entrada)
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
@@ -236,12 +245,16 @@ export interface Welcome {
   /** passagens do mar inicial (os outros mares chegam na mensagem `map`) */
   passages: Passage[];
   ammo: Record<AmmoKey, AmmoDef>;
+  acc: AccountInfo;
 }
+/** Conta: número, quando foi criada e a partir de quando dá para trocar de nome (ms; 0 = já dá). */
+export interface AccountInfo { id: number; since: number; rename: number }
 
 export type ServerMsg =
   | Welcome
   | { type: 'auth_error'; reason: string }
   | { type: 'kicked'; reason: string }
+  | { type: 'renamed'; name: string; acc: AccountInfo }
   /** t: relógio do jogo no servidor (ms simulados), para o cliente mover tudo no ritmo certo */
   | { type: 'snap'; t: number; ships: ShipWire[]; me: MeDelta; mines: MineSnap[]; /** outros capitães na carta */
       mini?: ChartMark[]; /** só quando muda */ rank?: RankEntry[]; online?: number;

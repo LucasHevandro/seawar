@@ -144,6 +144,7 @@ test('amuleto recarrega a Couraça; fumaça faz errar; gelo prende o alvo', () =
   world.commandUse(a, 'gelo');
   assert.equal(b.freezeT, FROST.player);
   assert.match(notices.join('|'), /prendeu seu navio no gelo/);
+  b.angle = -Math.PI / 2; // de proa para o destino (o rumo inicial é sorteado)
   world.commandMove(b, 600, 1200);
   const y = b.y;
   ticks(world, FROST.player - 0.2);

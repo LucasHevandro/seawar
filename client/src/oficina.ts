@@ -71,7 +71,7 @@ function gemsHtml(w: Workshop) {
       </div></div>`;
   }).join('');
   return `<p class="shop-note">Gemas caem de criaturas e piratas (às vezes), de chefões, almirantes e baús dos mapas bônus. ${GEM.fuse} gemas iguais se fundem numa do nível seguinte (até ${GEM.maxLevel}). As do mascote só valem com ele a bordo.</p>
-    <h4>No navio</h4><div class="of-gems">${w.ship.map((id, i) => slot('ship', id, i)).join('')}</div>
+    <h4>No design em uso (${me.dsn.on ? DESIGNS[me.dsn.on].name : 'Original'})</h4><div class="of-gems">${w.ship.map((id, i) => slot('ship', id, i)).join('')}</div>
     <h4>No mascote${w.on ? ` (${PETS[w.on].icon} ${PETS[w.on].name})` : ' (nenhum a bordo)'}</h4><div class="of-gems">${w.pet.map((id, i) => slot('pet', id, i)).join('')}</div>
     <h4>Guardadas</h4>${bag || '<p class="shop-note">Nenhuma gema guardada.</p>'}
     <h4>Joalheiro</h4><div class="of-buy">${GEM_KEYS.map((k: GemKey) => `<button class="shop-btn" data-gembuy="${k}" ${me.pearls >= GEM.pearls ? '' : 'disabled'} title="${bonusText(GEMS[k].stat, GEMS[k].per)}">${gemDot(`${k}:1`)} ${GEMS[k].name}<span>${pearl(GEM.pearls)}</span></button>`).join('')}</div>`;
@@ -79,7 +79,7 @@ function gemsHtml(w: Workshop) {
 
 function designsHtml() {
   const me = state.me!, dsn = me.dsn ?? { owned: [], on: null };
-  return `<p class="shop-note">Designs mudam só o visual do navio (todos os modelos). Saem de chefes, baús de mapas bônus e lojas de moeda; troque quando quiser, mesmo no mar.</p>
+  return `<p class="shop-note">Designs mudam o visual do navio (todos os modelos), e cada um guarda as próprias gemas. Saem de chefes, baús de mapas bônus e lojas de moeda. Trocar, só fora de combate.</p>
   <div class="shop-row${dsn.on ? '' : ' done'}"><div class="shop-ico"><span class="shop-emoji">⛵</span></div><div class="shop-info"><b>Original</b><small>As cores do seu navio, sem design.</small></div>
     <div class="shop-buy"><button class="shop-btn${dsn.on ? '' : ' on'}" data-design="">${dsn.on ? 'Usar' : 'Em uso'}</button></div></div>
   ${DESIGN_KEYS.map((k: DesignKey) => {

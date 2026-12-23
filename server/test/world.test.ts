@@ -1400,11 +1400,13 @@ test('módulos: comprar com pérolas, encaixar no navio em uso e os bônus valem
   assert.ok(p.maxHp > hp0);
   world.commandModule(p, 'fit', 'chapa_cobre', 1); // a chalupa só tem 1 encaixe
   assert.equal(p.modules.fit.sloop!.length, MODULE_SLOTS.sloop);
-  // outro navio: o módulo já está na chalupa
+  // outro navio: a mesma peça serve, mas cada um tem os próprios encaixes
   p.fleet.push('escuna'); world.commandSwitchShip(p, 'escuna');
   assert.equal(p.bonus.hp, 0);
   world.commandModule(p, 'fit', 'chapa_cobre', 0);
+  world.commandModule(p, 'fit', 'chapa_cobre', 1);
   assert.match(notices.at(-1)!, /Nenhum Chapa de cobre livre/);
+  world.commandModule(p, 'unfit', undefined, 0);
   world.commandSwitchShip(p, 'sloop');
   assert.equal(p.bonus.hp, MODULES.chapa_cobre.bonus.hp);
   world.commandModule(p, 'unfit', undefined, 0);

@@ -1,10 +1,10 @@
 // Compras e melhorias: munição, habilidades, módulos, equipamento, missões e estaleiro.
 import {
-  COINS, DESIGNS, ELEMENTS, EXTENSIONS, EXT_SLOTS, FACTIONS, FORGE, LEAGUE, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
-  MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, MODULES, MODULE_SLOTS, PRESET_NAMES, PRESET_NAME_MAX, REGION_SHOP, REP, SEASON, SEASONS,
-  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_SHEETS, UPGRADES, WEAPONS, WEAPON_SWAP_DELAY, WEAPON_UP, bonusOf, bonusText, coinName, extFitted,
-  fittedCount, forgeCost, isExtKey, isRegionOfferKey, isWeaponKey, missionBlock, missionDef, priceWith, repTier, respecCost, seasonOfCoin, shipStats, skillBlock,
-  spentPoints, upgradeMax, weaponUpCost, type BonusMapKey, type CoinKey, type EquipPreset, type FactionKey, type MissionKey, type ModuleKey,
+  COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, FORGE, LEAGUE, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
+  MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, MODULES, REGION_SHOP, REP, SEASON, SEASONS,
+  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_SHEETS, UPGRADES, WEAPONS, WEAPON_SWAP_DELAY, WEAPON_UP, bonusOf, bonusText, coinName, extFitted, extSlots,
+  fittedCount, forgeCost, isExtKey, isRegionOfferKey, isWeaponKey, missionBlock, missionDef, modSlots, priceWith, repTier, respecCost, seasonOfCoin, shipStats, skillBlock,
+  spentPoints, upgradeMax, weaponUpCost, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey, type ModuleKey,
   type ShipModelKey, type SkillKey, type StockKey, type UpgradeKey, type WeaponKey,
 } from '@seawar/shared';
 import { STOCK_NAME, type PlayerShip, type NpcShip } from './comum.ts';
@@ -105,7 +105,7 @@ export abstract class Loja extends Oficina {
       this.ev.progress(s);
       return;
     }
-    const n = MODULE_SLOTS[s.model], i = Math.floor(Number(slot));
+    const n = modSlots(m, s.model), i = Math.floor(Number(slot));
     if (!(i >= 0 && i < n)) return;
     const slots = m.fit[s.model] ?? Array.from({ length: n }, () => null);
     if (action === 'unfit') {
@@ -113,52 +113,12 @@ export abstract class Loja extends Oficina {
       slots[i] = null;
     } else {
       if (!key || !MODULES[key]) return;
-      const free = (m.owned[key] ?? 0) - fittedCount(m, key) + (slots[i] === key ? 1 : 0);
-      if (free <= 0) { this.ev.notify(s, `Nenhum ${MODULES[key].name} livre: tire de outro navio ou consiga mais um.`, 'bad'); return; }
+      const free = (m.owned[key] ?? 0) - fittedCount(m, key, s.model) + (slots[i] === key ? 1 : 0);
+      if (free <= 0) { this.ev.notify(s, `Nenhum ${MODULES[key].name} livre: consiga mais um.`, 'bad'); return; }
       slots[i] = key;
     }
     m.fit[s.model] = slots;
     this.refreshStats(s);
-    this.ev.progress(s);
-  }
-
-  // ---------- predefinições de equipamento ----------
-  /** Guarda o que está encaixado no navio em uso (extensões e módulos), ou encaixa uma predefinição guardada. */
-  commandPreset(s: PlayerShip, action: 'save' | 'load', slot: number, name?: string) {
-    if (s.dead) return;
-    const i = Math.floor(Number(slot));
-    if (!(i >= 0 && i < PRESET_NAMES.length)) return;
-    if (action === 'load' && this.fighting(s)) return;
-    const m = s.modules, g = s.gear;
-    const pre = PRESET_NAMES.map((_, j) => m.pre?.[j] ?? null);
-    if (action === 'save') {
-      const n = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX) || pre[i]?.n || PRESET_NAMES[i]!;
-      const p: EquipPreset = { n, ext: [...(g.ext.fit[s.model] ?? [])], mod: [...(m.fit[s.model] ?? [])] };
-      if (!p.ext.some(Boolean) && !p.mod.some(Boolean)) { this.ev.notify(s, 'Nada encaixado neste navio para guardar.', 'bad'); return; }
-      pre[i] = p; m.pre = pre;
-      this.ev.notify(s, `Predefinição "${n}" guardada.`, 'good');
-      this.ev.progress(s);
-      return;
-    }
-    const p = pre[i];
-    if (!p) { this.ev.notify(s, 'Predefinição vazia: encaixe as peças e guarde primeiro.', 'bad'); return; }
-    // tira tudo deste navio e encaixa na ordem guardada, com o que estiver livre
-    const en = EXT_SLOTS[s.model], mn = MODULE_SLOTS[s.model];
-    g.ext.fit[s.model] = Array.from({ length: en }, () => null);
-    m.fit[s.model] = Array.from({ length: mn }, () => null);
-    const miss: string[] = [];
-    p.ext.forEach((k, j) => {
-      if (!k) return;
-      if (j >= en) { miss.push(EXTENSIONS[k].name); return; }
-      if ((g.ext.owned[k] ?? 0) - extFitted(g, k) > 0) g.ext.fit[s.model]![j] = k; else miss.push(EXTENSIONS[k].name);
-    });
-    p.mod.forEach((k, j) => {
-      if (!k) return;
-      if (j >= mn) { miss.push(MODULES[k].name); return; }
-      if ((m.owned[k] ?? 0) - fittedCount(m, k) > 0) m.fit[s.model]![j] = k; else miss.push(MODULES[k].name);
-    });
-    this.refreshStats(s);
-    this.ev.notify(s, miss.length ? `Predefinição "${p.n}" encaixada, mas faltou: ${miss.join(', ')} (em outro navio ou sem encaixe).` : `Predefinição "${p.n}" encaixada.`, miss.length ? undefined : 'good');
     this.ev.progress(s);
   }
 
@@ -209,7 +169,7 @@ export abstract class Loja extends Oficina {
       this.ev.progress(s);
       return;
     }
-    const n = EXT_SLOTS[s.model], i = Math.floor(Number(msg.slot));
+    const n = extSlots(g, s.model), i = Math.floor(Number(msg.slot));
     if (!(i >= 0 && i < n)) return;
     const slots = g.ext.fit[s.model] ?? Array.from({ length: n }, () => null);
     if (msg.action === 'extUnfit') {
@@ -218,8 +178,8 @@ export abstract class Loja extends Oficina {
     } else if (msg.action === 'extFit') {
       const k = msg.key;
       if (!isExtKey(k)) return;
-      const free = (g.ext.owned[k] ?? 0) - extFitted(g, k) + (slots[i] === k ? 1 : 0);
-      if (free <= 0) return no(`Nenhuma ${EXTENSIONS[k].name} livre: tire de outro navio ou compre outra.`);
+      const free = (g.ext.owned[k] ?? 0) - extFitted(g, k, s.model) + (slots[i] === k ? 1 : 0);
+      if (free <= 0) return no(`Nenhuma ${EXTENSIONS[k].name} livre: compre outra.`);
       slots[i] = k;
     } else return;
     g.ext.fit[s.model] = slots;

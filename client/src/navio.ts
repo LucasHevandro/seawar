@@ -1,0 +1,374 @@
+// Janela do navio: predefinições à esquerda e quatro abas (Vista geral, Equipamento naval, Depósito
+// e Propulsor). O servidor decide tudo; aqui se mostra o que está em `state.me` e se pede a mudança.
+import {
+  AVATARS, AVATAR_KEYS, BONUS_KEYS, BONUS_MAPS, COINS, COIN_KEYS, DECKS, DECK_KEYS, DESIGNS, DESIGN_KEYS, DIVISIONS, EQUIP_CATS, EQUIP_KEYS, EXTENSIONS, EXTRA_SLOTS, EXT_KEYS, GEM, GEMS,
+  MODULES, MODULE_KEYS, PETS, PIECES, PIECE_KEYS, PLAIN, PRESET_MAX, PRESET_NAME_MAX, RENAME_WAIT, SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, STOCK_KEYS, UPGRADES, WARD, WEAPONS, WEAPON_KEYS, achDef,
+  ammoFor, bonusOf, bonusText, divisionOf, extSlots, extraSlotCost, gemName, modSlots, parseGem, pieceEffective, playerCombat, presetsOf, priceWith, shipStats, skillPoints, spentPoints,
+  type AmmoKey, type AvatarKey, type Bonus, type BonusKey, type DesignKey, type EquipCat, type GemId, type ShipModelKey, type StockKey,
+} from '@seawar/shared';
+import { TAU, drawShipBody } from './art.ts';
+import { extraBonus, showCareer } from './career.ts';
+import { esc } from './dom.ts';
+import { toast } from './hud.ts';
+import { t } from './i18n.ts';
+import { AMMO_LOOK, WEAPON_ICON, byId } from './itens.ts';
+import { send } from './net.ts';
+import { showOptions } from './options.ts';
+import { portrait } from './retratos.ts';
+import { pearlOk } from './settings.ts';
+import { Sprites } from './sprites.ts';
+import { state } from './state.ts';
+import { openWindow } from './ui.ts';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const fmt = (n: number) => n.toLocaleString('pt-BR');
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const bonuses = (b: Partial<Bonus>) => (Object.entries(b) as [BonusKey, number][]).map(([k, v]) => bonusText(k, v)).join(', ');
+const coin = (n: number) => `<span class="coin"></span> ${fmt(n)}`;
+const pearl = (n: number) => `<span class="pearl"></span> ${fmt(n)}`;
+
+type Tab = 'navio' | 'equipamento' | 'deposito' | 'propulsor';
+const HELP: Record<Tab, string> = {
+  navio: 'Seu retrato, seu nome e o design do navio. Cada design guarda as próprias gemas: ao trocar de design, as gemas dele passam a valer.',
+  equipamento: 'Clique numa peça da armazenagem para pôr no navio, e numa equipada para guardar. As setas enchem ou esvaziam a categoria. Os valores mudam na hora. Só fora de combate.',
+  deposito: 'Tudo o que é seu, guardado ou em uso. Procure pelo nome, filtre por tipo e ordene como quiser.',
+  propulsor: 'De onde vem a velocidade do navio e como aumentá-la: velas de lona, peças, gemas e a escolha do casco.',
+};
+const HELP_PRE = 'Predefinições: cada uma guarda navio, canhões, peças, mascote e design. O que você muda no navio vale para a predefinição ativa. As gemas são do design: valem em toda predefinição que o usa.';
+
+// ---------- o que a janela lembra ----------
+const prefs = { slots: true, pin: false, ...(() => { try { return JSON.parse(localStorage.getItem('seawar.navio') ?? '{}') as object; } catch { return {}; } })() };
+const savePrefs = () => { try { localStorage.setItem('seawar.navio', JSON.stringify(prefs)); } catch { /* sem armazenamento: vale só agora */ } };
+export const shipPinned = () => prefs.pin;
+let lastKey = '';
+let help = false, presetMenu = false, avatarMenu = false, designList = false;
+let nameDraft: string | null = null;
+let designSort = 'recentes', designFind = '';
+/** categoria escolhida: a mesma nas duas listas */
+let selected: EquipCat = 'extensoes';
+let valueTab: 'valores' | 'slots' = 'valores';
+const want = { ext: 0, mod: 0 };
+let depFind = '', depFilter = 'todos', depSort = 'alfabetico';
+let before: Record<string, number> = {};
+
+const btn = (cls: string, data: string, label: string, off = false) => `<button class="shop-btn nv-btn ${cls}" ${data} ${off ? 'disabled' : ''}>${label}</button>`;
+const options = (list: [string, string][], on: string) => list.map(([k, n]) => `<option value="${k}" ${k === on ? 'selected' : ''}>${n}</option>`).join('');
+const findBox = (id: string, v: string, hint: string) => `<label class="nv-find">🔍<input id="${id}" maxlength="30" value="${esc(v)}" placeholder="${hint}" autocomplete="off"><button data-clear="${id}" title="Limpar a busca">✕</button></label>`;
+const gemDot = (id: GemId) => { const g = parseGem(id)!; return `<span class="gem" style="background:${GEMS[g.k].color}"><i>${g.lvl}</i></span>`; };
+const gemInfo = (id: GemId) => { const g = parseGem(id)!; return bonusText(GEMS[g.k].stat, GEMS[g.k].per * GEM.mul[g.lvl]!); };
+const cur = () => ($('win-navio').dataset.tab ?? 'navio') as Tab;
+
+// ---------- peças por categoria ----------
+interface Piece { id: string; name: string; desc: string; icon: string; stored: number; worn: number }
+function pieces(cat: EquipCat): Piece[] {
+  const me = state.me!, w = me.ws, count = (list: readonly (string | null)[] | undefined, k: string) => (list ?? []).filter((x) => x === k).length;
+  switch (cat) {
+    case 'canhoes': { const n = SHIP_MODELS[me.model].cannons; return WEAPON_KEYS.filter((k) => me.wp.includes(k)).map((k) => ({ id: k, name: WEAPONS[k].name, desc: WEAPONS[k].desc, icon: WEAPON_ICON[k], stored: me.wpn === k ? 0 : n, worn: me.wpn === k ? n : 0 })); }
+    case 'extensoes': return EXT_KEYS.filter((k) => me.gear.ext.owned[k]).map((k) => { const d = EXTENSIONS[k], worn = count(me.gear.ext.fit[me.model], k); return { id: k, name: d.name, desc: `${d.desc} ${bonuses(d.bonus)}`, icon: d.icon, worn, stored: me.gear.ext.owned[k]! - worn }; });
+    case 'modulos': return MODULE_KEYS.filter((k) => me.mods.owned[k]).map((k) => { const d = MODULES[k], worn = count(me.mods.fit[me.model], k); return { id: k, name: d.name, desc: `${d.desc} ${bonuses(d.bonus)}`, icon: d.icon, worn, stored: me.mods.owned[k]! - worn }; });
+    case 'conves': return PIECE_KEYS.filter((k) => w.pieces[k]).map((k) => {
+      const p = PIECES[k], i = w.fit[p.deck].indexOf(k), l = i >= 0 ? pieceEffective(w, p.deck, i) : w.pieces[k]!;
+      return { id: k, name: p.name, desc: `${DECKS[p.deck].name}, nível ${w.pieces[k]}. ${bonusText(p.stat, p.per * l)}`, icon: DECKS[p.deck].icon, worn: i >= 0 ? 1 : 0, stored: i >= 0 ? 0 : 1 };
+    });
+    case 'gemas': return [...new Set([...Object.keys(w.bag), ...w.ship.filter(Boolean)])].filter((id) => parseGem(id)).sort().map((id) => ({ id: id!, name: gemName(id as GemId), desc: gemInfo(id as GemId), icon: gemDot(id as GemId), worn: count(w.ship, id!), stored: w.bag[id as GemId] ?? 0 }));
+    case 'mascote': return w.pets.map((k) => ({ id: k, name: PETS[k].name, desc: `${PETS[k].desc} ${bonuses(PETS[k].bonus)}`, icon: PETS[k].icon, worn: w.on === k ? 1 : 0, stored: w.on === k ? 0 : 1 }));
+  }
+}
+/** Usados e máximo da categoria neste navio. */
+function capacity(cat: EquipCat): [number, number] {
+  const me = state.me!, worn = pieces(cat).reduce((n, p) => n + p.worn, 0);
+  return [worn, cat === 'canhoes' ? SHIP_MODELS[me.model].cannons : cat === 'extensoes' ? extSlots(me.gear, me.model) : cat === 'modulos' ? modSlots(me.mods, me.model)
+    : cat === 'conves' ? DECK_KEYS.reduce((n, d) => n + me.ws.slots[d].filter((l) => l > 0).length, 0) : cat === 'gemas' ? GEM.shipSlots : 1];
+}
+const CAT_ICON: Record<EquipCat, string> = { canhoes: '💥', extensoes: '⛓', modulos: '⚙', conves: '🔭', gemas: '💎', mascote: '🦜' };
+
+// ---------- quadro ----------
+export function renderNavio(force = false) {
+  const me = state.me, win = $('win-navio');
+  if (!me || win.hidden) return;
+  const tab = cur(), combat = me.combat > 0;
+  const key = JSON.stringify([tab, me.mods, me.gear, me.ws, me.dsn, me.model, me.wpn, me.wp, me.up, me.rk, me.sk, me.lvl, combat, me.gold, me.pearls, state.myName, state.acc, help, presetMenu, avatarMenu, designList, designSort, selected, valueTab, want, depFilter, depSort, prefs,
+    tab === 'navio' ? [me.xp, me.lp, me.bp, me.ach.title] : tab === 'deposito' ? [me.stock, me.co, me.pc, me.cr] : [me.hi, me.tr, me.fleet, me.ammo]]);
+  if (!force && key === lastKey) return;
+  lastKey = key;
+  const pin = $('navioPin');
+  pin.classList.toggle('on', prefs.pin); pin.setAttribute('aria-pressed', String(prefs.pin));
+  // quem está escrevendo num campo continua nele
+  const a = document.activeElement as HTMLInputElement | null, at = a?.id && win.contains(a) && a.tagName === 'INPUT' && a.type !== 'checkbox' ? { id: a.id, from: a.selectionStart, to: a.selectionEnd } : null;
+  const scroll = [...win.querySelectorAll<HTMLElement>('[data-keep]')].map((el) => [el.dataset.keep!, el.scrollTop] as const);
+  $('shipBody').innerHTML = `<div class="nv">${presetsHtml()}<div class="nv-main">${help ? `<p class="nv-help">${HELP[tab]} ${HELP_PRE}</p>` : ''}
+    ${tab === 'navio' ? overviewHtml() : tab === 'equipamento' ? equipHtml(combat) : tab === 'deposito' ? depotHtml() : speedHtml(combat)}</div></div>`;
+  for (const [k, y] of scroll) { const el = win.querySelector<HTMLElement>(`[data-keep="${k}"]`); if (el) el.scrollTop = y; }
+  if (at) { const el = document.getElementById(at.id) as HTMLInputElement | null; el?.focus(); el?.setSelectionRange(at.from, at.to); }
+  applyFind();
+  thumbs();
+  if (!playing) { playing = true; requestAnimationFrame(play); }
+}
+
+function presetsHtml() {
+  const m = state.me!.mods, list = presetsOf(m), on = m.on ?? 0;
+  const name = (n: string) => `<b ${/^Predefinição \d+$/.test(n) ? '' : 'data-raw'}>${esc(n)}</b>`;
+  return `<aside class="nv-pre"><h4>Predefinições</h4>
+    <div class="nv-pick"><button class="nv-cur" data-act="presets" aria-expanded="${presetMenu}" title="Trocar ou organizar as predefinições">⛵ ${name(list[on]!.n)}<i>▼</i></button>
+      <button class="nv-add" data-act="presetNew" title="Criar outra predefinição com o navio como está" ${list.length >= PRESET_MAX ? 'disabled' : ''}>+</button></div>
+    ${presetMenu ? `<div class="nv-menu" data-keep="pre">${list.map((p, i) => `<div class="nv-row${i === on ? ' on' : ''}"><button data-preset="${i}" ${i === on || state.me!.combat > 0 ? 'disabled' : ''} title="${p.ship && i !== on ? SHIP_MODELS[p.ship].name : ''}">${name(p.n)}</button>
+      <button data-presetname="${i}" title="Mudar o nome">✎</button><button data-presetdel="${i}" title="Excluir" ${i === on ? 'disabled' : ''}>✕</button></div>`).join('')}</div>` : ''}
+    <canvas class="nv-scene" id="nvScene" aria-hidden="true"></canvas>
+    <div class="nv-links"><button data-go="progresso">Habilidades${freePoints() ? ` <i>${freePoints()}</i>` : ''}</button><button data-go="oficina">Oficina</button></div></aside>`;
+}
+const freePoints = () => { const me = state.me!; return Math.max(0, skillPoints(me.rk, me.gear.forged) - spentPoints(me.sk.ranks)); };
+
+// ---------- vista geral ----------
+function overviewHtml() {
+  const me = state.me!, dsn = me.dsn, acc = state.acc, wait = Math.max(0, (acc?.rename ?? 0) - Date.now()), div = divisionOf(me.lp);
+  const profile = `<section><h4>Editar perfil</h4>
+    <div class="nv-face">${portrait(dsn.av)}<button data-act="avatar" aria-expanded="${avatarMenu}">Editar</button></div>
+    ${avatarMenu ? `<div class="nv-faces">${AVATAR_KEYS.map((k) => `<button data-avatar="${k}" class="${(dsn.av ?? 'tapaolho') === k ? 'on' : ''}" title="${AVATARS[k]}">${portrait(k)}</button>`).join('')}</div>` : ''}
+    <label class="nv-name"><input id="nvName" maxlength="16" value="${esc(nameDraft ?? state.myName)}" autocomplete="off" spellcheck="false" aria-label="Nome do capitão" ${wait ? 'disabled' : ''}>
+      <i title="${wait ? `Dá para trocar de novo em ${Math.ceil(wait / 86_400_000)} dias.` : `É também o nome para entrar no jogo. Depois de trocar, só dá para mudar de novo em ${RENAME_WAIT / 86_400_000} dias.`}">i</i></label>
+    ${btn('wide', 'data-act="rename"', 'Guardar', !!wait)}
+    <label class="nv-check"><input type="checkbox" id="nvSlots" ${prefs.slots ? 'checked' : ''}> <span title="Mostra os encaixes de gema em cada design">Slots</span></label>
+    <div class="nv-pills"><button data-career="trofeus">Emblemas</button><button data-career="conquistas">Títulos</button></div></section>`;
+  const design = designList ? designsHtml() : `<section class="nv-design"><h4>Design</h4><canvas id="nvDesign" aria-hidden="true"></canvas>
+    <b class="nv-dname">${dsn.on ? DESIGNS[dsn.on].name : 'Original'}</b>${prefs.slots ? gemRow(dsn.on) : ''}${btn('go wide', 'data-act="designs"', 'Alterar design')}</section>`;
+  const row = (n: string, v: string, raw = false) => `<div class="stat"><span>${n}</span><b ${raw ? 'data-raw' : ''}>${v}</b></div>`;
+  return `<div class="nv-cols">${profile}${design}<section><h4>Informação</h4><div class="nv-info">
+    ${row('Número do capitão', acc ? String(acc.id) : '—', true)}${row('Capitão desde', acc ? new Date(acc.since).toLocaleDateString('pt-BR') : '—', true)}
+    ${row('Nível', String(me.lvl))}${row('Posto', String(me.rk))}${row('Experiência', fmt(me.xp))}${row('Pontos de liga', fmt(me.lp))}${row('Liga', div ? DIVISIONS[div].name : 'sem divisão')}
+    ${row('Valor de abordagem', fmt(me.bp))}${row('Afundados', fmt(me.kills))}${row('Capitães vencidos', fmt(me.pk))}${row('Título', me.ach.title ? achDef(me.ach.title).title ?? '—' : 'sem título')}</div>
+    ${btn('blue wide', 'data-act="access"', 'Editar dados de acesso')}</section></div>`;
+}
+const gemsOf = (k: DesignKey | null) => { const me = state.me!; return k === me.dsn.on ? me.ws.ship : me.dsn.gems?.[k ?? PLAIN] ?? []; };
+const gemRow = (k: DesignKey | null) => `<span class="nv-gems">${Array.from({ length: GEM.shipSlots }, (_, i) => { const id = gemsOf(k)[i]; return id ? `<i style="--g:${GEMS[parseGem(id)!.k].color}" title="${gemName(id)}: ${gemInfo(id)}"></i>` : '<i title="Encaixe de gema vazio"></i>'; }).join('')}</span>`;
+function designsHtml() {
+  const me = state.me!, d = me.dsn, fav = d.fav ?? [], name = (k: DesignKey | null) => (k ? DESIGNS[k].name : 'Original');
+  let list: (DesignKey | null)[] = [...[...d.owned].reverse(), null];
+  if (designSort === 'alfabetico') list = list.sort((a, b) => name(a).localeCompare(name(b)));
+  if (designSort === 'favoritos') list = list.sort((a, b) => Number(!!b && fav.includes(b)) - Number(!!a && fav.includes(a)));
+  return `<section class="nv-design"><h4>Design</h4><select id="nvDesignSort" aria-label="Ordem dos designs">${options([['recentes', 'Mais recentes primeiro'], ['alfabetico', 'Ordem alfabética'], ['favoritos', 'Favoritos primeiro']], designSort)}</select>
+    ${findBox('nvDesignFind', designFind, 'Procurar design')}
+    <div class="nv-cards" data-keep="dsn">${list.map((k) => `<div class="nv-card${k === d.on ? ' on' : ''}" data-find="${esc(plain(`${name(k)} ${t(name(k))}`))}">
+      ${k ? `<button class="nv-fav${fav.includes(k) ? ' on' : ''}" data-fav="${k}" title="${fav.includes(k) ? 'Tirar dos favoritos' : 'Marcar como favorito'}">${fav.includes(k) ? '★' : '☆'}</button>` : ''}
+      <button class="nv-pickd" data-design="${k ?? ''}" title="${k === d.on ? 'Em uso' : 'Usar este design'}" ${me.combat > 0 ? 'disabled' : ''}><canvas width="120" height="96" data-dz="${k ?? ''}"></canvas><b>${name(k)}</b>${prefs.slots ? gemRow(k) : ''}</button></div>`).join('')}</div>
+    <small class="nv-note">${d.owned.length} de ${DESIGN_KEYS.length} na coleção</small>${btn('red wide', 'data-act="designs"', 'Cancelar')}</section>`;
+}
+
+// ---------- equipamento naval ----------
+function equipHtml(combat: boolean) {
+  const all = pieces(selected), load = EQUIP_CATS[selected].loadout, stored = all.filter((p) => p.stored > 0), worn = all.filter((p) => p.worn > 0), [used, max] = capacity(selected);
+  const tile = (p: Piece, n: number, act: 'put' | 'take') => `<button class="nv-item" data-${act}="${p.id}" data-tip="${esc(`${t(p.name)}: ${t(p.desc)}`)}" title="${p.name}\n${p.desc}" ${combat || (act === 'take' && !load) ? 'aria-disabled="true"' : ''}><span>${p.icon}</span><i>${n}</i></button>`;
+  const drop = (id: string, side: 'stored' | 'worn') => `<select id="${id}" data-cat aria-label="Categoria">${EQUIP_KEYS.map((c) => `<option value="${c}" ${c === selected ? 'selected' : ''}>${t(EQUIP_CATS[c].name)} (${pieces(c).reduce((n, p) => n + p[side], 0)})</option>`).join('')}</select>`;
+  return `<div class="nv-strip">${EQUIP_KEYS.map((c) => { const [n, m] = capacity(c); return `<button data-pickcat="${c}" class="${c === selected ? 'on' : ''}${n >= m ? ' full' : ''}" title="${EQUIP_CATS[c].name}: ${n} de ${m}">${CAT_ICON[c]}<b>${n}/${m}</b></button>`; }).join('')}</div>
+    <div class="nv-cols"><section><h4>Na armazenagem</h4><div class="nv-bar">${drop('nvStored', 'stored')}<button class="nv-all" data-equip="fill" title="Equipar tudo o que couber" ${!load || combat || !stored.length || used >= max ? 'disabled' : ''}>≫|</button></div>
+      <div class="nv-grid" data-keep="sto">${stored.map((p) => tile(p, p.stored, 'put')).join('') || `<p class="nv-note">${worn.length ? 'Tudo desta categoria está no navio.' : 'Nada guardado nesta categoria.'}</p>`}</div></section>
+    <section><h4>Equipado</h4><div class="nv-bar">${drop('nvWorn', 'worn')}<button class="nv-all" data-equip="clear" title="Guardar tudo desta categoria" ${!load || combat || !worn.length ? 'disabled' : ''}>|≪</button></div>
+      <div class="nv-grid" data-keep="eq">${worn.map((p) => tile(p, p.worn, 'take')).join('') || (load && max > used ? '' : '<p class="nv-note">Nada equipado.</p>')}${load ? '<span class="nv-hole"></span>'.repeat(Math.min(40, Math.max(0, max - used))) : ''}</div>
+      ${btn('red wide', 'data-act="clearAll"', 'Limpar equipamento', combat || !EQUIP_KEYS.some((c) => EQUIP_CATS[c].loadout && capacity(c)[0] > 0))}</section>
+    <section><h4>Valores</h4><div class="nv-sub"><button data-vtab="valores" class="${valueTab === 'valores' ? 'on' : ''}" title="Atributos do navio">👁</button><button data-vtab="slots" class="${valueTab === 'slots' ? 'on' : ''}" title="Comprar mais slots">☰</button></div>
+      ${valueTab === 'valores' ? valuesHtml() : slotsHtml()}${btn('blue wide', 'data-go="loja"', 'Loja')}</section></div>
+    <p class="nv-tip" id="nvTip">${combat ? 'Em combate não dá para mexer no equipamento.' : 'Passe o mouse numa peça para ver o que ela faz.'}</p>`;
+}
+function valuesHtml() {
+  const me = state.me!, model = SHIP_MODELS[me.model], b = bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn, extraBonus()), st = shipStats(model, me.rk, me.up, b), cb = playerCombat(model, me.up, me.wpn, b);
+  const am = ammoFor(me.ammo, me.wpn), fire = ammoFor('brasa', me.wpn), now: Record<string, number> = {};
+  const row = (n: string, v: number, text: string, tip = '', low = false) => {
+    now[n] = v;
+    const old = before[n], d = old == null || Math.abs(old - v) < 1e-6 ? '' : (v > old) !== low ? ' up' : ' down';
+    return `<div class="stat${d}"${tip ? ` title="${tip}"` : ''}><span>${n}</span><b>${text}</b></div>`;
+  };
+  const cd = am.cooldown * (1 - b.cooldown), html = `<div class="nv-values" data-keep="val">
+    ${row('Recarga', cd, `${cd.toFixed(1)} s`, `Com ${AMMO_LOOK[me.ammo].name}`, true)}${row('Alcance', am.range, String(am.range))}${row('Velocidade', st.speed, String(st.speed))}
+    ${row('Dano por bala', am.dmg * st.dmgMul, String(Math.round(am.dmg * st.dmgMul)), `${model.cannons / 2} balas por bordo`)}${row('Dano', st.dmgMul, pct(st.dmgMul))}${row('Dano por fogo', fire.dmg * st.dmgMul, String(Math.round(fire.dmg * st.dmgMul)), 'Por bala de brasa, fora a queimadura')}${row('Dano do arpão', 1 + b.harpoon, pct(1 + b.harpoon))}
+    ${row('Impedimento de dano', cb.dr, pct(cb.dr), 'Parte de todo dano recebido que o casco ignora')}${row('Casco', st.maxHp, fmt(st.maxHp))}${row('Couraça', st.maxWard, fmt(st.maxWard), `Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate`)}
+    ${row('Acerto', cb.acc, pct(cb.acc), 'Chance de cada bala acertar, antes da esquiva do alvo')}${row('Esquiva', cb.dodge, pct(cb.dodge), 'Chance de uma bala inimiga errar você')}${row('Crítico', cb.crit, `${pct(cb.crit)} · ×${cb.critMul}`, 'Chance de cada bala que acerta ser crítica, e quanto ela multiplica')}
+    ${(['repair', 'board', 'gold', 'xp', 'loot'] as const).filter((k) => b[k] > 0 || before[k]).map((k) => row(t(bonusText(k, 0)).replace(/^\S+\s/, ''), b[k], `+${pct(b[k])}`)).join('')}
+    <h5>Munições</h5><table><tr><th></th><th>Dano</th><th>Alc.</th><th>Rec.</th></tr>${(Object.keys(state.ammo) as AmmoKey[]).map((k) => { const a = ammoFor(k, me.wpn); return `<tr class="${k === me.ammo ? 'on' : ''}" title="${AMMO_LOOK[k].name}"><td><span class="ball mini ${AMMO_LOOK[k].ball}"></span></td><td>${a.dmg}</td><td>${a.range}</td><td>${a.cooldown}s</td></tr>`; }).join('')}</table></div>`;
+  before = now;
+  return html;
+}
+function slotsHtml() {
+  const me = state.me!, have = { ext: me.gear.ext.x ?? 0, mod: me.mods.x ?? 0 };
+  const rows = (['ext', 'mod'] as const).map((k) => {
+    const d = EXTRA_SLOTS[k], max = d.cost.length;
+    want[k] = Math.max(0, Math.min(want[k], max - have[k]));
+    return `<div class="nv-buy"><b>${d.name}</b><div class="nv-prog" title="Comprados e máximo"><i style="width:${(have[k] / max) * 100}%"></i><u style="width:${(want[k] / max) * 100}%"></u><span>${have[k]}/${max}</span></div>
+      <div class="nv-step"><button data-step="${k}" data-by="-1" title="Um a menos" ${want[k] ? '' : 'disabled'}>−</button><b>${want[k]}</b><button data-step="${k}" data-by="1" title="Um a mais" ${want[k] < max - have[k] ? '' : 'disabled'}>+</button></div></div>`;
+  }).join('');
+  const gold = extraSlotCost('ext', have.ext, want.ext), pearls = extraSlotCost('mod', have.mod, want.mod);
+  return `<div class="nv-values"><h5>Comprar mais slots</h5>${rows}<div class="stat"><span>Preço</span><b>${[gold ? coin(gold) : '', pearls ? pearl(pearls) : ''].filter(Boolean).join(' ') || '—'}</b></div>
+    <p class="nv-note">Valem em todos os seus navios.</p>${btn('blue wide', 'data-act="buySlots"', 'Comprar slots', !(want.ext + want.mod) || me.gold < gold || me.pearls < pearls)}</div>`;
+}
+
+// ---------- depósito ----------
+interface Thing { kind: string; name: string; desc: string; icon: string; n: number }
+const KINDS: [string, string][] = [['todos', 'Todos'], ['municao', 'Munição'], ['itens', 'Itens'], ['canhoes', 'Canhões'], ['extensoes', 'Extensões'], ['modulos', 'Módulos'], ['conves', 'Peças de convés'], ['gemas', 'Gemas'], ['mascote', 'Mascotes'], ['designs', 'Designs'], ['moedas', 'Moedas e peças de mapa']];
+const EXTRA_ICON: Partial<Record<StockKey, string>> = { marujo: '👥', sabre: '🗡', medalhao: '🏅', bilhete: '🎫' };
+function things(): Thing[] {
+  const me = state.me!, out: Thing[] = [];
+  for (const k of STOCK_KEYS) {
+    const n = me.stock[k], shop = SHOP_ITEMS.find((i) => i.key === k), it = byId.get(`ammo:${k}`) ?? byId.get(`arp:${k}`) ?? byId.get(`item:${k}`) ?? byId.get(`pas:${k}`);
+    if (n > 0) out.push({ kind: k in AMMO_LOOK || k === 'arpao' ? 'municao' : 'itens', name: shop?.name ?? it?.name ?? k, desc: shop?.desc ?? it?.short ?? '', icon: it?.icon ?? EXTRA_ICON[k] ?? '📦', n });
+  }
+  for (const c of EQUIP_KEYS) for (const p of pieces(c)) out.push({ kind: c, name: p.name, desc: p.desc, icon: p.icon, n: c === 'canhoes' ? 1 : p.stored + p.worn });
+  for (const k of me.dsn.owned) out.push({ kind: 'designs', name: DESIGNS[k].name, desc: DESIGNS[k].desc, icon: `<span class="design-swatch" style="--dz:${DESIGNS[k].tint};--dg:${DESIGNS[k].glow}"></span>`, n: 1 });
+  for (const k of COIN_KEYS) if (me.co[k] > 0) out.push({ kind: 'moedas', name: COINS[k].name[1].replace(/^./, (c) => c.toUpperCase()), desc: COINS[k].desc, icon: `<span class="obsidian coin-${k}"></span>`, n: me.co[k] });
+  if (me.cr > 0) out.push({ kind: 'moedas', name: 'Cristais', desc: 'Sobem de nível armas, encaixes e peças.', icon: '<span class="crystal"></span>', n: me.cr });
+  for (const k of BONUS_KEYS) if ((me.pc[k] ?? 0) > 0) out.push({ kind: 'moedas', name: `Peças de mapa: ${BONUS_MAPS[k].name}`, desc: 'Junte todas para abrir o mapa pela barra.', icon: BONUS_MAPS[k].icon, n: me.pc[k]! });
+  return out;
+}
+function depotHtml() {
+  const list = things().filter((x) => depFilter === 'todos' || x.kind === depFilter), order = (a: Thing, b: Thing) => t(a.name).localeCompare(t(b.name));
+  list.sort(depSort === 'quantidade' ? (a, b) => b.n - a.n || order(a, b) : depSort === 'tipo' ? (a, b) => KINDS.findIndex(([k]) => k === a.kind) - KINDS.findIndex(([k]) => k === b.kind) || order(a, b) : order);
+  return `<div class="nv-depot"><p class="nv-lead">Aqui você encontra todos os objetos guardados e ativos.</p>
+    <div class="nv-tools">${findBox('nvFind', depFind, 'Procurar objeto')}<label>Filtro <select id="nvFilter">${options(KINDS, depFilter)}</select></label><label>Classificação <select id="nvSort">${options([['alfabetico', 'Alfabético'], ['quantidade', 'Maior quantidade'], ['tipo', 'Por tipo']], depSort)}</select></label></div>
+    <div class="nv-things" data-keep="dep">${list.map((x) => `<div class="nv-thing" data-find="${esc(plain(`${x.name} ${t(x.name)}`))}" title="${x.name}\n${x.desc}"><span class="nv-th">${x.icon}</span><div><b>${x.name}</b><em>Quantidade: ${fmt(x.n)}</em><small>${x.desc}</small></div></div>`).join('')}
+      <p class="nv-note" id="nvNone" ${list.length ? 'hidden' : ''}>Nada encontrado.</p></div>${btn('blue', 'data-go="loja"', 'Loja')}</div>`;
+}
+
+// ---------- propulsor ----------
+function speedHtml(combat: boolean) {
+  const me = state.me!, m = SHIP_MODELS[me.model], ex = extraBonus(), b = bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn, ex), st = shipStats(m, me.rk, me.up, b), up = UPGRADES.velas, lvl = me.up.velas;
+  const gear = (me.gear.ext.fit[me.model] ?? []).reduce((n, k) => n + (k ? EXTENSIONS[k].bonus.speed ?? 0 : 0), 0) + (me.mods.fit[me.model] ?? []).reduce((n, k) => n + (k ? MODULES[k].bonus.speed ?? 0 : 0), 0);
+  const rest = b.speed - gear, max = Math.max(...SHIP_KEYS.map((k) => SHIP_MODELS[k].speed)) * 1.6, cost = up.costs[lvl], price = cost == null ? 0 : priceWith(cost, b);
+  const row = (n: string, v: number, tip: string) => `<div class="stat" title="${tip}"><span>${n}</span><b>${v < 0 ? '−' : '+'}${Math.round(Math.abs(m.speed * v))} <small>(${(v * 100).toFixed(1).replace('.0', '')}%)</small></b></div>`;
+  const better = [...EXT_KEYS.filter((k) => EXTENSIONS[k].bonus.speed).map((k) => EXTENSIONS[k]), ...MODULE_KEYS.filter((k) => MODULES[k].bonus.speed).map((k) => MODULES[k])];
+  return `<div class="nv-cols two"><section><h4>Força das velas</h4><div class="nv-speed"><b>${st.speed}</b><small>de velocidade</small></div><div class="nv-prog"><i style="width:${Math.min(100, (st.speed / max) * 100)}%"></i></div>
+      <div class="stat"><span>Casco: ${m.name}</span><b>${m.speed}</b></div>${row(up.name, up.perLevel * lvl, `Nível ${lvl} de ${up.costs.length}`)}${row('Extensões e módulos', gear, 'Peças equipadas neste navio')}${row('Habilidades, gemas e outros', rest, 'Habilidades, gemas do design, convés, mascote, oficiais, troféus e clã')}
+      <div class="nv-upg"><div><b>${up.name}</b><small>${up.desc}</small><small>Nível ${lvl} de ${up.costs.length}</small></div>${cost == null ? '<small>máximo</small>' : btn('go', 'data-act="sails"', `Melhorar<span>${coin(price)}</span>`, me.gold < price)}</div>
+      <h5>Peças que dão velocidade</h5><div class="nv-list">${better.map((d) => `<div title="${d.desc}"><span>${d.icon}</span> <b>${d.name}</b> <small>${bonusText('speed', d.bonus.speed!)}</small></div>`).join('')}</div>${btn('wide', 'data-go="equipamento"', 'Abrir equipamento naval')}</section>
+    <section><h4>Trocar de casco</h4><div class="nv-fleet" data-keep="fl">${SHIP_KEYS.map((k: ShipModelKey) => {
+      const d = SHIP_MODELS[k], has = me.fleet.includes(k), on = k === me.model, sp = shipStats(d, me.rk, me.up, bonusOf(me.sk, me.mods, k, me.gear, me.wpn, ex)).speed;
+      return `<div class="nv-ship${on ? ' on' : ''}${has ? '' : ' locked'}"><canvas width="112" height="90" data-dz="${me.dsn.on ?? ''}" data-model="${k}"></canvas><div><b>${d.name}</b><small>Velocidade ${sp}</small><div class="nv-prog"><i style="width:${Math.min(100, (sp / max) * 100)}%"></i></div></div>
+        ${on ? '<small>no comando</small>' : has ? btn('', `data-ship="${k}"`, 'Comandar', combat) : btn('blue', 'data-go="loja"', 'Loja')}</div>`;
+    }).join('')}</div></section></div>`;
+}
+
+/** Busca: esconde o que não bate, sem redesenhar (o campo não perde o foco). */
+function applyFind() {
+  const hide = (sel: string, text: string) => { const q = plain(text.trim()); let n = 0; document.querySelectorAll<HTMLElement>(sel).forEach((el) => { el.hidden = !!q && !el.dataset.find!.includes(q); if (!el.hidden) n++; }); return n; };
+  hide('.nv-card', designFind);
+  const none = document.getElementById('nvNone');
+  if (none) none.hidden = hide('.nv-thing', depFind) > 0;
+}
+
+// ---------- desenhos ----------
+/** Navio parado num quadro, com o design. `size`: largura que ele deve ocupar. */
+function drawShip(g: CanvasRenderingContext2D, model: ShipModelKey, dz: DesignKey | null, x: number, y: number, size: number, time: number, angle = 0.55) {
+  const d = dz ? DESIGNS[dz] : null, color = state.ships.get(state.myId ?? -1)?.info.c ?? '#c0392b', scale = size / (190 * SHIP_MODELS[model].scale);
+  if (d) {
+    const glow = g.createRadialGradient(x, y, 4, x, y, size * 0.5);
+    glow.addColorStop(0, d.glow + '77'); glow.addColorStop(1, d.glow + '00');
+    g.fillStyle = glow; g.beginPath(); g.ellipse(x, y, size * 0.52, size * 0.3, 0, 0, TAU); g.fill();
+  }
+  if (Sprites.has(model) && Sprites.draw(g, model, x, y, { angle, time, tint: d?.tint ?? color, scale, filter: d?.filter })) return true;
+  g.save(); g.translate(x, y); g.scale(size / 95, size / 95); g.rotate(angle); if (d) g.filter = d.filter;
+  drawShipBody(g, { c: d?.tint ?? color }, time, 0); g.restore();
+  return false;
+}
+let undone = 0;
+/** Miniaturas: pintadas uma vez; as que esperam a arte chegar são refeitas. */
+function thumbs() {
+  undone = 0;
+  document.querySelectorAll<HTMLCanvasElement>('#shipBody canvas[data-dz]').forEach((c) => {
+    const g = c.getContext('2d')!; g.clearRect(0, 0, c.width, c.height);
+    if (!drawShip(g, (c.dataset.model ?? state.me!.model) as ShipModelKey, (c.dataset.dz || null) as DesignKey | null, c.width / 2, c.height * 0.62, c.width * 0.86, 0)) undone++;
+  });
+}
+const fit = (c: HTMLCanvasElement) => { const w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } const g = c.getContext('2d')!; g.setTransform(r, 0, 0, r, 0, 0); return { g, w, h }; };
+/** O navio navegando ao entardecer, na coluna das predefinições. */
+function scene(c: HTMLCanvasElement, now: number) {
+  const { g, w, h } = fit(c), sea = h * 0.46;
+  if (!w || !h) return;
+  let f = g.createLinearGradient(0, 0, 0, sea); f.addColorStop(0, '#27343a'); f.addColorStop(0.6, '#8a5f3c'); f.addColorStop(1, '#d9a457'); g.fillStyle = f; g.fillRect(0, 0, w, sea);
+  g.fillStyle = '#f3d58a'; g.beginPath(); g.arc(w * 0.68, sea - 12, w * 0.15, 0, TAU); g.fill();
+  g.fillStyle = '#4b3f34'; g.beginPath(); g.moveTo(0, sea); g.lineTo(0, sea - 16); g.lineTo(w * 0.12, sea - 26); g.lineTo(w * 0.24, sea - 10); g.lineTo(w * 0.4, sea); g.fill();
+  f = g.createLinearGradient(0, sea, 0, h); f.addColorStop(0, '#5d7466'); f.addColorStop(0.35, '#2b5352'); f.addColorStop(1, '#122a2d'); g.fillStyle = f; g.fillRect(0, sea, w, h - sea);
+  const wave = (y: number, amp: number, len: number, v: number, style: string) => { g.strokeStyle = style; g.lineWidth = 1.4; g.beginPath(); for (let x = 0; x <= w; x += 4) g.lineTo(x, y + Math.sin(x / len + now / v) * amp); g.stroke(); };
+  for (let i = 0; i < 4; i++) wave(sea + 8 + i * 9, 1.5 + i * 0.4, 13 + i * 3, 900 - i * 90, `rgba(243,213,138,${0.3 - i * 0.05})`);
+  drawShip(g, state.me!.model, state.me!.dsn.on, w / 2, h * 0.68 + Math.sin(now / 900) * 3, Math.min(w * 1.02, h * 0.62), now);
+  for (let i = 0; i < 4; i++) wave(h * 0.82 + i * h * 0.05, 3 + i, 20 + i * 5, 700 - i * 60, `rgba(214,236,226,${0.28 - i * 0.04})`);
+}
+let playing = false, frameAt = 0;
+function play(now: number) {
+  if ($('win-navio').hidden || !state.me) { playing = false; return; }
+  requestAnimationFrame(play);
+  if (now - frameAt < 60) return; // uns 16 quadros por segundo bastam
+  frameAt = now;
+  const s = document.getElementById('nvScene') as HTMLCanvasElement | null, d = document.getElementById('nvDesign') as HTMLCanvasElement | null;
+  if (s) scene(s, now);
+  if (d) { const { g, w, h } = fit(d); g.clearRect(0, 0, w, h); if (w) drawShip(g, state.me.model, state.me.dsn.on, w / 2, h * 0.6 + Math.sin(now / 900) * 3, Math.min(w, h * 1.1), now, now / 4000); }
+  if (undone) thumbs();
+}
+
+// ---------- cliques ----------
+function click(b: HTMLElement) {
+  const d = b.dataset, me = state.me;
+  if (!me) return;
+  const locked = b.getAttribute('aria-disabled') === 'true';
+  if (d.go) return openWindow(d.go);
+  if (d.career) { showCareer(d.career); openWindow('carreira'); return; }
+  if (d.preset) { presetMenu = false; send({ type: 'preset', action: 'use', slot: Number(d.preset) }); }
+  else if (d.presetname) { const i = Number(d.presetname), n = prompt(t('Nome da predefinição:'), presetsOf(me.mods)[i]?.n ?? '')?.trim(); if (n) send({ type: 'preset', action: 'rename', slot: i, name: n.slice(0, PRESET_NAME_MAX) }); }
+  else if (d.presetdel) { const i = Number(d.presetdel); if (confirm(`${t('Excluir esta predefinição?')} ${presetsOf(me.mods)[i]?.n ?? ''}`)) send({ type: 'preset', action: 'delete', slot: i }); }
+  else if (d.avatar) { send({ type: 'profile', avatar: d.avatar as AvatarKey }); avatarMenu = false; }
+  else if (d.fav) send({ type: 'profile', fav: d.fav as DesignKey });
+  else if (d.design != null) { send({ type: 'design', key: (d.design || null) as DesignKey | null }); designList = false; }
+  else if (d.pickcat) selected = d.pickcat as EquipCat;
+  else if (d.vtab) valueTab = d.vtab as typeof valueTab;
+  else if (d.put) { if (!locked) send({ type: 'equip', action: 'add', cat: selected, id: d.put }); }
+  else if (d.take) { if (!locked) send({ type: 'equip', action: 'remove', cat: selected, id: d.take }); else if (selected === 'canhoes') toast('Todo navio leva canhões: escolha outros na armazenagem para trocar.'); }
+  else if (d.equip) send({ type: 'equip', action: d.equip as 'fill' | 'clear', cat: selected });
+  else if (d.step) want[d.step as 'ext' | 'mod'] += Number(d.by);
+  else if (d.ship) send({ type: 'switchShip', model: d.ship as ShipModelKey });
+  else if (d.clear) { if (d.clear === 'nvFind') depFind = ''; else designFind = ''; renderNavio(true); $(d.clear).focus(); return; }
+  else switch (d.act) {
+    case 'presets': presetMenu = !presetMenu; break;
+    case 'presetNew': presetMenu = false; send({ type: 'preset', action: 'new' }); break;
+    case 'avatar': avatarMenu = !avatarMenu; break;
+    case 'designs': designList = !designList; break;
+    case 'clearAll': send({ type: 'equip', action: 'clearAll' }); break;
+    case 'sails': send({ type: 'upgrade', key: 'velas' }); break;
+    case 'access': showOptions('conta'); openWindow('opcoes'); return;
+    case 'rename': {
+      const n = $<HTMLInputElement>('nvName').value.trim();
+      if (!n || n === state.myName) toast('Escreva o nome novo primeiro.', 'bad');
+      else if (confirm(`${t('Trocar o seu nome? Você passa a entrar no jogo com ele, e só dá para trocar de novo em 30 dias. Nome novo:')} ${n}`)) send({ type: 'rename', name: n });
+      return;
+    }
+    case 'buySlots': {
+      const pearls = extraSlotCost('mod', me.mods.x ?? 0, want.mod);
+      if (pearls && !pearlOk(pearls, t('encaixes de módulo'))) return;
+      send({ type: 'equip', action: 'slots', ext: want.ext, mod: want.mod }); want.ext = want.mod = 0;
+    }
+  }
+  renderNavio();
+}
+
+export function openNavio() { before = {}; presetMenu = avatarMenu = designList = false; nameDraft = null; renderNavio(true); }
+/** O servidor aceitou o nome novo. */
+export function nameChanged() { nameDraft = null; renderNavio(true); }
+
+export function initNavio() {
+  const win = $('win-navio'), body = $('shipBody');
+  body.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'); if (b && !b.disabled) click(b); });
+  body.addEventListener('change', (e) => {
+    const el = e.target as HTMLInputElement & HTMLSelectElement;
+    if (el.dataset.cat != null) selected = el.value as EquipCat;
+    else if (el.id === 'nvSlots') { prefs.slots = el.checked; savePrefs(); }
+    else if (el.id === 'nvDesignSort') designSort = el.value;
+    else if (el.id === 'nvFilter') depFilter = el.value;
+    else if (el.id === 'nvSort') depSort = el.value;
+    else return;
+    renderNavio();
+  });
+  body.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.id === 'nvName') nameDraft = el.value;
+    if (el.id === 'nvFind') { depFind = el.value; applyFind(); }
+    if (el.id === 'nvDesignFind') { designFind = el.value; applyFind(); }
+  });
+  for (const ev of ['mouseover', 'focusin']) body.addEventListener(ev, (e) => { const tip = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')?.dataset.tip, out = document.getElementById('nvTip'); if (tip && out) out.textContent = tip; });
+  $('navioPin').onclick = () => { prefs.pin = !prefs.pin; savePrefs(); renderNavio(); };
+  $('navioHelp').onclick = () => { help = !help; renderNavio(); };
+}

@@ -2,7 +2,7 @@
 import {
   ACH_KEYS, BONUS_MAPS, CAPTAINS, CAULDRON, CAULDRON_ELITE, CREW, DECK, DECKS, DESIGNS, EXPEDITIONS, GEM, GEM_KEYS, HIRE, HIRES, MAX_PIECES, MAX_STOCK,
   PETS, PIECES, PIECE_MAPS, TROPHIES, achDef, bonusName, cauldronCost, gemId, gemName, isAchKey, isCaptainKey, isDeckKey, isDesignKey, isExpeditionKey,
-  isGemKey, isHireKey, isPetKey, isPieceKey, isTrophyKey, parseGem, pieceUpCost, piecesNeeded, priceWith, rollCauldron, shelvesFor, slotUpCost,
+  isGemKey, isHireKey, isPetKey, isPieceKey, isTrophyKey, parseGem, pieceUpCost, piecesNeeded, priceWith, rollCauldron, shelvesFor, slotUpCost, swapDesign,
   tripHours, trophyUnlocked, type AchMeasure, type AchStat, type CauldronPrize, type CauldronPrizeKey, type DesignKey, type GemId, type GemKey,
   type Hires,
 } from '@seawar/shared';
@@ -216,10 +216,11 @@ export abstract class Oficina extends Tesouros {
     }
   }
   commandDesign(s: PlayerShip, key: unknown) {
-    if (key === null) { s.designs.on = null; this.ev.progress(s); return; }
-    if (!isDesignKey(key) || !s.designs.owned.includes(key)) return;
-    s.designs.on = key;
-    this.ev.notify(s, `Design em uso: ${DESIGNS[key].name}.`, 'good');
+    if (key !== null && (!isDesignKey(key) || !s.designs.owned.includes(key))) return;
+    if (key === s.designs.on || this.fighting(s)) return; // as gemas mudam junto
+    swapDesign(s.designs, s.ws, key);
+    this.refreshStats(s);
+    if (key) this.ev.notify(s, `Design em uso: ${DESIGNS[key].name}.`, 'good');
     this.ev.progress(s);
   }
   /** Põe ou tira um troféu da estante. */

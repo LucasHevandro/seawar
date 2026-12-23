@@ -26,6 +26,7 @@ import { closeTray, dockAction, initDock, refreshQuickKeys, toast } from './hud.
 import { initLayout, toggleHudLock, toggleMute } from './layout.ts';
 import { initOptions, isCapturingKey, renderOptions } from './options.ts';
 import { actionOf, CAM_KEYS, keyLabel, onSettings, saveSettings, type CamKey, type KeyAction } from './settings.ts';
+import { nameChanged } from './navio.ts';
 import { chatLine, chatTarget, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
 import { initParty, showInvite } from './party.ts';
 import { initClan, setClan, setClanList, showClanInvite } from './clan.ts';
@@ -48,7 +49,7 @@ function handle(m: ServerMsg) {
   const now = performance.now();
   switch (m.type) {
     case 'welcome':
-      Object.assign(state, { myId: m.id, myName: m.name, world: m.world, islands: m.islands, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
+      Object.assign(state, { myId: m.id, myName: m.name, acc: m.acc, world: m.world, islands: m.islands, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
       state.ships.clear(); state.me = null; cam.look = null; resetClock();
       prepareWorldArt();
       initDock();
@@ -208,6 +209,10 @@ function handle(m: ServerMsg) {
     case 'announce': sys(m.text, m.kind === 'boss' ? 'bad' : 'good'); toast(m.text, m.kind === 'boss' ? 'bad' : 'good'); break;
     case 'auth_error': clearToken(); kickedReason = m.reason; break;
     case 'kicked': kickedReason = m.reason; break;
+    case 'renamed': { // a barra e os conjuntos ficam guardados pelo nome do capitão
+      for (const k of ['quickbar', 'conjuntos']) { const v = localStorage.getItem(`seawar.${k}.${state.myName.toLowerCase()}`); if (v != null) localStorage.setItem(`seawar.${k}.${m.name.toLowerCase()}`, v); }
+      Object.assign(state, { myName: m.name, acc: m.acc }); nameChanged(); break;
+    }
   }
 }
 

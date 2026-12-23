@@ -118,7 +118,7 @@ test('oficina: o estado inválido é limpo ao carregar e fica salvo no banco', a
   assert.deepEqual(w.fit.gavea, ['astrolabio', null, null]);
   assert.deepEqual(w.fit.proa, [null, null, null]);
   assert.deepEqual(w.bag, { 'rubi:2': 4 });
-  assert.deepEqual(w.ship, ['rubi:1', null, null, null]);
+  assert.deepEqual(w.ship, ['rubi:1', null, null, null, null]);
   assert.deepEqual(w.pets, ['gato']);
   assert.equal(w.on, null);
   assert.ok(near(workshopBonus(w).acc!, PIECES.astrolabio.per * 4) && near(workshopBonus(w).dmg!, 0.01));

@@ -1,5 +1,21 @@
 # Mudanças
 
+## 0.5.0 — a janela do navio
+
+### Janela
+- Quatro abas: Vista geral, Equipamento naval, Depósito e Propulsor. A estrela fixa a janela (Esc e as outras janelas não a fecham) e o ponto de interrogação explica a aba.
+- Vista geral: retrato do capitão (oito desenhos), troca de nome, designs com favoritos e busca, dados da conta e atalhos para emblemas, títulos e acesso.
+- Equipamento naval: peças guardadas e equipadas lado a lado, botões de encher e esvaziar a categoria e os valores do navio recalculados a cada clique.
+- Depósito: tudo o que é seu, com busca, filtro e ordem. Propulsor: de onde vem a velocidade, melhoria das velas e comparação dos cascos.
+- Habilidades e Oficina continuam, por botões na coluna das predefinições.
+
+### Regras
+- Predefinições: até 10, com nome. Cada uma guarda navio, canhões, peças, mascote e design, e o que muda no navio vale para a que está ativa.
+- A mesma extensão ou módulo serve a vários navios, uma vez em cada; antes era preciso comprar outra.
+- Cada design guarda as próprias gemas, agora com cinco encaixes. Trocar de design só fora de combate.
+- Encaixes novos: até três de extensão (ouro) e dois de módulo (pérolas), valendo em todos os navios.
+- O nome do capitão pode mudar a cada 30 dias; é também o nome para entrar no jogo.
+
 ## 0.4.0 — sem porto seguro, barra nova
 
 ### Regras

@@ -30,6 +30,7 @@ test('conta antiga chega ao nível do mar que já tinha aberto, com o mesmo post
   const db = new DatabaseSync(file);
   cases.forEach(([lvl, provas], i) => db.prepare('UPDATE progress SET xp = ?, missions = ? WHERE account_id = ?')
     .run(oldXp(lvl), i === 0 ? '{}' : i === 1 ? 'lixo' : JSON.stringify({ active: { mar_aberto: 1 }, done: ['primeira_cacada', ...P.slice(0, provas)] }), ids[i]!));
+  db.exec('ALTER TABLE accounts DROP COLUMN renamed_at');
   db.prepare('UPDATE schema_version SET version = 25').run();
   db.close();
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { patchMul, MONSTERS, MONSTER_KEYS, MISSIONS, MISSION_KEYS, type MonsterKey, BELL, CENTER, MODULE_SLOTS, normalizeModules, normalizeSkills, spentPoints, MAPS, NO_UPGRADES, RESPAWN_HP, SEA_KEYS, START_STOCK, USE_COOLDOWN, xpForRank, type ServerMsg } from '@seawar/shared';
+import { patchMul, MONSTERS, MONSTER_KEYS, MISSIONS, MISSION_KEYS, type MonsterKey, BELL, CENTER, normalizeSkills, spentPoints, MAPS, NO_UPGRADES, RESPAWN_HP, SEA_KEYS, START_STOCK, USE_COOLDOWN, xpForRank, type ServerMsg } from '@seawar/shared';
 import { World, newShared, type WorldEvents } from '../src/game/world.ts';
 
 function setup() {
@@ -93,36 +93,6 @@ test('folhas de habilidade: cada uma guarda seus pontos; trocar só fora de comb
   assert.equal(back.sheet, 1);
   assert.deepEqual(back.sheets?.[0], { canhoneiro: 2 });
   assert.deepEqual(back.sheets?.[2], { remendo: 1 });
-});
-
-test('predefinições: guarda extensões e módulos do navio e encaixa de volta; avisa o que faltou', () => {
-  const { world, last } = setup();
-  const p = captain(world, 20);
-  inPort(p);
-  p.gear.ext.owned.vela_latina = 1;
-  p.modules.owned.leme_bronze = 1;
-  world.commandGear(p, { action: 'extFit', key: 'vela_latina', slot: 0 });
-  world.commandModule(p, 'fit', 'leme_bronze', 0);
-  const speed = p.bonus.speed;
-  world.commandPreset(p, 'save', 0, '  Caça rápida  ');
-  assert.equal(p.modules.pre?.[0]?.n, 'Caça rápida');
-  world.commandGear(p, { action: 'extUnfit', slot: 0 });
-  world.commandModule(p, 'unfit', undefined, 0);
-  assert.ok(p.bonus.speed < speed);
-  world.commandPreset(p, 'load', 0);
-  assert.equal(p.gear.ext.fit[p.model]?.[0], 'vela_latina');
-  assert.equal(p.modules.fit[p.model]?.[0], 'leme_bronze');
-  assert.equal(p.bonus.speed, speed);
-  // o módulo foi para outro navio: a predefinição encaixa o resto e avisa
-  p.modules.fit.galeao = [ 'leme_bronze', ...Array.from({ length: MODULE_SLOTS.galeao - 1 }, () => null) ];
-  p.modules.fit[p.model] = [];
-  world.commandPreset(p, 'load', 0);
-  assert.match(last(), /faltou: .*Leme/i);
-  world.commandPreset(p, 'load', 2);
-  assert.match(last(), /vazia/);
-  const back = normalizeModules(JSON.parse(JSON.stringify(p.modules)));
-  assert.equal(back.pre?.[0]?.n, 'Caça rápida');
-  assert.deepEqual(back.pre?.[0]?.mod.slice(0, 1), ['leme_bronze']);
 });
 
 test('segunda fileira: Sargaço e Degelo ligados à rota principal e entre si, nos dois sentidos', () => {

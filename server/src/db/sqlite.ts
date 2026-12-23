@@ -217,6 +217,8 @@ const MIGRATIONS: string[] = [
   `CREATE INDEX market_buyer ON market(buyer, done_at);`,
   // 26: 8 níveis, um por mar (missão pirata para subir)
   levels26(),
+  // 27: troca de nome
+  `ALTER TABLE accounts ADD COLUMN renamed_at INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 type Row = Record<string, unknown>;
@@ -229,7 +231,7 @@ function toSpot(v: unknown): Spot | null {
 }
 const parseJson = (v: unknown): unknown => { try { return JSON.parse(String(v)); } catch { return {}; } };
 const toAccount = (r: Row): Account => ({
-  id: Number(r.id), username: String(r.username), passHash: String(r.pass_hash), createdAt: Number(r.created_at),
+  id: Number(r.id), username: String(r.username), passHash: String(r.pass_hash), createdAt: Number(r.created_at), renamedAt: Number(r.renamed_at) || 0,
   recoveryHash: r.recovery_hash == null ? null : String(r.recovery_hash),
   bannedUntil: Number(r.banned_until) || 0, banReason: String(r.ban_reason ?? ''), mutedUntil: Number(r.muted_until) || 0,
 });
@@ -292,7 +294,7 @@ export class SqliteRepo implements Repo {
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, JSON.stringify(p.weapons), p.weapon, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? NO_GEAR), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.trophies ?? []), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), now);
       this.db.exec('COMMIT');
-      return { id, username, passHash, createdAt: now, recoveryHash: null, bannedUntil: 0, banReason: '', mutedUntil: 0 };
+      return { id, username, passHash, createdAt: now, renamedAt: 0, recoveryHash: null, bannedUntil: 0, banReason: '', mutedUntil: 0 };
     } catch (e) {
       this.db.exec('ROLLBACK');
       if (String((e as Error).message).includes('UNIQUE')) throw new UsernameTakenError();
@@ -300,6 +302,12 @@ export class SqliteRepo implements Repo {
     }
   }
 
+  async renameAccount(accountId: number, username: string, at: number) {
+    try { this.db.prepare('UPDATE accounts SET username = ?, renamed_at = ? WHERE id = ?').run(username, at, accountId); } catch (e) {
+      if (String((e as Error).message).includes('UNIQUE')) throw new UsernameTakenError();
+      throw e;
+    }
+  }
   async findAccountByUsername(username: string) {
     const r = this.db.prepare('SELECT * FROM accounts WHERE username = ?').get(username) as Row | undefined;
     return r ? toAccount(r) : null;

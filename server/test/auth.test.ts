@@ -142,6 +142,6 @@ test('pérolas, habilidades e módulos são salvos; o banco não aceita mais que
   assert.equal(r.skills.ranks.canhoneiro, 3); // só 3 pontos no nível 4: ficam na ordem da árvore
   assert.equal(r.skills.ranks.mercador, undefined);
   assert.deepEqual(r.modules.owned, { leme_bronze: 1 });
-  assert.equal(Object.values(r.modules.fit).flat().filter((k) => k === 'leme_bronze').length, 1);
+  for (const fit of Object.values(r.modules.fit)) assert.equal(fit.filter((k) => k === 'leme_bronze').length, 1); // a mesma peça serve a vários navios, uma vez em cada
   await repo.close();
 });

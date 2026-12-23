@@ -11,6 +11,8 @@ import { applyLang, t } from './i18n.ts';
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 type Tab = 'conta' | 'jogo' | 'tela' | 'graficos' | 'audio' | 'chat' | 'atalhos';
 let tab: Tab = 'jogo';
+/** Escolhe a aba antes de abrir a janela. */
+export const showOptions = (t: Tab) => { tab = t; };
 /** Teclas agrupadas por assunto. */
 const KEY_GROUPS: [string, (a: KeyAction) => boolean][] = [
   ['Combate', (a) => ['attack', 'target', 'untarget', 'repair', 'kit', 'board', 'cross'].includes(a)],

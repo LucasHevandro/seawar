@@ -98,6 +98,11 @@ export class ClanService {
   clanOf(accountId: number) { const id = this.byAccount.get(accountId); return id != null ? this.clans.get(id) : undefined; }
   private byTag(tag: string) { const t = tag.toUpperCase(); return [...this.clans.values()].find((c) => c.tag.toUpperCase() === t); }
 
+  /** O capitão trocou de nome. */
+  renamed(p: PlayerShip) {
+    const c = this.clanOf(p.accountId), m = c?.members.get(p.accountId);
+    if (c && m) { m.name = p.name; this.refresh(c); }
+  }
   snap(accountId: number): ClanSnap | null {
     const c = this.clanOf(accountId);
     if (!c) return null;

@@ -5,6 +5,8 @@ import { extraBonus, renderCareer } from './career.ts';
 import { openMarket, renderMarket } from './market.ts';
 import { openCauldron, renderCauldron } from './cauldron.ts';
 import { renderOficina } from './oficina.ts';
+import { initNavio, openNavio, renderNavio, shipPinned } from './navio.ts';
+import { portrait } from './retratos.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
 import { leagueState, openLeague, renderLeague, updateEventBar } from './league.ts';
@@ -83,6 +85,7 @@ export function updateHud() {
   $live('skPts').textContent = freePts > 0 ? `📖 ${freePts}` : '';
   $live('skillBtn').cls('glow', freePts > 0);
   renderProgress();
+  $live('portrait').innerHTML = portrait(me.dsn.av);
   const div = divisionOf(me.lp);
   $live('lgPts').innerHTML = me.lp ? `${div ? DIVISIONS[div].icon : '🏅'} <b>${me.lp}</b>` : '';
   $live('capDiv').innerHTML = div ? `<span class="div-badge" style="--dc:${DIVISIONS[div].color}">${DIVISIONS[div].icon} ${DIVISIONS[div].name}</span>` : '';
@@ -143,7 +146,7 @@ export function updateHud() {
   updateDock();
   $live('dead').css('display', me.respawn ? 'flex' : 'none');
   $live('deadTimer').textContent = me.respawn ? String(me.respawn) : '';
-  if (!$('win-navio').hidden) renderShipWindow();
+  renderNavio();
   if (!$('win-ranking').hidden) renderRanking();
   updateShop();
   renderMarketThrottled();
@@ -335,23 +338,27 @@ export function combatLog(text: string, kind?: 'bad' | 'good') {
 }
 
 // ---------- janelas ----------
+const pinned = (w: HTMLElement) => w.id === 'win-navio' && shipPinned();
+/** A janela da frente (a do navio, quando fixada, fica atrás das outras). */
+const topWindow = () => { const open = [...document.querySelectorAll<HTMLElement>('.window')].filter((w) => !w.hidden); return open.find((w) => !pinned(w)) ?? open[0]; };
 export function closeTopWindow() {
-  const open = [...document.querySelectorAll<HTMLElement>('.window')].find((w) => !w.hidden);
-  if (open) { open.hidden = true; return true; }
+  const open = topWindow();
+  if (open && !pinned(open)) { open.hidden = true; return true; }
   return false;
 }
 /** Assuntos do menu: cada um junta as janelas parentes, que aparecem como abas no cabeçalho. */
 const GROUPS: Record<string, [name: string, label: string][]> = {
-  navio: [['navio', 'Resumo'], ['progresso', 'Habilidades'], ['equipamento', 'Equipamento'], ['oficina', 'Oficina']],
+  navio: [['navio', 'Vista geral'], ['equipamento', 'Equipamento naval'], ['deposito', 'Depósito'], ['propulsor', 'Propulsor']],
+  oficio: [['navio', '‹ Navio'], ['progresso', 'Habilidades'], ['oficina', 'Oficina']],
   loja: [['loja', 'Comprar'], ['mercado', 'Mercado dos capitães'], ['caldeirao', 'Caldeirão das Marés']],
   carreira: [['carreira', 'Minha carreira'], ['liga', 'Liga e eventos'], ['ranking', 'Ranking']],
 };
-/** Abas que dividem a mesma janela: Equipamento é a outra metade de Habilidades. */
-const SHARED: Record<string, string> = { equipamento: 'progresso' };
+/** Abas que dividem a mesma janela. */
+const SHARED: Record<string, string> = { equipamento: 'navio', deposito: 'navio', propulsor: 'navio' };
 const groupOf = (name: string) => Object.keys(GROUPS).find((g) => GROUPS[g]!.some(([n]) => n === name)) ?? name;
 /** Marca no menu o assunto aberto. */
 function markMenu() {
-  const w = [...document.querySelectorAll<HTMLElement>('.window')].find((x) => !x.hidden), g = w ? groupOf(w.dataset.tab ?? '') : '';
+  const w = topWindow(), g = w ? groupOf(w.dataset.tab ?? '').replace('oficio', 'navio') : '';
   document.querySelectorAll<HTMLElement>('#menu button').forEach((b) => b.classList.toggle('on', b.dataset.open === g));
 }
 /** Abas do assunto, no cabeçalho da janela. */
@@ -368,20 +375,20 @@ function renderWinTabs(w: HTMLElement, name: string) {
 export function openWindow(name: string) {
   const w = $('win-' + (SHARED[name] ?? name));
   const wasOpen = !w.hidden && w.dataset.tab === name;
-  document.querySelectorAll<HTMLElement>('.window').forEach((x) => { x.hidden = true; });
+  document.querySelectorAll<HTMLElement>('.window').forEach((x) => { if (wasOpen ? x === w : !pinned(x)) x.hidden = true; });
   if (wasOpen) return;
   w.hidden = false;
   w.dataset.tab = name;
   w.scrollTop = 0;
   renderWinTabs(w, name);
-  if (name === 'navio') renderShipWindow();
+  if (w.id === 'win-navio') openNavio();
   if (name === 'ranking') renderRanking();
   if (name === 'loja') renderShop();
   if (name === 'mercado') openMarket();
   if (name === 'caldeirao') openCauldron();
   if (name === 'missoes') openMissions();
   if (name === 'mundo') openWorldMap();
-  if (name === 'progresso' || name === 'equipamento') openProgress();
+  if (name === 'progresso') openProgress();
   if (name === 'liga') openLeague();
   if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
   if (name === 'carreira') renderCareer(true);
@@ -389,44 +396,6 @@ export function openWindow(name: string) {
   if (name === 'opcoes') renderOptions();
 }
 
-let shipMore = false; // detalhes do resumo abertos
-function renderShipWindow() {
-  const me = state.me, mine = state.myId != null ? state.ships.get(state.myId)?.info : undefined;
-  if (!me || !mine) return;
-  const model = SHIP_MODELS[me.model], b = bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn, extraBonus()), st = shipStats(model, me.rk, me.up, b), cb = playerCombat(model, me.up, me.wpn, b);
-  const pct = (v: number) => `${Math.round(v * 100)}%`;
-  const rows = (Object.keys(state.ammo) as AmmoKey[]).map((k) => {
-    const a = ammoFor(k, me.wpn);
-    return `<tr${k === me.ammo ? ' class="on"' : ''}><td><span class="ball mini ${AMMO_INFO[k].icon}"></span> ${AMMO_INFO[k].label}</td><td>${a.dmg}</td><td>${a.range}</td><td>${a.cooldown}s</td></tr>`;
-  }).join('');
-  const line = (n: string, v: string | number, tip = '') => `<div class="stat"${tip ? ` title="${tip}"` : ''}><span>${n}</span><b>${v}</b></div>`;
-  $live('shipBody').innerHTML = `
-    <div class="ship-head"><span class="flag" style="background:${esc(mine.c ?? '#888')}"></span><div><b>${model.name}</b><br><small>${model.desc}</small></div></div>
-    <div class="ship-cols"><div>
-      ${line('Casco', `${mine.hp} / ${mine.mhp}`)}
-      ${line('Couraça', `${mine.wd ?? 0} / ${mine.mwd ?? 0}`, `Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate`)}
-      ${line('Velocidade', `${st.speed} nós`)}
-    </div><div>
-      ${line('Canhões', `${model.cannons} · ${WEAPONS[me.wpn].name}`, `${model.cannons / 2} por bordo`)}
-      ${line('Dano', pct(st.dmgMul))}
-      ${line('Inimigos afundados', me.kills)}
-    </div></div>
-    <button class="ship-more" data-shipmore>${shipMore ? 'Menos detalhes' : 'Mais detalhes'}</button>
-    ${shipMore ? `<div class="ship-cols"><div>
-      <h4>Combate</h4>
-      ${line('Acerto', pct(cb.acc), 'Chance de cada bala acertar, antes da esquiva do alvo')}
-      ${line('Esquiva', pct(cb.dodge), 'Chance de uma bala inimiga errar você')}
-      ${line('Crítico', `${pct(cb.crit)} · ×${cb.critMul}`, 'Chance de cada bala que acerta ser crítica, e quanto ela multiplica')}
-      ${line('Redução de dano', pct(cb.dr), 'Parte de todo dano recebido que o casco ignora')}
-      <h4>Capitão</h4>
-      ${line('Experiência', me.xp)}
-      ${line('Frota', me.fleet.map((k) => SHIP_MODELS[k].name).join(', '))}
-      ${line('Melhorias', `casco ${me.up.casco} · canhões ${me.up.canhoes} · velas ${me.up.velas} · luneta ${me.up.mira} · couraça ${me.up.couraca}`)}
-    </div><div>
-      <h4>Munições</h4>
-      <table><tr><th></th><th>Dano</th><th>Alcance</th><th>Recarga</th></tr>${rows}</table>
-    </div></div>` : ''}`;
-}
 /** Placar da expedição num mapa bônus (dentro da carta náutica). */
 function updateRun() {
   const r = state.me?.run, el = $('runPanel'), rg = state.me?.rg;
@@ -512,13 +481,7 @@ export function initUi(onLogout: () => void) {
     };
   });
   $('logoutBtn').onclick = onLogout;
-  // a janela se redesenha a cada snapshot: o toque vale já no apertar
-  $('shipBody').addEventListener('pointerdown', (e) => {
-    if ((e.target as HTMLElement).closest('[data-shipmore]')) { shipMore = !shipMore; renderShipWindow(); }
-  });
-  $('shipBody').addEventListener('keydown', (e) => {
-    if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('[data-shipmore]')) { e.preventDefault(); e.stopPropagation(); shipMore = !shipMore; renderShipWindow(); }
-  });
+  initNavio();
 }
 
 /** O mercado redesenha no máximo a cada segundo (os campos de venda não perdem o que foi digitado). */

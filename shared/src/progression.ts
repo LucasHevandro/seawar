@@ -1,7 +1,9 @@
 // Progressão profunda: pérolas (moeda rara), árvore de habilidades e módulos encaixados no navio.
 // Tudo vira um só `Bonus`, que o servidor soma aos atributos do navio e às recompensas.
-import type { ShipModelKey, WeaponKey } from './constants.ts';
+import { isShipKey, isWeaponKey, type ShipModelKey, type WeaponKey } from './constants.ts';
 import { gearBonus, isExtKey, type ExtKey, type GearState } from './gear.ts';
+import { DECK_KEYS, isPetKey, isPieceKey, type DeckKey, type PetKey, type PieceKey } from './workshop.ts';
+import { isDesignKey, type DesignKey } from './trophies.ts';
 
 // ---------- pérolas ----------
 /** Teto de pérolas guardadas. */
@@ -166,54 +168,68 @@ export interface ModuleState {
   owned: Partial<Record<ModuleKey, number>>;
   /** módulos encaixados em cada navio (por encaixe; null = vazio) */
   fit: Partial<Record<ShipModelKey, (ModuleKey | null)[]>>;
-  /** predefinições de equipamento (extensões e módulos) */
-  pre?: (EquipPreset | null)[];
+  /** encaixes extras comprados (valem em todos os navios) */
+  x?: number;
+  /** predefinições; a ativa vale pelo que está no navio agora e só é guardada ao trocar para outra */
+  pre?: EquipPreset[];
+  /** qual está ativa */
+  on?: number;
 }
 export const NO_MODULES: ModuleState = { owned: {}, fit: {} };
-/** Predefinição de equipamento: as extensões e os módulos a encaixar, na ordem dos encaixes. */
-export interface EquipPreset { n: string; ext: (ExtKey | null)[]; mod: (ModuleKey | null)[] }
-/** Três predefinições, com nomes sugeridos (o capitão pode renomear ao salvar). */
-export const PRESET_NAMES = ['Velocidade', 'Defesa', 'Dano'] as const;
-export const PRESET_NAME_MAX = 16;
+/** Predefinição: o navio inteiro, de uma vez. O que falta (guardada por versões antigas) fica como está ao trocar. */
+export interface EquipPreset {
+  n: string; ship?: ShipModelKey; wpn?: WeaponKey; ext: (ExtKey | null)[]; mod: (ModuleKey | null)[];
+  deck?: Record<DeckKey, (PieceKey | null)[]>; pet?: PetKey | null; dsn?: DesignKey | null;
+}
+export const PRESET_MAX = 10;
+export const PRESET_NAME_MAX = 20;
+/** Sempre há ao menos uma predefinição. */
+export const presetsOf = (m: ModuleState): EquipPreset[] => (m.pre?.length ? [...m.pre] : [{ n: 'Predefinição 1', ext: [], mod: [] }]);
 export const cloneModules = (m: ModuleState): ModuleState => ({ owned: { ...m.owned }, fit: Object.fromEntries(Object.entries(m.fit).map(([k, v]) => [k, [...(v ?? [])]])),
-  ...(m.pre ? { pre: m.pre.map((p) => (p ? { n: p.n, ext: [...p.ext], mod: [...p.mod] } : null)) } : {}) });
-function normalizePresets(raw: unknown): (EquipPreset | null)[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const list = PRESET_NAMES.map((def, i): EquipPreset | null => {
-    const p = raw[i] as { n?: unknown; ext?: unknown; mod?: unknown } | null | undefined;
-    if (!p || typeof p !== 'object') return null;
-    const n = String(p.n ?? def).replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX) || def;
-    const ext = (Array.isArray(p.ext) ? p.ext : []).slice(0, 8).map((k) => (isExtKey(k) ? k : null));
-    const mod = (Array.isArray(p.mod) ? p.mod : []).slice(0, 8).map((k) => (isModuleKey(k) ? k : null));
-    return { n, ext, mod };
+  ...(m.x ? { x: m.x } : {}), ...(m.pre ? { pre: structuredClone(m.pre), on: m.on ?? 0 } : {}) });
+function normalizePresets(raw: unknown, on: unknown): { pre: EquipPreset[]; on: number } | null {
+  if (!Array.isArray(raw)) return null;
+  const list = <T>(v: unknown, is: (k: unknown) => k is T, max: number) => (Array.isArray(v) ? v : []).slice(0, max).map((k) => (is(k) ? k : null));
+  const pre = raw.filter((p): p is Record<string, unknown> => !!p && typeof p === 'object').slice(0, PRESET_MAX).map((p, i): EquipPreset => {
+    const deck = p.deck as Record<string, unknown> | undefined;
+    return {
+      n: String(p.n ?? '').replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX) || `Predefinição ${i + 1}`,
+      ...(isShipKey(p.ship) ? { ship: p.ship } : {}), ...(isWeaponKey(p.wpn) ? { wpn: p.wpn } : {}),
+      ext: list(p.ext, isExtKey, 8), mod: list(p.mod, isModuleKey, 8),
+      ...(deck && typeof deck === 'object' ? { deck: Object.fromEntries(DECK_KEYS.map((d) => [d, list(deck[d], isPieceKey, 3)])) as Record<DeckKey, (PieceKey | null)[]> } : {}),
+      ...(p.pet === null || isPetKey(p.pet) ? { pet: p.pet } : {}), ...(p.dsn === null || isDesignKey(p.dsn) ? { dsn: p.dsn } : {}),
+    };
   });
-  return list.some(Boolean) ? list : undefined;
+  if (!pre.length) return null;
+  // as três de antes não tinham uma ativa: o navio como está vira a primeira
+  if (!Number.isInteger(on)) return { pre: [{ n: 'Predefinição 1', ext: [], mod: [] }, ...pre].slice(0, PRESET_MAX), on: 0 };
+  return { pre, on: Math.max(0, Math.min(pre.length - 1, on as number)) };
 }
 
-/** Quantos deste módulo estão encaixados em todos os navios. */
-export const fittedCount = (m: ModuleState, k: ModuleKey) =>
-  Object.values(m.fit).reduce((n, list) => n + (list ?? []).filter((x) => x === k).length, 0);
+/** Quantos deste módulo estão encaixados neste navio (a mesma peça serve a toda a frota). */
+export const fittedCount = (m: ModuleState, k: ModuleKey, ship: ShipModelKey) => (m.fit[ship] ?? []).filter((x) => x === k).length;
+/** Encaixes extras de módulo que dá para comprar (preços em perfil.ts). */
+const MOD_EXTRA_MAX = 2;
 
 /** Módulos vindos do banco: chaves conhecidas, encaixes dentro do navio e nunca mais encaixados que possuídos. */
 export function normalizeModules(raw: unknown): ModuleState {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { owned?: unknown; fit?: unknown };
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { owned?: unknown; fit?: unknown; x?: unknown; pre?: unknown; on?: unknown };
   const owned: ModuleState['owned'] = {};
   const src = (o.owned && typeof o.owned === 'object' ? o.owned : {}) as Record<string, unknown>;
   for (const k of MODULE_KEYS) { const n = Math.min(MAX_MODULES, Math.max(0, Math.floor(Number(src[k]) || 0))); if (n) owned[k] = n; }
-  const out: ModuleState = { owned, fit: {} };
+  const x = Math.max(0, Math.min(MOD_EXTRA_MAX, Math.floor(Number(o.x) || 0)));
+  const out: ModuleState = { owned, fit: {}, ...(x ? { x } : {}) };
   const fit = (o.fit && typeof o.fit === 'object' ? o.fit : {}) as Record<string, unknown>;
   for (const ship of Object.keys(MODULE_SLOTS) as ShipModelKey[]) {
     const list = Array.isArray(fit[ship]) ? fit[ship] as unknown[] : [];
     const slots: (ModuleKey | null)[] = [];
-    for (let i = 0; i < MODULE_SLOTS[ship]; i++) {
+    for (let i = 0; i < MODULE_SLOTS[ship] + x; i++) {
       const k = list[i];
-      slots.push(isModuleKey(k) && fittedCount(out, k) + slots.filter((x) => x === k).length < (owned[k] ?? 0) ? k : null);
+      slots.push(isModuleKey(k) && slots.filter((x) => x === k).length < (owned[k] ?? 0) ? k : null);
     }
     if (slots.some(Boolean)) out.fit[ship] = slots;
   }
-  const pre = normalizePresets((o as { pre?: unknown }).pre);
-  if (pre) out.pre = pre;
-  return out;
+  return Object.assign(out, normalizePresets(o.pre, o.on));
 }
 
 // ---------- soma ----------
