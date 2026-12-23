@@ -1,8 +1,8 @@
 # Mudanças
 
-## Em preparação — a nova progressão (as seis etapas)
+## 0.6.0 — a nova progressão
 
-As seis etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+As seis etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo, e as contas são convertidas sozinhas.
 
 ### Limpeza
 - Saíram do jogo as melhorias de loja, os módulos, os conveses, os oficiais (com a taverna) e os cristais. O poder do navio vem só de casco, canhões, extensões, gemas, talentos, conquistas, liga e fortes.
