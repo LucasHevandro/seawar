@@ -384,3 +384,6 @@ export const CRIATURAS = {
   rei_motim: soberano({ manto: '#24323c', manto2: '#3c5058', ventre: '#8a9a94', gola: '#1a2229', pele: '#7f9a94', barba: '#4f6a62', coroa: '#c9a040', brilho: '#7affc8', cabo: '#3a2a1c', tridente: true }),
   rainha_abismo: soberano({ manto: '#2a3f86', manto2: '#5f8fc6', ventre: '#c6e0ec', gola: '#dff2f6', pele: '#a8cede', coroa: '#e6f6ff', brilho: '#9ae6ff', cabo: '#7fa8c0' }),
 };
+
+// peças usadas também nos navios piratas (piratas.js)
+export { V, curvo, liso, luz, peca, pedra, ponta, rnd };

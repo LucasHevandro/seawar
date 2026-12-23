@@ -108,8 +108,7 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `galeao` | Galeão de Guerra, 4 mastros, 2 fileiras de canhões | ~1,5× |
 | `<navio>_icon.webp` | miniatura do estaleiro: só um WebP, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
 | `serpe`, `abissal`, `kraken`, `colosso`… | as 31 criaturas, uma folha por chave de `MONSTERS` (`shared/src/monsters.ts`), sempre com `lazy: true`. O tamanho (`scale` de `MONSTERS`) já vem na folha: 24 direções × 8 quadros | ~110 unidades de comprimento × `scale` |
-| `corsario`, `saqueador`, `bucaneiro`, `cacador`, `incendiario`, `naufrago`, `afogado` | navios piratas (frotas). Sem arte, usam o sprite do modelo de navio (`sprite` em `MONSTERS`) escurecido | o tamanho do modelo de navio |
-| `alm_farol`, `alm_correntes`, `alm_tormenta`, `alm_cinzas` | naus capitânias dos almirantes piratas, maiores que a escolta | ~1,5–1,75× |
+| `corsario`, `saqueador`, `alm_farol`… | os 21 navios piratas e almirantes, uma folha por chave de `MONSTERS`, com `lazy: true`: 24 direções × 6 quadros, sem máscara de cor | comprimento da chalupa × `scale` |
 | `forte` | forte de clã (torre de pedra numa ilha, parada). Um sprite serve a todos os mares; a bandeira deve aceitar a cor do clã dono (`tint`). Sem arte, o jogo desenha uma torre procedural | base de ~70 px de diâmetro, ~140 px com a bandeira |
 | `island_0` … `island_7` | as 8 ilhas, na ordem de `ISLANDS` em `server.js` | raio do campo `r` de cada ilha |
 | `brumas_island_0` … `brumas_island_7` | rochedos do Mar das Brumas, na ordem de `MAPS.brumas.islands` em `shared/src/maps.ts` (sem arte, usa o desenho procedural) | raio do campo `r` de cada rochedo |
@@ -124,7 +123,7 @@ O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servid
 
 Para um **navio novo**, acrescente o modelo em `SHIP_MODELS` (`shared/src/constants.ts`), a entrada no manifesto e a miniatura `<chave>_icon.webp`. Enquanto o sprite não existir, o jogo desenha a chalupa ampliada pelo campo `scale` do modelo.
 
-Uma **criatura nova** precisa de uma folha com a mesma chave de `MONSTERS`; um teste do cliente avisa se faltar. Os modelos provisórios ficam em `client/tools/criaturas.js`: acrescente uma linha em `CRIATURAS`, escolhendo a família (serpe, tartaruga, cetáceo, colosso…) e as cores, e clique em **Gerar só as criaturas** no `bake.html`, que não mexe nas outras artes. Depois de colocar arte final numa criatura, não use mais esse botão. Um **navio pirata** também pode ter arte própria: com a entrada `corsario`, por exemplo, o jogo deixa de usar o navio escurecido.
+Uma **criatura nova** precisa de uma folha com a mesma chave de `MONSTERS`; um teste do cliente avisa se faltar. Os modelos provisórios ficam em `client/tools/criaturas.js`: acrescente uma linha em `CRIATURAS`, escolhendo a família (serpe, tartaruga, cetáceo, colosso…) e as cores, e clique em **Gerar só criaturas e piratas** (ou abra `bake.html?so=orca,corsario` para refazer só algumas) no `bake.html`, que não mexe nas outras artes. Depois de colocar arte final numa criatura, não use mais esse botão. Os **navios piratas** seguem a mesma regra: o visual de cada frota (madeira, velas, emblema, enfeites) fica em `client/tools/piratas.js`, e o casco vem do campo `sprite` de `MONSTERS`.
 
 Entradas com `"lazy": true` só são baixadas quando aparecem no mar. Use isso para navios e criaturas que poucos jogadores veem; o navio inicial deve vir no carregamento.
 

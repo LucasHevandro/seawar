@@ -1,5 +1,11 @@
 # Mudanças
 
+## Em preparação — navios piratas com desenho próprio
+
+- Os 14 navios piratas e os 7 almirantes ganharam desenho próprio, em vez do navio dos jogadores escurecido: cada frota tem sua madeira, velas com emblema e enfeites do mar dela.
+- As velas dos piratas giram conforme o rumo, então a cor e o emblema aparecem de qualquer lado.
+- Menos fumaça em volta dos chefes e almirantes, para não esconder o desenho.
+
 ## 0.8.0 — criaturas com desenho próprio
 
 - As 31 criaturas ganharam desenho próprio, em vez da mesma serpente recolorida: serpes com cristas e chifres diferentes, enguia, hidra de três cabeças, água-viva, tartarugas, orca, narval, baleia, polvos, escaravelho, fera vulcânica, colossos de pedra e os soberanos.

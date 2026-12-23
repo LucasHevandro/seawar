@@ -59,7 +59,7 @@ export interface MonsterDef {
   pearls?: [number, number];
   /** moeda regional do mar dela (veja regions.ts), para cada capitão que divide a recompensa */
   coin?: [number, number];
-  /** Criaturas têm folha própria, com a chave delas (client/tools/criaturas.js). `sprite`: modelo de navio dos piratas; `hue`: cor do desenho simples enquanto a folha não chega. */
+  /** Cada um tem folha própria, com a chave dele (client/tools/criaturas.js e piratas.js). `sprite`: casco usado para gerar a folha dos piratas; `hue`: cor do desenho simples enquanto a folha não chega. */
   sprite: string; hue: number; scale: number;
 }
 
@@ -317,7 +317,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
       { item: 'marujo', chance: 0.3, min: 2, max: 4 },
       { item: 'kit', chance: 0.1, min: 1, max: 1 },
     ],
-    sprite: 'galeao', hue: 35, scale: 1,
+    sprite: 'galeao', hue: 35, scale: 1.4,
   },
   // ---------- criaturas de temporada (sobem no Mar do Farol) ----------
   baleia_lanternas: {
@@ -349,7 +349,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     name: 'Mercenário', power: 30, count: 0, pirate: { color: '#5a5a5a', fleet: [1, 1] },
     hp: 290000, speed: 230, dmg: 2500, cooldown: 1.6, range: 320, aggro: 0, burns: false, respawn: 0,
     gold: [0, 0], xp: [0, 0], loot: [],
-    sprite: 'galeao', hue: 0, scale: 0.85,
+    sprite: 'galeao', hue: 0, scale: 1.45,
   },
   alm_motim: {
     name: 'Capitão Motineiro', power: 36, sea: 'motim', count: 0, admiral: { escort: 'amotinado' }, pearls: [2800, 4500], pirate: { color: '#3a2508', fleet: [1, 1] },

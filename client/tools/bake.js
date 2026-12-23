@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ISLANDS as islands, MONSTERS } from '@seawar/shared';
 import { CRIATURAS } from './criaturas.js';
+import { PIRATAS, enfeites, velaPirata } from './piratas.js';
 
 // ===== Convenções (as mesmas do ASSETS.md) =====
 const ELEVATION = 45;                                // inclinação da câmera, em graus
@@ -187,7 +188,19 @@ function sailGeo(width, height, bulge, rowsStripe) {
   return g;
 }
 
-function buildShip(phase, spec = SHIP_SPECS.sloop) {
+/** Piratas braceiam as vergas conforme o rumo `a`: a cor e o emblema aparecem também de lado. */
+function turn(model, a) {
+  model.rotation.y = -a;
+  model.traverse((o) => { if (o.userData.rig) o.rotation.y = -0.75 * Math.cos(a); });
+}
+/** Madeira tingida de cada frota pirata (uma textura por cor). */
+const tinted = new Map();
+const hullTex = (c) => { if (!tinted.has(c)) tinted.set(c, planks(c, 'rgba(8,5,3,0.9)', 9)); return tinted.get(c); };
+/** Vela de junco: retângulo com ripas e a borda de trás em leque. */
+function junkBattens(top, x, y, w, h, wood) { for (let i = 0; i <= 4; i++) { const b = cyl(0.55, 0.55, w + 2, wood, 5); b.rotation.x = Math.PI / 2; b.position.set(x + 4.6 * Math.sin(Math.PI * i / 4) + 0.6, y - h / 2 + h * i / 4, 0); top.add(b); } }
+
+/** `look`: visual pirata (piratas.js); sem ele, o navio do jogador, com as partes pintáveis. */
+function buildShip(phase, spec = SHIP_SPECS.sloop, look = null) {
   const P = phase * TAU, L = spec.len, W = spec.wid, C = spec.castle;
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
@@ -197,10 +210,11 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
 
   const S = hullSections(L, W);
   const stern = S[0].x, bow = S[S.length - 1].x;
-  const hullMat = std({ map: TEX.hull, side: THREE.DoubleSide, roughness: 0.85 });
+  const hullMap = look ? hullTex(look.casco) : TEX.hull;
+  const hullMat = std({ map: hullMap, side: THREE.DoubleSide, roughness: 0.85 });
   body.add(mesh(loft(S, range(-Math.PI / 2, Math.PI / 2, 18)), hullMat));
   // faixa pintável logo abaixo da amurada (dos dois lados)
-  const band = paintable({ map: TEX.light, side: THREE.DoubleSide });
+  const band = look ? std({ map: TEX.light, color: look.faixa, side: THREE.DoubleSide }) : paintable({ map: TEX.light, side: THREE.DoubleSide });
   body.add(mesh(loft(S, range(-Math.PI / 2, -1.2, 3), 1.015, 0.2), band, false));
   body.add(mesh(loft(S, range(1.2, Math.PI / 2, 3), 1.015, 0.2), band, false));
   // painel de popa
@@ -209,7 +223,7 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
     const c = Math.abs(Math.cos(th)), z = s0.halfW * Math.sin(th), y = s0.keelY + (s0.deckY - s0.keelY) * (1 - c);
     i ? tr.lineTo(z, y) : tr.moveTo(z, y);
   });
-  const transom = mesh(new THREE.ShapeGeometry(tr), std({ map: TEX.hull, side: THREE.DoubleSide }));
+  const transom = mesh(new THREE.ShapeGeometry(tr), std({ map: hullMap, side: THREE.DoubleSide }));
   transom.rotation.y = -Math.PI / 2; transom.position.x = s0.x;
   body.add(transom);
   const top = new THREE.Group(); top.position.y = 5; body.add(top);
@@ -217,16 +231,16 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
   const deckShape = new THREE.Shape();
   S.forEach((s, i) => i ? deckShape.lineTo(s.x, s.halfW * 0.93) : deckShape.moveTo(s.x, s.halfW * 0.93));
   [...S].reverse().forEach((s) => deckShape.lineTo(s.x, -s.halfW * 0.93));
-  const deck = mesh(new THREE.ShapeGeometry(deckShape), std({ map: TEX.deck }));
+  const deck = mesh(new THREE.ShapeGeometry(deckShape), std({ map: TEX.deck, color: look ? 0x9a8a78 : 0xffffff }));
   deck.rotation.x = -Math.PI / 2; deck.position.y = 7.2;
   top.add(deck);
   // castelo de popa com janelas (mais alto nos navios grandes)
   const cLen = 17 * Math.max(1, C * 0.9), cH = 8.5 * C, cx = stern + 1.5 + cLen / 2;
-  const castle = mesh(new THREE.BoxGeometry(cLen, cH, 24 * W), std({ map: TEX.hull }));
+  const castle = mesh(new THREE.BoxGeometry(cLen, cH, 24 * W), std({ map: hullMap }));
   castle.position.set(cx, 7 + cH / 2, 0); top.add(castle);
-  const castleTop = mesh(new THREE.BoxGeometry(cLen + 1, 1, 25.5 * W), std({ map: TEX.deck }));
+  const castleTop = mesh(new THREE.BoxGeometry(cLen + 1, 1, 25.5 * W), std({ map: TEX.deck, color: look ? 0x9a8a78 : 0xffffff }));
   castleTop.position.set(cx, 7 + cH + 0.3, 0); top.add(castleTop);
-  const glow = new THREE.MeshStandardMaterial({ color: 0xb89a62, emissive: 0x9a6a2a, emissiveIntensity: 0.6, clippingPlanes: WATER }); // lampião fraco
+  const glow = new THREE.MeshStandardMaterial({ color: look?.luzes ?? 0xb89a62, emissive: look?.luzes ?? 0x9a6a2a, emissiveIntensity: 0.6, clippingPlanes: WATER }); // lampião fraco
   const winRows = C > 1.3 ? [0.45, 0.8] : [0.55];
   for (const r of winRows) for (const z of [-7, 0, 7]) {
     const w = mesh(new THREE.BoxGeometry(0.6, 3, 3.5), glow, false); w.position.set(stern + 0.8, 7 + cH * r, z * W); top.add(w);
@@ -241,14 +255,18 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
   const wood = std({ color: 0x3e2c1e, roughness: 0.9 });
   const sailMat = [std({ map: TEX.canvas, side: THREE.DoubleSide, roughness: 0.95, emissive: 0x3a3428, emissiveIntensity: 0.55 }), paintable({ side: THREE.DoubleSide, roughness: 0.95, emissive: 0x2e2e2e, emissiveIntensity: 0.55 })];
   const billow = 1 + Math.sin(P) * 0.08;
-  const masts = [...spec.masts].sort((a, b) => a.x - b.x);
-  for (const m of masts) {
+  // `quebra`: mastro partido ao meio, sem as velas de cima
+  const masts = [...spec.masts].sort((a, b) => a.x - b.x).map((m, i) => look?.quebra !== i ? { ...m } : { ...m, h: m.h * 0.45, sails: m.sails.slice(0, 1).map(([w, h, y]) => [w * 0.8, h * 0.8, y * 0.8]) });
+  for (const [mi, m] of masts.entries()) {
     const mast = cyl(1.0, 1.8, m.h, wood); mast.position.set(m.x, 7 + m.h / 2, 0); top.add(mast);
+    const rig = new THREE.Group(); rig.position.x = m.x; rig.userData.rig = !!look; top.add(rig); m.rig = rig;
     m.sails.forEach(([w, h, y], k) => {
-      const yard = cyl(0.7, 0.7, w + 5, wood, 6); yard.rotation.x = Math.PI / 2; yard.position.set(m.x + 1.2, 7 + y + h / 2, 0); top.add(yard);
+      const yard = cyl(0.7, 0.7, w + 5, wood, 6); yard.rotation.x = Math.PI / 2; yard.position.set(1.2, 7 + y + h / 2, 0); rig.add(yard);
       const stripeRows = k === 0 ? [5, 6] : [];
-      const sail = mesh(sailGeo(w, h, 6.5 * billow, stripeRows), sailMat);
-      sail.position.set(m.x + 1.4, 7 + y, 0); top.add(sail);
+      const junk = look?.estilo === 'junco';
+      if (junk) junkBattens(rig, 1.4, 7 + y, w, h, wood);
+      const sail = mesh(sailGeo(w, h, 6.5 * billow, stripeRows), look ? Array(2).fill(velaPirata(look, k < 2, mi + k)) : sailMat);
+      sail.position.set(1.4, 7 + y, 0); rig.add(sail);
     });
   }
   const tallest = masts.reduce((a, b) => (b.h > a.h ? b : a)), fore = masts[masts.length - 1], aft = masts[0];
@@ -259,7 +277,7 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
   const jib = new THREE.BufferGeometry();
   jib.setAttribute('position', new THREE.Float32BufferAttribute([bsB.x - 2, 21, 0, fore.x + 1, 7 + fore.h * 0.79, 0, fore.x + 14, 16, 0], 3));
   jib.computeVertexNormals();
-  top.add(mesh(jib, sailMat[0]));
+  top.add(mesh(jib, look ? std({ color: look.vela, side: THREE.DoubleSide, roughness: 0.95 }) : sailMat[0]));
   // cordame: brandais dos mastros até a amurada e estais ligando os topos
   const rope = new THREE.LineBasicMaterial({ color: 0x2b1d12, transparent: true, opacity: 0.7, clippingPlanes: WATER });
   const pts = [];
@@ -278,8 +296,9 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
     fp.setX(i, x);
   }
   fg.computeVertexNormals();
-  const flag = mesh(fg, paintable({ side: THREE.DoubleSide, roughness: 0.9 }), true);
+  const flag = mesh(fg, look ? std({ color: look.bandeira, side: THREE.DoubleSide, roughness: 0.9 }) : paintable({ side: THREE.DoubleSide, roughness: 0.9 }), true);
   flag.position.set(tallest.x, 7 + tallest.h + 3, 0); top.add(flag);
+  if (look) enfeites(top, look, phase, { bow, stern, W, L, masts, cx, cLen, cH });
   return root;
 }
 
@@ -401,7 +420,7 @@ async function bakeDirectional({ build, frameW, frameH, anchorX, anchorY, direct
     const model = build(f / frames);
     scene.add(model);
     for (let d = 0; d < directions; d++) {
-      model.rotation.y = -d / directions * TAU;     // direção d: proa girando no sentido horário da tela
+      turn(model, d / directions * TAU);     // direção d: proa girando no sentido horário da tela
       sg.drawImage(grab(scene, cam, frameW, frameH), f * frameW, d * frameH);
       if (mask) {
         maskMode(model, true); catcher.visible = false;
@@ -473,24 +492,31 @@ function poucaTransparencia(c) {
   for (let i = 3; i < d.data.length; i += 4) { const v = d.data[i]; d.data[i] = v > 239 ? 255 : Math.round(v / 20) * 20; }
   g.putImageData(d, 0, 0); return c;
 }
-async function bakeCreatures(sprites, only = Object.keys(CRIATURAS)) {
+/** Modelo de um inimigo, com 1 = tamanho da chalupa. O casco pirata vem de `sprite` em MONSTERS. */
+function enemyModel(key) {
+  if (CRIATURAS[key]) return CRIATURAS[key];
+  const spec = SHIP_SPECS[MONSTERS[key].sprite];
+  return (f) => { const ship = buildShip(f, spec, PIRATAS[key]), root = new THREE.Group(); ship.scale.setScalar(1 / spec.len); root.add(ship); return root; };
+}
+const ENEMIES = [...Object.keys(CRIATURAS), ...Object.keys(PIRATAS)];
+async function bakeCreatures(sprites, only = ENEMIES) {
   for (const key of only) {
-    const size = MONSTERS[key].scale ?? 1, s = Math.min(size, MAX_BAKE);
-    const build = (f) => { const g = CRIATURAS[key](f), root = new THREE.Group(); g.scale.setScalar(s); root.add(g); return root; };
-    const def = { ...creatureFrame(CRIATURAS[key], s), directions: 24, frames: 8 };
+    const size = MONSTERS[key].scale ?? 1, s = Math.min(size, MAX_BAKE), model = enemyModel(key), ship = !CRIATURAS[key];
+    const build = (f) => { const g = model(f), root = new THREE.Group(); g.scale.setScalar(s); root.add(g); return root; };
+    const def = { ...creatureFrame(model, s), directions: 24, frames: ship ? 6 : 8 };
     const r = await bakeDirectional({ ...def, build, shadowExtent: def.frameW * 0.75, fill: CREATURE_FILL });
     await save(`${key}.webp`, await toBlob(poucaTransparencia(r.sheet), false, 0.76));
     preview(`${key}.webp (recorte)`, r.sheet, def.frameW * 2, def.frameH * 2);
-    sprites[key] = { type: 'directional', image: `${key}.webp`, ...def, fps: 8, scale: +(size / s).toFixed(3), lazy: true };
+    sprites[key] = { type: 'directional', image: `${key}.webp`, ...def, fps: ship ? 5 : 8, scale: +(size / s).toFixed(3), lazy: true };
   }
 }
 /** Só para olhar: uma tela com cada criatura em quatro direções, sem gravar nada. */
-window.provaCriaturas = async (keys = Object.keys(CRIATURAS), s = 1.3, dirs = [0, 3, 6, 15], f = 0.15) => {
+window.provaCriaturas = async (keys = ENEMIES, s = 1.3, dirs = [0, 3, 6, 15], f = 0.15) => {
   const cw = 300, ch = 250, cols = Math.max(1, Math.floor(1560 / (cw * dirs.length))), c = document.createElement('canvas');
   c.width = cw * dirs.length * cols; c.height = ch * Math.ceil(keys.length / cols); const g = c.getContext('2d'); g.fillStyle = '#2c5560'; g.fillRect(0, 0, c.width, c.height);
   keys.forEach((k, n) => {
-    const x = n % cols * cw * dirs.length, y = Math.floor(n / cols) * ch, scene = makeScene(220, CREATURE_FILL), m = CRIATURAS[k](f); m.scale.setScalar(s); scene.add(m);
-    dirs.forEach((d, i) => { m.rotation.y = -d / 24 * TAU; g.drawImage(grab(scene, makeCamera(cw, ch, cw / 2, ch * 0.62), cw, ch), x + i * cw, y); });
+    const x = n % cols * cw * dirs.length, y = Math.floor(n / cols) * ch, scene = makeScene(220, CREATURE_FILL), m = enemyModel(k)(f); m.scale.setScalar(s); scene.add(m);
+    dirs.forEach((d, i) => { turn(m, d / 24 * TAU); g.drawImage(grab(scene, makeCamera(cw, ch, cw / 2, ch * 0.62), cw, ch), x + i * cw, y); });
     g.fillStyle = '#fff'; g.font = '15px sans-serif'; g.fillText(k, x + 8, y + 18);
   });
   c.id = 'prova'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:9;width:' + Math.min(1600, c.width) + 'px'; document.getElementById('prova')?.remove(); document.body.append(c); return [c.width, c.height];
