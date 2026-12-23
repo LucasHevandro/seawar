@@ -41,13 +41,21 @@ test('partes raras do capitão só vão quando mudam, e o tempo do snapshot é o
   await until(() => got.some((m) => m.type === 'welcome'));
   const ship = [...game.world.ships.values()].find((s) => s.kind === 'player') as PlayerShip;
   game.tick(); game.tick();
-  ship.stock.kit += 1;
+  ship.stock.kit += 1; game.world['ev'].progress(ship);
   game.tick();
   await until(() => snaps().length >= 3);
   const [a, b, c] = snaps();
   for (const k of RARE_ME) { assert.ok(k in a!.me, `o primeiro leva ${k}`); assert.ok(!(k in b!.me), `${k} não se repete`); }
   assert.deepEqual(RARE_ME.filter((k) => k in c!.me), ['stock']);
   assert.equal(c!.me.stock!.kit, ship.stock.kit);
+  assert.ok('gold' in a!.me && 'target' in a!.me && !('gold' in b!.me), 'valores simples também só viajam quando mudam');
+  // mudança sem aviso: os valores simples vão no passo seguinte, as partes grandes em no máximo meio segundo
+  ship.gold += 7; ship.stock.kit += 1; ship.targetId = 123456;
+  for (let i = 0; i < 10; i++) game.tick();
+  await until(() => snaps().length >= 13);
+  assert.equal(snaps()[3]!.me.gold, ship.gold);
+  assert.equal(snaps().slice(3).filter((s) => 'gold' in s.me).length, 1);
+  assert.equal(snaps().slice(3).find((s) => s.me.stock)?.me.stock!.kit, ship.stock.kit);
   assert.deepEqual([b!.t - a!.t, c!.t - b!.t], [50, 50]);
   ws.close();
   await until(() => !game.world.ships.has(ship.id));

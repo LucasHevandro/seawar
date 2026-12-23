@@ -1,6 +1,6 @@
 // Ponto de entrada do cliente: login → conexão → loop de render.
 // O cliente só desenha e envia intenções; quem decide tudo é o servidor.
-import { HARPOONS, SHIP_MODELS, isShipKey, joinShip, seaName, type MeSnap, type ServerMsg } from '@seawar/shared';
+import { HARPOONS, OPTIONAL_ME, SHIP_MODELS, isShipKey, joinShip, seaName, type MeSnap, type ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
 import { initMarket, setMarket } from './market.ts';
@@ -36,8 +36,6 @@ import { leagueState, setEvents, setLeague } from './league.ts';
 import './style.css';
 import { startEngrave } from './engrave.ts';
 
-/** Partes de `me` que podem faltar (e, se faltam, acabaram). */
-const OPTIONAL_ME = ['pt', 'run', 'bc', 'rg', 'brd', 'safe', 'tu'] as const;
 let lastHud = 0;
 /** Remendo no casco: faíscas verdes subindo. */
 const mendSparks = (x: number, y: number) => {
@@ -72,7 +70,7 @@ function handle(m: ServerMsg) {
       break;
     case 'snap': {
       syncClock(m.t, now);
-      state.me = { ...state.me, ...m.me } as MeSnap; // as partes raras só vêm quando mudam
+      state.me = { ...state.me, ...m.me } as MeSnap; // só vem o que mudou
       for (const k of OPTIONAL_ME) if (!(k in m.me)) delete state.me[k];
       checkLeave();
       state.mines = m.mines;

@@ -140,16 +140,16 @@ export interface ShipSnap {
 /** Partes do navio que mudam a toda hora; o resto só vai quando muda. */
 export const LIVE_SHIP = ['x', 'y', 'a', 'hp', 'd', 'sl', 'br', 'sh', 'gd', 'fz', 'sm', 'pz', 'wd', 'rp'] as const satisfies readonly (keyof ShipSnap)[];
 type LiveKey = (typeof LIVE_SHIP)[number];
+const LIVE = new Set<string>(LIVE_SHIP);
 /** Navio no snapshot: só o id se está igual ao anterior; `r` traz as partes fixas quando são novas para quem recebe. */
 export type ShipWire = number | (Pick<ShipSnap, 'id' | 'x' | 'y' | 'a' | 'hp'> & Partial<Pick<ShipSnap, LiveKey>> & { r?: Omit<ShipSnap, LiveKey | 'id'> });
 
 /** Separa o navio nas duas partes, em JSON. Marcas desligadas (0) não viajam. */
 export function splitShip(s: ShipSnap): { live: string; rare: string } {
-  const live: Record<string, unknown> = { id: s.id }, rare: Record<string, unknown> = { ...s };
-  delete rare.id;
-  for (const k of LIVE_SHIP) {
-    delete rare[k];
-    if (s[k] || k === 'x' || k === 'y' || k === 'a' || k === 'hp') live[k] = s[k];
+  const live: Record<string, unknown> = { id: s.id }, rare: Record<string, unknown> = {};
+  for (const k in s) {
+    const v = s[k as keyof ShipSnap];
+    if (!LIVE.has(k)) { if (k !== 'id') rare[k] = v; } else if (v || k === 'x' || k === 'y' || k === 'a' || k === 'hp') live[k] = v;
   }
   return { live: JSON.stringify(live), rare: JSON.stringify(rare) };
 }
@@ -216,10 +216,14 @@ export interface MeSnap {
   bp: number;            // valor de abordagem (nível + marujos + sabres)
 }
 
-/** Partes grandes de `me` que quase nunca mudam: só vêm no snapshot em que mudaram. */
+/** Partes de `me` que podem faltar: ausente = acabou. Vêm em todo snapshot enquanto valem. */
+export const OPTIONAL_ME = ['tu', 'safe', 'pt', 'run', 'bc', 'rg', 'brd', 'ov'] as const satisfies readonly (keyof MeSnap)[];
+type OptionalMe = (typeof OPTIONAL_ME)[number];
+/** Partes grandes de `me` que quase nunca mudam. */
 export const RARE_ME = ['stock', 'fleet', 'ms', 'co', 'pc', 'ach', 'fr', 'lg', 'cw', 'dsn', 'ws', 'sk', 'ps', 'gear'] as const satisfies readonly (keyof MeSnap)[];
 export type RareMe = (typeof RARE_ME)[number];
-export type MeDelta = Omit<MeSnap, RareMe> & Partial<Pick<MeSnap, RareMe>>;
+/** O que mudou em `me` desde o último snapshot. Fora `id` e as opcionais, o que não vem continua como estava. */
+export type MeDelta = Pick<MeSnap, 'id' | OptionalMe> & Partial<Omit<MeSnap, 'id' | OptionalMe>>;
 
 /** Capitão na carta: id, x, y e 1 se é do mesmo clã. */
 export type ChartMark = [id: number, x: number, y: number, clan?: 1];

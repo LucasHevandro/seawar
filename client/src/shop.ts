@@ -265,7 +265,18 @@ function upCount(k: ExtKey) {
   while (n > 0 && !canPay(mulPrice(up!, n))) n--;
   return n;
 }
-/** Atualiza ouro, estoque e botões a cada snapshot, sem recriar a janela. */
+/** Tudo o que a loja mostra do capitão, em texto: igual ao anterior, não há o que redesenhar. */
+let shown = '', shownAt = 0;
+/** Chamada a cada atualização do painel: só mexe na loja se algo que ela mostra mudou (e uma vez por segundo, pelo mercado da temporada). */
+export function refreshShop() {
+  const me = state.me;
+  if (!me || $('win-loja').hidden) return;
+  const now = JSON.stringify([state.mapKey, me.gold, me.pearls, me.co, me.stock, me.gear, me.fleet, me.model, me.lvl, me.bp, me.combat > 0, me.sk, me.ws, me.dsn, me.lg, me.fr]);
+  if (now === shown && performance.now() - shownAt < 1000) return;
+  shown = now; shownAt = performance.now();
+  updateShop();
+}
+/** Atualiza ouro, estoque e botões, sem recriar a janela. */
 export function updateShop() {
   const me = state.me;
   if (!me || $('win-loja').hidden || !$('shopStatus')) return;

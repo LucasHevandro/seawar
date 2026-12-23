@@ -1,4 +1,4 @@
-import { RARE_ME, TICK_RATE, type MeDelta, type MeSnap, type RareMe } from '@seawar/shared';
+import { OPTIONAL_ME, RARE_ME, TICK_RATE, type MeDelta, type MeSnap } from '@seawar/shared';
 // Liga a simulação (World) aos jogadores conectados e ao banco.
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -36,8 +36,8 @@ interface Conn { ws: WebSocket; ship: PlayerShip | null;
   /** o que este cliente já sabe de cada navio à vista */
   seen: Map<number, { live: string; rare: string }>;
   lastMsg: number; burst: number; lastChat: number;
-  /** últimas partes raras de `me` enviadas (em JSON) */
-  rare: Map<RareMe, string> }
+  /** o que este cliente já sabe de `me`: valores simples como são, o resto em JSON */
+  known: Map<string, unknown> }
 /** Conexão com mais que isto na fila está atrasada: pula snapshots até ela alcançar. */
 const MAX_BACKLOG = 64 * 1024;
 
@@ -56,14 +56,21 @@ const WALLET = ['gold', 'pearls'] as const;
 const accInfo = (a: Account): AccountInfo => ({ id: a.id, since: a.createdAt, rename: a.renamedAt ? a.renamedAt + RENAME_WAIT : 0 });
 
 const TICK_MS = 1000 / TICK_RATE;
-/** Tira do snapshot as partes raras iguais às que o cliente já tem. */
-function onlyChanged(c: Conn, me: MeSnap): MeDelta {
-  const out: MeDelta = me;
-  for (const k of RARE_ME) {
-    const json = JSON.stringify(me[k]);
-    if (c.rare.get(k) === json) delete out[k]; else c.rare.set(k, json);
+/** De quantos em quantos ticks as partes grandes são conferidas em quem não teve mudança avisada. */
+const RARE_EVERY = 10;
+const RARE = new Set<string>(RARE_ME), ALWAYS = new Set<string>(['id', ...OPTIONAL_ME]);
+/** Só o que mudou em `me` para este cliente. `rare`: conferir também as partes grandes (transformá-las em texto é o que mais custa). */
+function onlyChanged(c: Conn, me: MeSnap, rare: boolean): MeDelta {
+  const out: Record<string, unknown> = {};
+  for (const k in me) {
+    const v = me[k as keyof MeSnap];
+    if (ALWAYS.has(k)) { out[k] = v; continue; }
+    if (!rare && RARE.has(k)) continue;
+    const mark = typeof v === 'object' && v !== null ? JSON.stringify(v) : v;
+    if (c.known.has(k) && c.known.get(k) === mark) continue;
+    c.known.set(k, mark); out[k] = v;
   }
-  return out;
+  return out as unknown as MeDelta;
 }
 
 export class GameServer {
@@ -81,6 +88,10 @@ export class GameServer {
   /** caíram no meio do combate: o navio segue no mar até esta hora (ms) */
   private linger = new Map<PlayerShip, number>();
   private dirty = new Set<PlayerShip>();
+  /** mudaram desde o último snapshot: as partes grandes de `me` são conferidas já no próximo */
+  private stale = new Set<PlayerShip>();
+  /** O progresso deste capitão mudou: gravar e mostrar a ele. */
+  private mark(p: PlayerShip) { this.dirty.add(p); this.stale.add(p); }
   /** quem saiu e a gravação falhou: tenta de novo a cada `flush`, e vale mais que o banco se ele voltar antes */
   private unsaved = new Map<number, Progress>();
   /** fila por conta: entrar, sair e gravar acontecem um de cada vez */
@@ -120,7 +131,7 @@ export class GameServer {
       send: (p, msg) => this.sendTo(p, msg),
       broadcast: (msg) => this.broadcast(msg),
       progress: (p) => this.progressOf(p),
-      changed: (p) => this.dirty.add(p), order,
+      changed: (p) => this.mark(p), order,
       fortOwner: (key, clan, shieldT, tower, lvl) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT, tower, lvl),
       mercs: (p, clan, n, sec) => this.sea(p).spawnMercs(p, clan, n, sec),
       restat: (p) => this.sea(p).clanChanged(p),
@@ -133,12 +144,12 @@ export class GameServer {
     const onlineAll = () => [...this.online.values()];
     this.league = new LeagueService(repo, {
       online: (id) => this.shipOf(id), onlineAll,
-      send: (p, msg) => this.sendTo(p, msg), broadcast: (msg) => this.broadcast(msg), changed: (p) => this.dirty.add(p),
+      send: (p, msg) => this.sendTo(p, msg), broadcast: (msg) => this.broadcast(msg), changed: (p) => this.mark(p),
       progress: (p) => this.progressOf(p), order,
-      restat: (p) => this.sea(p).clanChanged(p), design: (p, k) => { if (this.sea(p).addDesign(p, k)) this.dirty.add(p); },
+      restat: (p) => this.sea(p).clanChanged(p), design: (p, k) => { if (this.sea(p).addDesign(p, k)) this.mark(p); },
     });
     this.market = new MarketService(repo, {
-      online: (id) => this.shipOf(id), send: (p, msg) => this.sendTo(p, msg), changed: (p) => this.dirty.add(p),
+      online: (id) => this.shipOf(id), send: (p, msg) => this.sendTo(p, msg), changed: (p) => this.mark(p),
       progress: (p) => this.progressOf(p), order,
     });
     this.moderation = new ModerationService(repo, config.admins, {
@@ -160,7 +171,7 @@ export class GameServer {
     const ref: { w?: World } = {};
     const ev: WorldEvents = {
       near: (pos, msg) => this.near(ref.w!, pos, msg),
-      progress: (ship) => this.dirty.add(ship),
+      progress: (ship) => this.mark(ship),
       broadcast: (msg) => this.broadcast(msg),
       notify: (ship, text, kind) => this.sendTo(ship, { type: 'notice', text, ...(kind ? { kind } : {}) }),
       to: (ship, msg) => this.sendTo(ship, msg),
@@ -336,7 +347,7 @@ export class GameServer {
 
   // ---------- conexões ----------
   private onConnection(ws: WebSocket, ip: string) {
-    const c: Conn = { ws, ship: null, authing: false, ip, alive: true, mutedUntil: 0, session: '', rank: '', warned: 0, seen: new Map(), lastMsg: 0, burst: 0, lastChat: 0, rare: new Map() };
+    const c: Conn = { ws, ship: null, authing: false, ip, alive: true, mutedUntil: 0, session: '', rank: '', warned: 0, seen: new Map(), lastMsg: 0, burst: 0, lastChat: 0, known: new Map() };
     this.conns.add(c);
     // sem autenticar em 10s, cai
     const authTimer = setTimeout(() => { if (!c.ship) ws.close(4001, 'auth timeout'); }, 10_000);
@@ -379,7 +390,7 @@ export class GameServer {
         this.sea(s).commandStop(s);
         s.attacking = false;
         this.linger.set(s, Date.now() + LINGER_MS);
-        this.dirty.add(s);
+        this.mark(s);
       } else this.leave(s);
     });
   }
@@ -631,6 +642,14 @@ export class GameServer {
   private onChart(me: PlayerShip, p: PlayerShip) {
     return World.distance(me, p) < RADAR_RADIUS || mates(me, p) || (me.partyId != null && me.partyId === p.partyId);
   }
+  /** o último retrato de cada navio: igual, volta o mesmo objeto, e comparar com o que o cliente já tem não custa nada */
+  private lastParts = new WeakMap<Ship, { live: string; rare: string }>();
+  private partsOf(w: World, s: Ship) {
+    const p = splitShip(w.pack(s)), old = this.lastParts.get(s);
+    if (old && old.rare === p.rare) { if (old.live === p.live) return old; p.rare = old.rare; }
+    this.lastParts.set(s, p);
+    return p;
+  }
   private sendSnapshots() {
     // cada mar monta sua lista uma vez por tick
     const lists = new Map<World, { ships: Ship[]; parts: Map<Ship, { live: string; rare: string }>; rank?: string; captains?: PlayerShip[]; boss?: [number, number] }>();
@@ -657,9 +676,10 @@ export class GameServer {
       for (const s of ships) {
         if (World.distance(me, s) >= VIEW_RADIUS) continue;
         let p = parts.get(s);
-        if (!p) parts.set(s, p = splitShip(world.pack(s))); // montado uma vez por tick, para todos que o veem
+        if (!p) parts.set(s, p = this.partsOf(world, s)); // montado uma vez por tick, para todos que o veem
         now.add(s.id);
         const old = c.seen.get(s.id);
+        if (old === p) { visible.push(String(s.id)); continue; }
         visible.push(old?.rare !== p.rare ? `${p.live.slice(0, -1)},"r":${p.rare}}` : old.live === p.live ? String(s.id) : p.live);
         c.seen.set(s.id, p);
       }
@@ -672,12 +692,12 @@ export class GameServer {
         mines: world.mines.filter((m) => World.distance(me, m) < VIEW_RADIUS)
           .map((m): MineSnap => [m.id, Math.round(m.x), Math.round(m.y), m.owner === me.id ? 1 : 0]),
         me: onlyChanged(c, { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, harp: me.harpoon, target: me.targetId,
-              cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
+              cd: +Math.max(0, me.cooldown).toFixed(2), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
               xp: me.xp, lvl: me.level, rk: me.rank, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock,
               icd: cds(me.itemCd), fleet: me.fleet, model: me.model, ms: me.missions, ...(prey ? { tu: prey } : {}), ...(me.safeT > 0 && !me.dead ? { safe: Math.ceil(me.safeT) } : {}),
               pt: world.partySnap(me), ...(run ? { run } : {}),
-              pearls: me.pearls, rx: extraReach(me.bat, me.bonus), ...(me.bat.over > 0 ? { ov: me.heat } : {}), sk: me.skills, ps: me.presets, lp: this.league.points(me.accountId), lg: me.league, pv: [...me.passives], gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, fr: me.rep, spd: Math.round(me.speed), cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }),
+              pearls: me.pearls, rx: extraReach(me.bat, me.bonus), ...(me.bat.over > 0 ? { ov: me.heat } : {}), sk: me.skills, ps: me.presets, lp: this.league.points(me.accountId), lg: me.league, pv: [...me.passives], gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, fr: me.rep, spd: Math.round(me.speed), cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }, !c.known.size || this.stale.has(me) || (this.tickCount + c.ship!.id) % RARE_EVERY === 0),
         ...(captains ? { online, ...(boss ? { boss } : {}), mini: captains.filter((p) => p !== me && this.onChart(me, p)).map((p): ChartMark => (mates(me, p) ? [p.id, Math.round(p.x), Math.round(p.y), 1] : [p.id, Math.round(p.x), Math.round(p.y)])) } : {}),
         ...(world.glints.length ? { glints: world.glints.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
         ...(world.wrecks.length ? { wrecks: world.wrecks.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
@@ -686,5 +706,6 @@ export class GameServer {
       const news = rank && rank !== c.rank ? `"rank":${c.rank = rank},` : '';
       c.ws.send(`{"ships":[${visible.join(',')}],${news}${JSON.stringify(rest).slice(1)}`);
     }
+    this.stale.clear();
   }
 }

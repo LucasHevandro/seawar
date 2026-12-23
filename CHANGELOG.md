@@ -1,5 +1,13 @@
 # Mudanças
 
+## Em preparação — revisão de desempenho
+
+- **Gravação do progresso cerca de vinte vezes mais rápida:** o mar não espera mais o disco a cada capitão gravado. Só uma queda da máquina inteira pode levar os últimos segundos; o banco continua íntegro.
+- **Menos tráfego:** ouro, experiência, alvo e o resto do painel do capitão só viajam quando mudam. Sozinho no mar, o jogo recebe cerca de um terço do que recebia.
+- **Servidor mais leve com o mar cheio:** as partes grandes do progresso só são conferidas quando algo mudou (ou a cada meio segundo), e navio igual ao do passo anterior não é comparado de novo.
+- **Loja aberta sem engasgos:** ela só se redesenha quando algo que mostra mudou.
+- **Menos memória no navegador:** acima de uns 200 MB de desenhos abertos, os que estão há mais de um minuto sem aparecer são fechados e voltam do cache quando forem precisos.
+
 ## 0.11.0 — passe da temporada, maestria dos mares, mascotes com desenho próprio e mais facilidade para se localizar
 
 ### Para se localizar no mar

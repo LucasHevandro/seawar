@@ -229,7 +229,8 @@ export interface WorldEvents {
 }
 
 export const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Chamada dezenas de milhares de vezes por segundo: a raiz direta é bem mais rápida que Math.hypot. */
+export const dist = (a: Vec, b: Vec) => { const x = a.x - b.x, y = a.y - b.y; return Math.sqrt(x * x + y * y); };
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);
 

@@ -25,7 +25,7 @@ import { MAPS, PVP, isBeast, SHIP_MODELS, type AmmoKey } from '@seawar/shared';
 import { brief, toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
 import { initTutor, updateTutor } from './tutor.ts';
 import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
-import { renderShop, updateShop } from './shop.ts';
+import { renderShop, refreshShop } from './shop.ts';
 import { cam, state, renderPos } from './state.ts';
 import { boardable } from './itens.ts';
 import { openWorldMap } from './worldmap.ts';
@@ -137,7 +137,7 @@ export function updateHud() {
   $live('deadTimer').textContent = me.respawn ? String(me.respawn) : '';
   renderNavio();
   if (!$('win-ranking').hidden) renderRanking();
-  updateShop();
+  refreshShop();
   renderMarketThrottled();
 }
 

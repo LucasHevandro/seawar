@@ -469,7 +469,9 @@ export class SqliteRepo implements Repo {
   constructor(file: string) {
     if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
     this.db = new sqlite.DatabaseSync(file);
-    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    // NORMAL com WAL: não espera o disco a cada gravação (o mar pararia junto). Se o servidor cair, nada se perde;
+    // só uma queda da máquina inteira pode levar os últimos segundos, e o banco continua íntegro
+    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
     this.migrate(file);
   }
 

@@ -39,7 +39,14 @@ export interface DrawOpts {
 /** Teto da memória dos quadros já pintados, em pixels (4 bytes cada: uns 100 MB). */
 const PAINT_MAX = 24e6;
 
+/** Teto da memória das folhas abertas, em pixels (uns 200 MB); passando dele, sai primeiro a que está há mais tempo sem aparecer. */
+const SLICES_MAX = 50e6;
+/** folha usada há menos tempo que isto (ms) nunca sai, mesmo acima do teto */
+const IDLE_MS = 60_000;
+
 class SpriteStore {
+  /** quando cada folha foi pedida ou desenhada pela última vez (ms) */
+  private used = new Map<string, number>();
   private defs = new Map<string, SpriteDef>();
   private images = new Map<string, HTMLImageElement>();
   private masks = new Map<string, HTMLImageElement>();
@@ -113,15 +120,16 @@ class SpriteStore {
       if (def.lazy) { this.pending.set(key, def); this.lazy.set(key, def); }
       else eager.push(this.loadOne(key, def));
     }
+    setInterval(() => this.trimIdle(), 15_000);
     await Promise.all(eager);
   }
 
   /** true se o sprite está pronto. Um sprite "lazy" começa a baixar na primeira pergunta. */
   has(key: string) {
-    if (this.defs.has(key)) return true;
+    if (this.defs.has(key)) { this.used.set(key, performance.now()); return true; }
     const def = this.pending.get(key);
     if (def && !this.loading.has(key)) {
-      this.loading.add(key);
+      this.loading.add(key); this.used.set(key, performance.now());
       void this.loadOne(key, def).then(() => this.pending.delete(key));
     }
     return false;
@@ -133,6 +141,19 @@ class SpriteStore {
     for (const b of [...cut?.frames ?? [], ...cut?.masks ?? []]) b.close();
     this.slices.delete(key); this.defs.delete(key); this.images.delete(key); this.masks.delete(key); this.loading.delete(key);
     this.pending.set(key, def);
+  }
+  /** Fecha as folhas paradas enquanto o total estiver acima do teto (voltam do cache do navegador quando forem pedidas). */
+  trimIdle(now = performance.now()) {
+    const size = (s: Slices) => [...s.frames, ...s.masks ?? []].reduce((a, b) => a + b.width * b.height, 0);
+    let total = 0;
+    for (const s of this.slices.values()) total += size(s);
+    const idle = [...this.slices.keys()].filter((k) => this.lazy.has(k) && now - (this.used.get(k) ?? 0) > IDLE_MS)
+      .sort((a, b) => (this.used.get(a) ?? 0) - (this.used.get(b) ?? 0));
+    for (const k of idle) {
+      if (total <= SLICES_MAX) return;
+      total -= size(this.slices.get(k)!);
+      this.release(k);
+    }
   }
   /** Altura do desenho acima da âncora, em pixels no tamanho 1 (0 se ainda não baixou). */
   top(key: string) { const d = this.defs.get(key); return d ? d.anchorY * d.scale : 0; }
@@ -184,6 +205,7 @@ class SpriteStore {
   draw(g: CanvasRenderingContext2D, key: string, x: number, y: number, { angle = 0, time = 0, tint = null, phase = 0, scale = 1, filter, pureTint }: DrawOpts = {}) {
     const def = this.defs.get(key), img = this.images.get(key), cut = this.slices.get(key);
     if (!def || !(img || cut)) return false;
+    this.used.set(key, performance.now());
     if (def.type === 'static' && img) {
       const s = def.scale * scale;
       g.drawImage(img, Math.round(x - def.anchorX * s), Math.round(y - def.anchorY * s), img.width * s, img.height * s);
