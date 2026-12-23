@@ -2,12 +2,14 @@
 // e o estado de cada um agora: quantidade, recarga, em uso ou indisponível. A barra, os atalhos e
 // os menus suspensos leem daqui, por isso mostram sempre a mesma coisa.
 import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, type BonusMapKey, CARTAS, CAULDRON, FROST, HARPOON, HARPOONS, HARPOON_KEYS, type HarpoonKey, IRON, MAPS, MEND, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
-  SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, pieceOf, piecesNeeded, pvpBlock,
+  SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, boardFrac, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, pieceOf, piecesNeeded, pvpBlock,
   type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type Battery } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 import { icon } from './icons.ts';
 import { brief, toast } from './hud.ts';
+import { clanRel } from './clan.ts';
+import { isMate } from './party.ts';
 
 // ---------- ícones (SVG simples, traço claro) ----------
 const svg = (body: string) =>
@@ -70,7 +72,7 @@ export function myBattery(): Battery {
 export const ITEMS: ItemDef[] = [
   { id: 'act:attack', name: 'Atacar', desc: `Começa a atirar no alvo ({attack} ataca e para): canhões contra navios, arpão contra monstros. Só vale com o alvo dentro do alcance; o navio não se aproxima sozinho.`, icon: ICON.attack, pop: null, use: () => send({ type: 'attack', on: true }) },
   { id: 'act:stop', name: 'Parar ataque', desc: 'Para de disparar, mantendo o alvo ({attack}).', icon: ICON.stop, pop: null, use: () => send({ type: 'attack', on: false }) },
-  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco e a até ${BOARD.range} de distância. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (força do nível + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
+  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco (almirante, ${Math.round(BOARD.admiral.hpFrac * 100)}%; outro capitão, ${Math.round(BOARD.captain.hpFrac * 100)}%) e a até ${BOARD.range} de distância. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (força do nível + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata ou o valor de abordagem do outro capitão. Vencendo, um pirata rende ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; um almirante, ${Math.round((BOARD.admiral.bonus - 1) * 100)}% a mais para todos. Perdendo, o casco sofre. Alguns marujos caem em toda abordagem.`,
     icon: emoji('🏴‍☠️'), pop: null, use: () => send({ type: 'board' }) },
   { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate; clicar de novo interrompe ({repair}). A partir do nível ${REPAIR.freeBelow}, custa ${REPAIR.goldPerHp * 1000} de ouro a cada 1.000 de casco; sem ouro, segue de graça e mais devagar.`, icon: ICON.repair, pop: null, use: () => send({ type: 'repair' }) },
   ...AMMO_KEYS.map((k): ItemDef => ({
@@ -117,6 +119,12 @@ const target = () => { const me = state.me; return me?.target != null ? state.sh
 const monster = () => { const m = target()?.info.m; return m && m in MONSTERS ? MONSTERS[m as MonsterKey] : undefined; };
 /** O alvo é um monstro do mar? (só o arpão o fere) */
 export const hunting = () => { const m = monster(); return !!m && isBeast(m); };
+/** Casco máximo (fração) para abordar este navio, ou 0 se ele não se aborda: monstro, forte, companheiro ou mar sem combate entre capitães. */
+export function boardable(info: { id: number; k: number; m: string; ci?: number; fo?: unknown }) {
+  if (info.k === 1) { const m = info.m in MONSTERS ? MONSTERS[info.m as MonsterKey] : undefined; return m?.pirate && !info.fo ? boardFrac(m.admiral ? 'almirante' : 'pirata') : 0; }
+  const rel = clanRel(info.ci);
+  return info.id === state.myId || isMate(info.id) || rel === 'mesmo' || rel === 'alianca' || pvpBlock(MAPS[state.mapKey]) ? 0 : boardFrac('capitao');
+}
 /** O alvo está vivo e a até esta distância do meu navio? */
 function near(range: number) {
   const t = target(), mine = state.myId != null ? state.ships.get(state.myId) : undefined;
@@ -158,9 +166,9 @@ export function stateOf(id: string): ItemState {
       if (me.rep) st.cd = 1 - mine.hp / mine.mhp; else if (me.combat > 0) { st.cd = Math.min(1, me.combat / REPAIR.combatLock); st.wait = me.combat; }
     }
     if (key === 'board') {
-      const m = monster(), t = target()?.info;
+      const t = target()?.info;
       st.on = me.brd != null; st.wait = me.brd ?? me.bcd; st.cd = me.brd != null ? 1 : me.bcd / BOARD.cooldown;
-      st.off = dead || (me.brd == null && (me.bcd > 0 || !(m?.pirate && !m.admiral && t && t.hp <= t.mhp * BOARD.hpFrac && near(BOARD.range))));
+      st.off = dead || (me.brd == null && (me.bcd > 0 || !(t && t.hp <= t.mhp * boardable(t) && near(BOARD.range))));
     }
     return st;
   }

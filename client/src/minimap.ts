@@ -4,6 +4,7 @@ import { CENTER, FORTS, FORT_KEYS, MAPS, passageSide, seaBlock, type Biome, type
 import { TAU, ctx2d, offscreen, seeded } from './art.ts';
 import { clanState } from './clan.ts';
 import { leagueState } from './league.ts';
+import { visitSpots } from './missions.ts';
 import { isMate } from './party.ts';
 import { cam, canvas, proj, state } from './state.ts';
 
@@ -155,6 +156,10 @@ export function drawMinimap() {
   g.strokeStyle = INK; g.lineWidth = 1.3; g.beginPath();
   for (const [cx, cy, dx, dy] of [[x0, y0, q, q], [x0 + vw, y0, -q, q], [x0, y0 + vh, q, -q], [x0 + vw, y0 + vh, -q, -q]] as const) { g.moveTo(cx + dx, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + dy); }
   g.stroke();
+  for (const p of visitSpots()) { // lugar da história: um X a tinta vermelha
+    const x = X(p.x), y = Y(p.y), r = 4.5 + Math.sin(now / 260);
+    g.strokeStyle = RED; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke();
+  }
   const rg = state.me?.rg; // regata: linha até a próxima boia e as que faltam
   if (rg) {
     g.strokeStyle = RED; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath();

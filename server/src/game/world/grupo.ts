@@ -142,7 +142,7 @@ export abstract class Grupo extends Equipar {
     this.pruneT = this.time + 60;
     for (const [k, at] of this.pvpRecent) if (this.time - at >= PVP.repeatCooldown) this.pvpRecent.delete(k);
   }
-  protected rewardPvp(killer: PlayerShip, victim: PlayerShip) {
+  protected rewardPvp(killer: PlayerShip, victim: PlayerShip, boarded = false) {
     const key = `${killer.accountId}:${victim.accountId}`, last = this.pvpRecent.get(key);
     this.ev.notify(victim, `Você foi afundado pelo capitão ${killer.name}.`, 'bad');
     if (last != null && this.time - last < PVP.repeatCooldown) {
@@ -150,7 +150,7 @@ export abstract class Grupo extends Equipar {
       return;
     }
     this.pvpRecent.set(key, this.time);
-    const r = pvpReward(victim.rank);
+    const base = pvpReward(victim.rank), mul = boarded ? BOARD.captain.bonus : 1, r = { gold: Math.round(base.gold * mul), xp: Math.round(base.xp * mul) };
     killer.gold += r.gold;
     killer.pvpKills++;
     this.checkAch(killer);
@@ -195,7 +195,8 @@ export abstract class Grupo extends Equipar {
     // almirante: uma gema melhor vai para quem mais bateu, e o último disparo rende uma parte a mais do prêmio
     const top = def.admiral ? [...shares].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
     if (def.admiral && killer && present(killer.id)) shares.set(killer, (shares.get(killer) ?? 0) + ADMIRAL.lastShot);
-    const mul = boarded ? BOARD.bonus : 1; // navio tomado: o porão inteiro
+    const full = boarded && !def.admiral; // pirata comum tomado: saque em dobro
+    const mul = full ? BOARD.bonus : boarded ? BOARD.admiral.bonus : 1; // navio tomado: o porão inteiro (o do almirante se divide)
     const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1) * mul * this.shared.goldMul);
     const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1) * mul);
     const made = { gold: 0, dobrao: 0 }; // o que esta caça rendeu, para o pedágio dos fortes
@@ -204,7 +205,7 @@ export abstract class Grupo extends Equipar {
       const tax = this.shared.clanTax?.(p.accountId, g) ?? 0;
       p.gold += g - tax; made.gold += g;
       const parts = [`${g - tax} de ouro${tax ? ` (+${tax} ao cofre do clã)` : ''}`, `${x} XP`];
-      for (const drop of boarded ? [...def.loot, ...def.loot] : def.loot) {
+      for (const drop of full ? [...def.loot, ...def.loot] : def.loot) {
         if (looter && p !== looter) break;
         if (Math.random() >= drop.chance * (1 + p.bonus.loot)) continue;
         const qty = Math.min(Math.floor(rand(drop.min, drop.max + 1)), MAX_STOCK - p.stock[drop.item]);
@@ -221,7 +222,7 @@ export abstract class Grupo extends Equipar {
       }
       const coin = MAPS[def.sea ?? this.map.key].coin;
       const prey = def.element ? factionHunting(def.element) : null;
-      const coinMul = (boarded ? 2 : 1) * (prey ? 1 + REP.coin[repTier(p.rep[prey] ?? 0)] : 1);
+      const coinMul = (full ? 2 : 1) * (prey ? 1 + REP.coin[repTier(p.rep[prey] ?? 0)] : 1);
       if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * coinMul)));
       if (prey) parts.push(this.addRep(p, prey, REP.perKill(def.power)));
       // fichas de festa: o Kraken paga a todos; na Maré Dourada, às vezes, quem saqueia
@@ -249,9 +250,9 @@ export abstract class Grupo extends Equipar {
       }
       if (def.admiral && p === killer) parts.push(`último disparo: +${Math.round(ADMIRAL.lastShot * 100)}% do prêmio`);
       this.ev.notify(p, `${p === looter || !looter ? (boarded && p === looter ? 'Porão tomado' : 'Saque') : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
-      this.missionProgress(p, s);
+      this.missionProgress(p, s, boarded && p === (looter ?? killer));
       if (isBeast(def)) this.tutorStep(p, 'afundar');
-      this.dailyStep(p, (g) => (g.kind === 'beast' ? g.monster === s.type : g.kind === 'pirate' ? !!def.pirate && !s.merc && g.sea === this.map.key : g.kind === 'board' && boarded && p === looter));
+      this.dailyStep(p, (g) => (g.kind === 'beast' ? g.monster === s.type : g.kind === 'pirate' ? !!def.pirate && !s.merc && g.sea === this.map.key : g.kind === 'board' && boarded && p === (looter ?? killer)));
       p.ach.by[s.type] = (p.ach.by[s.type] ?? 0) + 1;
       if (!def.fort) this.bumpAch(p, def.admiral ? 'almirantes' : def.boss || def.event ? 'chefoes' : def.pirate ? 'piratas' : 'criaturas');
       if (splitReward(def)) this.ev.score?.(p, def.admiral ? LEAGUE.admiral : LEAGUE.boss);

@@ -5,6 +5,7 @@ import { goldPart, round2, type MonsterKey } from './monsters.ts';
 import { normalizeRuns, type SavedRuns } from './bonus.ts';
 import { normalizeDaily, type DailyState } from './daily.ts';
 import { normalizeTutor, tutorNext, type TutorState } from './tutor.ts';
+import { HISTORIA } from './historia.ts';
 import { ELEMENTS, FACTIONS, type ElementKey, type FactionKey } from './factions.ts';
 
 export type MissionGoal =
@@ -14,8 +15,12 @@ export type MissionGoal =
   | { kind: 'boss'; count: number }
   /** afundar (ou tomar) navios piratas, de qualquer frota ou só as do mar `sea` */
   | { kind: 'pirate'; count: number; sea?: MapKey }
-  /** estar entre os que afundaram um almirante */
-  | { kind: 'admiral'; count: number };
+  /** estar entre os que afundaram um almirante (só o do mar `sea`, se houver) */
+  | { kind: 'admiral'; count: number; sea?: MapKey }
+  /** tomar navios piratas na abordagem, no mar `sea` */
+  | { kind: 'board'; count: number; sea: MapKey }
+  /** passar pelos lugares, na ordem; o progresso é quantos já foram (count = quantos são) */
+  | { kind: 'visit'; count: number; sea: MapKey; places: { x: number; y: number }[] };
 
 export interface MissionDef {
   name: string;
@@ -30,6 +35,9 @@ export interface MissionDef {
   repeat?: boolean;
   /** desafio: vale uma vez e depende de um inimigo que não está sempre no mar */
   desafio?: true;
+  /** capítulo da história: o que se descobre ao receber, e o capítulo que vem antes */
+  fim?: string;
+  after?: string;
 }
 
 export const MISSIONS = {
@@ -343,6 +351,7 @@ export const MISSIONS = {
     goal: { kind: 'kill', element: 'gelo', count: 12 },
     reward: { gold: 400000, xp: 100000, stock: { brasa: 1600 }, rep: 200, pearls: 400 },
   },
+  ...HISTORIA,
 } satisfies Record<string, MissionDef>;
 
 export type MissionKey = keyof typeof MISSIONS;
@@ -388,13 +397,25 @@ export function normalizeMissions(raw: unknown): MissionState {
   return { active, done, tests: int(o.tests, 8), prog: Array.isArray(o.prog) ? o.prog.slice(0, 2).map((v) => int(v, 99)) : [], ...(day ? { day } : {}), ...(tut ? { tut } : {}), ...(Object.keys(runs).length ? { runs } : {}) };
 }
 
-/** Por que o capitão não pode aceitar a missão pelo nível dele (null = pode). */
-export const missionBlock = (k: MissionKey, lvl: number): string | null => (lvl < missionDef(k).level ? `${missionDef(k).name}: requer nível ${missionDef(k).level}.` : null);
+/** Capítulos da história, na ordem. */
+export const STORY_KEYS = MISSION_KEYS.filter((k) => missionDef(k).fim);
+/** Capítulo aberto: o primeiro que ainda não foi recebido (null = história completa). */
+export const storyNext = (done: readonly MissionKey[]): MissionKey | null => STORY_KEYS.find((k) => !done.includes(k)) ?? null;
+/** Para onde a missão manda navegar agora neste mar (null = nenhum lugar a visitar aqui). */
+export function visitSpot(k: MissionKey, prog: number, sea: MapKey) {
+  const g = missionDef(k).goal;
+  return g.kind === 'visit' && g.sea === sea ? g.places[prog] ?? null : null;
+}
+
+/** Por que o capitão não pode aceitar a missão pelo nível dele ou pela ordem da história (null = pode). */
+export const missionBlock = (k: MissionKey, lvl: number, done?: readonly MissionKey[]): string | null => (done && missionDef(k).after && !done.includes(missionDef(k).after as MissionKey) ? `${missionDef(k).name}: cumpra antes o capítulo anterior.` : lvl < missionDef(k).level ? `${missionDef(k).name}: requer nível ${missionDef(k).level}.` : null);
 
 /** Texto curto do objetivo, para a interface. */
 export function goalText(g: MissionGoal, names: Record<MonsterKey, string>, seaNames: Record<MapKey, string>): string {
   if (g.kind === 'boss') return 'Ajude a afundar o chefão';
-  if (g.kind === 'admiral') return 'Ajude a afundar um almirante pirata';
+  if (g.kind === 'admiral') return g.sea ? `Ajude a afundar um almirante pirata · ${seaNames[g.sea]}` : 'Ajude a afundar um almirante pirata';
+  if (g.kind === 'board') return `Tome ${g.count} navios piratas na abordagem · ${seaNames[g.sea]}`;
+  if (g.kind === 'visit') return `Navegue até os ${g.count} lugares marcados na carta · ${seaNames[g.sea]}`;
   if (g.kind === 'pirate') return g.sea ? `Afunde ou tome ${g.count} navios piratas · ${seaNames[g.sea]}` : `Afunde ou tome ${g.count} navios piratas`;
   if (g.element) return `Afunde ${g.count} criaturas de ${ELEMENTS[g.element].name.toLowerCase()} ${ELEMENTS[g.element].icon}`;
   if (g.sea) return `Afunde ${g.count} criaturas · ${seaNames[g.sea]}`;

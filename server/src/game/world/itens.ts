@@ -104,7 +104,7 @@ export abstract class Itens extends Combate {
   /** Sino das Marés: salta na direção do destino (ou à frente), até BELL.range, sem cair numa ilha. */
   useBell(s: PlayerShip) {
     if (s.freezeT > 0) { this.ev.notify(s, 'O gelo prende o navio: o redemoinho não o leva.', 'bad'); return false; }
-    if (s.boarding) { this.ev.notify(s, 'Não dá para saltar no meio de uma abordagem.', 'bad'); return false; }
+    if (s.boarding || s.hookT > 0) { this.ev.notify(s, 'Não dá para saltar no meio de uma abordagem.', 'bad'); return false; }
     const going = s.destX != null && s.destY != null && Math.hypot(s.destX - s.x, s.destY - s.y) > 10;
     const ang = going ? Math.atan2(s.destY! - s.y, s.destX! - s.x) : s.angle;
     const want = going ? Math.min(BELL.range, Math.hypot(s.destX! - s.x, s.destY! - s.y)) : BELL.range;

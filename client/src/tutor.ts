@@ -3,6 +3,7 @@
 import { HARPOONS, MONSTERS, SHOP_ITEMS, TUTOR_STEPS, isBeast, missionDef, tutorNext, tutorPrey, type MeSnap, type MissionKey, type MonsterKey, type TutorStep } from '@seawar/shared';
 import { send } from './net.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
+import { visitSpots } from './missions.ts';
 import { cam, canvas, renderPos, state, toScreen } from './state.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -80,7 +81,8 @@ export function updateTutor() {
   was = step;
   const h: Hint | null = step ? hint(step, me) : null;
   box.hidden = !h && !finished;
-  mark = h?.mark ?? null;
+  const place = h ? undefined : visitSpots()[0]; // sem roteiro, a seta mostra o lugar da história
+  mark = h?.mark ?? (place && !document.body.classList.contains('in-run') ? [place.x, place.y] : null);
   const glow = (h?.glow ?? []).map((q) => document.querySelector(q)).find(Boolean) ?? null;
   for (const el of glowing) if (el !== glow) el.classList.remove('tut-glow');
   glowing = glow ? [glow] : [];

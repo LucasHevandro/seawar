@@ -7,13 +7,15 @@ import {
 } from './fx.ts';
 import { fillIcons, iconsReady, measureIcons } from './engrave.ts';
 import { t } from './i18n.ts';
-import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, VISIT_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
 import { CAPTAIN_ART, artOf, drawCaptainShip } from './navios.ts';
 import { moveTutorArrow } from './tutor.ts';
+import { visitSpots } from './missions.ts';
 import { FORT_STONE, ISLAND_KEYS, fortArt, islandArt, type IslandArt } from './ilhas.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
+import { boardable } from './itens.ts';
 import { isMate } from './party.ts';
 import { clanRel } from './clan.ts';
 import { leagueState } from './league.ts';
@@ -591,8 +593,8 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
   const mate = !isMe && ((info.k === 0 && isMate(info.id)) || rel === 'mesmo' || rel === 'alianca');
   const enemy = !isMe && rel === 'guerra';
   const hostile = !isMe && !mate && info.k === 0 && canAttack(s, pos);
-  // pirata comum com pouco casco: dá para abordar
-  const boardable = !!mon?.pirate && !mon.admiral && info.hp > 0 && info.hp < info.mhp * BOARD.hpFrac;
+  // com pouco casco dá para abordar
+  const canBoard = !isMe && info.hp > 0 && info.hp < info.mhp * boardable(info);
   const owner = info.fo ? (info.cl ? ` · [${info.cl}]${info.tw ? ` ${TOWERS[info.tw].icon}` : ''}` : ' · sem dono') : '';
   const main = isMe ? '#d8c08c' : mate ? '#a3b98a' : enemy ? '#ff5a4a' : info.b ? '#c9a866' : hostile ? '#b8806e' : info.k === 0 ? '#ece4d0' : info.lv ? levelColor(info.lv) : '#ece4d0';
   // tag do clã na cor da diplomacia: verde (seu clã e aliados), vermelha (guerra), branca (neutros)
@@ -605,7 +607,7 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
       if (info.dv && ui.titles) parts.push([`${DIVISIONS[info.dv].icon} `, DIVISIONS[info.dv].color]);
       parts.push([info.n, main]);
       if (info.ti && ui.titles) parts.push([` «${info.ti}»`, '#f3cf7a']);
-      parts.push([` · Nv ${info.lv}${owner}${boardable ? ' · abordar (B)' : ''}`, main]);
+      parts.push([` · Nv ${info.lv}${owner}${canBoard ? ' · abordar (B)' : ''}`, main]);
     } else parts.push([info.n, main]);
   }
   const { c: board, w } = nameBoard(parts, !!info.b);
@@ -665,6 +667,18 @@ function drawBuoy(x: number, y: number, i: number, next: boolean, now: number) {
   ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000a';
   ctx.strokeText(String(i + 1), 0, -46); ctx.fillStyle = next ? '#d8c08c' : '#fff'; ctx.fillText(String(i + 1), 0, -46);
   ctx.restore();
+}
+/** Lugar da história: anel de luz na água, respirando devagar, com faíscas subindo do meio. */
+function drawPlace(x: number, y: number, now: number) {
+  const breath = 0.5 + 0.5 * Math.sin(now / 520);
+  groundBegin();
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, VISIT_RADIUS);
+  glow.addColorStop(0, `rgba(255,226,140,${0.16 + 0.1 * breath})`); glow.addColorStop(1, 'rgba(255,226,140,0)');
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, VISIT_RADIUS, 0, TAU); ctx.fill();
+  ctx.strokeStyle = `rgba(255,232,160,${0.35 + 0.35 * breath})`; ctx.lineWidth = 3; ctx.setLineDash([26, 16]); ctx.lineDashOffset = -now / 40;
+  ctx.beginPath(); ctx.arc(x, y, VISIT_RADIUS, 0, TAU); ctx.stroke();
+  ctx.restore();
+  if (Math.random() < 0.12) emit({ type: 'spark', x: x + rnd(-50, 50), y: y + rnd(-50, 50), z: 2, vz: rnd(25, 50), vx: 0, vy: 0, life: rnd(0.8, 1.4), size: rnd(2, 3), color: '#ffe28c' });
 }
 function drawWreck([id, x, y]: [number, number, number], now: number) {
   const bob = Math.sin(now / 700 + id) * 2, rot = Math.sin(now / 1900 + id) * 0.12 + id;
@@ -895,6 +909,7 @@ export function frame() {
     for (const c of leagueState.chests) if (near(c[1], c[2])) list.push({ y: c[2], draw: () => drawChest(c, now) });
     for (const g of state.glints) if (near(g[1], g[2])) list.push({ y: g[2], draw: () => drawGlint(g, now) });
     for (const w of state.wrecks) if (near(w[1], w[2])) list.push({ y: w[2], draw: () => drawWreck(w, now) });
+    for (const p of visitSpots()) if (near(p.x, p.y)) list.push({ y: p.y, draw: () => drawPlace(p.x, p.y, now) });
     const rg = state.me?.rg; // boias da regata (só quem está correndo vê)
     if (rg) rg.pts.forEach((b, i) => { if (i >= rg.i && i < rg.pts.length - 1 && near(b.x, b.y)) list.push({ y: b.y, draw: () => drawBuoy(b.x, b.y, i, i === rg.i, now) }); });
     list.sort((a, b) => a.y - b.y).forEach((o) => o.draw());

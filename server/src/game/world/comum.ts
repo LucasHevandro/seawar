@@ -69,6 +69,8 @@ export interface PlayerShip extends ShipBase {
   harpoon: HarpoonKey;
   /** abordagem em andamento (alvo e segundos restantes) e espera até a próxima */
   boarding: { id: number; t: number } | null; boardCd: number;
+  /** preso pelos ganchos de outro capitão, e segundos livre de nova abordagem depois de repelir uma */
+  hookT: number; boardSafe: number;
   /** fora de combate: conta até a próxima ponta de arpão forjada a bordo */
   forgeT: number;
   /** segundos juntados para fundir a próxima salva de ferro */

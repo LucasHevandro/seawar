@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, CENTER, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE,
-  HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, GEM, parseGem, priceWith, skillCost, spentPoints,
+  HARPOON, STORY_KEYS, storyNext, missionDef, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, GEM, parseGem, priceWith, skillCost, spentPoints,
   FORTS, FORT_KEYS, PARTY, partyShare, CANNONS, plainSalvo, salvoDmg, dmgMul, MAPS, BONUS, BONUS_MAPS, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, missionBlock, rankFor, respawnWait, MAX_LEVEL, TESTS, testsFor, xpAt, xpStep, xpCap, admiralQuota, isBeast, MISSION_KEYS,
   RESPAWN_HP, DIVISIONS,
 } from '@seawar/shared';
@@ -1284,12 +1284,22 @@ test('abordagem: só pirata comum, fraco e perto; toma o navio com saque maior',
   world.commandBoard(p);
   assert.match(notices.at(-1)!, /navio pirata/); // alvo afundou
 
+  // almirante: só quase afundado, com defesa de elite; tomado, o prêmio cresce para todos
   const adm = world.spawnMonster('alm_farol', { x: 700, y: 1800 });
-  adm.hp = 1;
+  adm.hp = adm.maxHp * 0.2; adm.wanderT = 1e9;
   engage(world, p, adm.id); world.commandAttack(p, false);
-  p.boardCd = 0;
+  p.boardCd = 0; p.hp = p.maxHp;
   world.commandBoard(p);
-  assert.match(notices.at(-1)!, /não se rendem/);
+  assert.match(notices.at(-1)!, /menos de 10%/);
+  adm.hp = adm.maxHp * 0.05; adm.dmgBy.set(p.id, 1000);
+  assert.ok(world.boardOdds(p, adm) < boardChance(world.boardPowerOf(p), boardDefense(adm.def.power), p.bonus.board));
+  world.rng = () => 0; // a tripulação vence
+  world.commandBoard(p);
+  assert.ok(p.boarding);
+  const before = p.gold;
+  ticks(world, BOARD.time + 0.2);
+  assert.ok(adm.dead);
+  assert.ok(p.gold - before >= Math.floor(adm.def.gold[0] * BOARD.admiral.bonus));
 });
 
 test('abordagem pedida de longe é recusada e o navio fica onde está', () => {
@@ -1446,4 +1456,82 @@ test('avisos usam o artigo certo no nome da criatura', () => {
   assert.equal(withArticle('Baleia das Lanternas'), 'A Baleia das Lanternas');
   assert.equal(withArticle('Kraken'), 'O Kraken');
   assert.equal(withArticle('Rainha do Abismo'), 'A Rainha do Abismo');
+});
+
+test('abordagem entre capitães: prende, compara as tripulações, e quem repele fica livre um tempo', () => {
+  const { world, notices } = setup();
+  Object.assign(world, { map: { ...world.map, pvp: true } });
+  const a = strong(world, 'Gancho', 12), b = strong(world, 'Presa', 12);
+  Object.assign(a, { x: 600, y: 1800 }); Object.assign(b, { x: 700, y: 1800 });
+  a.stock.marujo = b.stock.marujo = 10; b.boardCd = 0;
+  const go = () => { a.boardCd = 0; world.commandTarget(a, b.id); world.commandBoard(a); };
+  go();
+  assert.match(notices.at(-1)!, /menos de 20%/);
+  b.hp = b.maxHp * 0.15;
+  const even = world.boardOdds(a, b);
+  b.stock.sabre = 10;
+  assert.ok(world.boardOdds(a, b) < even, 'sabres defendem o convés');
+  b.stock.sabre = 0;
+  // companheiro de grupo não se aborda
+  b.partyId = a.partyId = 99; go();
+  assert.equal(a.boarding, null);
+  b.partyId = a.partyId = null;
+  // repelida: o alvo não sai do lugar, e depois fica livre de ganchos
+  world.rng = () => 0.99;
+  go();
+  world.commandMove(b, 1500, 1800);
+  ticks(world, BOARD.time - 0.5);
+  assert.ok(Math.hypot(b.x - 700, b.y - 1800) < 40, 'preso pelos ganchos');
+  ticks(world, 0.7);
+  assert.ok(!b.dead && a.hp < a.maxHp && b.stock.marujo < 10);
+  assert.ok(b.boardSafe > BOARD.captain.safe - 1);
+  world.commandStop(b); Object.assign(b, { x: 700, y: 1800 }); go();
+  assert.match(notices.at(-1)!, /acabou de repelir/);
+  // tomada: afunda e paga mais que um afundamento comum
+  b.boardSafe = 0; b.hp = b.maxHp * 0.15; world.rng = () => 0;
+  const gold = a.gold;
+  go(); ticks(world, BOARD.time + 0.2);
+  assert.ok(b.dead);
+  assert.equal(a.gold - gold, Math.round(pvpReward(b.rank).gold * BOARD.captain.bonus));
+});
+
+test('história: capítulos em ordem, com lugares na água e longe das ilhas', () => {
+  for (const [i, k] of STORY_KEYS.entries()) {
+    const d = missionDef(k), g = d.goal;
+    assert.equal(d.after, STORY_KEYS[i - 1]);
+    assert.ok(i === 0 || d.level > missionDef(STORY_KEYS[i - 1]!).level);
+    if ('sea' in g && g.sea) assert.ok(MAPS[g.sea].minLevel <= d.level, k);
+    if (g.kind !== 'visit') continue;
+    assert.equal(g.count, g.places.length);
+    for (const p of g.places) for (const is of MAPS[g.sea].islands) assert.ok(Math.hypot(p.x - is.x, p.y - is.y) > is.r + 60, `${k}: ${p.x},${p.y}`);
+  }
+});
+
+test('história: visitar os lugares, receber o desfecho e abrir o capítulo seguinte', () => {
+  const { world, notices } = setup();
+  const p = strong(world, 'Contador', 12), k = 'historia_1', g = missionDef(k).goal;
+  p.missions.done = []; p.missions.active = {};
+  world.commandMission(p, 'accept', 'historia_2');
+  assert.match(notices.at(-1)!, /capítulo anterior/);
+  world.commandMission(p, 'accept', k);
+  assert.ok(g.kind === 'visit');
+  Object.assign(p, g.places[1]); ticks(world, 0.2);
+  assert.equal(p.missions.active[k], 0, 'fora de ordem não conta');
+  Object.assign(p, g.places[0]); ticks(world, 0.2);
+  assert.equal(p.missions.active[k], 1);
+  Object.assign(p, g.places[1]); ticks(world, 0.2);
+  assert.equal(p.missions.active[k], 2);
+  world.commandMission(p, 'claim', k);
+  assert.ok(notices.some((t) => t.includes(missionDef(k).fim!)));
+  assert.equal(storyNext(p.missions.done), 'historia_2');
+  // tomar navios: só na abordagem
+  world.commandMission(p, 'accept', 'historia_2');
+  const [sunk, taken] = world.spawnFleet('corsario', { x: p.x + 100, y: p.y }, 2);
+  sunk!.hp = 1; engage(world, p, sunk!.id); ticks(world, 2);
+  assert.ok(sunk!.dead);
+  assert.equal(p.missions.active.historia_2, 0);
+  Object.assign(taken!, { hp: 1, x: p.x + 100, y: p.y }); world.rng = () => 0;
+  world.commandTarget(p, taken!.id); world.commandBoard(p); ticks(world, BOARD.time + 0.2);
+  assert.ok(taken!.dead);
+  assert.equal(p.missions.active.historia_2, 1);
 });

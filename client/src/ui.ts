@@ -17,7 +17,7 @@ import { $live, live, esc } from './dom.ts';
 import { t } from './i18n.ts';
 import { DIVISIONS, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
-import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
+import { PETS as PET_DEFS } from '@seawar/shared';
 import { OVERLOAD, TOWERS } from '@seawar/shared';
 import { MAPS, PVP, isBeast, SHIP_MODELS, type AmmoKey } from '@seawar/shared';
 import { brief, toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
@@ -25,6 +25,7 @@ import { initTutor, updateTutor } from './tutor.ts';
 import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state, renderPos } from './state.ts';
+import { boardable } from './itens.ts';
 import { openWorldMap } from './worldmap.ts';
 import { isMate, renderParty, updateInviteButton } from './party.ts';
 
@@ -121,9 +122,10 @@ export function updateHud() {
     const mon = monsterOf(target), friendly = isMate(target.id) || rel === 'mesmo' || rel === 'alianca';
     $live('tAttack').textContent = me.att ? '⏹ Parar' : mon && isBeast(mon) ? '🔱 Arpoar' : '⚔ Atacar';
     $live('tAttack').hidden = friendly && !me.att;
-    $live('tBoard').hidden = !(mon?.pirate && !mon.admiral);
-    $live('tBoard').disabled = target.hp >= target.mhp * BOARD.hpFrac;
-    $live('tBoard').title = target.hp >= target.mhp * BOARD.hpFrac ? `Só com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco` : 'Abordar o navio pirata';
+    const frac = boardable(target), strong = target.hp >= target.mhp * frac;
+    $live('tBoard').hidden = !frac;
+    $live('tBoard').disabled = strong;
+    $live('tBoard').title = strong ? `Só com menos de ${Math.round(frac * 100)}% do casco` : 'Abordar o navio';
     if (!$('tInfo').hidden) renderInspect(target);
   } else $live('tInfo').hidden = true;
   if (target) {

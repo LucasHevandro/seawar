@@ -12,6 +12,16 @@
 - A peça é comprada uma vez, serve a toda a frota e vai do nível 1 (capitão 10, 2.000 pérolas) ao 5 (capitão 38, 600 dobrões). Fica na aba "Proa, velas e núcleo" da loja.
 - A troca é na janela do navio, fora de combate, e as predefinições guardam as três.
 
+### História: A luz roubada
+- Campanha nova em 12 capítulos, do nível 1 ao 40, contada na aba História da janela Missões: alguém levou a lente do farol, e a pista atravessa os cinco mares.
+- Objetivos novos: navegar até lugares marcados com um X na carta (uma seta mostra o caminho e um anel de luz marca o ponto) e tomar navios piratas na abordagem.
+- Cada capítulo abre depois do anterior, paga ouro, experiência e itens, e o desfecho fica guardado no diário.
+
+### Abordagem de almirantes e de capitães
+- Almirantes agora se rendem: com menos de 10% do casco dá para tomar a nau capitânia. A defesa é maior que a de um pirata comum, a derrota custa mais casco e a vitória dá 25% a mais de prêmio a todos que bateram.
+- Capitães também podem ser abordados com menos de 20% do casco. Os marujos e sabres de quem é abordado defendem o convés; os ganchos seguram os dois navios por 3 segundos, com os canhões liberados.
+- Vencendo, a recompensa de combate entre capitães é 60% maior. Quem repele fica 30 segundos livre de novos ganchos.
+
 ### Canhão de reparo
 - Item novo da barra: conserta 15% do casco de um companheiro de grupo ou de clã, a até 450 de distância, mesmo em combate. Vai no aliado marcado ou, sem um, no mais avariado por perto.
 - Gasta balas de remendo (loja, Suprimentos). Um navio pequeno conserta menos de um grande, o mesmo casco só aceita outro remendo depois de 6 segundos, e quem conserta alguém em luta também entra em combate.

@@ -241,6 +241,7 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 .m-path.open { border-color: #ffd166; }
 .m-path small { display: block; opacity: 0.8; }
 .m-path ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 0; padding: 0; list-style: none; }
+.m-tale { margin: 8px 4px; padding: 6px 12px; border-left: 2px solid #c9a86688; font-family: Georgia, serif; font-size: 13.5px; line-height: 1.5; }
 .m-path li { display: flex; gap: 6px; min-width: 0; }
 .m-path li > div { flex: 1; min-width: 0; }
 .m-path li b { display: block; font-size: 12px; }

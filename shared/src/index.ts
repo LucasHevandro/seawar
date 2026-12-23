@@ -2,6 +2,7 @@ export * from './constants.ts';
 export * from './precos.ts';
 export * from './canhoes.ts';
 export * from './missions.ts';
+export { VISIT_RADIUS } from './historia.ts';
 export * from './daily.ts';
 export * from './tutor.ts';
 export * from './monsters.ts';

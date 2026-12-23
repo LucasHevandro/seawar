@@ -1,6 +1,6 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
-  admiralQuota, AMMO, BOARD, BURN, HARPOON, HARPOONS, type HarpoonKey, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardCrew, boardDefense, boardPower,
+  admiralQuota, AMMO, BOARD, BURN, HARPOON, HARPOONS, type HarpoonKey, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardFrac, boardCrew, boardDefense, boardPower,
   elementMul, extraReach, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
@@ -31,25 +31,32 @@ export abstract class Combate extends Grupo {
   }
   /** Alcance contra este alvo: o do arpão nos monstros, o da munição no resto. */
   protected reach(s: PlayerShip, t: Ship) { return t.kind === 'npc' && isBeast(t.def) ? HARPOONS[s.harpoon].range : AMMO[s.ammo].range + extraReach(s.bat, s.bonus); }
-  /** Lança os ganchos no navio pirata alvo (pouco casco e colado nele). A luta no convés dura BOARD.time. */
+  /** Lança os ganchos no alvo: pirata, almirante ou outro capitão, com pouco casco e colado nele. A luta no convés dura BOARD.time. */
   commandBoard(s: PlayerShip) {
     if (s.dead || s.boarding) return;
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     const no = (why: string) => { this.ev.notify(s, why, 'bad'); };
-    if (!t || t.dead || t.kind !== 'npc' || !t.def.pirate) return no('Escolha um navio pirata para abordar.');
-    if (t.def.admiral) return no('Almirantes não se rendem: afunde a nau capitânia a canhão.');
+    if (!t || t.dead || (t.kind === 'npc' && !t.def.pirate)) return no('Escolha um navio pirata ou outro capitão para abordar.');
+    const why = t.kind === 'player' ? this.pvpWhy(s, t) : null;
+    if (why) return no(why);
+    if (t.kind === 'player' && t.boardSafe > 0) return no(`A tripulação de ${t.name} acabou de repelir uma abordagem: espere ${Math.ceil(t.boardSafe)}s.`);
+    const frac = boardFrac(t.kind === 'player' ? 'capitao' : t.def.admiral ? 'almirante' : 'pirata');
     if (s.boardCd > 0) return no(`Sua tripulação ainda se recupera: ${Math.ceil(s.boardCd)}s.`);
-    if (t.hp > t.maxHp * BOARD.hpFrac) return no(`O ${t.name} ainda está forte: baixe o casco dele para menos de ${Math.round(BOARD.hpFrac * 100)}%.`);
+    if (t.hp > t.maxHp * frac) return no(`O navio ainda está forte: baixe o casco dele para menos de ${Math.round(frac * 100)}%.`);
     if (dist(s, t) > BOARD.range) return no('Longe demais para abordar: encoste no navio.');
     s.boarding = { id: t.id, t: BOARD.time };
     s.attacking = false; s.destX = s.destY = null;
     s.combatT = REPAIR.combatLock;
     this.stopRepair(s);
-    this.ev.notify(s, `Ganchos lançados! Luta no convés do ${t.name} (${Math.round(this.boardOdds(s, t) * 100)}% de chance)...`);
+    this.ev.notify(s, `Ganchos lançados! Luta no convés de ${t.name} (${Math.round(this.boardOdds(s, t) * 100)}% de chance)...`);
+    if (t.kind === 'player') { t.combatT = REPAIR.combatLock; this.stopRepair(t, 'Reparo interrompido: seu navio está sendo abordado.'); this.ev.notify(t, `${s.name} lançou ganchos no seu navio! Seus marujos defendem o convés.`, 'bad'); }
   }
 
-  /** Chance de tomar o navio: valor de abordagem contra a defesa do pirata. */
-  protected boardOdds(s: PlayerShip, t: NpcShip) { return boardChance(this.boardPowerOf(s), boardDefense(t.def.power), s.bonus.board); }
+  /** Chance de tomar o navio: valor de abordagem contra a defesa do pirata ou o valor de abordagem do outro capitão. */
+  boardOdds(s: PlayerShip, t: Ship) {
+    if (t.kind === 'player') return boardChance(this.boardPowerOf(s), this.boardPowerOf(t), s.bonus.board - t.bonus.board);
+    return boardChance(this.boardPowerOf(s), boardDefense(t.def.power) * (t.def.admiral ? BOARD.admiral.def : 1), s.bonus.board);
+  }
   /** Valor de abordagem agora: força do nível + marujos que cabem no navio + sabres. */
   boardPowerOf(s: PlayerShip) { const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew); return boardPower(s.rank, c.crew, c.sabres); }
   /** Marujos (e sabres junto) que caem na luta. */
@@ -64,24 +71,26 @@ export abstract class Combate extends Grupo {
   /** Abordagem em andamento: segura os dois navios; no fim, toma o navio ou a tripulação é repelida. */
   protected tickBoarding(s: PlayerShip) {
     const b = s.boarding!, t = this.ships.get(b.id);
-    if (!t || t.dead || t.kind !== 'npc' || dist(s, t) > BOARD.range * 1.4) {
+    if (!t || t.dead || dist(s, t) > BOARD.range * 1.4 || (t.kind === 'player' && !!this.pvpWhy(s, t))) {
       s.boarding = null; s.boardCd = 5;
       this.ev.notify(s, 'A abordagem falhou: o navio escapou dos ganchos.', 'bad');
       return;
     }
     s.destX = s.destY = null; s.combatT = REPAIR.combatLock;
-    t.heldT = 0.3;
+    if (t.kind === 'npc') t.heldT = 0.3; else { t.hookT = 0.3; t.combatT = REPAIR.combatLock; }
     b.t -= DT;
     if (b.t > 0) return;
     s.boarding = null; s.boardCd = BOARD.cooldown;
     if (this.rng() < this.boardOdds(s, t)) {
-      this.ev.notify(s, `Você tomou o ${t.name}! O porão dele é seu.${this.boardLoss(s, BOARD.winLoss)}`, 'good');
+      this.ev.notify(s, t.kind === 'player' ? `Você tomou o navio de ${t.name}!${this.boardLoss(s, BOARD.winLoss)}` : `Você tomou o ${t.name}! O porão dele é seu.${this.boardLoss(s, BOARD.winLoss)}`, 'good');
+      if (t.kind === 'player') this.ev.notify(t, `${s.name} tomou o seu navio na abordagem.${this.boardLoss(t, BOARD.failLoss)}`, 'bad');
       this.sink(t, s.id, true);
     } else {
-      const lost = Math.round(s.maxHp * BOARD.failDmg);
+      const lost = Math.round(s.maxHp * BOARD.failDmg * (t.kind === 'npc' && t.def.admiral ? BOARD.admiral.fail : 1));
       s.hp = Math.max(1, s.hp - lost);
       this.ev.near(s, { type: 'hit', id: s.id, dmg: lost, ammo: 'ferro' });
-      this.ev.notify(s, `Sua tripulação foi repelida do ${t.name} (-${lost} de casco).${this.boardLoss(s, BOARD.failLoss)}`, 'bad');
+      this.ev.notify(s, `Sua tripulação foi repelida por ${t.name} (-${lost} de casco).${this.boardLoss(s, BOARD.failLoss)}`, 'bad');
+      if (t.kind === 'player') { t.boardSafe = BOARD.captain.safe; this.ev.notify(t, `Sua tripulação repeliu a abordagem de ${s.name}!${this.boardLoss(t, BOARD.winLoss)}`, 'good'); }
     }
   }
 
@@ -245,8 +254,8 @@ export abstract class Combate extends Grupo {
       this.rewardMonster(s, killer?.kind === 'player' ? killer : undefined, boarded);
       if (s.def.pirate && !s.def.admiral && this.map.persistent && ++this.pirateSunk >= admiralQuota(this.map.key) && !this.admiralAlive()) this.spawnAdmiral();
     }
-    else if (killer?.kind === 'player') this.rewardPvp(killer, s);
-    if (s.kind === 'player') { s.deaths++; s.attacking = s.repairing = false; s.shieldT = s.smokeT = 0; this.ev.progress(s); }
+    else if (killer?.kind === 'player') this.rewardPvp(killer, s, boarded);
+    if (s.kind === 'player') { s.deaths++; s.attacking = s.repairing = false; s.shieldT = s.smokeT = s.hookT = 0; s.boarding = null; this.ev.progress(s); }
     s.poisonT = s.burnT = s.freezeT = 0;
     for (const o of this.ships.values()) {
       if (o.targetId !== s.id) continue;

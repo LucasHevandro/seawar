@@ -3,7 +3,7 @@ import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_EXT,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, RIGS, RIG_STEPS, isRigKey, rigNext, priceText, skillCost, skillSlots, skillText,
-  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, priceWith, repTier, seasonOfCoin, shipStats,
+  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
   type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
   type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
 } from '@seawar/shared';
@@ -152,7 +152,7 @@ export abstract class Loja extends Oficina {
     if (action === 'accept') {
       if (prog != null) return;
       if (ms.done.includes(id)) { this.ev.notify(s, 'Você já cumpriu esta missão.', 'bad'); return; }
-      const why = missionBlock(id, s.level);
+      const why = missionBlock(id, s.level, ms.done);
       if (why) { this.ev.notify(s, why, 'bad'); return; }
       if (def.faction && repTier(s.rep[def.faction] ?? 0) < REP.contracts) {
         this.ev.notify(s, `${def.name}: requer ser ${REP.names[REP.contracts]} da ${FACTIONS[def.faction].name}.`, 'bad'); return;
@@ -171,6 +171,7 @@ export abstract class Loja extends Oficina {
     if (prog < def.goal.count) { this.ev.notify(s, `Ainda falta: ${prog}/${def.goal.count}.`, 'bad'); return; }
     delete ms.active[id];
     if (!def.repeat) ms.done.push(id);
+    if (def.fim) this.ev.notify(s, def.fim, 'good');
     s.gold += def.reward.gold;
     const parts = [`${def.reward.gold} de ouro`, `${def.reward.xp} XP`];
     for (const [item, qty] of Object.entries(def.reward.stock ?? {}) as [StockKey, number][]) {
@@ -241,16 +242,32 @@ export abstract class Loja extends Oficina {
   }
 
   /** Conta uma criatura afundada nas missões ativas do capitão. */
-  protected missionProgress(p: PlayerShip, victim: NpcShip) {
+  protected missionProgress(p: PlayerShip, victim: NpcShip, boarded = false) {
     for (const id of Object.keys(p.missions.active) as MissionKey[]) {
       const def = missionDef(id), g = def.goal, cur = p.missions.active[id]!;
       if (cur >= g.count) continue;
       if ('sea' in g && g.sea && g.sea !== this.map.key) continue;
-      const counts = g.kind === 'boss' ? !!victim.def.boss : g.kind === 'admiral' ? !!victim.def.admiral : g.kind === 'pirate' ? !!victim.def.pirate && !victim.merc
+      if (g.kind === 'visit') continue;
+      const counts = g.kind === 'board' ? boarded && !!victim.def.pirate && !victim.merc : g.kind === 'boss' ? !!victim.def.boss : g.kind === 'admiral' ? !!victim.def.admiral : g.kind === 'pirate' ? !!victim.def.pirate && !victim.merc
         : g.element ? victim.def.element === g.element : g.monster ? g.monster === victim.type : !victim.def.pirate; // "criaturas" não conta navios
       if (!counts) continue;
-      p.missions.active[id] = cur + 1;
-      if (cur + 1 >= g.count) this.ev.notify(p, `Missão cumprida: ${def.name}! Receba a recompensa na janela de Missões.`, 'good');
+      this.missionStep(p, id);
+    }
+  }
+  /** Soma um passo a uma missão ativa e avisa quando ela se cumpre. */
+  private missionStep(p: PlayerShip, id: MissionKey) {
+    const def = missionDef(id), n = p.missions.active[id] = p.missions.active[id]! + 1;
+    if (n >= def.goal.count) this.ev.notify(p, `Missão cumprida: ${def.name}! Receba a recompensa na janela de Missões.`, 'good');
+  }
+  /** Lugares da história: conta o próximo quando o navio passa por ele. */
+  tickVisits(p: PlayerShip) {
+    for (const id in p.missions.active) {
+      const k = id as MissionKey, prog = p.missions.active[k]!, at = visitSpot(k, prog, this.map.key);
+      if (!at || dist(p, at) > VISIT_RADIUS) continue;
+      this.missionStep(p, k);
+      const left = missionDef(k).goal.count - prog - 1;
+      if (left) this.ev.notify(p, left === 1 ? 'Lugar encontrado. Falta 1.' : `Lugar encontrado. Faltam ${left}.`, 'good');
+      this.ev.progress(p);
     }
   }
 

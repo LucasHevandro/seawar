@@ -66,6 +66,7 @@ export abstract class Movimento extends Itens {
 
   protected move(s: Ship) {
     if (s.freezeT > 0) { s.vx = s.vy = 0; return; } // preso no gelo
+    if (s.kind === 'player' && s.hookT > 0) { s.vx = s.vy = 0; return; } // preso pelos ganchos
     if (s.destX == null || s.destY == null) { s.vx *= 0.9; s.vy *= 0.9; }
     else {
       const d = Math.hypot(s.destX - s.x, s.destY - s.y), player = s.kind === 'player';

@@ -30,7 +30,7 @@ export type HarpoonKey = keyof typeof HARPOONS;
 export const HARPOON_KEYS = Object.keys(HARPOONS) as HarpoonKey[];
 export const isHarpoonKey = (k: unknown): k is HarpoonKey => typeof k === 'string' && Object.hasOwn(HARPOONS, k);
 
-/** Abordagem: só em navios piratas comuns (almirantes não se rendem), com pouco casco e colado neles. */
+/** Abordagem: navios piratas, almirantes e outros capitães, com pouco casco e colado neles. */
 export const BOARD = {
   /** o pirata precisa estar abaixo desta fração do casco */
   hpFrac: 0.25,
@@ -50,7 +50,13 @@ export const BOARD = {
   failDmg: 0.12,
   /** segundos até tentar de novo */
   cooldown: 15,
+  /** nau capitânia: quase afundada, tripulação de elite (defesa ×), prêmio de todos maior e derrota mais cara (×) */
+  admiral: { hpFrac: 0.1, def: 1.5, bonus: 1.25, fail: 1.5 },
+  /** outro capitão: a defesa é o valor de abordagem dele; vencendo, a recompensa sobe; repelido, ele fica `safe` segundos livre de ganchos */
+  captain: { hpFrac: 0.2, bonus: 1.6, safe: 30 },
 } as const;
+/** Fração do casco abaixo da qual dá para abordar este tipo de navio. */
+export const boardFrac = (kind: 'pirata' | 'almirante' | 'capitao') => (kind === 'pirata' ? BOARD : kind === 'almirante' ? BOARD.admiral : BOARD.captain).hpFrac;
 
 /** Marujos e sabres que entram na luta: o navio limita os marujos, e cada sabre arma um marujo. */
 export function boardCrew(marujos: number, sabres: number, crewCap: number) {

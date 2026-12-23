@@ -84,6 +84,8 @@ export class World extends Instancias {
     if (s.harpoonCd > 0) s.harpoonCd = Math.max(0, s.harpoonCd - DT);
     if (s.boardCd > 0) s.boardCd = Math.max(0, s.boardCd - DT);
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
+    if (s.hookT > 0) s.hookT = Math.max(0, s.hookT - DT);
+    if (s.boardSafe > 0) s.boardSafe = Math.max(0, s.boardSafe - DT);
     if (s.mendT > 0) s.mendT = Math.max(0, s.mendT - DT);
     if (s.smokeT > 0) s.smokeT = Math.max(0, s.smokeT - DT);
     if (s.stock.arpao >= HARPOON.reserve || s.combatT > 0) s.forgeT = 0;
@@ -94,6 +96,7 @@ export class World extends Instancias {
     if (s.bonusCd && this.tickBonusCd(s)) return; // partiu ou saiu: o navio já está em outro mar
     if (this.chests.length && !s.dead) this.pickChest(s);
     if (this.glints.length && !s.dead) this.pickGlint(s);
+    if (!s.dead) this.tickVisits(s);
     if (s.regatta) this.tickRegatta(s);
     if (this.wrecks.length && !s.dead) this.pickWreck(s);
     if (s.combatT <= 0 && s.ward < s.maxWard) s.ward = Math.min(s.maxWard, s.ward + s.maxWard * WARD.regen * DT);
