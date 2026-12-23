@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BONUS_MAPS, BONUS_RULES, GLINT, MAPS, MAX_PIECES, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REGION_SHOP, START_STOCK, TICK_RATE,
+  BONUS_MAPS, BONUS_RULES, GLINT, MAPS, MAX_PIECES, MONSTERS, MONSTER_KEYS, REGION_SHOP, START_STOCK, TICK_RATE,
   piecesNeeded, seaBlock, type BonusMapKey, type MapKey,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -24,7 +24,7 @@ function setup(map: MapKey = 'principal', populate = false) {
 let acc = 1;
 const captain = (w: World, rank = 32) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: [], tests: testsAt(rank) }, gold: 1000, kills: 0, deaths: 0, xp: xpFor(rank), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [], tests: testsAt(rank) }, gold: 1000, kills: 0, deaths: 0, xp: xpFor(rank), stock: { ...START_STOCK } });
   Object.assign(p, w.map.spawn);
   return p;
 };
@@ -62,14 +62,14 @@ test('obsidiana: só as criaturas das Cinzas soltam; o mercado só abre naquele 
   p.coins.obsidiana = 100;
   const other = setup('tormenta'), q = captain(other.world);
   q.coins.obsidiana = 100;
-  other.world.commandRegion(q, 'cristais');
+  other.world.commandRegion(q, 'perola');
   assert.equal(q.coins.obsidiana, 100);
   assert.match(other.notices.at(-1)!, /só atende no Mar das Cinzas/);
 
-  const cr = p.crystals;
-  world.commandRegion(p, 'cristais');
-  assert.equal(p.crystals, cr + REGION_SHOP.cristais.give.crystals!);
-  assert.equal(p.coins.obsidiana, 100 - REGION_SHOP.cristais.price);
+  const had = p.pearls;
+  world.commandRegion(p, 'perola');
+  assert.equal(p.pearls, had + REGION_SHOP.perola.give.pearls!);
+  assert.equal(p.coins.obsidiana, 100 - REGION_SHOP.perola.price);
   const charts = p.pieces.naufragios; // a caça já pode ter dado uma
   world.commandRegion(p, 'peca_fenda');
   assert.equal(p.pieces.naufragios, charts + 5);
@@ -169,7 +169,7 @@ test('Cemitério de Naufrágios: ondas de piratas, o Capitão Afogado no fim e b
     ticks(sea, 4);
   }
   assert.equal(sea.runSnap()!.st, 'vitoria');
-  assert.ok(notices.some((t) => t.startsWith('O Cemitério se cala! Baú:') && t.includes(`${def.chest.crystals} cristais`)));
+  assert.ok(notices.some((t) => t.startsWith('O Cemitério se cala! Baú:') && t.includes('pérolas')));
   assert.ok(a.pearls >= 12000 && a.pearls < 16000 && a.coins.dobrao >= 80, 'pérolas e dobrões do baú'); // os piratas também soltam um pouco
   assert.ok(Object.values(a.ws.bag).reduce<number>((n, q) => n + (q ?? 0), 0) >= 2, 'gemas do baú');
   ticks(sea, BONUS_RULES.exitDelay + 1);

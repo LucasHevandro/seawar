@@ -13,11 +13,11 @@ export const CAULDRON = {
   designRefund: 6000,
 } as const;
 
-export type CauldronPrizeKey = 'ouro' | 'cristais' | 'kit' | 'elite' | 'peca' | 'gema' | 'gema_rara' | 'perolas' | 'design';
+export type CauldronPrizeKey = 'ouro' | 'sucata' | 'kit' | 'elite' | 'peca' | 'gema' | 'gema_rara' | 'perolas' | 'design';
 export interface CauldronPrizeDef { name: string; icon: string; weight: number; rare?: boolean }
 export const CAULDRON_PRIZES: Record<CauldronPrizeKey, CauldronPrizeDef> = {
   ouro: { name: 'Saco de ouro', icon: '💰', weight: 30 },
-  cristais: { name: 'Cristais', icon: '🔷', weight: 18 },
+  sucata: { name: 'Sucata', icon: '⚙️', weight: 18 },
   elite: { name: 'Munição de elite', icon: '🎯', weight: 14 },
   kit: { name: 'Kits de reparo', icon: '🧰', weight: 12 },
   peca: { name: 'Peça de mapa', icon: '🗺️', weight: 10 },

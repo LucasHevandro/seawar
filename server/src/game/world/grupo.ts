@@ -1,12 +1,12 @@
 // Grupos de caça, regras de combate entre capitães e a divisão das recompensas.
 import {
   withArticle,
-  BOARD, BOSS_SHARE_MIN, CARTAS, CRYSTAL, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_PIECES, MAX_STOCK, MODULES, MODULE_KEYS, SALVAGE, PARTY, PIRATE_MODULE, PVP, RAID,
-  REP, SEASON, SEASONS, SEA_KEYS, factionHunting, openTest, piecesNeeded, partyShare, playerLevel, pvpBlock, pvpReward, rankFor, repTier, seaName,
+  BOARD, BOSS_SHARE_MIN, CARTAS, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_PIECES, MAX_STOCK, SALVAGE, PARTY, PVP, RAID,
+  REP, SEASON, SEASONS, factionHunting, openTest, piecesNeeded, partyShare, playerLevel, pvpBlock, pvpReward, rankFor, repTier, 
   splitReward, testGoalText, testProgress, unlocksAt, xpCap, ADMIRAL, type TestGoal, type DesignKey,
   type PartyMember,
 } from '@seawar/shared';
-import { STOCK_NAME, cap, dist, rand, type Vec, type PlayerShip, type NpcShip, type Ship } from './comum.ts';
+import { STOCK_NAME, dist, rand, type PlayerShip, type NpcShip, type Ship } from './comum.ts';
 import { Equipar } from './equipar.ts';
 
 export abstract class Grupo extends Equipar {
@@ -191,7 +191,7 @@ export abstract class Grupo extends Equipar {
         looter = who;
       }
     }
-    // almirante: o módulo raro vai para quem mais bateu, e o último disparo rende uma parte a mais do prêmio
+    // almirante: uma gema melhor vai para quem mais bateu, e o último disparo rende uma parte a mais do prêmio
     const top = def.admiral ? [...shares].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
     if (def.admiral && killer && present(killer.id)) shares.set(killer, (shares.get(killer) ?? 0) + ADMIRAL.lastShot);
     const mul = boarded ? BOARD.bonus : 1; // navio tomado: o porão inteiro
@@ -231,18 +231,10 @@ export abstract class Grupo extends Equipar {
       if (this.shared.season && !def.season && !def.fort && p === looter && Math.random() < SEASON.drop + SEASON.dropPerLevel * def.power)
         parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, 1 + Math.floor(def.power / 20)));
       if (def.season && this.shared.season && Math.random() < 0.1) { const got = this.addDesign(p, SEASONS[this.shared.season].design); if (got) parts.push(got); }
-      if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
-      else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.power))) parts.push(this.addCrystals(p, 1));
       { // gemas: chefões e almirantes dão uma a cada um; o resto, às vezes, a quem saqueia
         const gem = splitReward(def) ? this.randomGem(p, GEM.drop(def.power) + (Math.random() < GEM.bossUp ? 1 : 0))
           : p === looter && !def.fort && Math.random() < (def.pirate ? GEM.pirate : GEM.creature(def.power)) ? this.randomGem(p, GEM.drop(def.power)) : null;
         if (gem) parts.push(gem);
-      }
-      if (p === looter && def.pirate && !def.admiral) { // pirata comum: às vezes um módulo
-        if (Math.random() < PIRATE_MODULE * (boarded ? 2 : 1)) {
-          const common = MODULE_KEYS.filter((k) => !MODULES[k].rare), got = this.addModule(p, common[Math.floor(Math.random() * common.length)]!);
-          if (got) parts.push(got);
-        }
       }
       if (def.admiral && Math.random() < RAID.medalDrop && p.stock.medalhao < MAX_STOCK) { p.stock.medalhao++; parts.push('1 Medalhão do Motim'); }
       { // designs: o superchefe do raide (garantido para quem mais bateu) e os almirantes
@@ -251,7 +243,7 @@ export abstract class Grupo extends Equipar {
         if (dz && (Math.random() < DESIGN_DROP[dz as keyof typeof DESIGN_DROP] || (dz === 'motim' && p === best))) { const got = this.addDesign(p, dz); if (got) parts.push(got); }
       }
       if (p === top) {
-        const rare = MODULE_KEYS.filter((k) => MODULES[k].rare), got = this.addModule(p, rare[Math.floor(Math.random() * rare.length)]!);
+        const got = this.randomGem(p, GEM.drop(def.power) + 1);
         if (got) parts.push(got);
       }
       if (def.admiral && p === killer) parts.push(`último disparo: +${Math.round(ADMIRAL.lastShot * 100)}% do prêmio`);

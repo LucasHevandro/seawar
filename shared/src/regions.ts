@@ -50,34 +50,30 @@ export function normalizeCoins(raw: unknown): Coins {
 export const coinName = (k: CoinKey, n: number) => `${n} ${COINS[k].name[n === 1 ? 0 : 1]}`;
 
 // ---------- mercado regional ----------
-export interface RegionGive { stock?: Partial<Stock>; crystals?: number; pearls?: number; pieces?: Partial<Record<BonusMapKey, number>>; design?: DesignKey }
+export interface RegionGive { stock?: Partial<Stock>; pearls?: number; pieces?: Partial<Record<BonusMapKey, number>>; design?: DesignKey }
 export interface RegionOffer { name: string; desc: string; coin: CoinKey; price: number; give: RegionGive }
-export type RegionOfferKey = 'cristais' | 'perola' | 'kits' | 'escudos' | 'presas' | 'peca_fenda'
-  | 'ambar_cristais' | 'ambar_perolas' | 'ambar_polvora' | 'ambar_amuletos' | 'estilha_cristais' | 'estilha_perolas' | 'estilha_elite' | 'estilha_placas'
-  | 'selo_medalhao' | 'selo_cristais' | 'selo_peconha' | 'selo_abismo' | 'selo_perolas'
+export type RegionOfferKey = 'perola' | 'kits' | 'escudos' | 'presas' | 'peca_fenda'
+  | 'ambar_perolas' | 'ambar_polvora' | 'ambar_amuletos' | 'estilha_perolas' | 'estilha_elite' | 'estilha_placas'
+  | 'selo_medalhao' | 'selo_peconha' | 'selo_abismo' | 'selo_perolas'
   | 'ficha_bilhetes' | 'ficha_foguetes' | 'ficha_gemas' | 'ficha_perolas' | 'ficha_design' | 'insignia_design'
-  | 'floco_design' | 'floco_geada' | 'floco_cristais' | 'floco_perolas'
-  | 'concha_design' | 'concha_brasa' | 'concha_cristais' | 'concha_perolas'
-  | 'medalha_design' | 'medalha_foguetes' | 'medalha_cristais' | 'medalha_perolas'
-  | 'vela_design' | 'vela_peconha' | 'vela_cristais' | 'vela_perolas'
-  | 'insignia_cristais' | 'insignia_sangria' | 'insignia_medalhoes' | 'insignia_perolas';
+  | 'floco_design' | 'floco_geada' | 'floco_perolas'
+  | 'concha_design' | 'concha_brasa' | 'concha_perolas'
+  | 'medalha_design' | 'medalha_foguetes' | 'medalha_perolas'
+  | 'vela_design' | 'vela_peconha' | 'vela_perolas'
+  | 'insignia_sangria' | 'insignia_medalhoes' | 'insignia_perolas';
 export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
-  cristais: { name: 'Saco de cristais', desc: '5 cristais para os conveses.', coin: 'obsidiana', price: 25, give: { crystals: 5 } },
   perola: { name: 'Pérola negra', desc: '100 pérolas.', coin: 'obsidiana', price: 40, give: { pearls: 100 } },
   kits: { name: 'Caixa de reparo', desc: '2 kits de reparo.', coin: 'obsidiana', price: 12, give: { stock: { kit: 2 } } },
   escudos: { name: 'Escudos de basalto', desc: '2 escudos.', coin: 'obsidiana', price: 20, give: { stock: { escudo: 2 } } },
   presas: { name: 'Balas de presa', desc: '800 balas de presa (munição de elite contra criaturas).', coin: 'obsidiana', price: 30, give: { stock: { presa: 800 } } },
   peca_fenda: { name: '5 cartas náuticas', desc: 'Abrem o Cemitério de Naufrágios e a Fenda Vulcânica.', coin: 'obsidiana', price: 35, give: { pieces: { naufragios: 5 } } },
-  ambar_cristais: { name: 'Baú de cristais', desc: '10 cristais.', coin: 'ambar', price: 30, give: { crystals: 10 } },
   ambar_perolas: { name: 'Colar de pérolas', desc: '300 pérolas.', coin: 'ambar', price: 75, give: { pearls: 300 } },
   ambar_polvora: { name: 'Barril de pólvora fina', desc: '60 cargas de pólvora fina.', coin: 'ambar', price: 25, give: { stock: { polvora: 60 } } },
   ambar_amuletos: { name: 'Amuletos do deserto', desc: '3 amuletos.', coin: 'ambar', price: 30, give: { stock: { amuleto: 3 } } },
-  estilha_cristais: { name: 'Cofre de cristais', desc: '20 cristais.', coin: 'estilha', price: 35, give: { crystals: 20 } },
   estilha_perolas: { name: 'Pérolas negras', desc: '600 pérolas.', coin: 'estilha', price: 90, give: { pearls: 600 } },
   estilha_elite: { name: 'Munição do eclipse', desc: '1200 balas de peçonha e 1200 sangradoras.', coin: 'estilha', price: 45, give: { stock: { peconha: 1200, sangria: 1200 } } },
   estilha_placas: { name: 'Placas de metal negro', desc: '80 placas de blindagem.', coin: 'estilha', price: 30, give: { stock: { placa: 80 } } },
   selo_medalhao: { name: 'Medalhão do Motim', desc: 'Abre a Baía do Motim (raide).', coin: 'selo', price: 30, give: { stock: { medalhao: 1 } } },
-  selo_cristais: { name: 'Cofre de cristais', desc: '12 cristais.', coin: 'selo', price: 45, give: { crystals: 12 } },
   selo_peconha: { name: 'Barril de peçonha', desc: '1600 balas de peçonha (elite).', coin: 'selo', price: 25, give: { stock: { peconha: 1600 } } },
   selo_abismo: { name: 'Peça da Garganta Abissal', desc: 'Uma peça do mapa de grupo da Garganta Abissal.', coin: 'selo', price: 20, give: { pieces: { abismo: 1 } } },
   ficha_bilhetes: { name: 'Bilhetes das Brumas', desc: '2 bilhetes das Brumas.', coin: 'ficha', price: 8, give: { stock: { bilhete: 2 } } },
@@ -86,23 +82,18 @@ export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
   ficha_perolas: { name: 'Pérolas de festa', desc: '300 pérolas.', coin: 'ficha', price: 15, give: { pearls: 300 } },
   floco_design: { name: 'Design: Lanternas Geladas', desc: 'Casco branco com lanternas azuis (Oficina, aba Designs).', coin: 'floco', price: 90, give: { design: 'lanternas_geladas' } },
   floco_geada: { name: '3000 balas de geada', desc: 'Munição de gelo (fere mais as criaturas de fogo).', coin: 'floco', price: 25, give: { stock: { geada: 3000 } } },
-  floco_cristais: { name: 'Saco de cristais', desc: '10 cristais.', coin: 'floco', price: 40, give: { crystals: 10 } },
   floco_perolas: { name: 'Pérolas geladas', desc: '800 pérolas.', coin: 'floco', price: 50, give: { pearls: 800 } },
   concha_design: { name: 'Design: Vela Solar', desc: 'Velas douradas que brilham ao sol (Oficina, aba Designs).', coin: 'concha', price: 90, give: { design: 'vela_solar' } },
   concha_brasa: { name: '3000 balas de brasa', desc: 'Munição de fogo: fere mais os navios piratas e as criaturas de gelo.', coin: 'concha', price: 25, give: { stock: { brasa: 3000 } } },
-  concha_cristais: { name: 'Saco de cristais', desc: '10 cristais.', coin: 'concha', price: 40, give: { crystals: 10 } },
   concha_perolas: { name: 'Pérolas do sol', desc: '800 pérolas.', coin: 'concha', price: 50, give: { pearls: 800 } },
   medalha_design: { name: 'Design: Bandeirolas', desc: 'Cordame cheio de bandeirolas de festa (Oficina, aba Designs).', coin: 'medalha', price: 90, give: { design: 'bandeirolas' } },
   medalha_foguetes: { name: '10 foguetes', desc: 'Foguetes de longo alcance.', coin: 'medalha', price: 25, give: { stock: { foguete: 10 } } },
-  medalha_cristais: { name: 'Saco de cristais', desc: '10 cristais.', coin: 'medalha', price: 40, give: { crystals: 10 } },
   medalha_perolas: { name: 'Pérolas de festa', desc: '800 pérolas.', coin: 'medalha', price: 50, give: { pearls: 800 } },
   vela_design: { name: 'Design: Casco Afogado', desc: 'Madeira verde de quem voltou do fundo (Oficina, aba Designs).', coin: 'vela', price: 90, give: { design: 'casco_afogado' } },
   vela_peconha: { name: '3000 balas de peçonha', desc: 'Munição que envenena.', coin: 'vela', price: 25, give: { stock: { peconha: 3000 } } },
-  vela_cristais: { name: 'Saco de cristais', desc: '10 cristais.', coin: 'vela', price: 40, give: { crystals: 10 } },
   vela_perolas: { name: 'Pérolas de breu', desc: '800 pérolas.', coin: 'vela', price: 50, give: { pearls: 800 } },
   ficha_design: { name: 'Design: Lanternas de Festa', desc: 'Visual do navio com lanternas coloridas (Oficina, aba Designs).', coin: 'ficha', price: 60, give: { design: 'festa' } },
   insignia_design: { name: 'Design: Estandarte da Liga', desc: 'Visual do navio nas cores do Salão da Liga (Oficina, aba Designs).', coin: 'insignia', price: 80, give: { design: 'liga' } },
-  insignia_cristais: { name: 'Baú de cristais', desc: '20 cristais.', coin: 'insignia', price: 30, give: { crystals: 20 } },
   insignia_sangria: { name: 'Barril sangrador', desc: '2400 balas sangradoras (elite).', coin: 'insignia', price: 20, give: { stock: { sangria: 2400 } } },
   insignia_medalhoes: { name: 'Medalhões do Motim', desc: '2 medalhões do Motim.', coin: 'insignia', price: 15, give: { stock: { medalhao: 2 } } },
   insignia_perolas: { name: 'Cofre de pérolas', desc: '1000 pérolas.', coin: 'insignia', price: 25, give: { pearls: 1000 } },

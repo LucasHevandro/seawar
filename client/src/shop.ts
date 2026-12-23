@@ -1,6 +1,6 @@
-// Janela da loja: suprimentos (munição especial, kits), melhorias e estaleiro.
+// Janela da loja: suprimentos (munição especial, kits), canhões, extensões e estaleiro.
 // O servidor confere tudo (ouro, limites); aqui só mostramos e enviamos o pedido.
-import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, type ModuleKey,
+import { bonusOf, bonusText, priceWith, type BonusKey,
   EXTENSIONS, EXT_KEYS, EXT_MAX_LEVEL, extId, extPrice, extStats, extUpPrice, meltable, mulPrice, type ExtKey,
   COINS, COIN_KEYS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
 import { pearl } from './progress.ts';
@@ -9,12 +9,10 @@ import { t } from './i18n.ts';
 import { extraBonus } from './career.ts';
 import {
   CANNONS, CANNON_KEYS, CANNON_MAX_LEVEL, cannonAt, cannonUpCost, cannonUpLevel, cannonSlots, countCannons, type CannonKey, SEASONS,
-  SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, upgradeMax,
-  type ShipModelKey, type ShopItem, type StockKey, type UpgradeKey,
+  SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS,
+  type ShipModelKey, type ShopItem, type StockKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
-import { openMarket } from './market.ts';
-import { openCauldron } from './cauldron.ts';
 import { leagueState } from './league.ts';
 import { brief } from './hud.ts';
 import { state } from './state.ts';
@@ -49,7 +47,6 @@ const ITEM_ICON: Record<StockKey, string> = {
   medalhao: '<span class="shop-emoji">🏅</span>',
   arpao: '<span class="shop-emoji">🔱</span>',
 };
-const UPGRADE_ICON: Record<UpgradeKey, string> = { casco: '🛡️', canhoes: '💥', velas: '⛵', mira: '🔭', couraca: '🔷' };
 const BULK = 5;
 /** tamanho das miniaturas do estaleiro em relação ao sprite */
 const ICON_SCALE = 0.4;
@@ -61,9 +58,8 @@ const cost = (it: ShopItem, packs: number) => it.dobrao ? priceHtml({ dobrao: it
 const extLvl: Record<ExtKey, number> = { vigas: 1, reliquia: 1, velame: 1, lanternas: 1, arpoador: 1 };
 const bonusList = (b: object) => (Object.entries(b) as [BonusKey, number][]).map(([k, v]) => bonusText(k, v)).join(', ');
 /** Preço com o desconto do talento Amigo do estaleiro (mesma conta do servidor). */
-const myBonus = () => { const me = state.me!; return bonusOf(me.sk, me.mods, me.model, me.gear, extraBonus()); };
+const myBonus = () => { const me = state.me!; return bonusOf(me.sk, me.model, me.gear, extraBonus()); };
 const disc = (n: number) => (state.me ? priceWith(n, myBonus()) : n);
-export const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
 export const regionCoin = (k: CoinKey, n: number) => `<span class="obsidian coin-${k}" title="${COINS[k].name[1]}"></span> ${n}`;
 /** Moeda do mercado regional do mar onde estou (null = este mar não tem). */
 const hereCoin = () => MAPS[state.mapKey].coin ?? null;
@@ -71,7 +67,7 @@ const hereCoin = () => MAPS[state.mapKey].coin ?? null;
 /** Categorias da loja (coluna da esquerda); a busca procura em todas. */
 type ShopCat = 'suprimentos' | 'navios' | 'canhoes' | 'pecas' | 'especiais';
 const CATS: [ShopCat, string, string][] = [
-  ['suprimentos', '📦', 'Suprimentos'], ['navios', '⛵', 'Navios e melhorias'], ['canhoes', '💥', 'Canhões'], ['pecas', '🔩', 'Peças do navio'], ['especiais', '💎', 'Moedas especiais'],
+  ['suprimentos', '📦', 'Suprimentos'], ['navios', '⛵', 'Navios'], ['canhoes', '💥', 'Canhões'], ['pecas', '🔩', 'Extensões'], ['especiais', '💎', 'Moedas especiais'],
 ];
 let shopCat: ShopCat = 'suprimentos';
 function showCat(query = '') {
@@ -95,7 +91,7 @@ export function renderShop() {
       <p class="shop-note">${COINS[c].desc}</p>
       ${REGION_OFFER_KEYS.filter((k) => REGION_SHOP[k].coin === c).map((k) => { const o = REGION_SHOP[k]; return `
         <div class="shop-row" data-region="${k}">
-          <div class="shop-ico"><span class="shop-emoji">${o.give.crystals ? '<span class="crystal big"></span>' : o.give.pearls ? '⚪' : o.give.pieces ? '🗺️' : o.give.stock?.medalhao ? '🏅' : o.give.stock?.peconha ? '🧪' : o.give.stock?.presa ? '🦷' : o.give.stock?.kit ? '🧰' : '🛡️'}</span></div>
+          <div class="shop-ico"><span class="shop-emoji">${o.give.pearls ? '⚪' : o.give.pieces ? '🗺️' : o.give.stock?.medalhao ? '🏅' : o.give.stock?.peconha ? '🧪' : o.give.stock?.presa ? '🦷' : o.give.stock?.kit ? '🧰' : '🛡️'}</span></div>
           <div class="shop-info"><b>${o.name}</b><small>${o.desc}</small></div>
           <div class="shop-buy"><button class="shop-btn" data-regionbuy="${k}">Trocar<span>${regionCoin(o.coin, o.price)}</span></button></div>
         </div>`; }).join('')}</div>`).join('')}
@@ -113,7 +109,7 @@ export function renderShop() {
     </section>
     <section data-scat="navios">
     <h4>Navios</h4>
-    <p class="shop-note">As melhorias valem para todos os seus navios. Trocar de navio, só fora de combate.</p>
+    <p class="shop-note">Trocar de navio, só fora de combate.</p>
     ${SHIP_KEYS.map((k) => { const d = SHIP_MODELS[k]; return `
       <div class="shop-row ship-row" data-ship="${k}">
         <div class="shop-ico ship-ico"><img src="/assets/${k}_icon.webp" alt="${d.name}"></div>
@@ -126,14 +122,6 @@ export function renderShop() {
           </div></div>
         <div class="shop-buy"><button class="shop-btn ship" data-shipbtn="${k}"></button></div>
       </div>`; }).join('')}
-    <h4>Melhorias do navio</h4>
-    ${UPGRADE_KEYS.map((k) => `
-      <div class="shop-row" data-up="${k}">
-        <div class="shop-ico"><span class="shop-emoji">${UPGRADE_ICON[k]}</span></div>
-        <div class="shop-info"><b>${UPGRADES[k].name}</b><small>${UPGRADES[k].desc}</small>
-          <div class="pips">${'<i></i>'.repeat(upgradeMax(k))}</div></div>
-        <div class="shop-buy"><button class="shop-btn up" data-upgrade="${k}"></button></div>
-      </div>`).join('')}
     </section>
     <section data-scat="canhoes">
     <h4>Canhões</h4>
@@ -158,14 +146,6 @@ export function renderShop() {
           <div class="ext-lvl"><span>Nível</span>${Array.from({ length: EXT_MAX_LEVEL }, (_, i) => `<button data-extlvl="${i + 1}">${i + 1}</button>`).join('')}</div>
           <small data-stats></small><small class="have">Você tem: <b data-have></b></small></div>
         <div class="shop-buy"><button class="shop-btn" data-extbuy="1"></button><button class="shop-btn" data-extbuy="10"></button><button class="shop-btn up" data-extup></button></div>
-      </div>`; }).join('')}
-    <h4>Módulos</h4>
-    <p class="shop-note">Depois de comprar, encaixe em Navio › Equipamento. Pagos em pérolas, que vêm de almirantes, do Leviatã, das Brumas, das missões, dos Testes de Ascensão e, às vezes, de piratas.</p>
-    ${MODULE_KEYS.map((k) => { const d = MODULES[k]; return `
-      <div class="shop-row" data-module="${k}">
-        <div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
-        <div class="shop-info"><b>${d.name}${d.rare ? ' <small class="rare">raro</small>' : ''}</b><small>${d.desc} ${Object.entries(d.bonus).map(([s, v]) => bonusText(s as BonusKey, v)).join(', ')}.</small><small class="have">Você tem: <b data-have></b></small></div>
-        <div class="shop-buy"><button class="shop-btn" data-modbuy="${k}">Comprar<span>${pearl(d.pearls)}</span></button></div>
       </div>`; }).join('')}
     </section></div></div>`;
   body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
@@ -213,15 +193,6 @@ export function renderShop() {
       if (n && confirm(`${t('Desmanchar todos os guardados? Não dá para desfazer.')} ${n}× ${t(CANNONS[k].name)}`)) send({ type: 'gear', action: 'cannonMelt', key: k, n });
     };
   });
-  body.querySelectorAll<HTMLButtonElement>('[data-modbuy]').forEach((b) => {
-    b.onclick = () => {
-      const k = b.dataset.modbuy as ModuleKey;
-      if (pearlOk(MODULES[k].pearls, MODULES[k].name)) send({ type: 'module', action: 'buy', key: k });
-    };
-  });
-  body.querySelectorAll<HTMLButtonElement>('[data-upgrade]').forEach((b) => {
-    b.onclick = () => send({ type: 'upgrade', key: b.dataset.upgrade as UpgradeKey });
-  });
   // miniaturas na mesma escala entre si: o galeão aparece maior que a chalupa
   body.querySelectorAll<HTMLImageElement>('.ship-ico img').forEach((im) => {
     const fit = () => { im.style.width = `${Math.round(im.naturalWidth * ICON_SCALE)}px`; };
@@ -256,7 +227,7 @@ export function updateShop() {
   const me = state.me;
   if (!me || $('win-loja').hidden || !$('shopStatus')) return;
   $('shopStatus').innerHTML = `A loja atende em qualquer mar.`
-    + `<span class="gold">${walletHtml()} · ${crystal(me.cr)}${hereCoin() ? ` · ${regionCoin(hereCoin()!, me.co[hereCoin()!])}` : ''}</span>`;
+    + `<span class="gold">${walletHtml()}${hereCoin() ? ` · ${regionCoin(hereCoin()!, me.co[hereCoin()!])}` : ''}</span>`;
   const rc = hereCoin();
   // o mercado da moeda deste mar e a Loja da Fenda (em todos os mares)
   const season = leagueState.events.season?.active?.key;
@@ -290,24 +261,6 @@ export function updateShop() {
   }
   const bp = document.querySelector<HTMLElement>('[data-bp]');
   if (bp) { const cap = SHIP_MODELS[me.model].crew; bp.textContent = `Seu valor agora: ${me.bp} (o ${SHIP_MODELS[me.model].name} leva ${cap} marujos).`; }
-  for (const k of UPGRADE_KEYS) {
-    const row = document.querySelector<HTMLElement>(`#shopBody [data-up="${k}"]`)!;
-    const lvl = me.up[k], max = upgradeMax(k), base = UPGRADES[k].costs[lvl], price = base == null ? undefined : disc(base);
-    row.querySelectorAll('.pips i').forEach((p, i) => p.classList.toggle('on', i < lvl));
-    const b = row.querySelector<HTMLButtonElement>('[data-upgrade]')!;
-    if (price == null) { b.innerHTML = 'Máximo'; b.disabled = true; b.title = ''; continue; }
-    b.innerHTML = `Nível ${lvl + 1}/${max}<span>${coin(price)}</span>`;
-    b.disabled = me.gold < price;
-    b.title = me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
-  }
-  for (const k of MODULE_KEYS) {
-    const row = document.querySelector<HTMLElement>(`#shopBody [data-module="${k}"]`);
-    if (!row) continue;
-    row.querySelector('[data-have]')!.textContent = String(me.mods.owned[k] ?? 0);
-    const b = row.querySelector<HTMLButtonElement>('[data-modbuy]')!, cost = MODULES[k].pearls;
-    b.disabled = me.pearls < cost;
-    b.title = me.pearls < cost ? `Faltam ${cost - me.pearls} pérolas` : '';
-  }
   for (const k of EXT_KEYS) {
     const row = document.querySelector<HTMLElement>(`#shopBody [data-ext="${k}"]`);
     if (!row) continue;

@@ -1,8 +1,15 @@
 # Mudanças
 
-## Em preparação — a nova progressão (etapas 1 a 5 de 6)
+## Em preparação — a nova progressão (as seis etapas)
 
-Cinco primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+As seis etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+
+### Limpeza
+- Saíram do jogo as melhorias de loja, os módulos, os conveses, os oficiais (com a taverna) e os cristais. O poder do navio vem só de casco, canhões, extensões, gemas, talentos, conquistas, liga e fortes.
+- Tudo volta em moeda, pelo preço cheio: ouro e pérolas de cada melhoria, módulo, encaixe, peça de convés e tempo restante de oficial, e 50 pérolas por cristal. Um recado na conversa diz quanto cada capitão recebeu.
+- Mascotes viraram só companhia: continuam na conta, e as pérolas pagas por eles voltam.
+- As predefinições guardam navio, canhões, extensões, mascote e design.
+- Onde o prêmio era cristal ou módulo: o caldeirão dá sucata, os mercados e baús ficaram sem cristais e quem mais fere um almirante leva mais uma gema, um nível acima.
 
 ### Ligas, fortes e conquistas
 - A liga virou mensal, com quatro divisões: Bronze, Prata, Ouro e Almirantado. Cada uma dá de 1% a 4% de dano enquanto o capitão estiver nela. A semana que estava aberta foi paga pela regra antiga e todos começam na Bronze.

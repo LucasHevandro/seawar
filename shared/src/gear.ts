@@ -1,21 +1,8 @@
-// Equipamento: a bateria (canhoes.ts) e o nível dos canhões, as extensões do navio e os cristais.
+// Equipamento: a bateria (canhoes.ts) e o nível dos canhões, e as extensões do navio.
 import { SHIP_KEYS, type ShipModelKey } from './constants.ts';
 import { CANNON_KEYS, CANNON_MAX_LEVEL, cloneCannons, countCannons, fitCannons, newCannons, normalizeCannons, type CannonLevels, type CannonState } from './canhoes.ts';
 import type { Price } from './precos.ts';
 import type { Bonus, BonusKey } from './progression.ts';
-
-// ---------- cristais ----------
-export const MAX_CRYSTALS = 9999;
-export const CRYSTAL = {
-  /** chance de uma criatura comum soltar 1 cristal (sobe com o nível dela) */
-  creature: (power: number) => Math.min(0.25, 0.03 + power * 0.006),
-  /** chance de um pirata comum soltar 1 cristal (dobra na abordagem) */
-  pirate: 0.15,
-  /** chefões, almirantes e o Kraken: cristais para cada um que ganhou parte */
-  boss: [2, 5] as [number, number],
-  /** baú das Brumas */
-  brumas: 3,
-} as const;
 
 // ---------- extensões ----------
 export type ExtKey = 'vigas' | 'reliquia' | 'velame' | 'lanternas' | 'arpoador';

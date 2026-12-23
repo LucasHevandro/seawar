@@ -189,6 +189,7 @@ export class LeagueService {
     if (!list.length) return;
     if (!progress) credit(list);
     for (const r of list) {
+      if (!r.pearls && !r.dobrao && !r.insignia) { this.hooks.send(p, { type: 'notice', text: r.text, kind: 'good' }); continue; } // só um recado guardado
       this.hooks.send(p, { type: 'notice', text: `🏆 ${r.text} Prêmio: ${r.pearls} pérolas, ${r.dobrao ? `${coinName('dobrao', r.dobrao)}, ` : ''}${coinName('insignia', r.insignia)}.`, kind: 'good' });
     }
     this.hooks.changed(p);

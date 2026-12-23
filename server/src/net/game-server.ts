@@ -2,9 +2,9 @@ import { RARE_ME, TICK_RATE, type MeDelta, type MeSnap, type RareMe } from '@sea
 // Liga a simulação (World) aos jogadores conectados e ao banco.
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { RADAR_RADIUS, extraReach, splitShip, cloneWorkshop, cloneCrew, cloneDesigns, RENAME_WAIT, USERNAME_RE, type AccountInfo, cloneSkills, cloneModules, cloneAch,
-  isCannonKey, isSkillKey, isModuleKey, FORTS,
-  AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, cloneMissions, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
+import { RADAR_RADIUS, extraReach, splitShip, cloneWorkshop, cloneCrew, cloneDesigns, RENAME_WAIT, USERNAME_RE, type AccountInfo, cloneSkills, clonePresets, cloneAch,
+  isCannonKey, isSkillKey, FORTS,
+  AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, cloneMissions, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type ChartMark, type RankEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
@@ -51,7 +51,7 @@ const PING_MS = 15_000;
 const cds = (c: ItemCooldowns) => Object.fromEntries(USE_KEYS.map((k) => [k, +c[k].toFixed(1)])) as ItemCooldowns;
 
 /** Moedas que um pedido nunca pode deixar inválidas. */
-const WALLET = ['gold', 'pearls', 'crystals'] as const;
+const WALLET = ['gold', 'pearls'] as const;
 
 const accInfo = (a: Account): AccountInfo => ({ id: a.id, since: a.createdAt, rename: a.renamedAt ? a.renamedAt + RENAME_WAIT : 0 });
 
@@ -324,8 +324,8 @@ export class GameServer {
   }
   private progressOf(s: PlayerShip, home = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
-      stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], pvpKills: s.pvpKills, ...home, pearls: s.pearls, skills: cloneSkills(s.skills),
-      modules: cloneModules(s.modules), crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: cloneAch(s.ach), hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, crew: cloneCrew(s.crew), designs: cloneDesigns(s.designs), missions: cloneMissions(s.missions) });
+      stock: { ...s.stock }, color: s.color, shipModel: s.model, fleet: [...s.fleet], pvpKills: s.pvpKills, ...home, pearls: s.pearls, skills: cloneSkills(s.skills),
+      presets: clonePresets(s.presets), gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: cloneAch(s.ach), workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, crew: cloneCrew(s.crew), designs: cloneDesigns(s.designs), missions: cloneMissions(s.missions) });
   }
 
   // ---------- conexões ----------
@@ -437,8 +437,8 @@ export class GameServer {
       spot: sea.map.key === progress.sea ? progress.spot : null,
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, missions: progress.missions, pvpKills: progress.pvpKills,
       gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
-      stock: progress.stock, upgrades: progress.upgrades, pearls: progress.pearls, skills: progress.skills, modules: progress.modules,
-      crystals: progress.crystals, gear: progress.gear, coins: progress.coins, pieces: progress.pieces, ach: progress.ach, hires: progress.hires, workshop: progress.workshop, rep: progress.rep, crew: progress.crew, designs: progress.designs, league: await this.repo.leagueStanding(account.id),
+      stock: progress.stock, pearls: progress.pearls, skills: progress.skills, presets: progress.presets,
+      gear: progress.gear, coins: progress.coins, pieces: progress.pieces, ach: progress.ach, workshop: progress.workshop, rep: progress.rep, crew: progress.crew, designs: progress.designs, league: await this.repo.leagueStanding(account.id),
     });
     this.seaOf.set(ship, sea);
     this.link(c, ship);
@@ -489,10 +489,6 @@ export class GameServer {
       case 'skill':
         if (isSkillKey(msg.key)) world.commandSkill(me, msg.key, msg.n);
         break;
-      case 'module':
-        if (msg.action === 'unfit') world.commandModule(me, 'unfit', undefined, msg.slot);
-        else if ((msg.action === 'buy' || msg.action === 'fit') && isModuleKey(msg.key)) world.commandModule(me, msg.action, msg.key, msg.action === 'fit' ? msg.slot : undefined);
-        break;
       case 'raid':
         world.commandRaid(me);
         break;
@@ -503,7 +499,6 @@ export class GameServer {
         world.commandRegion(me, msg.offer);
         break;
       case 'title': world.commandTitle(me, msg.key); break;
-      case 'hire': world.commandHire(me, msg.key, msg.pay); break;
       case 'crew': world.commandCrew(me, msg.action, msg.key, 'exp' in msg ? msg.exp : undefined); break;
       case 'design': world.commandDesign(me, msg.key); break;
       case 'cauldron': world.commandCauldron(me, msg.n); break;
@@ -516,7 +511,6 @@ export class GameServer {
       case 'attack': world.commandAttack(me, msg.on === true); break;
       case 'repair': world.commandRepair(me); break;
       case 'buy': if (isStockKey(msg.item)) world.commandBuy(me, msg.item, Number(msg.packs)); break;
-      case 'upgrade': if (isUpgradeKey(msg.key)) world.commandUpgrade(me, msg.key); break;
       case 'use': if (isUseKey(msg.item)) world.commandUse(me, msg.item); break;
       case 'gear': world.commandGear(me, msg); break;
       case 'preset': world.commandPreset(me, msg.action, 'slot' in msg ? msg.slot : undefined, 'name' in msg ? msg.name : undefined); break;
@@ -666,10 +660,10 @@ export class GameServer {
         me: onlyChanged(c, { id: me.id, gold: me.gold, kills: me.kills, ammo: me.ammo, target: me.targetId,
               cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
               xp: me.xp, lvl: me.level, rk: me.rank, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
-              combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
+              combat: +me.combatT.toFixed(1), stock: me.stock,
               icd: cds(me.itemCd), fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), ...(run ? { run } : {}),
-              pearls: me.pearls, rx: extraReach(me.bat, me.bonus), ...(me.bat.over > 0 ? { ov: me.heat } : {}), sk: me.skills, mods: me.modules, lp: this.league.points(me.accountId), lg: me.league, pv: [...me.passives], cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, hi: me.hires, fr: me.rep, spd: Math.round(me.speed), cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }),
+              pearls: me.pearls, rx: extraReach(me.bat, me.bonus), ...(me.bat.over > 0 ? { ov: me.heat } : {}), sk: me.skills, ps: me.presets, lp: this.league.points(me.accountId), lg: me.league, pv: [...me.passives], gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, fr: me.rep, spd: Math.round(me.speed), cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }),
         ...(captains ? { online, ...(boss ? { boss } : {}), mini: captains.filter((p) => p !== me && this.onChart(me, p)).map((p): ChartMark => (mates(me, p) ? [p.id, Math.round(p.x), Math.round(p.y), 1] : [p.id, Math.round(p.x), Math.round(p.y)])) } : {}),
         ...(world.glints.length ? { glints: world.glints.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
         ...(world.wrecks.length ? { wrecks: world.wrecks.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),

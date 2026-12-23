@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, CLAN, FORT, FORTS, FORT_PERKS, CENTER, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, type ServerMsg,
+  AMMO, CLAN, FORT, FORTS, FORT_PERKS, CENTER, START_STOCK, TICK_RATE, playerLevel, type ServerMsg,
   CLAN_XP, FORT_KEYS, ISLANDS, MAPS, MONSTERS, PERKS, TOWERS, clanLevel, towerCost,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -34,9 +34,9 @@ async function setup(repo = new SqliteRepo(':memory:')) {
     byName: (n) => [...online.values()].find((p) => p.name.toLowerCase() === n.toLowerCase()),
     send: (p, m) => { sent.push([p, m]); if (m.type === 'notice') note(p, m.text); if (m.type === 'announce') announces.push(m.text); },
     broadcast: (m) => { if (m.type === 'announce') announces.push(m.text); },
-    progress: (p) => ({ accountId: p.accountId, gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, stock: p.stock, upgrades: p.upgrades, color: p.color,
+    progress: (p) => ({ accountId: p.accountId, gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, stock: p.stock, color: p.color,
       shipModel: p.model, fleet: p.fleet, missions: p.missions, pvpKills: p.pvpKills, sea: 'principal',
-      pearls: p.pearls, skills: p.skills, modules: p.modules, coins: p.coins }),
+      pearls: p.pearls, skills: p.skills, coins: p.coins }),
     changed: () => {},
     fortOwner: (k, c, sh, tw) => world.setFortOwner(k, c, sh, tw),
     restat: (p) => world.clanChanged(p),
@@ -51,7 +51,7 @@ async function setup(repo = new SqliteRepo(':memory:')) {
     const r = await auth.register(name, 'navegar1');
     if (!r.ok) throw new Error(r.error);
     const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-      missions: { active: {}, done: [], tests: testsAt(level) }, gold, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+      missions: { active: {}, done: [], tests: testsAt(level) }, gold, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK } });
     p.level = playerLevel(p.xp, p.missions.tests);
     online.set(p.accountId, p);
     clans.onLogin(p);

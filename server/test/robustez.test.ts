@@ -2,20 +2,20 @@
 // ou fazer outro capitão perder o progresso.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MISSIONS, SHIP_MODELS, isAmmoKey, isBonusKey, isExtId, isMissionKey, isModuleKey, isShipKey, isSkillKey, isCannonKey } from '@seawar/shared';
+import { MISSIONS, SHIP_MODELS, isAmmoKey, isBonusKey, isExtId, isMissionKey, isShipKey, isSkillKey, isCannonKey } from '@seawar/shared';
 import { settle, startServer, until, wait } from './apoio.ts';
 
 /** nomes que todo objeto do JavaScript tem, mas que não são itens do jogo */
 const FAKE = ['constructor', 'toString', 'hasOwnProperty', '__proto__', 'valueOf'];
 
 test('nomes internos do JavaScript não passam por itens do jogo', () => {
-  for (const k of FAKE) for (const is of [isShipKey, isCannonKey, isExtId, isModuleKey, isMissionKey, isAmmoKey, isBonusKey, isSkillKey]) assert.equal(is(k), false, k);
+  for (const k of FAKE) for (const is of [isShipKey, isCannonKey, isExtId, isMissionKey, isAmmoKey, isBonusKey, isSkillKey]) assert.equal(is(k), false, k);
   assert.ok(isShipKey(Object.keys(SHIP_MODELS)[0]) && isMissionKey(Object.keys(MISSIONS)[0]));
 });
 
 test('pedidos malformados não derrubam o servidor nem mexem na carteira', async () => {
   const g = await startServer(), a = await g.join('Curioso');
-  a.ship.level = 60; a.ship.gold = 5; a.ship.pearls = 3; a.ship.crystals = 2;
+  a.ship.level = 60; a.ship.gold = 5; a.ship.pearls = 3;
   const bad: unknown[] = [null, 1, 'x', [], {}, { type: 'nada' }, { type: 'constructor' }];
   for (const k of [...FAKE, null, 7, {}, { toString: 1 }]) {
     bad.push({ type: 'buyShip', model: k }, { type: 'switchShip', model: k }, { type: 'cannon', key: k, n: 1 }, { type: 'module', action: 'buy', key: k }, { type: 'module', action: 'fit', key: k, slot: 0 },
@@ -35,7 +35,7 @@ test('pedidos malformados não derrubam o servidor nem mexem na carteira', async
   }
   await settle(a.ws);
   g.game.tick();
-  assert.deepEqual([a.ship.gold, a.ship.pearls, a.ship.crystals], [5, 3, 2]);
+  assert.deepEqual([a.ship.gold, a.ship.pearls], [5, 3]);
   await g.game.flush();
   assert.equal((await g.repo.getProgress(a.id))!.gold, 5);
   // um erro inesperado dentro de um pedido também não derruba, e a carteira volta ao que era

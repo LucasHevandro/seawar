@@ -13,7 +13,6 @@ export interface BonusChest {
   gold: [number, number];
   xp: [number, number];
   pearls: [number, number];
-  crystals: number;
   coins?: { key: CoinKey; n: [number, number] }[];
   /** nível de cada gema do baú e a chance dela (padrão: uma 2 e uma 1) */
   gems?: [level: number, chance: number][];
@@ -76,7 +75,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Guardião das Brumas', monsters: [['brasa', 1], ['guardiao', 1]] },
     ],
     chest: {
-      gold: [8000, 12000], xp: [2500, 3500], pearls: [200, 300], crystals: 3,
+      gold: [8000, 12000], xp: [2500, 3500], pearls: [200, 300],
       items: [
         { item: 'foguete', chance: 1, min: 4, max: 6 },
         { item: 'mina', chance: 1, min: 2, max: 3 },
@@ -104,7 +103,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Capitão Afogado', monsters: [['afogado', 1]] },
     ],
     chest: {
-      gold: [50000, 70000], xp: [30000, 40000], pearls: [12000, 12000], crystals: 5, coins: [{ key: 'dobrao', n: [80, 80] }], gems: [[2, 1], [3, 1], [4, 0.35]],
+      gold: [50000, 70000], xp: [30000, 40000], pearls: [12000, 12000], coins: [{ key: 'dobrao', n: [80, 80] }], gems: [[2, 1], [3, 1], [4, 0.35]],
       items: [
         { item: 'geada', chance: 1, min: 1500, max: 2500 },
         { item: 'peconha', chance: 1, min: 800, max: 1200 },
@@ -136,7 +135,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Senhor da Fenda', monsters: [['senhor_fenda', 1], ['vulcanica', 1]] },
     ],
     chest: {
-      gold: [160000, 200000], xp: [120000, 150000], pearls: [32000, 32000], crystals: 9, gems: [[5, 1], [6, 0.5]],
+      gold: [160000, 200000], xp: [120000, 150000], pearls: [32000, 32000], gems: [[5, 1], [6, 0.5]],
       coins: [{ key: 'dobrao', n: [650, 650] }, { key: 'planta', n: [1, 1] }, { key: 'selo', n: [10, 15] }],
       items: [
         { item: 'cinza', chance: 1, min: 1500, max: 2500 },
@@ -158,7 +157,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'A Rainha do Abismo', monsters: [['rainha_abismo', 1], ['cinzenta', 3]] },
     ],
     chest: {
-      gold: [250000, 320000], xp: [180000, 230000], pearls: [9000, 12000], crystals: 14, coins: [{ key: 'selo', n: [25, 35] }],
+      gold: [250000, 320000], xp: [180000, 230000], pearls: [9000, 12000], coins: [{ key: 'selo', n: [25, 35] }],
       items: [
         { item: 'kit', chance: 1, min: 3, max: 4 },
         { item: 'escudo', chance: 1, min: 2, max: 3 },

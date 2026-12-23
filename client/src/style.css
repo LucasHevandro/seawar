@@ -82,8 +82,6 @@
   .slot-ico { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; font-size: 24px; line-height: 1; }
   .slot-ico svg { width: 30px; height: 30px; }
   .obsidian { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(135deg, #8a7a9a, #2a1f33 50%, #0d0a10); filter: drop-shadow(0 0 3px #ff7a3a99); }
-  .crystal.big { width: 18px; height: 22px; }
-  .crystal { display: inline-block; width: 10px; height: 13px; vertical-align: -2px; clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); background: linear-gradient(135deg, #e8fbff, #7fd6f2 45%, #2a7ea8); filter: drop-shadow(0 0 3px #7fd6f2aa); }
   .pearl { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -2px; background: radial-gradient(circle at 35% 30%, #ece4d0, #e9e4f2 45%, #a89fbf); border: 1px solid #6e6684; box-shadow: 0 0 4px #fff6; }
   .pg-head { display: flex; justify-content: space-between; margin-bottom: 8px; }
   .sk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -390,13 +388,6 @@ body.in-run #missionPanel { display: none; }
 .wpn-row .shop-buy { display: flex; gap: 4px; }
 
 /* oficina */
-.of-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
-.of-slot { background: #00000033; border: 1px solid #ece4d022; border-radius: 2px; padding: 5px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
-.of-slot.closed { opacity: .75; }
-.of-slot select { font-size: 11px; }
-.of-pieces { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
-.of-piece { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
-.of-piece .shop-btn { margin-left: auto; font-size: 11px; }
 .of-gems { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .of-gem { background: #00000033; border: 1px solid #ece4d022; border-radius: 2px; padding: 5px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; min-height: 44px; }
 .of-gem em { font-style: normal; font-size: 11px; opacity: .75; }
@@ -1407,7 +1398,6 @@ body.pop-open #buffs, body.pop-open #edgeGo { visibility: hidden; }
 .nv-thing small { font-size: 12px; color: #cdbb98; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; }
 /* propulsor */
 .nv-speed { text-align: center; } .nv-speed b { font-size: 34px; font-weight: normal; color: #f0dfb4; margin-right: 6px; }
-.nv-upg { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13.5px; } .nv-upg > div { flex: 1; } .nv-upg small { display: block; }
 .nv-list { flex: 1; min-height: 0; overflow: auto; font-size: 13px; line-height: 1.8; } .nv-list b { font-weight: normal; } .nv-list small { color: #a9c98a; }
 .nv-fleet { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 3px; } .nv-ship { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: #00000030; box-shadow: inset 0 0 0 1px #0d0a07; }
 .nv-ship > div { flex: 1; min-width: 0; } .nv-ship b { font-weight: normal; } .nv-ship small { display: block; font-size: 12.5px; } .nv-ship { gap: 6px !important; } .nv-ship .nv-btn { padding: 6px 8px; } .nv-ship b, .nv-ship small { white-space: nowrap; } .nv-ship canvas { width: 72px; height: 58px; flex: none; } .nv-ship.on { box-shadow: inset 0 0 0 2px #cfae72; } .nv-ship.locked canvas { filter: grayscale(.8) brightness(.7); }

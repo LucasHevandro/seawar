@@ -2,7 +2,7 @@
 import {
   withArticle,
   ADMIRAL, AMMO, BONUS_RULES, FORT, FORTS, HARPOON, LEAGUE, MERC, MONSTERS, MONSTER_KEYS, isBeast, isFriendlyRel, seaName, towerFx,
-  type FortKey, type MonsterDef, type MonsterKey, type TowerKey,
+  type FortKey, type MonsterKey, type TowerKey,
 } from '@seawar/shared';
 import { DT, CALM, CHASE_MIN, dist, rand, type Vec, type PlayerShip, type NpcShip, type Ship, type Fort } from './comum.ts';
 import { Movimento } from './movimento.ts';

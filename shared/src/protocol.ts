@@ -7,17 +7,16 @@ import type { MapKey, Passage } from './maps.ts';
 import type { BonusMapKey, Pieces, RunSnap } from './bonus.ts';
 import type { Coins, RegionOfferKey } from './regions.ts';
 import type { AchKey, AchState } from './achievements.ts';
-import type { HireKey, Hires } from './hires.ts';
-import type { DeckKey, GemId, GemKey, PetKey, PieceKey, Workshop } from './workshop.ts';
+import type { GemId, GemKey, PetKey, Workshop } from './workshop.ts';
 import type { Rep } from './factions.ts';
 import type { AvatarKey, EquipCat } from './perfil.ts';
 import type { MarketSnap, MarketSort } from './market.ts';
 import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey } from './trophies.ts';
-import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
+import type { PresetState, SkillKey, SkillState } from './progression.ts';
 import type { CannonKey } from './canhoes.ts';
 import type { ExtId, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
-import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
+import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey } from './constants.ts';
 
 // ---------- cliente -> servidor ----------
 /** Canais do chat: geral (todos os mares), mapa (só este mar), grupo, clã e privado. */
@@ -32,7 +31,6 @@ export type ClientMsg =
   | { type: 'attack'; on: boolean }               // liga/desliga os disparos no alvo atual
   | { type: 'repair' }                            // começa a reparar (parado e fora de combate)
   | { type: 'buy'; item: StockKey; packs: number }   // loja
-  | { type: 'upgrade'; key: UpgradeKey }             // loja
   | { type: 'use'; item: UseKey }                    // consumível da barra (kit, mina, foguete, escudo, amuleto, fumaça, gelo)
   | { type: 'passive'; item: PassiveKey; on: boolean } // pólvora e placas: liga/desliga
   | { type: 'gear'; action: 'cannonUp'; key: CannonKey }          // sobe o nível de todos os canhões do tipo
@@ -44,7 +42,7 @@ export type ClientMsg =
   | { type: 'equip'; action: 'add' | 'remove'; cat: EquipCat; id: string; n?: number }  // equipar ou guardar uma peça (fora de combate)
   | { type: 'equip'; action: 'fill' | 'clear'; cat: EquipCat }              // enche ou esvazia a categoria
   | { type: 'equip'; action: 'clearAll' }
-  | { type: 'equip'; action: 'slots'; gun: number; ext: number; mod: number } // compra encaixes extras
+  | { type: 'equip'; action: 'slots'; gun: number; ext: number } // compra encaixes extras
   | { type: 'profile'; avatar?: AvatarKey; fav?: DesignKey }                // retrato, ou marca/desmarca um design favorito
   | { type: 'rename'; name: string }                                        // troca o nome do capitão (também o de entrada)
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
@@ -61,17 +59,12 @@ export type ClientMsg =
   /** compra no mercado regional (paga em moeda do mar) */
   | { type: 'region'; offer: RegionOfferKey }
   | { type: 'title'; key: AchKey | null }
-  | { type: 'hire'; key: HireKey; pay: 'gold' | 'pearls' }
   | { type: 'crew'; action: 'recruit' | 'collect'; key: CaptainKey }        // Liga de Capitães
   | { type: 'crew'; action: 'send'; key: CaptainKey; exp: ExpeditionKey }
   | { type: 'design'; key: DesignKey | null }                                // visual do navio
   | { type: 'cauldron'; n: 1 | 10 }                                          // Caldeirão das Marés: um lance ou dez
   | { type: 'regatta'; action: 'start' | 'stop' }                            // Regata das Boias: larga do meio do Mar do Farol ou desiste
   // oficina
-  | { type: 'oficina'; action: 'slotUp'; deck: DeckKey; slot: number }
-  | { type: 'oficina'; action: 'pieceBuy' | 'pieceUp'; piece: PieceKey }
-  | { type: 'oficina'; action: 'pieceFit'; deck: DeckKey; slot: number; piece: PieceKey }
-  | { type: 'oficina'; action: 'pieceUnfit'; deck: DeckKey; slot: number }
   | { type: 'oficina'; action: 'gemBuy'; gem: GemKey; n?: number }
   | { type: 'oficina'; action: 'gemFuse'; id: GemId; n?: number }
   | { type: 'oficina'; action: 'gemFit'; slot: number; id: GemId }
@@ -81,9 +74,6 @@ export type ClientMsg =
   | { type: 'cross' }                               // encostado na borda: viaja para o mar vizinho
   | { type: 'board' }                              // lança os ganchos no navio pirata alvo
   | { type: 'skill'; key: SkillKey; n: number }          // compra pontos de um talento
-  | { type: 'module'; action: 'buy'; key: ModuleKey }   // joalheiro, em pérolas
-  | { type: 'module'; action: 'fit'; key: ModuleKey; slot: number } // encaixa no navio em uso (fora de combate)
-  | { type: 'module'; action: 'unfit'; slot: number }
   // ---------- clã ----------
   | { type: 'clan'; action: 'create'; name: string; tag: string; color: number }
   | { type: 'clan'; action: 'invite'; name: string }                // capitão online, pelo nome
@@ -182,7 +172,6 @@ export interface MeSnap {
   rep: 0 | 1;      // reparando
   combat: number;  // segundos até poder reparar (0 = fora de combate)
   stock: Stock;    // munição especial e consumíveis
-  up: Upgrades;    // melhorias compradas
   icd: ItemCooldowns; // segundos até poder usar de novo cada item
   fleet: ShipModelKey[]; // navios comprados
   model: ShipModelKey;   // navio em uso
@@ -194,24 +183,22 @@ export interface MeSnap {
   co: Coins;             // moedas regionais
   pc: Pieces;            // peças de mapa
   ach: AchState;         // conquistas
-  hi: Hires;             // oficiais contratados (fim do contrato, ms)
   fr: Rep;               // reputação com as facções elementais
   spd: number;           // velocidade máxima do navio agora
   lg: LeagueStanding;    // liga, pontos de elite da carreira e bônus do mês
   cw: CrewState;         // capitães contratados e expedições
   dsn: DesignState;      // designs do navio
   pk: number;            // capitães afundados (com recompensa)
-  ws: Workshop;          // oficina: conveses, gemas e mascotes
+  ws: Workshop;          // oficina: gemas e mascotes
   /** recarga do arpão (s) */
   hcd: number;           // segundos até o próximo arpão
   bcd: number;           // segundos até poder abordar de novo
   brd?: number;          // abordagem em andamento: segundos restantes
   pearls: number;        // moeda rara
   sk: SkillState;        // talentos
-  mods: ModuleState;     // módulos possuídos e encaixados
+  ps: PresetState;       // predefinições do navio
   lp: number;            // pontos de elite no mês
   pv: PassiveKey[];      // itens passivos ligados
-  cr: number;            // cristais
   gear: GearState;       // níveis dos canhões e extensões
   ov?: number;           // sobrecarga: salvas de elite acumuladas (só com canhões soberanos)
   rx: number;            // alcance a mais dos canhões e talentos, somado ao da munição
@@ -219,7 +206,7 @@ export interface MeSnap {
 }
 
 /** Partes grandes de `me` que quase nunca mudam: só vêm no snapshot em que mudaram. */
-export const RARE_ME = ['stock', 'up', 'fleet', 'ms', 'co', 'pc', 'ach', 'hi', 'fr', 'lg', 'cw', 'dsn', 'ws', 'sk', 'mods', 'gear'] as const satisfies readonly (keyof MeSnap)[];
+export const RARE_ME = ['stock', 'fleet', 'ms', 'co', 'pc', 'ach', 'fr', 'lg', 'cw', 'dsn', 'ws', 'sk', 'ps', 'gear'] as const satisfies readonly (keyof MeSnap)[];
 export type RareMe = (typeof RARE_ME)[number];
 export type MeDelta = Omit<MeSnap, RareMe> & Partial<Pick<MeSnap, RareMe>>;
 

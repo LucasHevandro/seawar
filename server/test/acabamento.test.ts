@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CAULDRON, CAULDRON_KEYS, CAULDRON_PRIZES, CENTER, MAPS, NO_UPGRADES, START_STOCK, WRECK, cauldronCost, rollCauldron,
+  CAULDRON, CAULDRON_KEYS, CAULDRON_PRIZES, CENTER, MAPS, START_STOCK, WRECK, cauldronCost, rollCauldron,
   type CauldronPrize, type CauldronPrizeKey, type ServerMsg,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -16,7 +16,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, lvl = 20) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: [], tests: testsAt(lvl) }, gold: 0, kills: 0, deaths: 0, xp: xpFor(lvl), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [], tests: testsAt(lvl) }, gold: 0, kills: 0, deaths: 0, xp: xpFor(lvl), stock: { ...START_STOCK } });
   return p;
 };
 const toPort = (p: PlayerShip) => Object.assign(p, { x: CENTER.x, y: CENTER.y, destX: null, destY: null });
@@ -88,6 +88,6 @@ test('caldeirão: o design sai uma vez; repetido vira pérolas', () => {
   c.cauldronPrize(p, 'design');
   assert.equal(p.pearls - pearls, CAULDRON.designRefund);
   assert.equal(p.designs.owned.filter((d) => d === 'espuma_mares').length, 1);
-  const cr = p.crystals; c.cauldronPrize(p, 'cristais'); assert.ok(p.crystals > cr);
+  const scrap = p.coins.sucata; c.cauldronPrize(p, 'sucata'); assert.ok(p.coins.sucata > scrap);
   const kits = p.stock.kit; c.cauldronPrize(p, 'kit'); assert.ok(p.stock.kit > kits);
 });

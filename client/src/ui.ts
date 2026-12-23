@@ -1,7 +1,7 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { ELEMENTS, elementMul, BONUS_MAPS, COINS, COIN_KEYS, bonusOf } from '@seawar/shared';
+import { ELEMENTS, elementMul, BONUS_MAPS, COINS, COIN_KEYS } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
-import { extraBonus, renderCareer } from './career.ts';
+import { renderCareer } from './career.ts';
 import { openMarket, renderMarket } from './market.ts';
 import { openCauldron, renderCauldron } from './cauldron.ts';
 import { renderOficina } from './oficina.ts';
@@ -10,7 +10,7 @@ import { portrait } from './retratos.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
 import { leagueState, openLeague, renderLeague, updateEventBar } from './league.ts';
-import { fmtRace, EVENTS, HIRES, PERKS, PETS, bonusText, type HireKey, type PerkKey } from '@seawar/shared';
+import { fmtRace, EVENTS, PERKS, PETS, bonusText, type PerkKey } from '@seawar/shared';
 import { keyLabel, onSettings, settings, saveSettings, type ChatShowKey, type KeyAction } from './settings.ts';
 import { renderOptions } from './options.ts';
 import { $live, live, esc } from './dom.ts';
@@ -19,7 +19,7 @@ import { DIVISIONS, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { OVERLOAD, TOWERS } from '@seawar/shared';
-import { MAPS, MONSTERS, PVP, isBeast, SHIP_MODELS, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, type AmmoKey } from '@seawar/shared';
+import { MAPS, PVP, isBeast, SHIP_MODELS, type AmmoKey } from '@seawar/shared';
 import { brief, toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
 import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
@@ -61,7 +61,6 @@ export function updateHud() {
   const fmt = (n: number) => n.toLocaleString('pt-BR');
   $live('gold').textContent = fmt(me.gold); $live('kills').textContent = String(me.kills);
   $live('pearls').textContent = fmt(me.pearls);
-  $live('crystals').textContent = fmt(me.cr);
   $live('dobroes').textContent = fmt(me.co.dobrao);
   // moedas regionais que o capitão tem (cada uma com a sua cor)
   $live('resCoins').innerHTML = COIN_KEYS.filter((k) => k !== 'dobrao' && me.co[k] > 0).map((k) => `<span title="${COINS[k].name[1]}"><span class="obsidian coin-${k}"></span> <b>${fmt(me.co[k])}</b></span>`).join('');
@@ -168,10 +167,9 @@ function renderInspect(t: NonNullable<ReturnType<typeof state.ships.get>>['info'
 // ---------- buffs ativos ----------
 let lastBuffs = '';
 const leftTxt = (ms: number) => { const m = Math.max(0, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m}min`; };
-/** Fileira acima do painel do navio: oficiais (com tempo), mascote, passivos, clã, evento, escudo e males. */
+/** Fileira acima do painel do navio: mascote, passivos, clã, evento, escudo e males. */
 function updateBuffs(mine: { sh?: 1; sm?: 1; sl: 0 | 1; br: 0 | 1; pz?: 1; fz?: 1 }) {
   const me = state.me!, now = Date.now(), out: { i: string; t: string; c?: string; bad?: boolean }[] = [];
-  for (const [k, end] of Object.entries(me.hi) as [HireKey, number][]) if (end > now) out.push({ i: HIRES[k].icon, t: HIRES[k].name, c: leftTxt(end - now) });
   if (me.ws.on) out.push({ i: PETS[me.ws.on].icon, t: `${PETS[me.ws.on].name} a bordo` });
   for (const k of me.pv) out.push({ i: k === 'polvora' ? '⚫' : '🔩', t: k === 'polvora' ? 'Pólvora fina ligada' : 'Placas de blindagem ligadas', c: String(me.stock[k]) });
   if (me.ov != null) out.push(me.ov >= OVERLOAD.every ? { i: '👑', t: 'Sobrecarga pronta: a próxima salva de elite sai mais forte', c: '⚡' } : { i: '👑', t: 'Sobrecarga: salvas de elite até a próxima salva mais forte', c: `${me.ov}/${OVERLOAD.every}` });

@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MarketSort, MarketTrade, MissionState, ShipModelKey, Stock, Upgrades, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey, LeagueStanding, DivisionKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
+import type { MarketSort, MarketTrade, MissionState, ShipModelKey, Stock, MapKey, PresetState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Workshop, Rep, StockKey, LeagueStanding, DivisionKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -26,7 +26,6 @@ export interface Progress {
   deaths: number;
   xp: number;
   stock: Stock;
-  upgrades: Upgrades;
   color: string;
   /** navio em uso */
   shipModel: ShipModelKey;
@@ -43,20 +42,18 @@ export interface Progress {
   pearls: number;
   /** árvore de habilidades */
   skills: SkillState;
-  /** módulos possuídos e encaixados em cada navio */
-  modules: ModuleState;
-  /** cristais e equipamento (ausentes = nada) */
-  crystals?: number;
+  /** predefinições do navio (ausentes = nenhuma) */
+  presets?: PresetState;
+  /** equipamento (ausente = nada) */
   gear?: GearState;
   /** moedas regionais e peças de mapa (ausentes = nada) */
   coins?: Coins;
   pieces?: Pieces;
-  /** conquistas e oficiais contratados (ausentes = nada) */
+  /** conquistas (ausentes = nada) */
   ach?: AchState;
-  hires?: Hires;
   rep?: Rep;
   crew?: CrewState; designs?: DesignState;
-  /** oficina: conveses, gemas e mascotes (ausente = nada) */
+  /** oficina: gemas e mascotes (ausente = nada) */
   workshop?: Workshop;
 }
 

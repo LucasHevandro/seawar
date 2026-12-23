@@ -63,23 +63,20 @@ test('XP é salva e lida do banco', async () => {
   await repo.close();
 });
 
-test('estoque e melhorias são salvos; dados estranhos no banco são corrigidos', async () => {
+test('estoque é salvo; dados estranhos no banco são corrigidos', async () => {
   const repo = new SqliteRepo(':memory:');
   const auth = new AuthService(repo);
   const reg = await auth.register('Grumete', 'navegar1');
   assert.ok(reg.ok);
   if (!reg.ok) return;
   const p = (await repo.getProgress(reg.account.id))!;
-  assert.deepEqual(p.upgrades, { casco: 0, canhoes: 0, velas: 0, mira: 0, couraca: 0 });
   assert.ok(p.stock.kit > 0);
-  await repo.saveProgress({ ...p, stock: { ...p.stock, brasa: 7 }, upgrades: { ...p.upgrades, velas: 3 } });
+  await repo.saveProgress({ ...p, stock: { ...p.stock, brasa: 7 } });
   const q = (await repo.getProgress(reg.account.id))!;
   assert.equal(q.stock.brasa, 7);
-  assert.equal(q.upgrades.velas, 3);
-  await repo.saveProgress({ ...q, stock: { corrente: -5, brasa: 1e9, kit: 2.7 } as never, upgrades: { casco: 99 } as never });
+  await repo.saveProgress({ ...q, stock: { corrente: -5, brasa: 1e9, kit: 2.7 } as never });
   const r = (await repo.getProgress(reg.account.id))!;
   assert.deepEqual(r.stock, { ...START_STOCK, corrente: 0, brasa: MAX_STOCK }); // itens que faltam vêm com o estoque inicial
-  assert.equal(r.upgrades.casco, 5);
   assert.equal(r.sea, 'principal');
   await repo.saveProgress({ ...r, sea: 'tormenta' });
   assert.equal((await repo.getProgress(reg.account.id))!.sea, 'tormenta');
@@ -114,7 +111,7 @@ test('frota e missões salvas; navio desconhecido ou não comprado volta para a 
   await repo.close();
 });
 
-test('pérolas, habilidades e módulos são salvos; o banco não aceita mais que o permitido', async () => {
+test('pérolas, habilidades e predefinições são salvos; o banco não aceita mais que o permitido', async () => {
   const repo = new SqliteRepo(':memory:');
   const auth = new AuthService(repo);
   const reg = await auth.register('Perolado', 'navegar1');
@@ -123,20 +120,19 @@ test('pérolas, habilidades e módulos são salvos; o banco não aceita mais que
   const p = (await repo.getProgress(reg.account.id))!;
   assert.equal(p.pearls, 0);
   assert.deepEqual(p.skills, { ranks: {} });
-  assert.deepEqual(p.modules, { owned: {}, fit: {} });
+  assert.deepEqual(p.presets, {});
   await repo.saveProgress({ ...p, xp: xpFor(4), pearls: 7, skills: { ranks: { faro: 2 } },
-    modules: { owned: { leme_bronze: 1 }, fit: { sloop: ['leme_bronze'] } } });
+    presets: { pre: [{ n: 'Caça', ext: { velame1: 2 }, pet: null }], on: 0 } });
   const q = (await repo.getProgress(reg.account.id))!;
   assert.equal(q.pearls, 7);
   assert.deepEqual(q.skills, { ranks: { faro: 2 } });
-  assert.deepEqual(q.modules, { owned: { leme_bronze: 1 }, fit: { sloop: ['leme_bronze'] } });
-  // talento acima do máximo; módulo encaixado duas vezes com um só; chave estranha; pérolas negativas
+  assert.deepEqual(q.presets, { pre: [{ n: 'Caça', ext: { velame1: 2 }, pet: null }], on: 0 });
+  // talento acima do máximo; predefinição com peça que não existe; chave estranha; pérolas negativas
   await repo.saveProgress({ ...q, pearls: -5, skills: { ranks: { faro: 99, mira: -4, xyz: 3 } as never },
-    modules: { owned: { leme_bronze: 1, falso: 2 } as never, fit: { escuna: ['leme_bronze', 'leme_bronze'], sloop: ['leme_bronze'] } } });
+    presets: { pre: [{ n: '', ext: { nada9: 4 }, pet: 'lobo', ship: 'canoa' }], on: 7 } as never });
   const r = (await repo.getProgress(reg.account.id))!;
   assert.equal(r.pearls, 0);
   assert.deepEqual(r.skills.ranks, { faro: 20 });
-  assert.deepEqual(r.modules.owned, { leme_bronze: 1 });
-  for (const fit of Object.values(r.modules.fit)) assert.equal(fit.filter((k) => k === 'leme_bronze').length, 1); // a mesma peça serve a vários navios, uma vez em cada
+  assert.deepEqual(r.presets, { pre: [{ n: 'Predefinição 1', ext: {} }], on: 0 });
   await repo.close();
 });

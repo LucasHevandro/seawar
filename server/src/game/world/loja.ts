@@ -1,11 +1,11 @@
-// Compras e melhorias: munição, talentos, módulos, equipamento, missões e estaleiro.
+// Compras: munição, talentos, equipamento, missões e estaleiro.
 import {
-  COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
-  MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, MODULES, REGION_SHOP, REP, SEASON, SEASONS,
-  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, UPGRADES, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, priceText, skillCost, skillSlots, skillText,
-  fittedCount, isRegionOfferKey, isCannonKey, missionBlock, missionDef, modSlots, priceWith, repTier, seasonOfCoin, shipStats,
-  upgradeMax, type ExtId, type Price, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey, type ModuleKey,
-  type ShipModelKey, type SkillKey, type StockKey, type UpgradeKey, type CannonKey,
+  COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_EXT,
+  MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
+  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, priceText, skillCost, skillSlots, skillText,
+  isRegionOfferKey, isCannonKey, missionBlock, missionDef, priceWith, repTier, seasonOfCoin, shipStats,
+  type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
+  type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
 } from '@seawar/shared';
 import { STOCK_NAME, type PlayerShip, type NpcShip } from './comum.ts';
 import { Oficina } from './oficina.ts';
@@ -36,20 +36,6 @@ export abstract class Loja extends Oficina {
     this.ev.progress(s);
   }
 
-  commandUpgrade(s: PlayerShip, key: UpgradeKey) {
-    const def = UPGRADES[key];
-    if (!def || s.dead) return;
-    const lvl = s.upgrades[key];
-    if (lvl >= upgradeMax(key)) { this.ev.notify(s, `${def.name} já está no máximo.`); return; }
-    const price = priceWith(def.costs[lvl]!, s.bonus);
-    if (s.gold < price) { this.ev.notify(s, `Ouro insuficiente: custa ${price}.`, 'bad'); return; }
-    s.gold -= price;
-    s.upgrades[key] = lvl + 1;
-    this.refreshStats(s);
-    this.ev.notify(s, `${def.name}: nível ${lvl + 1}.`, 'good');
-    this.ev.progress(s);
-  }
-
   // ---------- talentos ----------
   /** Compra pontos de um talento, em qualquer lugar. */
   commandSkill(s: PlayerShip, key: SkillKey, count: unknown = 1) {
@@ -61,39 +47,6 @@ export abstract class Loja extends Oficina {
     s.gear.cn.t = skillSlots(s.skills.ranks, 'gun'); s.gear.ext.t = skillSlots(s.skills.ranks, 'ext');
     this.refreshStats(s);
     this.ev.notify(s, `Talento ${d.name}: ${have + n}/${SKILL_MAX}, ${skillText(key, have + n)}.`, 'good');
-    this.ev.progress(s);
-  }
-
-  // ---------- módulos ----------
-  commandModule(s: PlayerShip, action: 'buy' | 'fit' | 'unfit', key?: ModuleKey, slot?: number) {
-    if (s.dead) return;
-    if (action !== 'buy' && this.fighting(s)) return;
-    const m = s.modules;
-    if (action === 'buy') {
-      const d = key ? MODULES[key] : undefined;
-      if (!d || !key) return;
-      if ((m.owned[key] ?? 0) >= MAX_MODULES) { this.ev.notify(s, 'Você já tem módulos demais desse tipo.', 'bad'); return; }
-      if (s.pearls < d.pearls) { this.ev.notify(s, `${d.name} custa ${d.pearls} pérolas.`, 'bad'); return; }
-      s.pearls -= d.pearls;
-      m.owned[key] = (m.owned[key] ?? 0) + 1;
-      this.ev.notify(s, `Você comprou: ${d.name}. Encaixe em Navio › Equipamento.`, 'good');
-      this.ev.progress(s);
-      return;
-    }
-    const n = modSlots(m, s.model), i = Math.floor(Number(slot));
-    if (!(i >= 0 && i < n)) return;
-    const slots = m.fit[s.model] ?? Array.from({ length: n }, () => null);
-    if (action === 'unfit') {
-      if (!slots[i]) return;
-      slots[i] = null;
-    } else {
-      if (!key || !MODULES[key]) return;
-      const free = (m.owned[key] ?? 0) - fittedCount(m, key, s.model) + (slots[i] === key ? 1 : 0);
-      if (free <= 0) { this.ev.notify(s, `Nenhum ${MODULES[key].name} livre: consiga mais um.`, 'bad'); return; }
-      slots[i] = key;
-    }
-    m.fit[s.model] = slots;
-    this.refreshStats(s);
     this.ev.progress(s);
   }
 
@@ -151,12 +104,6 @@ export abstract class Loja extends Oficina {
     } else return;
     this.ev.progress(s);
   }
-  protected addCrystals(p: PlayerShip, n: number) {
-    const add = Math.min(n, MAX_CRYSTALS - p.crystals);
-    p.crystals += add;
-    return `${add} ${add === 1 ? 'cristal' : 'cristais'}`;
-  }
-
   protected addCoins(p: PlayerShip, k: CoinKey, n: number) {
     const add = Math.min(n, MAX_COINS - p.coins[k]);
     p.coins[k] += add;
@@ -177,11 +124,6 @@ export abstract class Loja extends Oficina {
     const add = Math.min(n, MAX_PEARLS - p.pearls);
     p.pearls += add;
     return `${add} pérola${add === 1 ? '' : 's'}`;
-  }
-  protected addModule(p: PlayerShip, k: ModuleKey) {
-    if ((p.modules.owned[k] ?? 0) >= MAX_MODULES) return null;
-    p.modules.owned[k] = (p.modules.owned[k] ?? 0) + 1;
-    return `módulo ${MODULES[k].name}`;
   }
 
   // ---------- quadro de missões ----------
@@ -284,8 +226,8 @@ export abstract class Loja extends Oficina {
     s.model = model; s.def = def;
     if (!s.gear.cn.fit[model]) s.gear.cn.fit[model] = bestBattery(s.gear.cn, model); // primeira vez neste navio
     s.bat = batteryOf(s.gear.cn, s.gear.wl, model);
-    s.bonus = bonusOf(s.skills, s.modules, model, s.gear, this.extraBonus(s)); // cada navio tem os próprios módulos e extensões
-    const st = shipStats(def, s.upgrades, s.bonus);
+    s.bonus = bonusOf(s.skills, model, s.gear, this.extraBonus(s)); // cada navio tem os próprias extensões
+    const st = shipStats(def, s.bonus);
     s.maxHp = st.maxHp; s.speed = st.speed;
     s.hp = Math.max(1, Math.round(st.maxHp * frac));
     s.maxWard = st.maxWard; s.ward = Math.min(s.ward, s.maxWard);
@@ -329,9 +271,8 @@ export abstract class Loja extends Oficina {
     if (g.design) this.addDesign(s, g.design);
     for (const [k, n] of Object.entries(g.stock ?? {}) as [StockKey, number][]) s.stock[k] += n;
     for (const [k, n] of Object.entries(g.pieces ?? {}) as [BonusMapKey, number][]) s.pieces[k] += n;
-    if (g.crystals) this.addCrystals(s, g.crystals);
     if (g.pearls) this.addPearls(s, g.pearls);
-    this.ev.notify(s, `Mercado das Cinzas: ${o.name} por ${coinName(o.coin, o.price)}.`, 'good');
+    this.ev.notify(s, `Compra feita: ${o.name} por ${coinName(o.coin, o.price)}.`, 'good');
     this.ev.progress(s);
   }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BONUS_MAPS, BONUS_RULES, COINS, MAPS, NO_UPGRADES, RAID, REGION_SHOP, REPAIR_KIT, START_STOCK, TICK_RATE,
+  BONUS_MAPS, BONUS_RULES, COINS, MAPS, RAID, REGION_SHOP, REPAIR_KIT, START_STOCK, TICK_RATE,
   type MapDef, type MapKey,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -20,7 +20,7 @@ let acc = 1;
 const captain = (w: World, level = 40) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: [], tests: testsAt(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpFor(level),
-    stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    stock: { ...START_STOCK } });
   const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
@@ -151,7 +151,7 @@ test('Loja da Fenda: os selos valem em qualquer mar; as moedas dos mares, só no
   world.commandRegion(p, 'selo_medalhao');
   assert.equal(p.stock.medalhao, 1);
   assert.equal(p.coins.selo, 100 - REGION_SHOP.selo_medalhao.price);
-  world.commandRegion(p, 'cristais');
+  world.commandRegion(p, 'kits');
   assert.match(last(), /Mar das Cinzas/);
   assert.equal(p.coins.obsidiana, 100);
   assert.ok(COINS.selo.anyPort);

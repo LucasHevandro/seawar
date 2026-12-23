@@ -58,10 +58,10 @@ test('todo texto fixo da página tem inglês', () => {
 
 test('casos que já saíram misturados', () => {
   assert.equal(en('⚓ Bem-vindo a bordo, capitão Conferente. Boa caçada!'), '⚓ Welcome aboard, Captain Conferente. Good hunting!');
-  assert.equal(en('Bala de ferro\nSólida. Maior dano.'), 'Iron shot\nSolid. Highest damage.');
+  assert.equal(en('Bala de ferro\nSólida e de graça: o porão nunca fica sem.'), 'Iron shot\nSolid and free: the hold never runs out.');
   assert.equal(en('Caíram 3 marujos e 2 sabres.'), 'Lost 3 sailors and 2 sabers.');
   assert.equal(en('Casco 1170 / 1170 · Couraça (faixa azul) 527 / 527: segura parte de cada dano e se recupera fora de combate'), 'Hull 1170 / 1170 · Plating (blue bar) 527 / 527: absorbs part of each hit and recovers out of combat');
-  assert.equal(en('Vela triangular extra: pega vento de través. +5% velocidade. Nível 3.'), 'Extra triangular sail: catches crosswinds. +5% speed. Level 3.');
+  assert.equal(en('Cavername e placas de ferro batido: o navio que aguenta. +5% velocidade. Nível 3.'), 'Frames and plates of wrought iron: the ship that endures. +5% speed. Level 3.');
   assert.equal(en('+25% de moeda regional nas presas · contrato «Vigília: apagar o fogo» liberado'), '+25% regional coins from its prey · contract «Vigil: put out the fire» unlocked');
   assert.equal(en('O percurso é o mesmo para todos até a liga virar.'), 'The course is the same for everyone until the league turns.');
   assert.equal(en('Texto que o dicionário não conhece de jeito nenhum'), 'Texto que o dicionário não conhece de jeito nenhum');

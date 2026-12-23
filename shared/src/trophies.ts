@@ -22,7 +22,7 @@ export interface ExpeditionDef {
   name: string; icon: string; hours: number;
   /** nível do capitão do jogador e do capitão contratado */
   level: number; capLevel: number;
-  gold: [number, number]; pearls?: [number, number]; crystals?: [number, number];
+  gold: [number, number]; pearls?: [number, number];
   coin?: { key: CoinKey; n: [number, number] };
   items?: { item: StockKey; min: number; max: number }[];
   piece?: { map: BonusMapKey; chance: number; n: number };
@@ -32,7 +32,7 @@ export interface ExpeditionDef {
 }
 export const EXPEDITIONS: Record<ExpeditionKey, ExpeditionDef> = {
   costa: { name: 'Rota da Costa', icon: '🏝️', hours: 1, level: 1, capLevel: 1, gold: [20000, 40000], items: [{ item: 'kit', min: 1, max: 2 }], xp: 10 },
-  recifes: { name: 'Recifes Distantes', icon: '🪸', hours: 4, level: 15, capLevel: 2, gold: [60000, 90000], pearls: [100, 300], crystals: [2, 4], xp: 30,
+  recifes: { name: 'Recifes Distantes', icon: '🪸', hours: 4, level: 15, capLevel: 2, gold: [60000, 90000], pearls: [150, 350], xp: 30,
     piece: { map: 'naufragios', chance: 0.4, n: 2 } },
   cinzas: { name: 'Travessia das Cinzas', icon: '🌋', hours: 8, level: 30, capLevel: 4, gold: [100000, 150000], pearls: [200, 400], coin: { key: 'obsidiana', n: [15, 25] }, xp: 60,
     piece: { map: 'naufragios', chance: 0.5, n: 5 } },

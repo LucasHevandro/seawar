@@ -1,7 +1,7 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
   admiralQuota, AMMO, BOARD, BURN, HARPOON, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardCrew, boardDefense, boardPower,
-  elementMul, extraReach, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoDef, type AmmoKey,
+  elementMul, extraReach, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
 import { DT, SPECIAL_AMMO_NAME, dist, type Vec, type PlayerShip, type NpcShip, type Ship, type HitSource, type PendingHit } from './comum.ts';
@@ -128,10 +128,10 @@ export abstract class Combate extends Grupo {
     this.ev.near(shooter, { type: 'shot', from: shooter.id, to: target.id, x1: shooter.x, y1: shooter.y, x2: target.x, y2: target.y, flight, ammo });
   }
 
-  /** Atributos de combate do navio agora (bateria, melhorias, habilidades e peças). */
+  /** Atributos de combate do navio agora (bateria, talentos, extensões, gemas e o resto). */
   combatOf(s: Ship): CombatStats {
     if (s.kind !== 'player') return monsterCombat(s.def);
-    const c = playerCombat(s.upgrades, s.bat, s.bonus);
+    const c = playerCombat(s.bat, s.bonus);
     if (s.smokeT > 0) c.dodge += SMOKE.dodge;
     return c;
   }

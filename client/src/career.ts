@@ -1,11 +1,10 @@
-// Janela Carreira: diário de conquistas (metas da carreira e de cada mar, bônus, títulos) e a taverna
-// (oficiais contratados por tempo), e a reputação com as facções elementais.
+// Janela Carreira: diário de conquistas (metas da carreira e de cada mar, bônus, títulos), Liga de Capitães e a reputação com as facções elementais.
 import {
   ELEMENTS, FACTIONS, FACTION_KEYS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, REP, missionDef, repTier,
-  ACH_KEYS, ACH_SEAS, MAPS, achBonus, achDef, achGain, achSlots, achValue, eliteLevel, leagueBonus, seaFortBonus, HIRE, HIRES, HIRE_KEYS, addBonus, bonusText, hireBonus, perkBonus, clanBonusOf, workshopBonus,
+  ACH_KEYS, ACH_SEAS, MAPS, achBonus, achDef, achGain, achSlots, achValue, eliteLevel, leagueBonus, seaFortBonus, addBonus, clanBonusOf, gemBonus,
   CAPTAINS, CAPTAIN_KEYS, EXPEDITIONS, EXPEDITION_KEYS, CREW, tripHours,
   type MapKey, type CaptainKey, type ExpeditionKey,
-  type AchKey, type Bonus, type BonusKey, type HireKey, type Hires,
+  type AchKey, type Bonus,
 } from '@seawar/shared';
 import { clanState } from './clan.ts';
 import { send } from './net.ts';
@@ -16,17 +15,15 @@ const fmt = (n: number) => n.toLocaleString('pt-BR');
 const coin = (n: number) => `<span class="coin"></span> ${fmt(n)}`;
 const pearl = (n: number) => `<span class="pearl"></span> ${fmt(n)}`;
 
-/** Oficiais ainda a bordo (o relógio do cliente decide só a exibição). */
-const aboard = (h: Hires) => Object.fromEntries(Object.entries(h).filter(([, t]) => (t ?? 0) > Date.now())) as Hires;
-/** Bônus de fora do navio, para as contas mostradas: clã, fortes deste mar, oficiais, gemas, conquistas e liga. */
+/** Bônus de fora do navio, para as contas mostradas: clã, fortes deste mar, gemas, conquistas e liga. */
 export function extraBonus(): Partial<Bonus> {
   const me = state.me;
   const clan = clanBonusOf(clanState.clan?.perks ?? {}, clanState.clan?.forts.length ?? 0);
   if (!me) return clan;
-  return [seaFortBonus(clanState.clan?.forts ?? [], state.mapKey), hireBonus(aboard(me.hi ?? {})), workshopBonus(me.ws), achBonus(me.ach.done), leagueBonus(me.lg, Date.now())].reduce(addBonus, clan);
+  return [seaFortBonus(clanState.clan?.forts ?? [], state.mapKey), gemBonus(me.ws), achBonus(me.ach.done), leagueBonus(me.lg, Date.now())].reduce(addBonus, clan);
 }
 
-type Tab = 'conquistas' | 'taverna' | 'liga' | 'faccoes';
+type Tab = 'conquistas' | 'liga' | 'faccoes';
 let tab: Tab = 'conquistas';
 /** Escolhe a aba antes de abrir a janela. */
 export const showCareer = (t: string) => { tab = t as Tab; };
@@ -37,12 +34,12 @@ const left = (t: number) => { const min = Math.max(0, Math.ceil((t - Date.now())
 export function renderCareer(force = false) {
   const me = state.me;
   if (!me || $('win-carreira').hidden) return;
-  const key = JSON.stringify([tab, me.ach, me.hi, me.fr, eliteLevel(me.lg.elite), me.pk, me.cw, me.gold, me.pearls, me.lvl, Math.floor(Date.now() / 30000)]);
+  const key = JSON.stringify([tab, me.ach, me.fr, eliteLevel(me.lg.elite), me.pk, me.cw, me.gold, me.pearls, me.lvl, Math.floor(Date.now() / 30000)]);
   if (!force && key === lastKey) return;
   lastKey = key;
-  const names: [Tab, string][] = [['conquistas', 'Conquistas'], ['taverna', 'Taverna'], ['liga', 'Liga de Capitães'], ['faccoes', 'Facções']];
+  const names: [Tab, string][] = [['conquistas', 'Conquistas'], ['liga', 'Liga de Capitães'], ['faccoes', 'Facções']];
   const tabs = `<div class="cl-tabs">${names.map(([k, n]) => `<button data-ctab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-  $('careerBody').innerHTML = tabs + (tab === 'conquistas' ? achHtml() : tab === 'taverna' ? tavernHtml() : tab === 'liga' ? crewHtml() : factionsHtml());
+  $('careerBody').innerHTML = tabs + (tab === 'conquistas' ? achHtml() : tab === 'liga' ? crewHtml() : factionsHtml());
 }
 
 /** Grupo do diário aberto: a carreira ou um mar. */
@@ -65,25 +62,6 @@ function achHtml() {
   return `<p class="shop-note">${me.ach.done.length} de ${ACH_KEYS.length} conquistas. Título: <b>${title ? `«${title}»` : 'nenhum'}</b>${title ? ' <button class="shop-btn" data-title="">Tirar</button>' : ''}</p>
     <p class="shop-note"><b>Bônus permanentes:</b> ${sum || 'nenhum ainda'}</p>
     <div class="ach-seas">${groups}</div>${rows}`;
-}
-
-function tavernHtml() {
-  const me = state.me!, on = aboard(me.hi ?? {}), n = Object.keys(on).length;
-  const rows = HIRE_KEYS.map((k: HireKey) => {
-    const d = HIRES[k], until = on[k], lvlOk = me.lvl >= d.level, full = !until && n >= HIRE.max;
-    const renewed = until != null && until - Date.now() > HIRE.hours * 3600e3;
-    const can = lvlOk && !full && !renewed;
-    const why = !lvlOk ? `Pede nível ${d.level}` : full ? `Cabem só ${HIRE.max} oficiais` : renewed ? 'Já renovado' : '';
-    const bonus = (Object.entries(d.bonus) as [BonusKey, number][]).map(([s, v]) => bonusText(s, v)).join(', ');
-    return `<div class="shop-row${until ? ' done' : ''}"><div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
-      <div class="shop-info"><b>${d.name}</b><small>${d.desc} ${bonus}. Nível ${d.level}.</small>
-        ${until ? `<small class="have">A bordo por mais <b>${left(until)}</b></small>` : ''}</div>
-      <div class="shop-buy">
-        <button class="shop-btn" data-hire="${k}" data-pay="gold" ${can && me.gold >= d.gold ? '' : 'disabled'} title="${why}">${until ? 'Renovar' : 'Contratar'}<span>${coin(d.gold)}</span></button>
-        <button class="shop-btn" data-hire="${k}" data-pay="pearls" ${can && me.pearls >= d.pearls ? '' : 'disabled'} title="${why}">${until ? 'Renovar' : 'Contratar'}<span>${pearl(d.pearls)}</span></button>
-      </div></div>`;
-  }).join('');
-  return `<p class="shop-note">Oficiais embarcam por ${HIRE.hours} h (contadas no relógio, mesmo fora do jogo) e dão o bônus enquanto estão a bordo. Até ${HIRE.max} ao mesmo tempo. Renovar soma mais ${HIRE.hours} h.</p>${rows}`;
 }
 
 function crewHtml() {
@@ -152,7 +130,5 @@ export function initCareer() {
       else send({ type: 'crew', action: cr.dataset.crew as 'recruit' | 'collect', key });
       return;
     }
-    const h = el.closest<HTMLButtonElement>('[data-hire]');
-    if (h && !h.disabled) send({ type: 'hire', key: h.dataset.hire as HireKey, pay: h.dataset.pay as 'gold' | 'pearls' });
   });
 }

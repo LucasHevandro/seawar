@@ -21,7 +21,7 @@ export class World extends Instancias {
     this.prunePvp();
     if (this.map.key === 'principal') this.shared.time += DT;
     this.tickRun();
-    this.tickHires();
+    this.tickClock();
     if (this.glintT.length) this.tickGlints();
     if (this.wreckT.length) this.tickWrecks();
     if (this.bossT !== Infinity && !this.bossAlive()) {

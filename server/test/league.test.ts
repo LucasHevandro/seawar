@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DIVISIONS, GOLD_TIDE_MUL, LEAGUE, MISSIONS, MONSTERS, NO_UPGRADES, PEARL_RACE, PODIUM_PEARLS, AMMO, cannonSlots, eliteAt, eliteLevel, leagueEnd, leagueKey, newStanding, playerLevel, START_STOCK, TICK_RATE,
+  DIVISIONS, GOLD_TIDE_MUL, LEAGUE, MISSIONS, MONSTERS, PEARL_RACE, PODIUM_PEARLS, AMMO, cannonSlots, eliteAt, eliteLevel, leagueEnd, leagueKey, newStanding, playerLevel, START_STOCK, TICK_RATE,
   CENTER, MAPS, REGATTA, courseLength, regattaCourse, regattaMedal, activeSlot, nextSlot, seasonEnd, seasonKey, type DivisionKey, type ServerMsg,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -78,7 +78,7 @@ async function setup() {
     const r = await auth.register(name, 'navegar1');
     if (!r.ok) throw new Error(r.error);
     const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-      missions: { active: {}, done: [], tests: testsAt(level) }, gold: 0, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+      missions: { active: {}, done: [], tests: testsAt(level) }, gold: 0, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK } });
     p.level = playerLevel(p.xp, p.missions.tests);
     online.set(p.accountId, p);
     await league.onLogin(p);

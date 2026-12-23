@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  MAPS, NO_UPGRADES, REGION_SHOP, SEASON, SEASONS, START_STOCK, activeSeason, nextSeason, seasonEndsAt,
+  MAPS, REGION_SHOP, SEASON, SEASONS, START_STOCK, activeSeason, nextSeason, seasonEndsAt,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { EventService } from '../src/game/events.ts';
@@ -19,7 +19,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: [], tests: testsAt(30) }, gold: 0, kills: 0, deaths: 0, xp: xpFor(30), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [], tests: testsAt(30) }, gold: 0, kills: 0, deaths: 0, xp: xpFor(30), stock: { ...START_STOCK } });
   Object.assign(p, { x: 2000, y: 1500 });
   return p;
 };

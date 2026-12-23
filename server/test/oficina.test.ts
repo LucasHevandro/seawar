@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DECK, GEM, MAPS, NO_UPGRADES, PETS, PIECES, START_STOCK, gemFusePrice, gemId, newWorkshop, normalizeWorkshop, workshopBonus,
+  GEM, MAPS, START_STOCK, gemFusePrice, gemId, newWorkshop, normalizeWorkshop, gemBonus,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -18,58 +18,13 @@ let acc = 1;
 const captain = (w: World, level = 30) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: [], tests: testsAt(level) }, gold: 50_000_000, kills: 0, deaths: 0, xp: xpFor(level),
-    stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 20_000, crystals: 500 });
+    stock: { ...START_STOCK }, pearls: 20_000, });
   const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
 };
 const cmd = (w: World, p: PlayerShip, m: Record<string, unknown>) => w.commandWorkshop(p, m as never);
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
-
-test('conveses: abrir o encaixe, comprar, subir e encaixar a peça; vale o menor nível entre peça e encaixe', () => {
-  const { world, last } = setup();
-  const p = captain(world);
-  const acc0 = p.bonus.acc;
-  cmd(world, p, { action: 'pieceBuy', piece: 'astrolabio' });
-  cmd(world, p, { action: 'pieceFit', deck: 'gavea', slot: 0, piece: 'astrolabio' });
-  assert.match(last(), /Abra o encaixe/);
-  cmd(world, p, { action: 'slotUp', deck: 'gavea', slot: 0 });
-  assert.equal(p.ws.slots.gavea[0], 1);
-  cmd(world, p, { action: 'pieceFit', deck: 'proa', slot: 0, piece: 'astrolabio' });
-  assert.match(last(), /não encaixa/);
-  cmd(world, p, { action: 'pieceFit', deck: 'gavea', slot: 0, piece: 'astrolabio' });
-  assert.ok(near(p.bonus.acc, acc0 + PIECES.astrolabio.per));
-  // peça no nível 3, encaixe no 1: vale 1
-  cmd(world, p, { action: 'pieceUp', piece: 'astrolabio' });
-  cmd(world, p, { action: 'pieceUp', piece: 'astrolabio' });
-  assert.equal(p.ws.pieces.astrolabio, 3);
-  assert.ok(near(p.bonus.acc, acc0 + PIECES.astrolabio.per));
-  cmd(world, p, { action: 'slotUp', deck: 'gavea', slot: 0 });
-  assert.ok(near(p.bonus.acc, acc0 + PIECES.astrolabio.per * 2));
-  // a mesma peça não ocupa dois encaixes
-  cmd(world, p, { action: 'slotUp', deck: 'gavea', slot: 1 });
-  cmd(world, p, { action: 'pieceFit', deck: 'gavea', slot: 1, piece: 'astrolabio' });
-  assert.deepEqual(p.ws.fit.gavea, [null, 'astrolabio', null]);
-  // atende em qualquer lugar do mar
-  Object.assign(p, { x: p.x + 3000 });
-  cmd(world, p, { action: 'slotUp', deck: 'gavea', slot: 2 });
-  assert.equal(p.ws.slots.gavea[2], 1);
-});
-
-test('conveses: o encaixe pede nível do capitão e não passa do 8', () => {
-  const { world, last } = setup();
-  const p = captain(world, 10);
-  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 });
-  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 });
-  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 });
-  cmd(world, p, { action: 'slotUp', deck: 'proa', slot: 0 }); // pede o nível 15
-  assert.equal(p.ws.slots.proa[0], 3);
-  assert.match(last(), /pede capitão nível 15/);
-  const q = captain(world, 50);
-  for (let i = 0; i < DECK.max + 1; i++) cmd(world, q, { action: 'slotUp', deck: 'proa', slot: 0 });
-  assert.equal(q.ws.slots.proa[0], DECK.max);
-  assert.match(last(), /nível máximo/);
-});
 
 test('gemas: comprar, fundir 3 em 1 (várias de uma vez) e encaixar pelo tipo', () => {
   const { world, last } = setup();
@@ -116,34 +71,33 @@ test('gemas: preço da fusão em ouro, pérolas e dobrões, e o teto no nível 1
   assert.match(last(), /pedem capitão nível 15/);
 });
 
-test('mascotes: nível, pérolas, sem repetir; o bônus próprio vale a bordo', () => {
+test('mascotes: nível, pérolas, sem repetir, e só companhia: nenhum atributo muda', () => {
   const { world, last } = setup();
   const p = captain(world, 10);
   cmd(world, p, { action: 'petBuy', pet: 'tartaruga' });
   assert.match(last(), /pede capitão nível 15/);
-  const xp0 = p.bonus.xp;
+  const before = { ...p.bonus };
   cmd(world, p, { action: 'petBuy', pet: 'papagaio' });
-  assert.ok(near(p.bonus.xp, xp0 + PETS.papagaio.bonus.xp!));
+  assert.equal(p.ws.on, 'papagaio');
+  assert.deepEqual(p.bonus, before);
   cmd(world, p, { action: 'petBuy', pet: 'papagaio' });
   assert.match(last(), /já tem/);
 });
 
 test('oficina: o estado inválido é limpo ao carregar e fica salvo no banco', async () => {
-  const w = normalizeWorkshop({ slots: { gavea: [9, 2] }, pieces: { astrolabio: 4, nada: 3 }, fit: { gavea: ['astrolabio', 'astrolabio'], proa: ['astrolabio'] },
+  const w = normalizeWorkshop({ slots: { gavea: [9, 2] }, pieces: { astrolabio: 4 },
     bag: { 'rubi:2': 4, 'rubi:11': 1, 'xx:1': 2 }, ship: ['rubi:1', 'bad', 'topazio:4'], pets: ['gato', 'lobo'], on: 'macaco' });
-  assert.deepEqual(w.slots.gavea, [8, 2, 0]);
-  assert.deepEqual(w.fit.gavea, ['astrolabio', null, null]);
-  assert.deepEqual(w.fit.proa, [null, null, null]);
+  assert.deepEqual(Object.keys(w).sort(), ['bag', 'on', 'pets', 'ship'], 'os conveses antigos não voltam');
   assert.deepEqual(w.bag, { 'rubi:2': 4 });
   assert.deepEqual(w.ship, ['rubi:1', null, null, null, null]);
   assert.deepEqual(w.pets, ['gato']);
   assert.equal(w.on, null);
-  assert.ok(near(workshopBonus(w).acc!, PIECES.astrolabio.per * 4) && near(workshopBonus(w).dmg!, 0.025));
+  assert.ok(near(gemBonus(w).dmg!, 0.025));
   const repo = new SqliteRepo(':memory:');
   const r = await new AuthService(repo).register('Oficineiro', 'senha-de-teste-1');
   if (!r.ok) throw new Error('conta');
   const p0 = await repo.getProgress(r.account.id);
-  const ws = newWorkshop(); ws.slots.popa[1] = 3; ws.pieces.paiol = 2; ws.fit.popa[1] = 'paiol'; ws.bag[gemId('ametista', 3)] = 2; ws.pets = ['tartaruga']; ws.on = 'tartaruga';
+  const ws = newWorkshop(); ws.bag[gemId('ametista', 3)] = 2; ws.pets = ['tartaruga']; ws.on = 'tartaruga';
   await repo.saveProgress({ ...p0!, accountId: r.account.id, workshop: ws });
   assert.deepEqual((await repo.getProgress(r.account.id))?.workshop, ws);
 });

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, CENTER, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, skillCost, spentPoints,
+  AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, CENTER, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE,
+  HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, GEM, parseGem, priceWith, skillCost, spentPoints,
   FORTS, FORT_KEYS, PARTY, partyShare, CANNONS, plainSalvo, salvoDmg, dmgMul, MAPS, BONUS, BONUS_MAPS, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, missionBlock, rankFor, respawnWait, MAX_LEVEL, TESTS, testsFor, xpAt, xpStep, xpCap, admiralQuota, isBeast, MISSION_KEYS,
   RESPAWN_HP, DIVISIONS,
 } from '@seawar/shared';
@@ -34,7 +34,7 @@ function setup(populate = false) {
 let nextAccount = 1;
 const player = (w: World, name = 'A', xp = 0) =>
   w.addPlayer({ accountId: nextAccount++, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: [], tests: testsFor(playerLevel(xp, TESTS.length)) }, gold: 0, kills: 0, deaths: 0, xp,
-                stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+                stock: { ...START_STOCK } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** Dois capitães num mar de combate livre, no alcance do ferro. */
 function duel(w: World, level = 1) {
@@ -248,28 +248,14 @@ test('loja: compra em qualquer lugar do mar, com ouro suficiente', () => {
   assert.equal(s.gold, 1000);
 });
 
-test('melhoria do casco aumenta o casco e respeita o máximo', () => {
-  const { world } = setup();
-  const s = player(world);
-  s.gold = 100_000;
-  const before = s.maxHp;
-  world.commandUpgrade(s, 'casco');
-  assert.equal(s.upgrades.casco, 1);
-  assert.equal(s.gold, 100_000 - UPGRADES.casco.costs[0]!);
-  assert.ok(s.maxHp > before);
-  assert.equal(s.hp, s.maxHp); // o casco novo já vem reparado
-  for (let i = 0; i < 10; i++) world.commandUpgrade(s, 'casco');
-  assert.equal(s.upgrades.casco, UPGRADES.casco.costs.length);
-});
-
-test('canhões melhorados causam mais dano', () => {
+test('bônus de dano soma ao tiro', () => {
   const { world } = setup();
   const { a, b } = duel(world);
-  a.upgrades.canhoes = 5;
+  a.bonus.dmg = 0.3;
   b.ward = b.maxWard = 0; // só o casco
   engage(world, a, b.id);
   ticks(world, 1.5); // um tiro
-  assert.ok(Math.abs(b.maxHp - b.hp - plainSalvo(a.bat) * (1 + UPGRADES.canhoes.perLevel * 5 + BRONZE)) < 1e-6, `dano ${b.maxHp - b.hp}`);
+  assert.ok(Math.abs(b.maxHp - b.hp - plainSalvo(a.bat) * 1.3) < 1e-6, `dano ${b.maxHp - b.hp}`);
 });
 
 test('munição especial: uma bala por canhão; no fim do estoque só parte dispara, e volta ao ferro', () => {
@@ -956,24 +942,14 @@ test('couraça segura parte do dano e volta fora de combate', () => {
   assert.equal(b.ward, b.maxWard);
 });
 
-test('redução de dano, luneta e couraça de cobre', () => {
+test('prevenção de dano do alvo corta a salva', () => {
   const { world } = setup();
   const { a, b } = duel(world);
-  const before = world.combatOf(a);
-  world.commandUpgrade(a, 'mira'); // sem ouro: recusado
-  a.gold = 100_000; Object.assign(a, { x: CENTER.x, y: CENTER.y });
-  world.commandUpgrade(a, 'mira');
-  world.commandUpgrade(a, 'couraca');
-  const after = world.combatOf(a);
-  assert.ok(Math.abs(after.acc - before.acc - UPGRADES.mira.perLevel) < 1e-9);
-  assert.ok(after.dr > before.dr);
-  assert.ok(a.maxWard > b.maxWard);
   // a prevenção do alvo corta a salva
   const npc = world.spawnMonster('serpe', { x: 300, y: 300 });
   assert.equal(world.combatOf(npc).guns, 1);
   Object.assign(a, { x: b.x - 200, y: b.y });
-  b.gold = 1e6; b.maxHp = b.hp = 1e6;
-  for (let i = 0; i < 5; i++) world.commandUpgrade(b, 'couraca');
+  b.maxHp = b.hp = 1e6; b.bonus.dr = 0.12;
   b.ward = b.maxWard = 0;
   const hp = b.hp, dr = world.combatOf(b).dr;
   engage(world, a, b.id);
@@ -1387,38 +1363,6 @@ test('talentos: cada ponto custa mais que o anterior, tudo ou nada, até o 20', 
   assert.equal(p.bat.n, slots0 + 4);
 });
 
-test('módulos: comprar com pérolas, encaixar no navio em uso e os bônus valem só nele', () => {
-  const { world, notices } = setup();
-  const p = veteran(world, 'Joalheiro', 10, []);
-  inPort(p);
-  world.commandModule(p, 'buy', 'chapa_cobre');
-  assert.match(notices.at(-1)!, /custa 500 pérolas/);
-  p.pearls = 2000;
-  world.commandModule(p, 'buy', 'chapa_cobre');
-  assert.equal(p.pearls, 2000 - MODULES.chapa_cobre.pearls);
-  assert.equal(p.modules.owned.chapa_cobre, 1);
-  const hp0 = p.maxHp;
-  world.commandModule(p, 'fit', 'chapa_cobre', 0);
-  assert.equal(p.modules.fit.sloop![0], 'chapa_cobre');
-  assert.ok(p.maxHp > hp0);
-  world.commandModule(p, 'fit', 'chapa_cobre', 1); // a chalupa só tem 1 encaixe
-  assert.equal(p.modules.fit.sloop!.length, MODULE_SLOTS.sloop);
-  // outro navio: a mesma peça serve, mas cada um tem os próprios encaixes
-  p.fleet.push('escuna'); world.commandSwitchShip(p, 'escuna');
-  assert.equal(p.bonus.hp, 0);
-  world.commandModule(p, 'fit', 'chapa_cobre', 0);
-  world.commandModule(p, 'fit', 'chapa_cobre', 1);
-  assert.match(notices.at(-1)!, /Nenhum Chapa de cobre livre/);
-  world.commandModule(p, 'unfit', undefined, 0);
-  world.commandSwitchShip(p, 'sloop');
-  assert.equal(p.bonus.hp, MODULES.chapa_cobre.bonus.hp);
-  world.commandModule(p, 'unfit', undefined, 0);
-  assert.equal(p.bonus.hp, 0);
-  p.combatT = 5;
-  world.commandModule(p, 'fit', 'chapa_cobre', 0);
-  assert.match(notices.at(-1)!, /Em combate/);
-});
-
 test('Amigo do estaleiro baixa o preço da loja; Faro de saqueador aumenta o ouro das caçadas', () => {
   const { world } = setup();
   const p = veteran(world, 'Mercador', 12);
@@ -1441,7 +1385,7 @@ test('Amigo do estaleiro baixa o preço da loja; Faro de saqueador aumenta o our
   } finally { Math.random = rnd; }
 });
 
-test('pérolas: almirante dá pérolas a todos e módulo raro a quem mais bateu', () => {
+test('pérolas: almirante dá pérolas e gema a todos, e outra gema melhor a quem mais bateu', () => {
   const { world } = setup();
   const a = strong(world, 'A'), b = strong(world, 'B'); b.y = 1850;
   const adm = world.spawnMonster('alm_farol', { x: 850, y: 1820 });
@@ -1452,9 +1396,10 @@ test('pérolas: almirante dá pérolas a todos e módulo raro a quem mais bateu'
   assert.ok(adm.dead);
   const all = 2600; // cada um leva a parte que feriu
   for (const [p, dmg] of [[a, 2000], [b, 600]] as const) assert.ok(p.pearls >= Math.floor(MONSTERS.alm_farol.pearls![0] * dmg / all), String(p.pearls));
-  const rares = (p: PlayerShip) => MODULE_KEYS.filter((k) => MODULES[k].rare).reduce((n, k) => n + (p.modules.owned[k] ?? 0), 0);
-  assert.equal(rares(a), 1);
-  assert.equal(rares(b), 0);
+  const drop = GEM.drop(MONSTERS.alm_farol.power), bag = (p: PlayerShip) => Object.entries(p.ws.bag).flatMap(([id, n]) => Array.from({ length: n! }, () => parseGem(id)!.lvl));
+  assert.equal(bag(a).length, 2);
+  assert.ok(bag(a).includes(drop + 1));
+  assert.equal(bag(b).length, 1);
 });
 
 test('capitão mantém a mesma velocidade na curva e na chegada, e para no ponto', () => {

@@ -1,17 +1,16 @@
-// Oficina do navio, conquistas, oficiais, expedições, designs e o Caldeirão.
+// Oficina do navio, conquistas, expedições, designs e o Caldeirão.
 import {
-  ACH_KEYS, BONUS_MAPS, CAPTAINS, CAULDRON, CAULDRON_ELITE, CREW, DECK, DECKS, DESIGNS, EXPEDITIONS, GEM, GEMS, GEM_KEYS, GEM_SLOTS, gemFusePrice, mulPrice, HIRE, HIRES, MAX_PIECES, MAX_STOCK,
-  PETS, PIECES, PIECE_KINDS, achDef, achGain, achValue, eliteLevel, bonusName, cauldronCost, gemId, gemName, isAchKey, isCaptainKey, isDeckKey, isDesignKey, isExpeditionKey,
-  isGemKey, isHireKey, isPetKey, isPieceKey, parseGem, pieceUpCost, piecesNeeded, priceWith, rollCauldron, slotUpCost, swapDesign,
+  ACH_KEYS, BONUS_MAPS, CAPTAINS, CAULDRON, CAULDRON_ELITE, CREW, DESIGNS, EXPEDITIONS, GEM, GEMS, GEM_KEYS, GEM_SLOTS, gemFusePrice, mulPrice, MAX_PIECES, MAX_STOCK,
+  PETS, PIECE_KINDS, achDef, achGain, achValue, eliteLevel, bonusName, cauldronCost, gemId, gemName, isAchKey, isCaptainKey, isDesignKey, isExpeditionKey,
+  isGemKey, isPetKey, parseGem, piecesNeeded, rollCauldron, swapDesign,
   tripHours, type AchStat, type CauldronPrize, type CauldronPrizeKey, type DesignKey, type GemId, type GemKey,
-  type Hires,
 } from '@seawar/shared';
 import { DT, STOCK_NAME, rand, type PlayerShip } from './comum.ts';
 import { Tesouros } from './tesouros.ts';
 
 export abstract class Oficina extends Tesouros {
 
-  // ---------- oficina: conveses, gemas e mascotes ----------
+  // ---------- oficina: gemas e mascotes ----------
   protected addGem(p: PlayerShip, k: GemKey, lvl: number) {
     const id = gemId(k, lvl), have = p.ws.bag[id] ?? 0;
     if (have >= GEM.maxBag) return null;
@@ -19,7 +18,7 @@ export abstract class Oficina extends Tesouros {
     return `gema ${gemName(id)}`;
   }
   protected randomGem(p: PlayerShip, lvl: number) { return this.addGem(p, GEM_KEYS[Math.floor(Math.random() * GEM_KEYS.length)]!, lvl); }
-  commandWorkshop(s: PlayerShip, msg: { action: string; deck?: unknown; slot?: unknown; piece?: unknown; gem?: unknown; id?: unknown; n?: unknown; pet?: unknown }) {
+  commandWorkshop(s: PlayerShip, msg: { action: string; slot?: unknown; gem?: unknown; id?: unknown; n?: unknown; pet?: unknown }) {
     if (s.dead) return;
     const w = s.ws, no = (t: string) => { this.ev.notify(s, t, 'bad'); };
     const done = (t?: string) => { this.refreshStats(s); if (t) this.ev.notify(s, t, 'good'); this.ev.progress(s); };
@@ -31,46 +30,6 @@ export abstract class Oficina extends Tesouros {
     if (msg.action === 'petOff') { w.on = null; return done(); }
     const slot = Math.floor(Number(msg.slot));
     switch (msg.action) {
-      case 'slotUp': {
-        if (!isDeckKey(msg.deck) || !(slot >= 0 && slot < DECK.slots)) return;
-        const cur = w.slots[msg.deck][slot]!, c = slotUpCost(cur);
-        if (!c) return no('Esse encaixe já está no nível máximo.');
-        if (s.level < c.level) return no(`O encaixe nível ${cur + 1} pede capitão nível ${c.level}.`);
-        if (s.gold < c.gold) return no(`Ouro insuficiente: custa ${c.gold}.`);
-        if (s.crystals < c.crystals) return no(`Cristais insuficientes: custa ${c.crystals}.`);
-        s.gold -= c.gold; s.crystals -= c.crystals; w.slots[msg.deck][slot] = cur + 1;
-        return done(`${DECKS[msg.deck].name}: encaixe ${slot + 1} ${cur ? `no nível ${cur + 1}` : 'aberto'}.`);
-      }
-      case 'pieceBuy': {
-        if (!isPieceKey(msg.piece)) return;
-        if (w.pieces[msg.piece]) return no('Você já tem essa peça. Suba o nível dela.');
-        const price = priceWith(DECK.pieceGold, s.bonus);
-        if (s.gold < price) return no(`Ouro insuficiente: custa ${price}.`);
-        s.gold -= price; w.pieces[msg.piece] = 1;
-        return done(`Peça comprada: ${PIECES[msg.piece].name}. Encaixe no ${DECKS[PIECES[msg.piece].deck].name}.`);
-      }
-      case 'pieceUp': {
-        if (!isPieceKey(msg.piece)) return;
-        const cur = w.pieces[msg.piece] ?? 0, c = pieceUpCost(cur);
-        if (!cur) return no('Compre a peça primeiro.');
-        if (!c) return no('Essa peça já está no nível máximo.');
-        if (s.gold < c.gold) return no(`Ouro insuficiente: custa ${c.gold}.`);
-        if (s.crystals < c.crystals) return no(`Cristais insuficientes: custa ${c.crystals}.`);
-        s.gold -= c.gold; s.crystals -= c.crystals; w.pieces[msg.piece] = cur + 1;
-        return done(`${PIECES[msg.piece].name} subiu para o nível ${cur + 1}.`);
-      }
-      case 'pieceFit': case 'pieceUnfit': {
-        if (!isDeckKey(msg.deck) || !(slot >= 0 && slot < DECK.slots)) return;
-        const d = msg.deck;
-        if (msg.action === 'pieceUnfit') { w.fit[d][slot] = null; return done(); }
-        if (!isPieceKey(msg.piece) || !w.pieces[msg.piece]) return;
-        if (PIECES[msg.piece].deck !== d) return no(`${PIECES[msg.piece].name} não encaixa no ${DECKS[d].name}.`);
-        if (!w.slots[d][slot]) return no('Abra o encaixe primeiro.');
-        const was = w.fit[d].indexOf(msg.piece);
-        if (was >= 0) w.fit[d][was] = null; // mudar de encaixe no mesmo convés
-        w.fit[d][slot] = msg.piece;
-        return done();
-      }
       case 'gemBuy': {
         if (!isGemKey(msg.gem)) return;
         const id = gemId(msg.gem, 1), n = msg.n === undefined ? 1 : Number(msg.n), have = w.bag[id] ?? 0;
@@ -150,26 +109,6 @@ export abstract class Oficina extends Tesouros {
     this.ev.notify(s, `Título: «${achDef(key).title}».`, 'good');
     this.ev.progress(s);
   }
-  /** Contrata (ou renova) um oficial na taverna, pagando em ouro ou pérolas. */
-  commandHire(s: PlayerShip, key: unknown, pay: unknown) {
-    if (!isHireKey(key)) return;
-    const d = HIRES[key], now = this.now(), cur = s.hires[key] ?? 0;
-    if (s.level < d.level) { this.ev.notify(s, `O ${d.name} só embarca com capitães a partir do nível ${d.level}.`, 'bad'); return; }
-    const aboard = Object.values(s.hires).filter((t) => (t ?? 0) > now).length;
-    if (cur <= now && aboard >= HIRE.max) { this.ev.notify(s, `Cabem só ${HIRE.max} oficiais a bordo. Espere um contrato acabar.`, 'bad'); return; }
-    if (cur - now > HIRE.hours * 3600e3) { this.ev.notify(s, `O contrato do ${d.name} já está renovado.`, 'bad'); return; }
-    if (pay === 'pearls') {
-      if (s.pearls < d.pearls) { this.ev.notify(s, `Faltam ${d.pearls - s.pearls} pérolas.`, 'bad'); return; }
-      s.pearls -= d.pearls;
-    } else {
-      if (s.gold < d.gold) { this.ev.notify(s, `Faltam ${d.gold - s.gold} de ouro.`, 'bad'); return; }
-      s.gold -= d.gold;
-    }
-    s.hires[key] = Math.max(now, cur) + HIRE.hours * 3600e3;
-    this.refreshStats(s);
-    this.ev.notify(s, `${d.name} a bordo${cur > now ? ' (contrato renovado)' : ''} por mais ${HIRE.hours} h.`, 'good');
-    this.ev.progress(s);
-  }
   // ---------- Liga de Capitães e designs ----------
   /** Design novo na coleção (null se já tinha). */
   addDesign(p: PlayerShip, k: DesignKey) {
@@ -197,7 +136,7 @@ export abstract class Oficina extends Tesouros {
     const r = (a: number, b: number) => Math.floor(rand(a, b + 1));
     switch (k) {
       case 'ouro': { const g = r(8000, 25000) + s.rank * 600; s.gold += g; return `${g} de ouro`; }
-      case 'cristais': { const c = r(3, 8); s.crystals += c; return `${c} cristais`; }
+      case 'sucata': return this.addCoins(s, 'sucata', r(30, 80));
       case 'kit': { const q = Math.min(r(2, 4), MAX_STOCK - s.stock.kit); s.stock.kit += q; return `${q} kits de reparo`; }
       case 'elite': {
         const a = CAULDRON_ELITE[Math.floor(Math.random() * CAULDRON_ELITE.length)]!, q = Math.min(r(400, 800), MAX_STOCK - s.stock[a]);
@@ -205,12 +144,12 @@ export abstract class Oficina extends Tesouros {
       }
       case 'peca': {
         const open = PIECE_KINDS.filter((m) => s.level >= BONUS_MAPS[m].minLevel && s.pieces[m] < MAX_PIECES);
-        if (!open.length) { s.crystals += 4; return '4 cristais (nenhum mapa bônus aberto para o seu nível)'; }
+        if (!open.length) return `${this.addPearls(s, 300)} (nenhum mapa bônus aberto para o seu nível)`;
         const m = open[Math.floor(Math.random() * open.length)]!; s.pieces[m]++;
         return `${m === 'naufragios' ? '1 carta náutica' : `1 peça ${bonusName(m, 'do')}`} (${s.pieces[m]}/${piecesNeeded(m)})`;
       }
-      case 'gema': return this.randomGem(s, 1) ?? (s.crystals += 3, '3 cristais (a bolsa de gemas está cheia)');
-      case 'gema_rara': return this.randomGem(s, 2) ?? (s.crystals += 8, '8 cristais (a bolsa de gemas está cheia)');
+      case 'gema': return this.randomGem(s, 1) ?? `${this.addPearls(s, 300)} (a bolsa de gemas está cheia)`;
+      case 'gema_rara': return this.randomGem(s, 2) ?? `${this.addPearls(s, 900)} (a bolsa de gemas está cheia)`;
       case 'perolas': { s.pearls += 2000; return '2000 pérolas'; }
       case 'design': {
         if (s.designs.owned.includes('espuma_mares')) { s.pearls += CAULDRON.designRefund; return `${CAULDRON.designRefund} pérolas (você já tinha o design Espuma das Marés)`; }
@@ -255,7 +194,6 @@ export abstract class Oficina extends Tesouros {
       s.gold += gold;
       const parts = [`${gold} de ouro`];
       if (e.pearls) parts.push(this.addPearls(s, r(e.pearls) + (d.perk === 'pearls' ? 200 : 0)));
-      if (e.crystals) parts.push(this.addCrystals(s, r(e.crystals, loot)));
       if (e.coin) parts.push(this.addCoins(s, e.coin.key, r(e.coin.n, loot)));
       for (const it of e.items ?? []) {
         const q = Math.min(r([it.min, it.max], loot), MAX_STOCK - s.stock[it.item]);
@@ -277,21 +215,14 @@ export abstract class Oficina extends Tesouros {
     this.ev.progress(s);
   }
 
-  /** Uma vez por segundo: contratos vencidos saem do navio; conquistas de nível e PvP. */
-  protected tickHires() {
-    if ((this.hireCheckT -= DT) > 0) return;
-    this.hireCheckT = 1;
+  /** Uma vez por segundo: o bônus do mês da liga que venceu sai do navio; conquistas de nível e PvP. */
+  protected tickClock() {
+    if ((this.clockT -= DT) > 0) return;
+    this.clockT = 1;
     const now = this.now();
     for (const o of this.ships.values()) {
       if (o.kind !== 'player') continue;
-      let gone = false;
-      for (const k of Object.keys(o.hires) as (keyof Hires)[]) {
-        if ((o.hires[k] ?? 0) > now) continue;
-        delete o.hires[k]; gone = true;
-        this.ev.notify(o, `O contrato do ${HIRES[k].name} acabou: ele desembarcou.`);
-      }
-      if (o.league.buff && o.league.buff.until <= now) { delete o.league.buff; gone = true; }
-      if (gone) { this.refreshStats(o); this.ev.progress(o); }
+      if (o.league.buff && o.league.buff.until <= now) { delete o.league.buff; this.refreshStats(o); this.ev.progress(o); }
       this.checkAch(o);
     }
   }

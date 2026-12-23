@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  COINS, FESTA, MAPS, MARKET, NO_UPGRADES, REGION_SHOP, START_STOCK, listingBlock, marketNet,
+  COINS, FESTA, MAPS, MARKET, REGION_SHOP, START_STOCK, listingBlock, marketNet,
   type ServerMsg,
 } from '@seawar/shared';
 import { xpFor } from './niveis.ts';
@@ -22,15 +22,15 @@ async function setup() {
   const market = new MarketService(repo, {
     online: (id) => online.get(id), send: (p, m) => { sent.set(p.accountId, [...(sent.get(p.accountId) ?? []), m]); },
     changed: () => {}, now: () => clock,
-    progress: (p) => ({ accountId: p.accountId, gold: p.gold, kills: 0, deaths: 0, xp: p.xp, stock: { ...p.stock }, upgrades: { ...NO_UPGRADES }, color: '#fff',
+    progress: (p) => ({ accountId: p.accountId, gold: p.gold, kills: 0, deaths: 0, xp: p.xp, stock: { ...p.stock }, color: '#fff',
       shipModel: 'sloop', fleet: ['sloop'], pvpKills: 0, sea: 'principal', pearls: 0,
-      skills: { ranks: {} }, modules: { owned: {}, fit: {} }, missions: { active: {}, done: [] } }),
+      skills: { ranks: {} }, missions: { active: {}, done: [] } }),
   });
   const captain = async (name: string) => {
     const r = await auth.register(name, 'senha-de-teste-1');
     if (!r.ok) throw new Error('conta');
     const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-      missions: { active: {}, done: [] }, gold: 10_000, kills: 0, deaths: 0, xp: xpFor(10), stock: { ...START_STOCK, kit: 20 }, upgrades: { ...NO_UPGRADES } });
+      missions: { active: {}, done: [] }, gold: 10_000, kills: 0, deaths: 0, xp: xpFor(10), stock: { ...START_STOCK, kit: 20 } });
     const h = world.map.spawn;
     Object.assign(p, { x: h.x, y: h.y });
     online.set(p.accountId, p);
@@ -104,7 +104,7 @@ test('mercado: retirar e vencer devolvem os itens pelo balcão; limite de anúnc
 test('fichas de festa: o Kraken paga a todos que dividem; a Barraca do Festival e o Salão da Liga ficam em todos os mares', () => {
   const world = new World(ev, false, MAPS.principal);
   const p = world.addPlayer({ accountId: 900, name: 'Festeiro', pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: xpFor(20), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: xpFor(20), stock: { ...START_STOCK } });
   const k = world.spawnMonster('kraken', { x: 1200, y: 1200 });
   Object.assign(p, { x: 1300, y: 1200 });
   (world as unknown as { damage: (t: NpcShip, n: number, by: number, at: null) => void }).damage(k, k.hp + 1e6, p.id, null);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CANNONS, CANNON_MAX_LEVEL, CRYSTAL, EXT_SLOTS, EXT_SLOTS_EXTRA, CENTER, MONSTERS, NO_UPGRADES, SHIP_MODELS, START_STOCK, TICK_RATE,
+  CANNONS, CANNON_MAX_LEVEL, EXT_SLOTS, EXT_SLOTS_EXTRA, CENTER, MONSTERS, SHIP_MODELS, START_STOCK, TICK_RATE,
   countExt, extBonus, extKinds, extPrice, extStats, extUpPrice, normalizeGear,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -21,7 +21,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, level = 20) => {
   const p = w.addPlayer({ accountId: acc++, name: 'Armeiro', pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop', 'bergantim'],
-    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 500_000, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 500_000, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK } });
   Object.assign(p, { x: CENTER.x, y: CENTER.y });
   return p;
 };
@@ -158,30 +158,16 @@ test('encher põe só o tipo principal, para não diluir a média', () => {
   assert.deepEqual(p.gear.ext.fit.sloop, { vigas3: 1, vigas1: 3 });
 });
 
-test('cristais caem de chefões (para todos que ajudaram) e às vezes de criaturas', () => {
-  const { world } = setup();
-  const p = captain(world);
-  Object.assign(p, { x: 600, y: 1800 });
-  const b = world.spawnMonster('leviata', { x: 800, y: 1800 }); b.hp = 1;
-  engage(world, p, b.id);
-  ticks(world, 2);
-  assert.ok(b.dead);
-  assert.ok(p.crystals >= CRYSTAL.boss[0] && p.crystals <= CRYSTAL.boss[1], String(p.crystals));
-  assert.ok(CRYSTAL.creature(MONSTERS.colosso.power) > CRYSTAL.creature(MONSTERS.serpe.power));
-});
-
 test('equipamento salvo no banco e corrigido ao carregar', async () => {
   const repo = new SqliteRepo(':memory:');
   const auth = new AuthService(repo);
   const r = await auth.register('Ferreiro', 'navegar1');
   assert.ok(r.ok);
   const p = (await repo.getProgress(r.account.id))!;
-  assert.equal(p.crystals, 0);
   assert.deepEqual(p.gear!.cn, { own: { ferro: 20 }, fit: { sloop: { ferro: 20 } } }, 'todo capitão começa com 20 canhões');
   const gear = { wl: { ferro: 3 }, cn: { own: { ferro: 25, almirante: 2 }, fit: { sloop: { ferro: 19, almirante: 2 } }, x: 1 }, ext: { x: 2, t: 3, owned: { vigas2: 4 }, fit: { sloop: { vigas2: 4 } } } };
-  await repo.saveProgress({ ...p, crystals: 42, gear });
+  await repo.saveProgress({ ...p, gear });
   const back = (await repo.getProgress(r.account.id))!;
-  assert.equal(back.crystals, 42);
   assert.deepEqual(back.gear, gear);
   // lixo: nível acima do máximo, peça encaixada sem ter, encaixes demais
   assert.deepEqual(normalizeGear({ wl: { ferro: 99, xyz: 2, bronze: 3 }, cn: { own: { ferro: 3, xyz: 9, almirante: 'x' }, fit: { sloop: { ferro: 500, almirante: 4 }, barco: {} }, x: -4 }, ext: { x: 999, owned: { vigas1: 2, vela_latina: 1, vigas9: 5 }, fit: { sloop: { vigas1: 50, velame1: 2 }, barco: {} } } }),

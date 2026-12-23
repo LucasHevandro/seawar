@@ -205,7 +205,6 @@ export abstract class Instancias extends Inimigos {
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
       parts.push(this.addPearls(p, Math.floor(rand(c.pearls[0], c.pearls[1] + 1))));
-      parts.push(this.addCrystals(p, c.crystals));
       for (const [lvl, chance] of c.gems ?? [[2, 1], [1, 1]]) { const gem = Math.random() < chance ? this.randomGem(p, lvl) : null; if (gem) parts.push(gem); }
       for (const { key, n } of c.coins ?? []) parts.push(this.addCoins(p, key, Math.floor(rand(n[0], n[1] + 1))));
       const dz: DesignKey | null = def.key === 'abismo' ? 'abismo' : def.key === 'fenda' ? 'brasa' : null;

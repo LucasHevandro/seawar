@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CAPTAINS, CREW, DESIGNS, EXPEDITIONS, MAPS, NO_UPGRADES, REGION_SHOP, START_STOCK, normalizeCrew, normalizeDesigns, tripHours,
+  CAPTAINS, CREW, DESIGNS, EXPEDITIONS, MAPS, REGION_SHOP, START_STOCK, normalizeCrew, normalizeDesigns, tripHours,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -19,7 +19,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, level = 40, extra: Partial<Parameters<World['addPlayer']>[0]> = {}) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, ...extra });
+    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, ...extra });
   const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;

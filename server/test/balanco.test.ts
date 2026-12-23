@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  AMMO, BONUS_MAPS, absorb, CANNON_KEYS, CANNON_MAX_LEVEL, HARPOON, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_KEYS, SHIP_MODELS, batteryOf, cannonAt, cannonSlotCost, dmgMul, expectedDps, hitChance,
+  AMMO, BONUS_MAPS, absorb, CANNON_KEYS, CANNON_MAX_LEVEL, HARPOON, MONSTERS, MONSTER_KEYS, SHIP_KEYS, SHIP_MODELS, batteryOf, cannonAt, cannonSlotCost, dmgMul, expectedDps, hitChance,
   isBeast, monsterCombat, xpStep, EXTRA_SLOTS, SKILL_KEYS, addPrice, extSlotCost, mulPrice, skillCost, skillPointCost, newCannons, plainSalvo, playerCombat, reloadOf, salvoDmg, type AmmoKey, type Battery, type CannonKey, type MonsterKey, type ShipModelKey,
 } from '@seawar/shared';
 
@@ -11,7 +11,7 @@ const near = (got: number, want: number, tol: number, what: string) => assert.ok
 const full = (ship: ShipModelKey, k: CannonKey, lvl = 0): Battery => batteryOf({ own: { [k]: 300 }, fit: { [ship]: { [k]: SHIP_MODELS[ship].cannons } } }, { [k]: lvl }, ship);
 /** Segundos para afundar: arpão nos monstros, canhões no resto. */
 function killTime(bat: Battery, m: MonsterKey, ammo: AmmoKey = 'ferro') {
-  const def = MONSTERS[m], t = monsterCombat(def), me = playerCombat(NO_UPGRADES, bat);
+  const def = MONSTERS[m], t = monsterCombat(def), me = playerCombat(bat);
   if (!isBeast(def)) return def.hp / expectedDps(me, bat, AMMO[ammo], t);
   return def.hp / (HARPOON.salvos * plainSalvo(bat) * hitChance(me.acc, t.dodge) * dmgMul(0, t.dr) * (1 + me.crit * (me.critMul - 1)) / HARPOON.cooldown);
 }

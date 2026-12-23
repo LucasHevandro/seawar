@@ -235,29 +235,12 @@ export const isPassiveKey = (k: unknown): k is PassiveKey => typeof k === 'strin
 /** Pólvora: +dano e +acerto por salva. Placa: fração do dano de cada golpe que ela segura. */
 export const PASSIVE = { polvora: { dmg: 0.15, acc: 0.05 }, placa: { cut: 0.25 } } as const;
 
-export type UpgradeKey = 'casco' | 'canhoes' | 'velas' | 'mira' | 'couraca';
-export const UPGRADE_KEYS: UpgradeKey[] = ['casco', 'canhoes', 'velas', 'mira', 'couraca'];
-export type Upgrades = Record<UpgradeKey, number>;
-export const NO_UPGRADES: Upgrades = { casco: 0, canhoes: 0, velas: 0, mira: 0, couraca: 0 };
-export const isUpgradeKey = (k: unknown): k is UpgradeKey => typeof k === 'string' && (UPGRADE_KEYS as string[]).includes(k);
-
-export interface UpgradeDef { name: string; desc: string; perLevel: number; costs: number[] }
-/** costs[n] = preço para ir do nível n ao n+1. O tamanho define o nível máximo. */
-export const UPGRADES: Record<UpgradeKey, UpgradeDef> = {
-  casco:   { name: 'Casco reforçado', desc: '+8% de casco por nível.', perLevel: 0.08, costs: [800, 1600, 3000, 5000, 8000] },
-  canhoes: { name: 'Canhões calibrados', desc: '+6% de dano por nível.', perLevel: 0.06, costs: [1000, 2000, 3600, 6000, 9500] },
-  velas:   { name: 'Velas de lona fina', desc: '+5% de velocidade por nível.', perLevel: 0.05, costs: [700, 1400, 2600, 4500, 7000] },
-  mira:    { name: 'Luneta de artilheiro', desc: '+2% de acerto e +1% de crítico por nível.', perLevel: 0.02, costs: [1200, 2400, 4200, 6800, 10500] },
-  couraca: { name: 'Couraça de cobre', desc: '+12% de Couraça e +1% de redução de dano por nível.', perLevel: 0.12, costs: [1100, 2200, 4000, 6500, 10000] },
-};
-export const upgradeMax = (k: UpgradeKey) => UPGRADES[k].costs.length;
-
-/** Atributos finais do navio: casco + melhorias + talentos e peças (`b`). O nível do capitão não dá atributo. */
-export function shipStats(model: ShipModelDef, up: Upgrades, b?: Pick<Bonus, 'hp' | 'speed' | 'ward' | 'hull' | 'shield' | 'knots'>) {
+/** Atributos finais do navio: casco + talentos, extensões, gemas e o resto dos bônus (`b`). O nível do capitão não dá atributo. */
+export function shipStats(model: ShipModelDef, b?: Pick<Bonus, 'hp' | 'speed' | 'ward' | 'hull' | 'shield' | 'knots'>) {
   return {
-    maxHp: Math.round(model.hp * (1 + UPGRADES.casco.perLevel * up.casco + (b?.hp ?? 0)) + (b?.hull ?? 0)),
-    speed: Math.round(model.speed * (1 + UPGRADES.velas.perLevel * up.velas + (b?.speed ?? 0)) + (b?.knots ?? 0)),
-    maxWard: Math.round(model.ward * (1 + UPGRADES.couraca.perLevel * up.couraca + (b?.ward ?? 0)) + (b?.shield ?? 0)),
+    maxHp: Math.round(model.hp * (1 + (b?.hp ?? 0)) + (b?.hull ?? 0)),
+    speed: Math.round(model.speed * (1 + (b?.speed ?? 0)) + (b?.knots ?? 0)),
+    maxWard: Math.round(model.ward * (1 + (b?.ward ?? 0)) + (b?.shield ?? 0)),
   };
 }
 /** Uma salva inteira com esta bala, se todos os canhões acertarem um alvo sem defesa. */
@@ -274,11 +257,5 @@ export function normalizeStock(raw: unknown): Stock {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const out = { ...START_STOCK };
   for (const k of STOCK_KEYS) if (k in o) out[k] = Math.max(0, Math.min(MAX_STOCK, Math.floor(Number(o[k]) || 0)));
-  return out;
-}
-export function normalizeUpgrades(raw: unknown): Upgrades {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const out = { ...NO_UPGRADES };
-  for (const k of UPGRADE_KEYS) out[k] = Math.max(0, Math.min(upgradeMax(k), Math.floor(Number(o[k]) || 0)));
   return out;
 }

@@ -1,10 +1,10 @@
 // O mar em si: estado, criação e retirada de navios, e como eles viajam nos snapshots.
 import type { Spot } from '../../db/repo.ts';
 import {
-  BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_MODULES, NO_PIECES,
-  NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, batteryOf, bestBattery, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, cloneModules, cloneSkills, cloneWorkshop,
-  hireBonus, isBonusKey, missing, priceText, type Price, cloneMissions, newGear, newWorkshop, playerLevel, rankFor, shipStats, splitReward, workshopBonus, achBonus, achSlots, cloneStanding, grantSlots, leagueBonus, leagueSlots, newStanding, seaFortBonus, type BonusDef, type TestGoal, type CoinKey,
-  type FortKey, type MapDef, type ModuleState, type MonsterDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
+  BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_PIECES,
+  NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, batteryOf, bestBattery, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, clonePresets, cloneSkills, cloneWorkshop,
+  isBonusKey, missing, priceText, type Price, cloneMissions, newGear, newWorkshop, playerLevel, rankFor, shipStats, splitReward, gemBonus, achBonus, achSlots, cloneStanding, grantSlots, leagueBonus, leagueSlots, newStanding, seaFortBonus, type BonusDef, type TestGoal, type CoinKey,
+  type FortKey, type MapDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
 } from '@seawar/shared';
 import { dist, clamp, rand, newShared, type Vec, type ShipBase, type PlayerShip, type PlayerInit, type NpcShip, type Ship, type WorldEvents, type PendingHit, type Mine, type SharedState, type Fort } from './comum.ts';
 
@@ -105,13 +105,12 @@ export abstract class Base {
   addPlayer(p: PlayerInit): PlayerShip {
     const def = SHIP_MODELS[p.model];
     const skills: SkillState = cloneSkills(p.skills ?? NO_SKILLS);
-    const modules: ModuleState = cloneModules(p.modules ?? NO_MODULES);
     const gear = cloneGear(p.gear ?? newGear());
-    const own = { clanId: p.clanId ?? null, hires: { ...p.hires }, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), ach: cloneAch(p.ach ?? NO_ACH), league: cloneStanding(p.league ?? newStanding()) };
+    const own = { clanId: p.clanId ?? null, ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), ach: cloneAch(p.ach ?? NO_ACH), league: cloneStanding(p.league ?? newStanding()) };
     this.grant(own, gear);
     gear.cn.fit[p.model] ??= bestBattery(gear.cn, p.model); // navio que ainda não tinha canhões
-    const bonus = bonusOf(skills, modules, p.model, gear, this.extraBonus(own));
-    const level = playerLevel(p.xp, p.missions.tests), rank = rankFor(level), st = shipStats(def, p.upgrades, bonus);
+    const bonus = bonusOf(skills, p.model, gear, this.extraBonus(own));
+    const level = playerLevel(p.xp, p.missions.tests), rank = rankFor(level), st = shipStats(def, bonus);
     const s: PlayerShip = {
       ...this.base(), ...this.startSpot(), id: this.shared.nextId++, kind: 'player',
       accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet],
@@ -119,9 +118,9 @@ export abstract class Base {
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, bat: batteryOf(gear.cn, gear.wl, p.model), def, ward: st.maxWard, maxWard: st.maxWard,
       ammo: 'ferro', attacking: false, repairing: false, combatT: 0,
       harpoonCd: 0, boarding: null, boardCd: 0, forgeT: 0,
-      stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, passives: new Set(), partyId: null,
+      stock: { ...p.stock }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, rank, pvpKills: p.pvpKills,
-      pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
+      pearls: p.pearls ?? 0, skills, presets: clonePresets(p.presets ?? {}), bonus, gear,
       coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, heat: 0, bonusCd: null, regatta: null,
       ...own, rep: { ...p.rep }, eliteShots: 0, crew: cloneCrew(p.crew ?? {}),
       designs: cloneDesigns(p.designs ?? { owned: [], on: null }), clanTag: p.clanTag ?? null,
@@ -149,9 +148,9 @@ export abstract class Base {
   /** Recalcula casco, velocidade e bateria após mexer no navio. O casco ganho já vem reparado. */
   protected refreshStats(s: PlayerShip) {
     if (this.grant(s, s.gear)) this.ev.notify(s, 'O bônus do mês da liga acabou: o que não coube mais nos slots voltou para o depósito.');
-    s.bonus = bonusOf(s.skills, s.modules, s.model, s.gear, this.extraBonus(s));
+    s.bonus = bonusOf(s.skills, s.model, s.gear, this.extraBonus(s));
     s.bat = batteryOf(s.gear.cn, s.gear.wl, s.model);
-    const st = shipStats(s.def, s.upgrades, s.bonus);
+    const st = shipStats(s.def, s.bonus);
     const extra = st.maxHp - s.maxHp;
     s.maxHp = st.maxHp; s.speed = st.speed;
     if (!s.dead) s.hp = Math.min(s.maxHp, s.hp + Math.max(0, extra));
@@ -160,9 +159,9 @@ export abstract class Base {
 
   /** O clã, os benefícios dele ou a liga do capitão mudaram: recalcula os bônus. */
   clanChanged(s: PlayerShip) { this.refreshStats(s); }
-  /** Bônus de fora do navio: clã, fortes deste mar, oficiais, gemas, conquistas e liga. */
-  extraBonus(s: Pick<PlayerShip, 'clanId' | 'hires' | 'ws' | 'ach' | 'league'>) {
-    return [seaFortBonus(this.shared.clanForts(s.clanId), this.map.key), hireBonus(s.hires), workshopBonus(s.ws), achBonus(s.ach.done), leagueBonus(s.league, this.now())]
+  /** Bônus de fora do navio: clã, fortes deste mar, gemas, conquistas e liga. */
+  extraBonus(s: Pick<PlayerShip, 'clanId' | 'ws' | 'ach' | 'league'>) {
+    return [seaFortBonus(this.shared.clanForts(s.clanId), this.map.key), gemBonus(s.ws), achBonus(s.ach.done), leagueBonus(s.league, this.now())]
       .reduce(addBonus, this.shared.clanBonus(s.clanId));
   }
   /** Slots das conquistas e do bônus do mês (true = diminuíram e algo saiu do navio). */
@@ -180,10 +179,10 @@ export abstract class Base {
     return true;
   }
 
-  // ---------- oficiais contratados ----------
-  /** relógio real em ms (os testes trocam): contratos vencem por ele */
+  // ---------- relógio real ----------
+  /** em ms (os testes trocam): expedições e o bônus do mês da liga vencem por ele */
   now: () => number = Date.now;
-  protected hireCheckT = 1;
+  protected clockT = 1;
 
   /** Capitão desconectou: sai do mar e do grupo. */
   removeShip(id: number) {
@@ -281,7 +280,6 @@ export abstract class Base {
   abstract spawnWrecks(n: number): void;
   protected abstract shore(p: Vec, s: Vec): Vec;
   protected abstract addPearls(p: PlayerShip, n: number): string;
-  protected abstract addCrystals(p: PlayerShip, n: number): string;
   protected abstract addCoins(p: PlayerShip, k: CoinKey, n: number): string;
   protected abstract leaveParty(s: PlayerShip, why: string): void;
   abstract holdsFortHere(s: PlayerShip): boolean;

@@ -23,7 +23,7 @@ export type MonsterKey = 'serpe' | 'abissal' | 'neblina' | 'brasa' | 'leviata' |
 export interface LootDrop { item: StockKey; chance: number; min: number; max: number }
 export interface MonsterDef {
   name: string;
-  /** nível do inimigo, de 1 a 60 (acima de 40, só nos mares além das Cinzas): aparece no nome e entra em saque, cristais, reputação, liga e abordagem */
+  /** nível do inimigo, de 1 a 60 (acima de 40, só nos mares além das Cinzas): aparece no nome e entra em saque, reputação, liga e abordagem */
   power: number;
   /** quantas vivem no mar ao mesmo tempo (o chefão é 0: aparece por evento) */
   count: number;

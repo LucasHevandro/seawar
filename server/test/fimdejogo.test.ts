@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CENTER, MAPS, MAX_LEVEL, NO_UPGRADES, START_STOCK, TICK_RATE, seaBlock,
+  CENTER, MAPS, MAX_LEVEL, START_STOCK, TICK_RATE, seaBlock,
   type MissionKey,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -20,7 +20,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, name: string, level = 55) =>
   w.addPlayer({ accountId: acc++, name, pvpKills: 0, color: '#fff', model: 'galeao', fleet: ['galeao'],
-    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 500000, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 500000, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** criatura parada, com casco de sobra para aguentar muitas salvas */
 function dummy(w: World, near: PlayerShip) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ACHIEVEMENTS, MONSTERS, ACH_KEYS, HIRE, HIRES, MAPS,   NO_UPGRADES, START_STOCK, TICK_RATE, ACH_SEAS, achBonus, achDef, achSlots, cannonSlots, extSlots, normalizeAch, normalizeHires,
+  ACHIEVEMENTS, MONSTERS, ACH_KEYS, MAPS, START_STOCK, TICK_RATE, ACH_SEAS, achBonus, achDef, achSlots, cannonSlots, extSlots, normalizeAch,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -18,7 +18,7 @@ let acc = 1;
 const captain = (w: World, level = 20, extra: Partial<Parameters<World['addPlayer']>[0]> = {}) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: [], tests: testsAt(level) }, gold: 1_000_000, kills: 0, deaths: 0, xp: xpFor(level),
-    stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 5000, ...extra });
+    stock: { ...START_STOCK }, pearls: 5000, ...extra });
   const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
@@ -114,55 +114,16 @@ test('títulos: só os liberados; aparecem no navio e podem ser tirados', () => 
   assert.equal(normalizeAch({ done: ['nivel_1'], title: 'pvp_2' }).title, null);
 });
 
-test('oficiais: contratados de qualquer mar, dão bônus, cabem dois, vencem e saem do navio', () => {
-  const { world, last } = setup();
-  let now = 1_000_000;
-  world.now = () => now;
-  const p = captain(world, 20);
-  const dmg0 = p.bonus.dmg, gold0 = p.gold;
-  world.commandHire(p, 'artilheiro', 'gold');
-  assert.equal(p.gold, gold0 - HIRES.artilheiro.gold);
-  assert.equal(p.hires.artilheiro, now + HIRE.hours * 3600e3);
-  assert.ok(Math.abs(p.bonus.dmg - dmg0 - HIRES.artilheiro.bonus.dmg!) < 1e-9);
-  const pearls0 = p.pearls;
-  world.commandHire(p, 'navegador', 'pearls');
-  assert.equal(p.pearls, pearls0 - HIRES.navegador.pearls);
-  world.commandHire(p, 'contramestre', 'gold');
-  assert.match(last(), /Cabem só 2/);
-  // renovar soma tempo, mas só uma vez adiante
-  world.commandHire(p, 'artilheiro', 'gold');
-  assert.equal(p.hires.artilheiro, now + 2 * HIRE.hours * 3600e3);
-  world.commandHire(p, 'artilheiro', 'gold');
-  assert.match(last(), /já está renovado/);
-  // o navegador vence primeiro
-  now += HIRE.hours * 3600e3 + 1000;
-  ticks(world, 1.1);
-  assert.equal(p.hires.navegador, undefined);
-  assert.ok(p.hires.artilheiro);
-  assert.ok(Math.abs(p.bonus.dmg - dmg0 - HIRES.artilheiro.bonus.dmg!) < 1e-9);
-  assert.equal(normalizeHires({ artilheiro: now - 1, navegador: now + 5 }, now).artilheiro, undefined);
-});
-
-test('oficiais: nível mínimo e falta de ouro', () => {
-  const { world, last } = setup();
-  const p = captain(world, 10, { gold: 10 });
-  world.commandHire(p, 'intendente', 'gold');
-  assert.match(last(), /a partir do nível 15/);
-  world.commandHire(p, 'artilheiro', 'gold');
-  assert.match(last(), /Faltam/);
-});
-
-test('conquistas e contratos ficam salvos no banco', async () => {
+test('conquistas ficam salvos no banco', async () => {
   const repo = new SqliteRepo(':memory:');
   const auth = new AuthService(repo);
   const r = await auth.register('Gravado', 'senha-de-teste-1');
   if (!r.ok) throw new Error('conta');
-  const id = r.account.id, until = Date.now() + 3600e3;
+  const id = r.account.id;
   const p0 = await repo.getProgress(id);
-  await repo.saveProgress({ ...p0!, accountId: id, ach: { stats: { criaturas: 7, piratas: 1, chefoes: 0, almirantes: 0, fortes: 0, expedicoes: 2 }, done: ['criaturas_2'], by: { corsario: 41 }, title: 'criaturas_2' }, hires: { navegador: until } });
+  await repo.saveProgress({ ...p0!, accountId: id, ach: { stats: { criaturas: 7, piratas: 1, chefoes: 0, almirantes: 0, fortes: 0, expedicoes: 2 }, done: ['criaturas_2'], by: { corsario: 41 }, title: 'criaturas_2' } });
   const p1 = await repo.getProgress(id);
   assert.equal(p1?.ach?.stats.criaturas, 7);
   assert.equal(p1?.ach?.title, 'criaturas_2');
   assert.deepEqual(p1?.ach?.by, { corsario: 41 });
-  assert.equal(p1?.hires?.navegador, until);
 });

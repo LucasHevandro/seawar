@@ -1,6 +1,6 @@
 // Combate: cada canhão da salva rola acerto contra a esquiva e crítico; o dano do atacante enfrenta a
 // prevenção do alvo, e a Couraça (barra azul) amortece o que passa.
-import { UPGRADES, reloadOf, salvoDmg, type AmmoDef, type Upgrades } from './constants.ts';
+import { reloadOf, salvoDmg, type AmmoDef } from './constants.ts';
 import { OVERLOAD, type Battery } from './canhoes.ts';
 import type { MonsterDef } from './monsters.ts';
 import type { Bonus } from './progression.ts';
@@ -31,15 +31,15 @@ export interface CombatStats {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Atributos de combate de um capitão: bateria + melhorias + talentos e peças (`b`). */
-export function playerCombat(up: Upgrades, bat: Battery, b?: Pick<Bonus, 'acc' | 'dodge' | 'crit' | 'dr' | 'dmg' | 'critDmg'>): CombatStats {
+/** Atributos de combate de um capitão: bateria + talentos, extensões, gemas e o resto dos bônus (`b`). */
+export function playerCombat(bat: Battery, b?: Pick<Bonus, 'acc' | 'dodge' | 'crit' | 'dr' | 'dmg' | 'critDmg'>): CombatStats {
   return {
-    acc: COMBAT.acc + UPGRADES.mira.perLevel * up.mira + bat.acc + (b?.acc ?? 0),
+    acc: COMBAT.acc + bat.acc + (b?.acc ?? 0),
     dodge: b?.dodge ?? 0,
-    crit: 0.01 * up.mira + bat.crit + (b?.crit ?? 0),
+    crit: bat.crit + (b?.crit ?? 0),
     critMul: 1 + bat.critDmg + (b?.critDmg ?? 0),
-    dmg: UPGRADES.canhoes.perLevel * up.canhoes + (b?.dmg ?? 0),
-    dr: 0.01 * up.couraca + (b?.dr ?? 0),
+    dmg: b?.dmg ?? 0,
+    dr: b?.dr ?? 0,
     guns: bat.n,
   };
 }

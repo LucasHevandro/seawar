@@ -2,9 +2,9 @@
 import type { Spot } from '../../db/repo.ts';
 import {
   TICK_RATE, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
-  type DesignState, type FortKey, type GearState, type Hires, type ItemCooldowns, type LeagueStanding, type MapKey, type MissionState, type ModuleState,
+  type DesignState, type FortKey, type GearState, type ItemCooldowns, type LeagueStanding, type MapKey, type MissionState, type PresetState,
   type MonsterDef, type MonsterKey, type PassiveKey, type Pieces, type Rep, type SeasonKey, type ServerMsg, type ShipModelDef, type ShipModelKey,
-  type SkillState, type Stock, type StockKey, type TowerKey, type Upgrades, type UseKey, type Battery, type Workshop,
+  type SkillState, type Stock, type StockKey, type TowerKey, type UseKey, type Battery, type Workshop,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -50,7 +50,6 @@ export interface PlayerShip extends ShipBase {
   /** a bateria do navio em uso: quantos canhões e a média deles */
   bat: Battery;
   stock: Stock;
-  upgrades: Upgrades;
   /** segundos até poder usar outro kit de reparo */
   /** recarga de cada item da barra */
   itemCd: ItemCooldowns;
@@ -71,21 +70,21 @@ export interface PlayerShip extends ShipBase {
   gold: number; kills: number; deaths: number; xp: number; level: number;
   /** força do nível, de 1 a 64 (pontos de habilidade, abordagem, prêmio de PvP): veja rankFor */
   rank: number;
-  /** moeda rara, árvore de habilidades e módulos; `bonus` é a soma deles no navio em uso */
-  pearls: number; skills: SkillState; modules: ModuleState; bonus: Bonus;
-  /** cristais e equipamento (canhões e o nível deles, extensões, pontos forjados) */
-  crystals: number; gear: GearState;
+  /** moeda rara, talentos e predefinições; `bonus` é a soma de tudo no navio em uso */
+  pearls: number; skills: SkillState; presets: PresetState; bonus: Bonus;
+  /** equipamento: canhões e o nível deles, extensões */
+  gear: GearState;
   /** moedas regionais e peças de mapa */
   coins: Coins; pieces: Pieces;
   /** salvas de elite acumuladas para a sobrecarga dos canhões soberanos */
   heat: number;
-  /** conquistas (contadores, feitas, título) e oficiais contratados (fim do contrato, ms) */
-  ach: AchState; hires: Hires;
+  /** conquistas (contadores, feitas, título) */
+  ach: AchState;
   /** reputação com as facções elementais */
   rep: Rep;
   /** Liga de Capitães e designs */
   crew: CrewState; designs: DesignState;
-  /** oficina: conveses, gemas e mascotes */
+  /** oficina: gemas e mascotes */
   ws: Workshop;
   /** liga mensal: em qual está, pontos de elite da carreira e bônus do mês (o LeagueService mantém em dia) */
   league: LeagueStanding;
@@ -102,11 +101,11 @@ export interface PlayerShip extends ShipBase {
 export interface PlayerInit {
   accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[]; missions: MissionState; pvpKills: number;
   gold: number; kills: number; deaths: number; xp: number;
-  stock: Stock; upgrades: Upgrades;
-  pearls?: number; skills?: SkillState; modules?: ModuleState;
-  crystals?: number; gear?: GearState;
+  stock: Stock;
+  pearls?: number; skills?: SkillState; presets?: PresetState;
+  gear?: GearState;
   coins?: Coins; pieces?: Pieces;
-  ach?: AchState; hires?: Hires; workshop?: Workshop; rep?: Rep;
+  ach?: AchState; workshop?: Workshop; rep?: Rep;
   crew?: CrewState; designs?: DesignState; league?: LeagueStanding;
   clanId?: number | null; clanTag?: string | null;
   /** volta a este ponto, com o casco como estava (ausente = nasce no ponto de chegada do mar) */

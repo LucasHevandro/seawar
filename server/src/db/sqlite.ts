@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as sqlite from 'node:sqlite';
-import { START_MODEL, isShipKey, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, rankFor, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, newGear, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeCrew, normalizeDesigns, isDivisionKey, newStanding, type DivisionKey, type LeagueStanding, type StockKey } from '@seawar/shared';
+import { START_MODEL, isShipKey, normalizeFleet, normalizeMissions, normalizeStock, MAPS, isMapKey, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizePresets, normalizeGear, newGear, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeCrew, normalizeDesigns, isDivisionKey, newStanding, type DivisionKey, type LeagueStanding, type StockKey } from '@seawar/shared';
 import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeaguePrize, type LeagueRow, type MarketFilter, type MarketRow, type Progress, type ReportRow, type Repo, type Spot } from './repo.ts';
 
 type Row = Record<string, unknown>;
@@ -164,6 +164,54 @@ function liga32(db: sqlite.DatabaseSync) {
       ins.run(Number(r.account_id), pearls, `Liga da semana de ${s.slice(8, 10)}/${s.slice(5, 7)}: ${i + 1}º lugar com ${r.points} pontos.`, Math.round(pearls * 0.03));
     });
   }
+}
+
+/** O que se pagava pelos sistemas retirados na versão 33 (ouro, ou cristais e pérolas onde diz). Não muda mais. */
+const MELHORIAS33: Record<string, number[]> = {
+  casco: [800, 1600, 3000, 5000, 8000], canhoes: [1000, 2000, 3600, 6000, 9500], velas: [700, 1400, 2600, 4500, 7000],
+  mira: [1200, 2400, 4200, 6800, 10500], couraca: [1100, 2200, 4000, 6500, 10000],
+};
+const MODULOS33: Record<string, number> = {
+  leme_bronze: 400, paiol_reforcado: 500, chapa_cobre: 500, luneta_fina: 400, polvora_negra: 400, lona_dupla: 400, bomba_porao: 300, cofre_falso: 500, canhao_mestre: 1200, casco_de_teca: 1200,
+};
+const ENCAIXES33 = [6000, 15_000];
+const CONVES33 = {
+  slotGold: [15000, 30000, 50000, 80000, 120000, 180000, 260000, 360000], slotCrystals: [0, 1, 2, 3, 5, 7, 9, 12],
+  /** peça nova e, daí em diante, cada nível */
+  pieceGold: [25000, 12000, 24000, 40000, 65000, 95000, 140000, 200000], pieceCrystals: [0, 1, 1, 2, 3, 4, 6, 8],
+};
+const OFICIAIS33: Record<string, number> = { artilheiro: 60000, navegador: 50000, contramestre: 70000, intendente: 90000 };
+const MASCOTES33: Record<string, number> = { papagaio: 2000, macaco: 2500, gato: 2500, tartaruga: 3000 };
+/** Pérolas por cristal guardado ou devolvido. */
+const CRISTAL33 = 50;
+/**
+ * Migração 33: saem as melhorias do navio, os módulos, os conveses, os oficiais e os cristais, e tudo o que se pagou volta em ouro e pérolas.
+ * O mascote fica, só como companhia, e o preço dele também volta. As predefinições perdem módulos e peças de convés e ganham coluna própria.
+ */
+function limpeza33(db: sqlite.DatabaseSync, now = Date.now()) {
+  const set = db.prepare('UPDATE progress SET gold = gold + ?, pearls = min(99999999, pearls + ?), workshop = ?, modules = ? WHERE account_id = ?');
+  const tell = db.prepare('INSERT INTO league_rewards (account_id, pearls, text) VALUES (?, 0, ?)');
+  const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>, num = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+  const paid = (costs: number[], n: number) => costs.slice(0, n).reduce((a, b) => a + b, 0), list = (v: unknown) => (Array.isArray(v) ? v : []) as unknown[];
+  for (const r of db.prepare('SELECT account_id, upgrades, modules, hires, workshop, crystals FROM progress').all() as Row[]) {
+    const up = obj(parseJson(r.upgrades)), mods = obj(parseJson(r.modules)), owned = obj(mods.owned), hires = obj(parseJson(r.hires)), w = obj(parseJson(r.workshop));
+    let gold = 0, pearls = 0, crystals = num(r.crystals, 9999);
+    for (const [k, costs] of Object.entries(MELHORIAS33)) gold += paid(costs, num(up[k], 5));
+    for (const [k, p] of Object.entries(MODULOS33)) pearls += p * num(owned[k], 99);
+    pearls += paid(ENCAIXES33, num(mods.x, 2));
+    for (const deck of Object.values(obj(w.slots))) for (const l of list(deck).slice(0, 3)) { const n = num(l, 8); gold += paid(CONVES33.slotGold, n); crystals += paid(CONVES33.slotCrystals, n); }
+    for (const l of Object.values(obj(w.pieces))) { const n = num(l, 8); gold += paid(CONVES33.pieceGold, n); crystals += paid(CONVES33.pieceCrystals, n); }
+    for (const [k, p] of Object.entries(OFICIAIS33)) gold += p * Math.max(0, Math.min(2, Math.ceil((num(hires[k], Number.MAX_SAFE_INTEGER) - now) / 7_200_000))); // contratos de 2 h ainda valendo
+    for (const k of new Set(list(w.pets))) pearls += Object.hasOwn(MASCOTES33, String(k)) ? MASCOTES33[String(k)]! : 0;
+    pearls += crystals * CRISTAL33;
+    const { bag, ship, pets, on } = w, pre = Array.isArray(mods.pre) ? mods.pre.map((p) => { const { mod: _m, deck: _d, ...rest } = obj(p); return rest; }) : null;
+    set.run(gold, pearls, JSON.stringify({ bag, ship, pets, on }), JSON.stringify(pre ? { pre, on: mods.on } : {}), Number(r.account_id));
+    if (gold || pearls) tell.run(Number(r.account_id), `Reforma dos navios: melhorias, módulos, conveses, oficiais e cristais saíram do jogo, e o que você pagou voltou em moeda: ${gold} de ouro e ${pearls} pérolas. O mascote continua a bordo.`);
+  }
+  db.exec(`ALTER TABLE progress RENAME COLUMN modules TO presets;
+    ALTER TABLE progress DROP COLUMN upgrades;
+    ALTER TABLE progress DROP COLUMN hires;
+    ALTER TABLE progress DROP COLUMN crystals;`);
 }
 
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
@@ -391,6 +439,7 @@ const MIGRATIONS: (string | ((db: sqlite.DatabaseSync) => void))[] = [
   gemas31,
   // 32: liga mensal com divisões e bônus do mês, e dobrões no cofre dos clãs
   liga32,
+  limpeza33,
 ];
 
 /** Ponto salvo, ou null se faltar ou estiver estragado. */
@@ -456,9 +505,9 @@ export class SqliteRepo implements Repo {
     try {
       const res = this.db.prepare('INSERT INTO accounts (username, pass_hash, created_at) VALUES (?, ?, ?)').run(username, passHash, now);
       const id = Number(res.lastInsertRowid);
-      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, upgrades, fleet, missions, color, ship_model, sea, pearls, skills, modules, crystals, gear, coins, pieces, ach, hires, workshop, rep, crew, designs, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? newGear()), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), now);
+      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, fleet, missions, color, ship_model, sea, pearls, skills, presets, gear, coins, pieces, ach, workshop, rep, crew, designs, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.presets ?? {}), JSON.stringify(p.gear ?? newGear()), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), now);
       this.db.exec('COMMIT');
       return { id, username, passHash, createdAt: now, renamedAt: 0, recoveryHash: null, bannedUntil: 0, banReason: '', mutedUntil: 0 };
     } catch (e) {
@@ -485,15 +534,14 @@ export class SqliteRepo implements Repo {
     const missions = normalizeMissions(parseJson(r.missions));
     const gear = normalizeGear(parseJson(r.gear));
     return { accountId, gold: Number(r.gold), kills: Number(r.kills), deaths: Number(r.deaths), xp: Number(r.xp), pvpKills: Number(r.pvp_kills) || 0,
-             stock: normalizeStock(parseJson(r.stock)), upgrades: normalizeUpgrades(parseJson(r.upgrades)),
+             stock: normalizeStock(parseJson(r.stock)),
              ...fleetOf(r.fleet, r.ship_model), missions, color: String(r.color),
              ...(isMapKey(r.sea) && MAPS[r.sea].persistent ? { sea: r.sea, spot: toSpot(r.spot) } : { sea: 'principal' as const, spot: null }),
              pearls: Math.max(0, Math.min(MAX_PEARLS, Math.floor(Number(r.pearls) || 0))),
              skills: normalizeSkills(parseJson(r.skills)),
-             modules: normalizeModules(parseJson(r.modules)),
-             crystals: Math.max(0, Math.min(MAX_CRYSTALS, Math.floor(Number(r.crystals) || 0))), gear,
+             presets: normalizePresets(parseJson(r.presets)), gear,
              coins: normalizeCoins(parseJson(r.coins)), pieces: normalizePieces(parseJson(r.pieces)),
-             ach: normalizeAch(parseJson(r.ach)), hires: normalizeHires(parseJson(r.hires), Date.now()),
+             ach: normalizeAch(parseJson(r.ach)),
              workshop: normalizeWorkshop(parseJson(r.workshop)), rep: normalizeRep(parseJson(r.rep)),
              crew: normalizeCrew(parseJson(r.crew)), designs: normalizeDesigns(parseJson(r.designs)) };
   }
@@ -501,9 +549,9 @@ export class SqliteRepo implements Repo {
   async saveProgress(p: Progress) { this.writeProgress(p); }
   /** Síncrono de propósito: dentro de uma transação, o erro precisa subir para desfazer tudo. */
   private writeProgress(p: Progress) {
-    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, sea = ?, spot = ?, pearls = ?, skills = ?, modules = ?, crystals = ?, gear = ?, coins = ?, pieces = ?, ach = ?, hires = ?, workshop = ?, rep = ?, crew = ?, designs = ?, updated_at = ?
+    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, sea = ?, spot = ?, pearls = ?, skills = ?, presets = ?, gear = ?, coins = ?, pieces = ?, ach = ?, workshop = ?, rep = ?, crew = ?, designs = ?, updated_at = ?
                      WHERE account_id = ?`)
-      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, p.sea, JSON.stringify(p.spot ?? null), p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? newGear()), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), Date.now(), p.accountId);
+      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, p.sea, JSON.stringify(p.spot ?? null), p.pearls, JSON.stringify(p.skills), JSON.stringify(p.presets ?? {}), JSON.stringify(p.gear ?? newGear()), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), Date.now(), p.accountId);
   }
 
   async createSession(tokenHash: string, accountId: number, expiresAt: number) {
