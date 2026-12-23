@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — revisão de desempenho
+## 0.11.1 — revisão de desempenho
 
 - **Gravação do progresso cerca de vinte vezes mais rápida:** o mar não espera mais o disco a cada capitão gravado. Só uma queda da máquina inteira pode levar os últimos segundos; o banco continua íntegro.
 - **Menos tráfego:** ouro, experiência, alvo e o resto do painel do capitão só viajam quando mudam. Sozinho no mar, o jogo recebe cerca de um terço do que recebia.
