@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, CENTER, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
-  HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
+  HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, skillCost, spentPoints,
   FORTS, FORT_KEYS, PARTY, partyShare, CANNONS, plainSalvo, salvoDmg, dmgMul, MAPS, BONUS, BONUS_MAPS, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, missionBlock, rankFor, respawnWait, MAX_LEVEL, TESTS, testsFor, xpAt, xpStep, xpCap, admiralQuota, isBeast, MISSION_KEYS,
   RESPAWN_HP,
 } from '@seawar/shared';
@@ -98,7 +98,7 @@ test('reparo termina com o casco cheio', () => {
   assert.match(notices.at(-1)!, /concluído/);
 });
 
-test('afundar dá XP e subir de nível dá ponto de habilidade, sem mexer no casco', () => {
+test('afundar dá XP e subir de nível não mexe no casco', () => {
   const { world, notices } = setup();
   const { a, b } = duel(world);
   a.xp = xpAt(2) - 10; b.hp = 3000; b.ward = 0;
@@ -108,7 +108,7 @@ test('afundar dá XP e subir de nível dá ponto de habilidade, sem mexer no cas
   assert.equal(b.dead, true);
   assert.deepEqual([a.level, a.rank], [2, 2]);
   assert.equal(a.maxHp, hpBefore);
-  assert.match(notices.join('|'), /Nível 2! 1 ponto de habilidade/);
+  assert.match(notices.join('|'), /Nível 2!/);
   assert.equal(a.attacking, false); // alvo afundou: ataque desliga
 });
 
@@ -511,21 +511,21 @@ test('estaleiro: comprar exige nível e ouro; troca só fora de combate e manté
   const brig = SHIP_MODELS.bergantim;
   Object.assign(p, { x: CENTER.x, y: CENTER.y });
 
-  p.gold = brig.price * 2;
+  p.gold = brig.price.gold! * 2;
   world.commandBuyShip(p, 'bergantim'); // nível 1: recusado
   assert.equal(p.model, 'sloop');
   assert.match(notices.at(-1)!, /requer nível 12/);
 
   p.xp = xpAt(brig.level); p.level = brig.level; p.rank = rankFor(p.level);
-  p.gold = brig.price - 1;
+  p.pearls = brig.price.pearls!; p.gold = brig.price.gold! - 1;
   world.commandBuyShip(p, 'bergantim');
   assert.equal(p.model, 'sloop');
   assert.match(notices.at(-1)!, /faltam 1/);
 
-  p.gold = brig.price;
+  p.gold = brig.price.gold!; p.pearls = 0;
   world.commandBuyShip(p, 'bergantim');
-  assert.match(notices.at(-1)!, /Faltam 4500 pérolas/);
-  p.pearls = brig.pearls!;
+  assert.match(notices.at(-1)!, /faltam 4500 pérolas/);
+  p.pearls = brig.price.pearls!;
   p.hp = p.maxHp / 2;
   world.commandBuyShip(p, 'bergantim');
   assert.deepEqual([p.gold, p.pearls], [0, 0]);
@@ -779,7 +779,7 @@ test('canhões: comprar exige nível e ouro; os que cabem já vão para o navio'
   p.gold = 1e6;
   world.commandBuyCannon(p, 'almirante', 1);
   assert.match(notices.at(-1)!, /requer nível 5/);
-  p.level = 5; p.gold = CANNONS.almirante.price * 3 - 1;
+  p.level = 5; p.gold = CANNONS.almirante.price.gold! * 3 - 1;
   world.commandBuyCannon(p, 'almirante', 3);
   assert.match(notices.at(-1)!, /faltam 1/);
   p.gold++;
@@ -790,7 +790,7 @@ test('canhões: comprar exige nível e ouro; os que cabem já vão para o navio'
   assert.deepEqual(p.gear.cn.fit.sloop, { almirante: 3, ferro: 17 });
   p.fleet.push('escuna'); world.commandSwitchShip(p, 'escuna'); // 30 slots, 23 peças
   assert.equal(p.bat.n, 23);
-  p.gold = CANNONS.ferro.price * 10;
+  p.gold = CANNONS.ferro.price.gold! * 10;
   world.commandBuyCannon(p, 'ferro', 10);
   assert.deepEqual([p.bat.n, p.gear.cn.own.ferro], [30, 30]);
   for (const n of [0, -5, NaN, 'x', null]) world.commandBuyCannon(p, 'ferro', n);
@@ -1009,7 +1009,7 @@ test('subir de nível: a experiência sobe sozinha até a porta do teste, trava,
   sink();
   assert.deepEqual([p.level, p.missions.tests, p.missions.prog], [5, 1, []]);
   assert.ok(p.pearls >= pearls + TESTS[0]!.reward.pearls);
-  assert.match(notices.join('|'), /Nível 5! 4 pontos de habilidade\. Agora abertos: o Mar das Brumas, Escuna Ligeira/);
+  assert.match(notices.join('|'), /Nível 5! Agora abertos: o Mar das Brumas, Escuna Ligeira/);
   assert.ok(p.xp > xpAt(5), 'a experiência do último já vale no nível novo');
 });
 
@@ -1360,41 +1360,29 @@ test('contrato de piratas conta navios; "criaturas" não conta piratas', () => {
 // ---------- progressão profunda ----------
 const inPort = (p: PlayerShip) => Object.assign(p, { x: CENTER.x + 40, y: CENTER.y + 40 });
 
-test('árvore de habilidades: um ponto por nível, ramos liberados por pontos gastos', () => {
+test('talentos: cada ponto custa mais que o anterior, tudo ou nada, até o 20', () => {
   const { world, notices } = setup();
-  const p = veteran(world, 'Sabio', 4, []); p.rank = 5; // 4 pontos
-  const hp0 = p.maxHp;
-  world.commandSkill(p, 'learn', 'recarga_rapida');
-  assert.match(notices.at(-1)!, /libera com 5 pontos/);
-  for (let i = 0; i < 2; i++) world.commandSkill(p, 'learn', 'madeira_dura');
-  assert.equal(p.skills.ranks.madeira_dura, 2);
-  assert.ok(p.maxHp > hp0);
-  assert.equal(p.bonus.hp, SKILLS.madeira_dura.per * 2);
-  world.commandSkill(p, 'learn', 'canhoneiro'); world.commandSkill(p, 'learn', 'canhoneiro');
-  world.commandSkill(p, 'learn', 'mercador');
-  assert.match(notices.at(-1)!, /Sem pontos livres/);
-  assert.equal(spentPoints(p.skills.ranks), skillPoints(p.rank));
-  assert.ok(Math.abs(world.combatOf(p).dmg - 2 * SKILLS.canhoneiro.per) < 1e-9);
-});
-
-test('redistribuir: só fora de combate, a primeira grátis e depois em pérolas', () => {
-  const { world, notices } = setup();
-  const p = veteran(world, 'Indeciso', 4, []);
-  world.commandSkill(p, 'learn', 'mercador');
-  p.combatT = 5;
-  world.commandSkill(p, 'reset');
-  assert.match(notices.at(-1)!, /Em combate/);
-  p.combatT = 0;
-  world.commandSkill(p, 'reset');
+  const p = veteran(world, 'Sabio', 4, []), hp0 = p.maxHp, slots0 = p.bat.n;
+  p.gold = 3000; p.pearls = 0;
+  world.commandSkill(p, 'madeira', 2);
+  assert.match(notices.at(-1)!, /faltam 4400 de ouro/); // 3.000 + 4.400
   assert.equal(spentPoints(p.skills.ranks), 0);
-  assert.equal(p.skills.respecs, 1);
-  world.commandSkill(p, 'learn', 'mercador');
-  world.commandSkill(p, 'reset');
-  assert.match(notices.at(-1)!, new RegExp(`custa ${respecCost(1)} pérolas`));
-  p.pearls = 1000;
-  world.commandSkill(p, 'reset');
-  assert.equal(p.pearls, 1000 - respecCost(1));
-  assert.equal(p.skills.respecs, 2);
+  world.commandSkill(p, 'madeira');
+  assert.deepEqual([p.gold, p.skills.ranks.madeira, p.maxHp], [0, 1, hp0 + SKILLS.madeira.per]);
+  for (const n of [0, -1, NaN, 'x']) world.commandSkill(p, 'madeira', n);
+  assert.equal(p.skills.ranks.madeira, 1);
+  const all = skillCost(1, 99);
+  p.gold = all.gold!; p.pearls = all.pearls!; p.coins.dobrao = all.dobrao!;
+  world.commandSkill(p, 'madeira', 99);
+  assert.deepEqual([p.gold, p.pearls, p.coins.dobrao, p.skills.ranks.madeira], [0, 0, 0, 20]);
+  world.commandSkill(p, 'madeira');
+  assert.match(notices.at(-1)!, /já está no máximo/);
+  // os que dão slots: só os inteiros contam
+  p.gold = 1e6;
+  world.commandSkill(p, 'bateria', 3); world.commandSkill(p, 'encaixes', 3);
+  assert.deepEqual([p.gear.cn.t, p.gear.ext.t], [4, 2]);
+  p.gear.cn.own.ferro = 60; world.commandEquip(p, { action: 'fill', cat: 'canhoes' });
+  assert.equal(p.bat.n, slots0 + 4);
 });
 
 test('módulos: comprar com pérolas, encaixar no navio em uso e os bônus valem só nele', () => {
@@ -1429,12 +1417,12 @@ test('módulos: comprar com pérolas, encaixar no navio em uso e os bônus valem
   assert.match(notices.at(-1)!, /Em combate/);
 });
 
-test('pechincha baixa o preço da loja; mercador aumenta o ouro das caçadas', () => {
+test('Amigo do estaleiro baixa o preço da loja; Faro de saqueador aumenta o ouro das caçadas', () => {
   const { world } = setup();
   const p = veteran(world, 'Mercador', 12);
-  for (let i = 0; i < 5; i++) world.commandSkill(p, 'learn', 'mercador');
-  for (let i = 0; i < 3; i++) world.commandSkill(p, 'learn', 'pechincha');
-  assert.equal(p.skills.ranks.pechincha, 3);
+  p.gold = 1e6; p.pearls = 1e5; p.coins.dobrao = 1e4;
+  world.commandSkill(p, 'faro', 20); world.commandSkill(p, 'estaleiro', 20);
+  assert.equal(p.skills.ranks.estaleiro, 20);
   inPort(p); p.gold = 1000;
   const item = SHOP_ITEMS.find((i) => i.key === 'kit')!;
   world.commandBuy(p, 'kit', 1);

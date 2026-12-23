@@ -1,7 +1,7 @@
 // O que boia no mar (baús, brilhos, destroços), criaturas de evento e a Regata das Boias.
 import {
   withArticle,
-  BONUS_MAPS, FESTA, FORT_PERKS, GLINT, LEAGUE, MAX_PIECES, MAX_STOCK, MEDAL_ICON, PEARL_RACE, PIECE_MAPS, REGATTA, WRECK, courseLength, fmtRace,
+  BONUS_MAPS, CARTAS, FESTA, FORT_PERKS, GLINT, LEAGUE, MAX_PIECES, MAX_STOCK, MEDAL_ICON, PEARL_RACE, PIECE_MAPS, REGATTA, WRECK, courseLength, fmtRace,
   piecesNeeded, regattaCourse, regattaMedal, regattaTimes, seaName, seasonKey, type MonsterKey, type StockKey,
 } from '@seawar/shared';
 import { DT, STOCK_NAME, dist, rand, type Vec, type PlayerShip, type NpcShip } from './comum.ts';
@@ -93,8 +93,14 @@ export abstract class Tesouros extends Base {
       this.ev.notify(s, `O brilho era só um punhado de moedas: ${g} de ouro. Peças de mapa aparecem a partir do nível ${next}.`, 'good');
     } else {
       const k = open[Math.floor(Math.random() * open.length)]!, need = piecesNeeded(k);
+      if (k === 'naufragios' && Math.random() >= CARTAS.glint) {
+        const g = Math.floor(rand(GLINT.gold[0], GLINT.gold[1] + 1) * (fort ? 1 + FORT_PERKS.glintGold : 1));
+        s.gold += g;
+        this.ev.notify(s, `O brilho era um punhado de moedas: ${g} de ouro.`, 'good');
+        return;
+      }
       s.pieces[k]++;
-      this.ev.notify(s, `Peça de mapa: ${BONUS_MAPS[k].name} (${s.pieces[k]}/${need}).${s.pieces[k] === need ? ' Mapa completo! Abra pela barra, em Outros itens.' : ''}`, 'good');
+      this.ev.notify(s, `${k === 'naufragios' ? 'Carta náutica' : 'Peça de mapa'}: ${BONUS_MAPS[k].name} (${s.pieces[k]}/${need}).${s.pieces[k] === need ? ' Mapa completo! Abra pela barra, em Outros itens.' : ''}`, 'good');
     }
   }
   clearChests() { this.chests.length = 0; }

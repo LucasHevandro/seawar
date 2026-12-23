@@ -85,20 +85,11 @@
   .crystal.big { width: 18px; height: 22px; }
   .crystal { display: inline-block; width: 10px; height: 13px; vertical-align: -2px; clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); background: linear-gradient(135deg, #e8fbff, #7fd6f2 45%, #2a7ea8); filter: drop-shadow(0 0 3px #7fd6f2aa); }
   .pearl { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -2px; background: radial-gradient(circle at 35% 30%, #ece4d0, #e9e4f2 45%, #a89fbf); border: 1px solid #6e6684; box-shadow: 0 0 4px #fff6; }
-  #skPts { color: #a3b98a; }
   .pg-head { display: flex; justify-content: space-between; margin-bottom: 8px; }
   .sk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .sk-branch { background: #0006; border: 1px solid #7a604055; border-radius: 2px; padding: 6px; }
   .sk-branch h5 { margin: 0; color: var(--gold); font-size: 14px; font-weight: normal; display: flex; justify-content: space-between; }
   .sk-branch p { margin: 0 0 6px; font-size: 11px; opacity: .75; line-height: 1.3; }
-  .sk { display: grid; grid-template-columns: 1fr auto; width: 100%; text-align: left; margin-top: 4px; padding: 4px 6px; border-radius: 2px; cursor: pointer;
-    font-family: inherit; color: var(--parch); background: linear-gradient(180deg, #3a2410, #24160a); border: 1px solid #7a604077; }
-  .sk b { font-size: 12px; font-weight: normal; } .sk small { grid-column: 1; font-size: 10px; opacity: .8; }
-  .sk i { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-style: normal; font-size: 12px; color: #cdbb94; }
-  .sk.has { border-color: var(--gold); } .sk.has i { color: #d8c08c; }
-  .sk.max { background: linear-gradient(180deg, #5a3c16, #3a260c); }
-  .sk.locked { opacity: .45; } .sk:hover:not(.locked) { border-color: #d8c08c; }
-  .pg-reset { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; opacity: .95; }
   .mod-slots, .mod-inv { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .mod-slot, .mod-item { display: flex; flex-direction: column; align-items: center; width: 84px; padding: 5px 2px; border-radius: 2px; cursor: pointer; font-family: inherit;
     color: var(--parch); background: #0007; border: 1px dashed #7a604099; }
@@ -110,7 +101,6 @@
   .mod-slot small, .mod-item small { font-size: 10px; text-align: center; line-height: 1.2; } .mod-item i { font-size: 10px; font-style: normal; opacity: .7; }
   .pg-total { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: #a3b98a; }
   small.rare { color: #d7b2ff; }
-  #skillBtn.glow { box-shadow: 0 0 5px #a3b98a44; }
 
   /* aviso rápido acima da barra */
   #toast { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 10px; white-space: nowrap; pointer-events: none;
@@ -388,7 +378,6 @@ body.in-run #missionPanel { display: none; }
 
 /* ---------- equipamento ---------- */
 .wpn-row .shop-buy { display: flex; gap: 4px; }
-.pg-head #forge { margin: 0 6px; }
 
 /* oficina */
 .of-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
@@ -518,6 +507,8 @@ body:not(.hud-free) .movable .grip { display: none !important; }
 .opt-quality small { opacity: .7; }
 
 /* moedas regionais: cada mar com a sua cor */
+.obsidian.coin-dobrao { background: linear-gradient(135deg, #fff0b8, #c98a1c 50%, #5a3206); border-color: #f0cf7a; border-radius: 50%; transform: none; }
+.obsidian.coin-sucata { background: linear-gradient(135deg, #d8b48a, #8a5a34 50%, #35200f); border-color: #b98a5c; border-radius: 1px; transform: rotate(12deg); }
 .obsidian.coin-ambar { background: linear-gradient(135deg, #d8c08c, #d08a1a 50%, #6a3a08); filter: drop-shadow(0 0 3px #ffb34799); border-color: #c8a86e; }
 .obsidian.coin-estilha { background: linear-gradient(135deg, #b0a8c0, #3a2a6a 50%, #0a0618); filter: drop-shadow(0 0 3px #9a7aff99); border-color: #b0a8c0; }
 #resCoins { display: inline-flex; gap: 10px; }
@@ -665,9 +656,6 @@ body:not(.hud-free) .movable .grip { display: none !important; }
 .list-search select { font: inherit; font-size: 12px; max-width: 45%; border-radius: 2px; border: 1px solid #5a3d1d; background: #1a0f06; color: var(--parch); }
 
 /* Folhas de habilidade e predefinições de equipamento */
-.sk-sheets { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
-.sk-sheets .shop-btn.on, .sk-sheets .shop-btn.on:disabled { border-color: var(--gold); color: var(--gold); opacity: 1; background: #3a2610; cursor: default; filter: none; }
-.sk-sheets small { opacity: .75; }
 .eq-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .eq-pre { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid #ece4d018; border-radius: 2px; background: #0003; }
 .eq-pre small { opacity: .75; }
@@ -1421,3 +1409,22 @@ body.pop-open #buffs, body.pop-open #edgeGo { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .nv .stat b { animation: none !important; } }
 /* quantos canhões por clique, na janela do navio */
 .nv-qty { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 13px; } .nv-qty button { padding: 4px 12px; } .nv-qty .on { outline: 1px solid #e8d2a0; outline-offset: -2px; }
+
+/* talentos */
+.tl { display: grid; grid-template-columns: 1fr auto; gap: 1px 6px; margin-top: 5px; padding: 5px 7px; border: 1px solid #6b5334; border-radius: 2px; background: linear-gradient(180deg, #33261a, #241a11); }
+.tl b { font-size: 12.5px; font-weight: normal; } .tl > i { font-style: normal; font-size: 12px; color: #cdbb94; }
+.tl > small, .tl-bar, .tl-buy { grid-column: 1 / -1; } .tl > small { font-size: 11px; opacity: .9; } .tl > small.tl-next { opacity: .65; }
+.tl-bar { height: 4px; background: #0008; border-radius: 1px; } .tl-bar u { display: block; height: 100%; background: linear-gradient(90deg, #8a5f2a, #d8b46a); }
+.tl.has { border-color: #a8803f; } .tl.max { border-color: var(--gold); background: linear-gradient(180deg, #5a3c16, #3a260c); }
+.tl-buy { display: flex; gap: 4px; margin-top: 3px; } .tl-buy .shop-btn { flex: 1; min-width: 0; padding: 3px 4px; font-size: 11.5px; }
+/* extensões */
+.ext-lvl { display: flex; gap: 3px; align-items: center; margin: 3px 0; font-size: 11px; }
+.ext-lvl button { min-width: 24px; padding: 1px 5px; border: 1px solid #6b5334; border-radius: 2px; background: #241a11; color: inherit; font: inherit; cursor: pointer; }
+.ext-lvl button.on { border-color: var(--gold); color: var(--gold); background: #3a2610; }
+.nv-mix { margin: 6px 0; padding: 6px 9px; border: 1px solid #c8743a; border-radius: 2px; background: #4a1f0e; color: #ffd9b0; font-size: 12px; line-height: 1.35; }
+.nv-item sup { position: absolute; right: 3px; top: 1px; font-size: 10px; color: var(--gold); }
+.shop-row[data-gun] .shop-buy, .shop-row[data-ext] .shop-buy { display: grid; grid-template-columns: repeat(2, minmax(72px, auto)); }
+.shop-info > small[data-stats]:not(.have):not(.rare) { display: block; overflow: visible; }
+.obsidian.coin-dobrao, #resBar .obsidian.coin-dobrao { background: linear-gradient(135deg, #fff0b8, #c98a1c 50%, #5a3206); border: 0; border-radius: 50%; clip-path: circle(50%); transform: none; }
+#resBar .obsidian.coin-sucata { background: linear-gradient(135deg, #d8b48a, #8a5a34 50%, #35200f); border-color: #b98a5c; }
+.nv-values .stat > b { white-space: normal; text-align: right; }

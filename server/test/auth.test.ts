@@ -122,22 +122,20 @@ test('pérolas, habilidades e módulos são salvos; o banco não aceita mais que
   if (!reg.ok) return;
   const p = (await repo.getProgress(reg.account.id))!;
   assert.equal(p.pearls, 0);
-  assert.deepEqual(p.skills, { ranks: {}, respecs: 0 });
+  assert.deepEqual(p.skills, { ranks: {} });
   assert.deepEqual(p.modules, { owned: {}, fit: {} });
-  await repo.saveProgress({ ...p, xp: xpFor(4), pearls: 7, skills: { ranks: { mercador: 2 }, respecs: 1 },
+  await repo.saveProgress({ ...p, xp: xpFor(4), pearls: 7, skills: { ranks: { faro: 2 } },
     modules: { owned: { leme_bronze: 1 }, fit: { sloop: ['leme_bronze'] } } });
   const q = (await repo.getProgress(reg.account.id))!;
   assert.equal(q.pearls, 7);
-  assert.deepEqual(q.skills, { ranks: { mercador: 2 }, respecs: 1 });
+  assert.deepEqual(q.skills, { ranks: { faro: 2 } });
   assert.deepEqual(q.modules, { owned: { leme_bronze: 1 }, fit: { sloop: ['leme_bronze'] } });
-  // nível 4 = 3 pontos; módulo encaixado duas vezes com um só; chave estranha; pérolas negativas
-  await repo.saveProgress({ ...q, pearls: -5, skills: { ranks: { mercador: 9, canhoneiro: 4, xyz: 3 } as never, respecs: 0 },
+  // talento acima do máximo; módulo encaixado duas vezes com um só; chave estranha; pérolas negativas
+  await repo.saveProgress({ ...q, pearls: -5, skills: { ranks: { faro: 99, mira: -4, xyz: 3 } as never },
     modules: { owned: { leme_bronze: 1, falso: 2 } as never, fit: { escuna: ['leme_bronze', 'leme_bronze'], sloop: ['leme_bronze'] } } });
   const r = (await repo.getProgress(reg.account.id))!;
   assert.equal(r.pearls, 0);
-  assert.equal(spentPoints(r.skills.ranks), 3);
-  assert.equal(r.skills.ranks.canhoneiro, 3); // só 3 pontos no nível 4: ficam na ordem da árvore
-  assert.equal(r.skills.ranks.mercador, undefined);
+  assert.deepEqual(r.skills.ranks, { faro: 20 });
   assert.deepEqual(r.modules.owned, { leme_bronze: 1 });
   for (const fit of Object.values(r.modules.fit)) assert.equal(fit.filter((k) => k === 'leme_bronze').length, 1); // a mesma peça serve a vários navios, uma vez em cada
   await repo.close();

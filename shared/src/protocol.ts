@@ -15,7 +15,7 @@ import type { MarketSnap, MarketSort } from './market.ts';
 import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey, TrophyKey } from './trophies.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { CannonKey } from './canhoes.ts';
-import type { ExtKey, GearState } from './gear.ts';
+import type { ExtId, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
@@ -36,9 +36,8 @@ export type ClientMsg =
   | { type: 'use'; item: UseKey }                    // consumível da barra (kit, mina, foguete, escudo, amuleto, fumaça, gelo)
   | { type: 'passive'; item: PassiveKey; on: boolean } // pólvora e placas: liga/desliga
   | { type: 'gear'; action: 'cannonUp'; key: CannonKey }          // sobe o nível de todos os canhões do tipo
-  | { type: 'gear'; action: 'extBuy' | 'extFit'; key: ExtKey; slot?: number } // extensões (encaixe só fora de combate)
-  | { type: 'gear'; action: 'extUnfit'; slot: number }
-  | { type: 'gear'; action: 'forge' }                           // forja um ponto de habilidade com cristais
+  | { type: 'gear'; action: 'cannonMelt'; key: CannonKey; n: number } // desmancha canhões guardados em sucata
+  | { type: 'gear'; action: 'extBuy' | 'extUp'; key: ExtId; n: number } // compra extensões ou sobe um nível delas
   | { type: 'preset'; action: 'new'; name?: string }                       // predefinição nova, com o que está no navio
   | { type: 'preset'; action: 'use' | 'delete'; slot: number }              // usar: só fora de combate
   | { type: 'preset'; action: 'rename'; slot: number; name: string }
@@ -82,9 +81,7 @@ export type ClientMsg =
   | { type: 'oficina'; action: 'petOff' }
   | { type: 'cross' }                               // encostado na borda: viaja para o mar vizinho
   | { type: 'board' }                              // lança os ganchos no navio pirata alvo
-  | { type: 'skill'; action: 'learn'; key: SkillKey }   // gasta um ponto da árvore
-  | { type: 'skill'; action: 'reset' }                  // redistribui a folha em uso (fora de combate; a primeira é grátis)
-  | { type: 'skill'; action: 'sheet'; sheet: number }   // troca a folha de habilidades em uso (fora de combate)
+  | { type: 'skill'; key: SkillKey; n: number }          // compra pontos de um talento
   | { type: 'module'; action: 'buy'; key: ModuleKey }   // joalheiro, em pérolas
   | { type: 'module'; action: 'fit'; key: ModuleKey; slot: number } // encaixa no navio em uso (fora de combate)
   | { type: 'module'; action: 'unfit'; slot: number }
@@ -181,7 +178,7 @@ export interface MeSnap {
   respawn: number; // segundos para voltar (0 = vivo)
   xp: number;      // XP total
   lvl: number;
-  rk: number; // força do nível, de 1 a 64 (pontos de habilidade e abordagem)
+  rk: number; // força do nível, de 1 a 64 (abordagem e prêmio de PvP)
   att: 0 | 1;      // atacando o alvo
   rep: 0 | 1;      // reparando
   combat: number;  // segundos até poder reparar (0 = fora de combate)
@@ -211,12 +208,13 @@ export interface MeSnap {
   bcd: number;           // segundos até poder abordar de novo
   brd?: number;          // abordagem em andamento: segundos restantes
   pearls: number;        // moeda rara
-  sk: SkillState;        // árvore de habilidades
+  sk: SkillState;        // talentos
   mods: ModuleState;     // módulos possuídos e encaixados
   lp: number;            // pontos de liga na temporada
   pv: PassiveKey[];      // itens passivos ligados
   cr: number;            // cristais
-  gear: GearState;       // níveis das armas, extensões e pontos forjados
+  gear: GearState;       // níveis dos canhões e extensões
+  rx: number;            // alcance a mais dos canhões e talentos, somado ao da munição
   bp: number;            // valor de abordagem (nível + marujos + sabres)
 }
 

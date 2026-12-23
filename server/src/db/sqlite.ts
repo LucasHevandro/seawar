@@ -71,6 +71,44 @@ function niveis29(db: sqlite.DatabaseSync) {
   db.exec('UPDATE clans SET xp = xp * 100;'); // o clã recebe parte da experiência dos membros, que mudou de escala
 }
 
+/** Pontos máximos de cada habilidade antiga, e o talento que ocupou o lugar dela. */
+const TALENTOS30: Record<string, [max: number, novo: string]> = {
+  canhoneiro: [5, 'bateria'], olho_agudo: [3, 'mira'], polvora_fina: [3, 'critico'], recarga_rapida: [3, 'recarga'], arpoeiro: [3, 'monstros'],
+  madeira_dura: [5, 'madeira'], couraca_viva: [3, 'encaixes'], manobra: [3, 'leme'], remendo: [3, 'carpintaria'], lastro: [3, 'costado'],
+  mercador: [5, 'faro'], instinto: [3, 'lendas'], porao_fundo: [3, 'alcance'], pechincha: [3, 'estaleiro'], abordador: [3, 'vento'],
+};
+/** O que cada extensão antiga vira: pérolas (o bastante para peças novas parecidas) e os cristais pagos. */
+const PECAS30: Record<string, [pearls: number, crystals: number]> = {
+  vela_latina: [700, 0], vela_estai: [1260, 3], viga_carvalho: [500, 0], viga_ferro: [900, 3], escudo_proa: [650, 0], corrente_ancora: [650, 1], costado_liso: [700, 2], oficina_bordo: [450, 0],
+};
+const ENCAIXES30 = [150_000, 400_000, 1_000_000];
+/**
+ * Migração 30: a melhor folha de habilidades vira talentos (a habilidade cheia vale 10 dos 20 pontos), pontos que sobravam viram 300 pérolas cada,
+ * e a forja devolve os cristais. As extensões antigas viram pérolas; os encaixes extras ficam, e o ouro pago por eles volta.
+ */
+function builds30(db: sqlite.DatabaseSync) {
+  const set = db.prepare('UPDATE progress SET gold = gold + ?, pearls = pearls + ?, crystals = min(9999, crystals + ?), skills = ?, gear = ?, modules = ? WHERE account_id = ?');
+  const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>, num = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+  for (const r of db.prepare('SELECT account_id, xp, missions, skills, gear, modules FROM progress').all() as Row[]) {
+    const sk = obj(parseJson(r.skills)), gear = obj(parseJson(r.gear)), mods = obj(parseJson(r.modules)), ext = obj(gear.ext), owned = obj(ext.owned);
+    const spent = (o: Record<string, unknown>) => Object.entries(TALENTOS30).reduce((n, [k, [max]]) => n + num(o[k], max), 0);
+    const best = [obj(sk.ranks), ...(Array.isArray(sk.sheets) ? sk.sheets.map(obj) : [])].reduce((a, b) => (spent(b) > spent(a) ? b : a)), ranks: Record<string, number> = {};
+    for (const [k, [max, novo]] of Object.entries(TALENTOS30)) { const n = Math.round(10 * num(best[k], max) / max); if (n) ranks[novo] = n; }
+    const tests = num(obj(parseJson(r.missions)).tests, 8), forged = num(gear.forged, 10);
+    let level = 1;
+    while (level < Math.min(40, tests * 5 + 4) && Number(r.xp) >= xp29(level + 1)) level++;
+    if (tests >= 8 && Number(r.xp) >= xp29(40)) level = 40;
+    let gold = 0, pearls = 300 * Math.max(0, level - 1 + 3 * Math.floor(level / 5) + forged - spent(best)), crystals = forged * (forged + 2); // 3 + 5 + 7…
+    for (const [k, [p, c]] of Object.entries(PECAS30)) { const n = num(owned[k], 9); pearls += p * n; crystals += c * n; }
+    const x = num(ext.x, 3);
+    for (let i = 0; i < x; i++) gold += ENCAIXES30[i]!;
+    const { forged: _f, ...rest } = gear, cn = obj(gear.cn), slots = Math.floor((ranks.bateria ?? 0) * 1.5), encaixes = Math.floor((ranks.encaixes ?? 0) * 0.75);
+    if (Array.isArray(mods.pre)) mods.pre = mods.pre.map((p) => ({ ...obj(p), ext: {} }));
+    set.run(gold, pearls, crystals, JSON.stringify({ ranks }), JSON.stringify({ ...rest, ...(gear.cn ? { cn: { ...cn, ...(slots ? { t: slots } : {}) } } : {}),
+      ext: { ...(x ? { x } : {}), ...(encaixes ? { t: encaixes } : {}), owned: {}, fit: {} } }), JSON.stringify(mods), Number(r.account_id));
+  }
+}
+
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** Curva de experiência de antes da versão 26 (60 níveis). Só para as migrações: não muda mais. */
 const oldXp = (lvl: number) => Math.round(100 * Math.pow(lvl - 1, 1.5));
@@ -290,6 +328,8 @@ const MIGRATIONS: (string | ((db: sqlite.DatabaseSync) => void))[] = [
   canhoes28,
   // 29: 40 níveis, com Testes de Ascensão
   niveis29,
+  // 30: talentos e extensões do GDD no lugar da árvore de pontos e das peças antigas
+  builds30,
 ];
 
 /** Ponto salvo, ou null se faltar ou estiver estragado. */
@@ -388,7 +428,7 @@ export class SqliteRepo implements Repo {
              ...fleetOf(r.fleet, r.ship_model), missions, color: String(r.color),
              ...(isMapKey(r.sea) && MAPS[r.sea].persistent ? { sea: r.sea, spot: toSpot(r.spot) } : { sea: 'principal' as const, spot: null }),
              pearls: Math.max(0, Math.min(MAX_PEARLS, Math.floor(Number(r.pearls) || 0))),
-             skills: normalizeSkills(parseJson(r.skills), rankFor(playerLevel(Number(r.xp), missions.tests)), gear.forged),
+             skills: normalizeSkills(parseJson(r.skills)),
              modules: normalizeModules(parseJson(r.modules)),
              crystals: Math.max(0, Math.min(MAX_CRYSTALS, Math.floor(Number(r.crystals) || 0))), gear,
              coins: normalizeCoins(parseJson(r.coins)), pieces: normalizePieces(parseJson(r.pieces)),

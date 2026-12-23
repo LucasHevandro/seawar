@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   AMMO, CANNON_KEYS, CANNON_MAX_LEVEL, HARPOON, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_KEYS, SHIP_MODELS, batteryOf, cannonAt, cannonSlotCost, dmgMul, expectedDps, hitChance,
-  isBeast, monsterCombat, xpStep, newCannons, plainSalvo, playerCombat, reloadOf, salvoDmg, type AmmoKey, type Battery, type CannonKey, type MonsterKey, type ShipModelKey,
+  isBeast, monsterCombat, xpStep, EXTRA_SLOTS, SKILL_KEYS, addPrice, extSlotCost, mulPrice, skillCost, skillPointCost, newCannons, plainSalvo, playerCombat, reloadOf, salvoDmg, type AmmoKey, type Battery, type CannonKey, type MonsterKey, type ShipModelKey,
 } from '@seawar/shared';
 
 const near = (got: number, want: number, tol: number, what: string) => assert.ok(Math.abs(got - want) <= want * tol, `${what}: ${got.toFixed(1)}, esperado ${want}`);
@@ -34,7 +34,8 @@ test('cada navio novo, com a mesma peça, abate mais depressa que o anterior', (
 /** Navio e canhões de quem está no nível, sem contar habilidades nem melhorias. */
 const typical = (lvl: number): [ShipModelKey, Battery] => {
   const [ship, k, up]: [ShipModelKey, CannonKey, number] = lvl < 5 ? ['sloop', 'ferro', lvl - 1] : lvl < 12 ? ['escuna', lvl < 8 ? 'ferro' : 'almirante', lvl < 8 ? 5 : lvl - 8]
-    : lvl < 22 ? ['bergantim', 'almirante', Math.min(5, lvl - 12)] : lvl < 32 ? ['fragata', 'almirante', 5] : ['galeao', 'almirante', 5];
+    : lvl < 15 ? ['bergantim', 'almirante', Math.min(5, lvl - 9)] : lvl < 22 ? ['bergantim', 'relampago', Math.min(5, lvl - 15)]
+      : lvl < 32 ? ['fragata', lvl < 26 ? 'relampago' : 'quebramar', lvl < 26 ? 5 : Math.min(5, lvl - 26)] : ['galeao', 'quebramar', Math.min(5, lvl - 29)];
   return [ship, full(ship, k, up)];
 };
 const CAMPAIGN = ['principal', 'brumas', 'correntes', 'tormenta', 'cinzas'];
@@ -69,8 +70,20 @@ test('canhões da planilha: valores nos níveis 0 e 5', () => {
   assert.deepEqual(cannonAt('ferro', 5), { dmg: 35, elite: 1.1, cooldown: 6.5, acc: 0.025, crit: 0.1, critDmg: 0.3 });
   assert.deepEqual(cannonAt('almirante', 0), { dmg: 45, elite: 1.1, cooldown: 6.4, acc: 0.02, crit: 0.08, critDmg: 0.25 });
   assert.deepEqual(cannonAt('almirante', 5), { dmg: 65, elite: 1.25, cooldown: 5.9, acc: 0.045, crit: 0.13, critDmg: 0.4 });
+  assert.deepEqual(cannonAt('relampago', 0), { dmg: 65, elite: 1.35, cooldown: 5.5, acc: 0.04, crit: 0.12, critDmg: 0.35 });
+  assert.deepEqual(cannonAt('relampago', 5), { dmg: 95, elite: 1.65, cooldown: 4.9, acc: 0.08, crit: 0.195, critDmg: 0.55 });
+  assert.deepEqual(cannonAt('quebramar', 0), { dmg: 95, elite: 1.65, cooldown: 4.6, acc: 0.06, crit: 0.16, critDmg: 0.45 });
+  assert.deepEqual(cannonAt('quebramar', 5), { dmg: 140, elite: 2.05, cooldown: 4, acc: 0.11, crit: 0.26, critDmg: 0.7 });
   for (const k of CANNON_KEYS) for (let l = 0; l < CANNON_MAX_LEVEL; l++) assert.ok(cannonAt(k, l + 1).dmg > cannonAt(k, l).dmg);
-  assert.deepEqual([cannonSlotCost(1), cannonSlotCost(20), cannonSlotCost(21)], [{ gold: 2000, pearls: 0 }, { gold: 17200, pearls: 0 }, { gold: 0, pearls: 150 }]);
+  assert.deepEqual([cannonSlotCost(1), cannonSlotCost(20), cannonSlotCost(21)], [{ gold: 2000 }, { gold: 17200 }, { pearls: 150 }]);
+});
+
+test('talentos e encaixes: preços e totais da planilha', () => {
+  assert.deepEqual([skillPointCost(1), skillPointCost(6), skillPointCost(15)], [{ gold: 3000 }, { pearls: 350 }, { dobrao: 30 }]);
+  assert.deepEqual(mulPrice(skillCost(0, 20), SKILL_KEYS.length), { gold: 541_500, pearls: 119_250, dobrao: 5460 });
+  assert.deepEqual([extSlotCost(1), extSlotCost(36)], [{ pearls: 120 }, { dobrao: 20 }]);
+  assert.deepEqual(EXTRA_SLOTS.ext.cost.reduce(addPrice, {}), { pearls: 20_670, dobrao: 1575 });
+  assert.equal(EXTRA_SLOTS.gun.cost.reduce(addPrice, {}).dobrao, 3100);
 });
 
 test('fórmula do GDD: salva, limites de acerto e de dano, recarga mínima', () => {

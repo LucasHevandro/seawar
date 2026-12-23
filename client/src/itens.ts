@@ -1,7 +1,7 @@
 // Catálogo do que se usa pela barra de baixo (comandos, munição, arpão, canhões, itens e mapas)
 // e o estado de cada um agora: quantidade, recarga, em uso ou indisponível. A barra, os atalhos e
 // os menus suspensos leem daqui, por isso mostram sempre a mesma coisa.
-import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CAULDRON, FROST, HARPOON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
+import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CARTAS, CAULDRON, FROST, HARPOON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
   SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, piecesNeeded, pvpBlock,
   type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type Battery } from '@seawar/shared';
 import { send } from './net.ts';
@@ -88,8 +88,8 @@ export const ITEMS: ItemDef[] = [
     use: () => send({ type: 'bonus', action: 'enter' }) },
   ...PIECE_MAPS.map((k): ItemDef => {
     const d = BONUS_MAPS[k];
-    return { id: `map:${k}`, name: d.name, pop: 'diversos', short: d.minCrew ? 'Mapa de grupo' : 'Mapa de peças', icon: emoji(d.icon),
-      desc: `${d.minCrew ? `Mapa de grupo: pede ${d.minCrew} capitães do grupo neste mar, fora de combate. As criaturas miram quem mais as fere, e o kit de reparo conserta também os companheiros perto. ` : ''}Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, é só abrir: ${d.waves.length} ondas e um baú no fim${d.waveCoin ? `, mais ${d.waveCoin.n} selos da Fenda por onda` : ''}. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
+    return { id: `map:${k}`, name: d.name, pop: 'diversos', short: d.solo ? 'Expedição solo' : d.minCrew ? 'Mapa de grupo' : 'Mapa de peças', icon: emoji(d.icon),
+      desc: k === 'naufragios' ? `Expedição só sua, mesmo em grupo. Custa ${piecesNeeded(k)} cartas náuticas, que vêm da caça nos mares de nível ${CARTAS.minLevel} em diante e dos brilhos dourados. São ${d.waves.length} ondas e um baú com pérolas, dobrões, munição de elite e gemas. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.` : `${d.minCrew ? `Mapa de grupo: pede ${d.minCrew} capitães do grupo neste mar, fora de combate. As criaturas miram quem mais as fere, e o kit de reparo conserta também os companheiros perto. ` : ''}Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, é só abrir: ${d.waves.length} ondas e um baú no fim${d.waveCoin ? `, mais ${d.waveCoin.n} selos da Fenda por onda` : ''}. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
       use: () => send({ type: 'bonus', action: 'enter', key: k }) };
   }),
   { id: 'map:motim', name: MAPS.motim.name, pop: 'diversos', short: 'Raide com combate livre', icon: emoji('🏅'),
@@ -136,7 +136,7 @@ export function stateOf(id: string): ItemState {
   const [cat, key] = id.split(':') as [string, string], dead = !!mine.d;
   const stock = (k: string) => { if (!isStockKey(k)) return 0; st.qty = brief(me.stock[k]); return me.stock[k]; };
   if (cat === 'act') {
-    if (key === 'attack') { st.on = !!me.att; st.off = dead || truce() || !near(hunting() ? HARPOON.range : AMMO[me.ammo].range); }
+    if (key === 'attack') { st.on = !!me.att; st.off = dead || truce() || !near(hunting() ? HARPOON.range : AMMO[me.ammo].range + me.rx); }
     if (key === 'stop') st.off = !me.att;
     if (key === 'repair') {
       st.on = !!me.rep; st.off = dead || (!me.rep && (me.combat > 0 || mine.hp >= mine.mhp));
@@ -186,7 +186,7 @@ const secs = (n: number) => String(+n.toFixed(1)).replace('.', ',') + 's';
 export function shortOf(it: ItemDef) {
   const me = state.me, [cat, key] = it.id.split(':') as [string, string];
   if (!me) return '';
-  if (cat === 'ammo') { const a = AMMO[key as AmmoKey], b = myBattery(); return `Dano: ${brief(salvoDmg(b, a))} · Tiro: ${secs(reloadOf(b))} · Alcance: ${a.range}`; }
+  if (cat === 'ammo') { const a = AMMO[key as AmmoKey], b = myBattery(); return `Dano: ${brief(salvoDmg(b, a))} · Tiro: ${secs(reloadOf(b))} · Alcance: ${a.range + (state.me?.rx ?? 0)}`; }
   if (cat === 'arp') return `Dano: ${brief(HARPOON.salvos * plainSalvo(myBattery()))} · Tiro: ${secs(HARPOON.cooldown)} · Alcance: ${HARPOON.range}`;
   if (cat === 'pas') return me.pv.includes(key as PassiveKey) ? 'Ligado: ' + it.short!.toLowerCase() : it.short!;
   return it.short ?? '';

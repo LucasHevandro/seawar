@@ -105,7 +105,7 @@ export class World extends Instancias {
     if (!s.bat.n) { s.attacking = false; this.ev.notify(s, 'Nenhum canhão equipado: encaixe em Navio › Equipamento.', 'bad'); return; }
     const a = AMMO[s.ammo];
     // o navio não persegue: saiu do alcance, os canhões esperam ele voltar
-    if (dist(s, t) <= a.range && s.cooldown <= 0) {
+    if (dist(s, t) <= this.reach(s, t) && s.cooldown <= 0) {
       let guns = s.bat.n;
       if (s.ammo !== 'ferro') {
         // munição especial: uma bala por canhão; acabou, volta para o ferro

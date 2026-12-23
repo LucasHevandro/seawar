@@ -143,7 +143,7 @@ const cmdPages = (): Cmd[][] => [
   [act('act:attack', 'attack'), act('act:stop'), act('act:board', 'board'), menu('municao', `ammo:${state.me?.ammo ?? 'ferro'}`), menu('arpao', 'arp:arpao'), menu('outros'), menu('voce'), menu('diversos'),
     win('caldeirao', 'Caldeirão', 'frasco'), act('act:repair', 'repair')],
   [win('equipamento', 'Canhões', 'canhao'), ...ROMAN.map((r, i): Cmd => ({ label: `Conjunto ${r}`, icon: `<b class="roman">${r}</b>`, title: setTitle(i), key: `set${i + 1}` as KeyAction, set: i })),
-    win('loja', 'Loja', 'balanca', 'shop'), win('missoes', 'Missões', 'pergaminho', 'missions'), win('oficina', 'Oficina', 'martelo', 'workshop'), win('mundo', 'Mapa-múndi', 'globo', 'world'), win('progresso', 'Habilidades', 'estrela', 'skills')],
+    win('loja', 'Loja', 'balanca', 'shop'), win('missoes', 'Missões', 'pergaminho', 'missions'), win('oficina', 'Oficina', 'martelo', 'workshop'), win('mundo', 'Mapa-múndi', 'globo', 'world'), win('progresso', 'Talentos', 'estrela', 'skills')],
 ];
 let cmdPage = 0;
 function renderMainbar() {
@@ -290,7 +290,7 @@ export function updateDock() {
   $live('dLvl').textContent = `Nível ${me.lvl}`;
   $live('dXpText').textContent = ended ? 'Nível máximo' : test ? 'Teste de Ascensão' : `${brief(me.xp - from)} / ${brief(to - from)}`;
   const xp = $('dXp').parentElement!;
-  live(xp).title = ended ? `Experiência: ${me.xp}` : test ? `Barra cheia. Teste de Ascensão do nível ${test.level}: ${test.goals.map(testGoalText).join(' · ')}` : `Experiência no nível ${me.lvl}: ${me.xp - from} de ${to - from}\nCada nível rende um ponto de habilidade; cada Teste de Ascensão, mais 3`;
+  live(xp).title = ended ? `Experiência: ${me.xp}` : test ? `Barra cheia. Teste de Ascensão do nível ${test.level}: ${test.goals.map(testGoalText).join(' · ')}` : `Experiência no nível ${me.lvl}: ${me.xp - from} de ${to - from}`;
   live(xp).cls('capped', !!test);
   $live('capLvl').textContent = String(me.lvl);
   if (lastLvl && me.lvl > lastLvl) { xp.classList.remove('up'); void xp.offsetWidth; xp.classList.add('up'); play('level'); }

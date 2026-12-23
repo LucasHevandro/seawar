@@ -67,35 +67,6 @@ test('afundar: o navio volta com parte do casco, não inteiro', () => {
 
 const inPort = (p: { x: number; y: number }) => Object.assign(p, { x: CENTER.x, y: CENTER.y, destX: null, destY: null });
 
-test('folhas de habilidade: cada uma guarda seus pontos; trocar só fora de combate; redistribuir mexe só na folha em uso', () => {
-  const { world, last } = setup();
-  const p = captain(world, 20);
-  inPort(p);
-  world.commandSkill(p, 'learn', 'canhoneiro');
-  world.commandSkill(p, 'learn', 'canhoneiro');
-  assert.equal(p.skills.ranks.canhoneiro, 2);
-  const dmg = p.bonus.dmg;
-  world.commandSkill(p, 'sheet', undefined, 1);
-  assert.equal(p.skills.sheet, 1);
-  assert.equal(spentPoints(p.skills.ranks), 0, 'folha nova começa vazia');
-  assert.ok(p.bonus.dmg < dmg);
-  world.commandSkill(p, 'learn', 'madeira_dura');
-  world.commandSkill(p, 'reset');
-  assert.equal(spentPoints(p.skills.ranks), 0);
-  world.commandSkill(p, 'sheet', undefined, 0);
-  assert.equal(p.skills.ranks.canhoneiro, 2, 'a folha I continua intacta');
-  assert.equal(p.bonus.dmg, dmg);
-  p.combatT = 5;
-  world.commandSkill(p, 'sheet', undefined, 2);
-  assert.equal(p.skills.sheet ?? 0, 0);
-  assert.match(last(), /Em combate/);
-  // o banco devolve as folhas
-  const back = normalizeSkills(JSON.parse(JSON.stringify({ ...p.skills, sheet: 1, ranks: {}, sheets: [{ canhoneiro: 2 }, null, { remendo: 1 }] })), 20);
-  assert.equal(back.sheet, 1);
-  assert.deepEqual(back.sheets?.[0], { canhoneiro: 2 });
-  assert.deepEqual(back.sheets?.[2], { remendo: 1 });
-});
-
 test('segunda fileira: Sargaço e Degelo ligados à rota principal e entre si, nos dois sentidos', () => {
   for (const k of ['sargaco', 'degelo'] as const) {
     const m = MAPS[k];

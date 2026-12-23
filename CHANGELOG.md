@@ -1,13 +1,13 @@
 # Mudanças
 
-## Em preparação — a nova progressão (etapas 1 e 2 de 6)
+## Em preparação — a nova progressão (etapas 1 a 3 de 6)
 
-Duas primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+Três primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
 
 ### Níveis
 - 40 níveis no lugar dos 8, com a curva de experiência do GDD (46,7 milhões até o último). O posto saiu da tela.
 - A cada 5 níveis a barra enche e trava até o capitão vencer um Teste de Ascensão: afundar inimigos, recolher brilhos, ajudar a derrubar um almirante ou vencer uma expedição. O prêmio cai na hora e o nível sobe onde o navio estiver.
-- Cada nível rende um ponto de habilidade e cada teste, mais 3. As missões viraram Campanha e Desafios e não travam mais o nível; as missões piratas de nível acabaram.
+- As missões viraram Campanha e Desafios e não travam mais o nível; as missões piratas de nível acabaram.
 - Exigências de nível de canhões, peças, oficiais, mascotes, clã, fortes, estantes e gemas passaram para a escala nova.
 
 ### Mares
@@ -17,21 +17,31 @@ Duas primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de t
 - Inimigos novos: Serpe da Névoa, Caçador de Recompensas, Incendiário da Tormenta e Corsário Afogado. O nível de cada inimigo aparece junto do nome.
 - O almirante surge a cada 50 piratas afundados no mar (25 nas Brumas). Quem dá o último disparo recebe 15% a mais do prêmio, e o almirante ferido não se cura.
 
+### Builds
+- Quinze talentos de 20 pontos no lugar da árvore de habilidades, comprados com ouro, pérolas e dobrões. Não há limite de pontos nem redistribuição.
+- Extensões novas (vigas, relíquia, velame, lanternas e torre de arpoador), de nível 1 a 5, em 5 a 32 encaixes por casco e até 60 comprados. Valores inteiros somam; percentuais são a média de todas as peças, e a janela do navio avisa quando misturar tipos está diluindo o bônus.
+- Canhão relâmpago (nível 10, em pérolas) e canhão quebra-mar (nível 20, em dobrões, com alcance maior). Melhorar canhões pede sucata, que vem dos piratas e do desmanche de canhões guardados.
+- Moedas novas: dobrão (piratas da Tormenta em diante, almirantes e Cemitério) e sucata.
+- Até 100 slots de canhão extras; os últimos 35 em dobrões.
+- Cemitério de Naufrágios refeito: solo, 15 cartas náuticas para entrar, 12 ondas em 25 minutos e baú com pérolas, dobrões e gemas.
+- A forja de pontos, as folhas de habilidade e as extensões antigas saíram.
+
 ### Combate
 - Cada canhão é uma peça: compra-se, encaixa-se e guarda-se um a um, e todos disparam juntos. O dano da salva é a soma de canhão e bala, peça por peça.
-- Dois tipos por enquanto: canhão de ferro (o inicial) e canhão de almirante (nível 5). Cada tipo sobe até o nível 5 com ouro, e a melhoria vale para todas as peças iguais.
+- Quatro tipos por enquanto: ferro (o inicial), almirante (nível 5), relâmpago e quebra-mar. Cada tipo sobe até o nível 5, e a melhoria vale para todas as peças iguais.
 - Fórmula nova: acerto menos esquiva entre 15% e 100%, dano extra menos prevenção entre 25% e 250%, crítico por bala e recarga vinda dos canhões, nunca abaixo de 2 s.
 - As seis armas antigas (longo, morteiro, sentinela, estandarte, cometa e a de bronze) saíram, com a postura de cerco e o Grito de Guerra.
 - Brasa e geada passam a ser munição de elite, paga em pérolas.
 
 ### Navios e inimigos
 - Cascos com vida, Couraça e slots de canhão próprios (de 20 na chalupa ao galeão). O nível não dá casco.
-- Até 65 slots de canhão extras, válidos em todos os navios: os 20 primeiros em ouro, os outros em pérolas.
+- Fragata e galeão custam pérolas e dobrões. O casco dos piratas das Correntes em diante e dos almirantes voltou ao da planilha.
 - Vida, dano e prêmios de criaturas, piratas, almirantes e chefões refeitos. Ouro, pérolas e munição estão numa escala maior.
 
 ### Contas
 - A conversão é automática: saldos e estoques acompanham a escala nova, as armas compradas voltam em moeda e cada navio recebe a bateria completa de canhões de ferro.
 
+- A melhor folha de habilidades vira talentos (habilidade cheia = 10 pontos); cada ponto que sobrava vira 300 pérolas e os cristais da forja voltam. Extensões antigas viram pérolas e cristais, e o ouro dos encaixes extras volta, com os encaixes mantidos.
 - Os níveis 1 a 8 viram 1, 10, 15, 20, 25, 30, 35 e 40, com os testes de antes já vencidos e a mesma fração da barra. Quem estava num mar que fechou volta para o Mar do Farol.
 
 ### Bastidores

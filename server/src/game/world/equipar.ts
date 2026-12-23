@@ -1,9 +1,9 @@
 // Janela do navio: equipar e guardar por categoria, encaixes extras, predefinições completas e o perfil.
 import {
-  DECKS, DECK_KEYS, DESIGNS, EQUIP_CATS, EXTENSIONS, EXTRA_SLOTS, GEMS, MODULES, PETS, PIECES, PRESET_MAX, PRESET_NAME_MAX, SHIP_MODELS,
+  DECKS, DECK_KEYS, DESIGNS, EQUIP_CATS, EXTRA_SLOTS, GEMS, MODULES, PETS, PIECES, PRESET_MAX, PRESET_NAME_MAX, SHIP_MODELS,
   bestBattery, cannonSlots, countCannons, fitCannons, isCannonKey, spareCannons,
-  extFitted, extSlots, extraSlotCost, fittedCount, isAvatarKey, isDesignKey, isEquipCat, isExtKey, isModuleKey, isPetKey, isPieceKey, modSlots,
-  parseGem, presetsOf, swapDesign, type CannonCount, type EquipCat, type EquipPreset, type ExtKey, type GemId, type ModuleKey, type PetKey, type PieceKey,
+  addPrice, countExt, extSlots, extraSlotCost, fillExt, fitExt, isExtId, spareExt, fittedCount, isAvatarKey, isDesignKey, isEquipCat, isModuleKey, isPetKey, isPieceKey, modSlots,
+  parseGem, presetsOf, swapDesign, type CannonCount, type EquipCat, type EquipPreset, type GemId, type ModuleKey, type PetKey, type PieceKey,
 } from '@seawar/shared';
 import type { PlayerShip } from './comum.ts';
 import { Loja } from './loja.ts';
@@ -13,7 +13,6 @@ const sum = (b: Partial<Record<string, number>>) => Object.values(b).reduce((a: 
 const sized = <T>(list: (T | null)[] | undefined, n: number) => Array.from({ length: n }, (_, i) => list?.[i] ?? null);
 
 export abstract class Equipar extends Loja {
-  private extOf(s: PlayerShip) { return (s.gear.ext.fit[s.model] = sized(s.gear.ext.fit[s.model], extSlots(s.gear, s.model))); }
   private modOf(s: PlayerShip) { return (s.modules.fit[s.model] = sized(s.modules.fit[s.model], modSlots(s.modules, s.model))); }
 
   /** Recalcula os atributos mantendo a proporção de casco e Couraça: tirar e pôr peças não repara o navio. */
@@ -29,7 +28,6 @@ export abstract class Equipar extends Loja {
     const into = <T>(list: (T | null)[], k: T) => { const i = list.indexOf(null); if (i < 0) return full; list[i] = k; return null; };
     const ws = s.ws;
     switch (cat) {
-      case 'extensoes': return !isExtKey(id) || (s.gear.ext.owned[id] ?? 0) <= extFitted(s.gear, id, s.model) ? none : into(this.extOf(s), id);
       case 'modulos': return !isModuleKey(id) || (s.modules.owned[id] ?? 0) <= fittedCount(s.modules, id, s.model) ? none : into(this.modOf(s), id);
       case 'gemas': {
         const g = parseGem(id), k = id as GemId;
@@ -48,22 +46,21 @@ export abstract class Equipar extends Loja {
         return null;
       }
       case 'mascote': if (!isPetKey(id) || !ws.pets.includes(id)) return none; ws.on = id; return null;
-      case 'canhoes': return null; // os canhões vão por quantidade (fitGuns)
+      case 'canhoes': case 'extensoes': return null; // vão por quantidade (equipCount)
     }
   }
   /** Guarda uma peça. */
   private takeOff(s: PlayerShip, cat: EquipCat, id: unknown) {
     const out = <T>(list: (T | null)[]) => { const i = list.lastIndexOf(id as T); if (i < 0 || id == null) return false; list[i] = null; return true; };
     const ws = s.ws;
-    if (cat === 'extensoes') out(this.extOf(s));
-    else if (cat === 'modulos') out(this.modOf(s));
+    if (cat === 'modulos') out(this.modOf(s));
     else if (cat === 'gemas') { if (out(ws.ship)) ws.bag[id as GemId] = (ws.bag[id as GemId] ?? 0) + 1; }
     else if (cat === 'conves') { for (const d of DECK_KEYS) if (out(ws.fit[d])) break; }
     else if (cat === 'mascote') { if (ws.on === id) ws.on = null; }
   }
   /** Tudo o que está equipado na categoria. */
   private worn(s: PlayerShip, cat: EquipCat): unknown[] {
-    const list = cat === 'extensoes' ? this.extOf(s) : cat === 'modulos' ? this.modOf(s) : cat === 'gemas' ? s.ws.ship
+    const list = cat === 'modulos' ? this.modOf(s) : cat === 'gemas' ? s.ws.ship
       : cat === 'conves' ? DECK_KEYS.flatMap((d) => s.ws.fit[d]) : cat === 'mascote' ? [s.ws.on] : [];
     return [...list].filter(Boolean);
   }
@@ -71,7 +68,6 @@ export abstract class Equipar extends Loja {
   private best(s: PlayerShip, cat: EquipCat): string[] {
     const by = <T extends string>(ks: T[], v: (k: T) => number) => [...ks].sort((a, b) => v(b) - v(a));
     const ws = s.ws;
-    if (cat === 'extensoes') return by(Object.keys(s.gear.ext.owned) as ExtKey[], (k) => sum(EXTENSIONS[k].bonus));
     if (cat === 'modulos') return by(Object.keys(s.modules.owned) as ModuleKey[], (k) => sum(MODULES[k].bonus));
     if (cat === 'gemas') return by(Object.keys(ws.bag) as GemId[], (id) => { const g = parseGem(id)!; return g.lvl * 100 + GEMS[g.k].per; });
     if (cat === 'conves') return by(Object.keys(ws.pieces) as PieceKey[], (k) => ws.pieces[k]!);
@@ -101,6 +97,26 @@ export abstract class Equipar extends Loja {
     return null;
   }
 
+  /** Extensões: o mesmo, mas encher usa um tipo só (misturar dilui a média). Devolve o motivo se não der. */
+  private equipExt(s: PlayerShip, action: unknown, id: unknown, count: unknown): string | null {
+    const g = s.gear, cur = { ...g.ext.fit[s.model] };
+    if (action === 'fill') g.ext.fit[s.model] = fillExt(g, s.model);
+    else if (action === 'clear') g.ext.fit[s.model] = {};
+    else {
+      if (!isExtId(id)) return null;
+      const n = Math.max(1, Math.floor(Number(count)) || 1);
+      if (action === 'remove') cur[id] = Math.max(0, (cur[id] ?? 0) - n);
+      else {
+        const free = extSlots(g, s.model) - countExt(cur), spare = spareExt(g, s.model, id);
+        if (free <= 0) return 'Sem encaixe livre: tire uma peça primeiro.';
+        if (spare <= 0) return 'Nenhuma peça dessas na armazenagem.';
+        cur[id] = (cur[id] ?? 0) + Math.min(n, free, spare);
+      }
+      g.ext.fit[s.model] = fitExt(g, s.model, cur);
+    }
+    return null;
+  }
+
   commandEquip(s: PlayerShip, msg: { action?: unknown; cat?: unknown; id?: unknown; n?: unknown; gun?: unknown; ext?: unknown; mod?: unknown }) {
     if (s.dead) return;
     if (msg.action === 'slots') return this.buySlots(s, msg.gun, msg.ext, msg.mod);
@@ -108,12 +124,12 @@ export abstract class Equipar extends Loja {
     if (msg.action === 'clearAll') {
       if (this.fighting(s)) return;
       for (const c of Object.keys(EQUIP_CATS) as EquipCat[]) if (EQUIP_CATS[c].loadout) for (const id of this.worn(s, c)) this.takeOff(s, c, id);
-      this.fitGuns(s, {});
+      this.fitGuns(s, {}); s.gear.ext.fit[s.model] = {};
       return this.refit(s, hp, ward);
     }
     if (!isEquipCat(cat) || !['add', 'remove', 'fill', 'clear'].includes(msg.action as string) || this.fighting(s)) return;
-    if (cat === 'canhoes') {
-      const err = this.equipGuns(s, msg.action, msg.id, msg.n);
+    if (cat === 'canhoes' || cat === 'extensoes') {
+      const err = cat === 'canhoes' ? this.equipGuns(s, msg.action, msg.id, msg.n) : this.equipExt(s, msg.action, msg.id, msg.n);
       if (err) { this.ev.notify(s, err, 'bad'); return; }
     } else if (msg.action === 'add') {
       const err = this.putOn(s, cat, msg.id);
@@ -126,15 +142,10 @@ export abstract class Equipar extends Loja {
 
   /** Compra encaixes extras: tudo ou nada. */
   private buySlots(s: PlayerShip, gun: unknown, ext: unknown, mod: unknown) {
-    const no = (t: string) => { this.ev.notify(s, t, 'bad'); };
     const c = s.gear.cn, g = s.gear.ext, m = s.modules, n = (v: unknown, have: number, max: number) => { const x = Math.floor(Number(v)); return x > 0 ? Math.min(x, max - have) : 0; };
     const u = n(gun, c.x ?? 0, EXTRA_SLOTS.gun.cost.length), e = n(ext, g.x ?? 0, EXTRA_SLOTS.ext.cost.length), d = n(mod, m.x ?? 0, EXTRA_SLOTS.mod.cost.length);
     if (u + e + d <= 0) return;
-    const costs = [extraSlotCost('gun', c.x ?? 0, u), extraSlotCost('ext', g.x ?? 0, e), extraSlotCost('mod', m.x ?? 0, d)];
-    const gold = costs.reduce((a, x) => a + x.gold, 0), pearls = costs.reduce((a, x) => a + x.pearls, 0);
-    if (s.gold < gold) return no(`Ouro insuficiente: custa ${gold}.`);
-    if (s.pearls < pearls) return no(`Pérolas insuficientes: custa ${pearls}.`);
-    s.gold -= gold; s.pearls -= pearls;
+    if (!this.pay(s, [extraSlotCost('gun', c.x ?? 0, u), extraSlotCost('ext', g.x ?? 0, e), extraSlotCost('mod', m.x ?? 0, d)].reduce(addPrice))) return;
     if (u) c.x = (c.x ?? 0) + u;
     if (e) g.x = (g.x ?? 0) + e;
     if (d) m.x = (m.x ?? 0) + d;
@@ -145,7 +156,7 @@ export abstract class Equipar extends Loja {
   // ---------- predefinições ----------
   /** O navio como está agora: modelo, canhões, peças, mascote e design (as gemas acompanham o design). */
   private capture(s: PlayerShip, n: string): EquipPreset {
-    return { n, ship: s.model, cn: { ...s.gear.cn.fit[s.model] }, ext: [...this.extOf(s)], mod: [...this.modOf(s)], pet: s.ws.on, dsn: s.designs.on,
+    return { n, ship: s.model, cn: { ...s.gear.cn.fit[s.model] }, ext: { ...s.gear.ext.fit[s.model] }, mod: [...this.modOf(s)], pet: s.ws.on, dsn: s.designs.on,
       deck: Object.fromEntries(DECK_KEYS.map((d) => [d, [...s.ws.fit[d]]])) as EquipPreset['deck'] };
   }
   /** Veste uma predefinição. O que ela não diz fica como está; devolve o que faltou. */
@@ -154,8 +165,9 @@ export abstract class Equipar extends Loja {
     if (p.ship && p.ship !== s.model) { if (s.fleet.includes(p.ship)) this.commandSwitchShip(s, p.ship, true); else miss.push(SHIP_MODELS[p.ship].name); }
     if (p.cn) { this.fitGuns(s, p.cn); if (countCannons(s.gear.cn.fit[s.model]) < countCannons(p.cn)) miss.push('canhões'); }
     const hp = s.hp / s.maxHp, ward = s.maxWard ? s.ward / s.maxWard : 0;
-    for (const c of ['extensoes', 'modulos'] as const) for (const id of this.worn(s, c)) this.takeOff(s, c, id);
-    for (const k of p.ext) if (k && this.putOn(s, 'extensoes', k)) miss.push(EXTENSIONS[k].name);
+    s.gear.ext.fit[s.model] = fitExt(s.gear, s.model, p.ext);
+    if (countExt(s.gear.ext.fit[s.model]) < countExt(p.ext)) miss.push('extensões');
+    for (const id of this.worn(s, 'modulos')) this.takeOff(s, 'modulos', id);
     for (const k of p.mod) if (k && this.putOn(s, 'modulos', k)) miss.push(MODULES[k].name);
     if (p.deck) for (const d of DECK_KEYS) {
       s.ws.fit[d] = s.ws.fit[d].map(() => null);

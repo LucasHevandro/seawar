@@ -98,13 +98,14 @@ test('brilhos: dão peça de um mapa liberado para o nível, voltam depois; sem 
   assert.ok(novato.gold > gold);
   assert.match(notices.at(-1)!, /punhado de moedas/);
 
-  const cap = captain(world, 15); // só o Cemitério (nível 3) está liberado
+  const cap = captain(world, 15); // só o Cemitério está liberado, e a carta náutica vem em 3 de cada 10 brilhos
   const g1 = world.glints[0]!;
   Object.assign(cap, { x: g1.x, y: g1.y });
-  ticks(world, 0.1);
+  const rnd = Math.random; Math.random = () => 0;
+  try { ticks(world, 0.1); } finally { Math.random = rnd; }
   assert.equal(cap.pieces.naufragios, 1);
   assert.equal(cap.pieces.fenda, 0);
-  assert.match(notices.at(-1)!, /Cemitério de Naufrágios \(1\/6\)/);
+  assert.match(notices.at(-1)!, /Cemitério de Naufrágios \(1\/15\)/);
   assert.equal(world.glints.length, 0);
   Object.assign(novato, { x: 50, y: 50 }); Object.assign(cap, { x: 60, y: 60 });
   ticks(world, GLINT.respawn[1] + 1);
@@ -116,7 +117,7 @@ test('mapa bônus de peças: pede o mapa completo, conta 15s e leva o grupo; ent
   const p = captain(world, 15);
   const need = piecesNeeded('naufragios');
   world.commandBonus(p, 'enter', 'naufragios');
-  assert.match(notices.at(-1)!, /Faltam peças: você tem 0\/6/);
+  assert.match(notices.at(-1)!, /Faltam (peças|cartas náuticas): você tem 0\/15/);
   world.commandBonus(p, 'enter', 'fenda');
   assert.match(notices.at(-1)!, /nível 25/);
 
@@ -158,7 +159,7 @@ test('Cemitério de Naufrágios: ondas de piratas, o Capitão Afogado no fim e b
   a.hp = a.maxHp = 1e6;
   const def = BONUS_MAPS.naufragios;
   for (let w = 1; w <= def.waves.length; w++) {
-    for (let i = 0; i < 15 * TICK_RATE && sea.runSnap()!.st !== 'onda'; i++) sea.tick();
+    for (let i = 0; i < 25 * TICK_RATE && sea.runSnap()!.st !== 'onda'; i++) sea.tick();
     assert.equal(sea.runSnap()!.k, 'naufragios');
     const npcs = [...sea.ships.values()].filter((o): o is NpcShip => o.kind === 'npc');
     assert.equal(npcs.length, def.waves[w - 1]!.monsters.reduce((n, [, c]) => n + c, 0));
@@ -168,6 +169,8 @@ test('Cemitério de Naufrágios: ondas de piratas, o Capitão Afogado no fim e b
   }
   assert.equal(sea.runSnap()!.st, 'vitoria');
   assert.ok(notices.some((t) => t.startsWith('O Cemitério se cala! Baú:') && t.includes(`${def.chest.crystals} cristais`)));
+  assert.ok(a.pearls >= 12000 && a.pearls < 16000 && a.coins.dobrao >= 80, 'pérolas e dobrões do baú'); // os piratas também soltam um pouco
+  assert.ok(Object.values(a.ws.bag).reduce<number>((n, q) => n + (q ?? 0), 0) >= 2, 'gemas do baú');
   ticks(sea, BONUS_RULES.exitDelay + 1);
   assert.ok(exits.includes(a));
 });
@@ -206,9 +209,9 @@ test('moedas e peças ficam salvas', async () => {
   assert.ok(reg.ok);
   if (!reg.ok) return;
   const p = (await repo.getProgress(reg.account.id))!;
-  assert.deepEqual(p.coins, { obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0 });
+  assert.deepEqual(p.coins, { dobrao: 0, sucata: 0, obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0 });
   assert.equal(p.pieces?.naufragios, 0);
-  await repo.saveProgress({ ...p, coins: { obsidiana: 42, ambar: 3, estilha: 0, selo: 7, ficha: 2, insignia: 4, floco: 0, concha: 0, medalha: 0, vela: 0 }, pieces: { coracao: 0, naufragios: 5, fenda: 2, abismo: 1 } });
+  await repo.saveProgress({ ...p, coins: { dobrao: 9, sucata: 8, obsidiana: 42, ambar: 3, estilha: 0, selo: 7, ficha: 2, insignia: 4, floco: 0, concha: 0, medalha: 0, vela: 0 }, pieces: { coracao: 0, naufragios: 5, fenda: 2, abismo: 1 } });
   const q = (await repo.getProgress(reg.account.id))!;
   assert.equal(q.coins?.obsidiana, 42);
   assert.deepEqual(q.pieces, { coracao: 0, naufragios: 5, fenda: 2, abismo: 1 });

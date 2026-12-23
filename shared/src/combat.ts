@@ -31,13 +31,13 @@ export interface CombatStats {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Atributos de combate de um capitão: bateria + melhorias + habilidades e peças (`b`). */
-export function playerCombat(up: Upgrades, bat: Battery, b?: Pick<Bonus, 'acc' | 'dodge' | 'crit' | 'dr' | 'dmg'>): CombatStats {
+/** Atributos de combate de um capitão: bateria + melhorias + talentos e peças (`b`). */
+export function playerCombat(up: Upgrades, bat: Battery, b?: Pick<Bonus, 'acc' | 'dodge' | 'crit' | 'dr' | 'dmg' | 'critDmg'>): CombatStats {
   return {
     acc: COMBAT.acc + UPGRADES.mira.perLevel * up.mira + bat.acc + (b?.acc ?? 0),
     dodge: b?.dodge ?? 0,
     crit: 0.01 * up.mira + bat.crit + (b?.crit ?? 0),
-    critMul: 1 + bat.critDmg,
+    critMul: 1 + bat.critDmg + (b?.critDmg ?? 0),
     dmg: UPGRADES.canhoes.perLevel * up.canhoes + (b?.dmg ?? 0),
     dr: 0.01 * up.couraca + (b?.dr ?? 0),
     guns: bat.n,

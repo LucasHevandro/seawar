@@ -1,7 +1,7 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
   admiralQuota, AMMO, BOARD, BURN, HARPOON, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardCrew, boardDefense, boardPower,
-  elementMul, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoDef, type AmmoKey,
+  elementMul, extraReach, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoDef, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
 import { DT, SPECIAL_AMMO_NAME, dist, type Vec, type PlayerShip, type NpcShip, type Ship, type HitSource, type PendingHit } from './comum.ts';
@@ -29,7 +29,7 @@ export abstract class Combate extends Grupo {
     this.stopRepair(s);
   }
   /** Alcance contra este alvo: o do arpão nos monstros, o da munição no resto. */
-  protected reach(s: PlayerShip, t: Ship) { return t.kind === 'npc' && isBeast(t.def) ? HARPOON.range : AMMO[s.ammo].range; }
+  protected reach(s: PlayerShip, t: Ship) { return t.kind === 'npc' && isBeast(t.def) ? HARPOON.range : AMMO[s.ammo].range + extraReach(s.bat, s.bonus); }
   /** Lança os ganchos no navio pirata alvo (pouco casco e colado nele). A luta no convés dura BOARD.time. */
   commandBoard(s: PlayerShip) {
     if (s.dead || s.boarding) return;
@@ -47,7 +47,7 @@ export abstract class Combate extends Grupo {
     this.ev.notify(s, `Ganchos lançados! Luta no convés do ${t.name} (${Math.round(this.boardOdds(s, t) * 100)}% de chance)...`);
   }
 
-  /** Chance de tomar o navio: diferença de nível + habilidade Abordador. */
+  /** Chance de tomar o navio: valor de abordagem contra a defesa do pirata. */
   protected boardOdds(s: PlayerShip, t: NpcShip) { return boardChance(this.boardPowerOf(s), boardDefense(t.def.power), s.bonus.board); }
   /** Valor de abordagem agora: força do nível + marujos que cabem no navio + sabres. */
   boardPowerOf(s: PlayerShip) { const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew); return boardPower(s.rank, c.crew, c.sabres); }

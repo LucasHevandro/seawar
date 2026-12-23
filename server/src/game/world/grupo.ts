@@ -1,8 +1,8 @@
 // Grupos de caça, regras de combate entre capitães e a divisão das recompensas.
 import {
   withArticle,
-  BOARD, BOSS_SHARE_MIN, CRYSTAL, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_STOCK, MODULES, MODULE_KEYS, PARTY, PIRATE_MODULE, PVP, RAID,
-  REP, SEASON, SEASONS, SEA_KEYS, factionHunting, openTest, partyShare, playerLevel, pvpBlock, pvpReward, rankFor, repTier, seaName,
+  BOARD, BOSS_SHARE_MIN, CARTAS, CRYSTAL, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_PIECES, MAX_STOCK, MODULES, MODULE_KEYS, SALVAGE, PARTY, PIRATE_MODULE, PVP, RAID,
+  REP, SEASON, SEASONS, SEA_KEYS, factionHunting, openTest, piecesNeeded, partyShare, playerLevel, pvpBlock, pvpReward, rankFor, repTier, seaName,
   splitReward, testGoalText, testProgress, unlocksAt, xpCap, ADMIRAL, type TestGoal, type DesignKey,
   type PartyMember,
 } from '@seawar/shared';
@@ -210,7 +210,13 @@ export abstract class Grupo extends Equipar {
         p.stock[drop.item] += qty;
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
-      if (def.pearls) parts.push(this.addPearls(p, Math.max(1, Math.round(rand(def.pearls[0], def.pearls[1]) * share * mul)))); // também se dividem
+      if (def.pearls) parts.push(this.addPearls(p, Math.max(1, Math.round(rand(def.pearls[0], def.pearls[1]) * share * mul * (1 + p.bonus.pearls))))); // também se dividem
+      const metal = SALVAGE[s.type];
+      if (metal) for (const k of ['sucata', 'dobrao'] as const) { const r = metal[k]; if (r) parts.push(this.addCoins(p, k, Math.max(1, Math.round(rand(r[0], r[1]) * share * mul)))); }
+      // carta náutica: na caça de nível 10 em diante, às vezes, para quem saqueia
+      if (p === looter && !def.fort && def.power >= CARTAS.minLevel && p.level >= CARTAS.minLevel && p.pieces.naufragios < MAX_PIECES && Math.random() < CARTAS.hunt) {
+        p.pieces.naufragios++; parts.push(`1 carta náutica (${p.pieces.naufragios}/${piecesNeeded('naufragios')})`);
+      }
       const coin = MAPS[def.sea ?? this.map.key].coin;
       const prey = def.element ? factionHunting(def.element) : null;
       const coinMul = (boarded ? 2 : 1) * (prey ? 1 + REP.coin[repTier(p.rep[prey] ?? 0)] : 1);
@@ -293,15 +299,15 @@ export abstract class Grupo extends Equipar {
     this.ev.progress(s);
   }
 
-  /** Nível novo pela experiência: pontos de habilidade e o que ele abre. */
+  /** Nível novo pela experiência: o que ele abre. */
   protected levelUp(s: PlayerShip) {
     const level = playerLevel(s.xp, s.missions.tests), old = s.level;
     if (level === old) return;
-    const points = rankFor(level) - s.rank, opens: string[] = [];
+    const opens: string[] = [];
     for (let l = old + 1; l <= level; l++) opens.push(...unlocksAt(l));
     s.level = level; s.rank = rankFor(level);
     this.refreshStats(s);
-    this.ev.notify(s, `Nível ${level}! ${points === 1 ? '1 ponto' : `${points} pontos`} de habilidade.${opens.length ? ` Agora abertos: ${opens.join(', ')}.` : ''}`, 'good');
+    this.ev.notify(s, `Nível ${level}!${opens.length ? ` Agora abertos: ${opens.join(', ')}.` : ''}`, 'good');
     this.checkAch(s);
   }
 }

@@ -205,7 +205,7 @@ export abstract class Oficina extends Tesouros {
         const open = PIECE_MAPS.filter((m) => s.level >= BONUS_MAPS[m].minLevel && s.pieces[m] < MAX_PIECES);
         if (!open.length) { s.crystals += 4; return '4 cristais (nenhum mapa bônus aberto para o seu nível)'; }
         const m = open[Math.floor(Math.random() * open.length)]!; s.pieces[m]++;
-        return `1 peça ${bonusName(m, 'do')} (${s.pieces[m]}/${piecesNeeded(m)})`;
+        return `${m === 'naufragios' ? '1 carta náutica' : `1 peça ${bonusName(m, 'do')}`} (${s.pieces[m]}/${piecesNeeded(m)})`;
       }
       case 'gema': return this.randomGem(s, 1) ?? (s.crystals += 3, '3 cristais (a bolsa de gemas está cheia)');
       case 'gema_rara': return this.randomGem(s, 2) ?? (s.crystals += 8, '8 cristais (a bolsa de gemas está cheia)');

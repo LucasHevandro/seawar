@@ -15,6 +15,8 @@ export interface BonusChest {
   pearls: [number, number];
   crystals: number;
   coins?: { key: CoinKey; n: [number, number] };
+  /** nível de cada gema do baú e a chance dela (padrão: uma 2 e uma 1) */
+  gems?: [level: number, chance: number][];
   items: { item: StockKey; chance: number; min: number; max: number }[];
 }
 
@@ -37,6 +39,10 @@ export interface BonusDef {
   win: string;
   /** mapa de grupo: só abre com pelo menos tantos capitães do grupo no mesmo mar */
   minCrew?: number;
+  /** só o capitão que abre entra, mesmo em grupo */
+  solo?: true;
+  /** segundos entre as ondas, se não for o padrão (dá para reparar parado) */
+  pause?: number;
   /** moeda para cada capitão a cada onda vencida */
   waveCoin?: { key: CoinKey; n: number };
 }
@@ -80,20 +86,28 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
     },
   },
   naufragios: {
-    key: 'naufragios', name: 'Cemitério de Naufrágios', g: 'm', icon: '☠', minLevel: 10, cost: { pieces: 6 }, timeLimit: 15 * 60,
-    win: 'O Cemitério se cala!',
+    key: 'naufragios', name: 'Cemitério de Naufrágios', g: 'm', icon: '☠', minLevel: 10, cost: { pieces: 15 }, timeLimit: 25 * 60,
+    win: 'O Cemitério se cala!', solo: true, pause: 16,
     waves: [
       { name: 'Velas rasgadas', monsters: [['corsario', 4]] },
-      { name: 'Tripulação perdida', monsters: [['saqueador', 3]] },
-      { name: 'Bandeira negra', monsters: [['saqueador', 2], ['bucaneiro', 2]] },
-      { name: 'Abordagem dos afogados', monsters: [['bucaneiro', 3]] },
-      { name: 'O Capitão Afogado', monsters: [['bucaneiro', 1], ['afogado', 1]] },
+      { name: 'Vultos entre os mastros', monsters: [['corsario', 3], ['saqueador', 1]] },
+      { name: 'Tripulação perdida', monsters: [['saqueador', 2]] },
+      { name: 'Sino sem dono', monsters: [['corsario', 2], ['saqueador', 2]] },
+      { name: 'Bandeira negra', monsters: [['corsario', 1], ['saqueador', 2]] },
+      { name: 'Casco contra casco', monsters: [['bucaneiro', 1]] },
+      { name: 'Maré de destroços', monsters: [['saqueador', 3]] },
+      { name: 'Os que não voltaram', monsters: [['corsario', 5], ['saqueador', 1]] },
+      { name: 'Abordagem dos afogados', monsters: [['corsario', 3], ['saqueador', 2]] },
+      { name: 'Fogo no convés', monsters: [['corsario', 4], ['saqueador', 2]] },
+      { name: 'A guarda do capitão', monsters: [['saqueador', 1], ['bucaneiro', 1]] },
+      { name: 'O Capitão Afogado', monsters: [['afogado', 1]] },
     ],
     chest: {
-      gold: [25000, 35000], xp: [12000, 16000], pearls: [700, 1000], crystals: 5,
+      gold: [50000, 70000], xp: [30000, 40000], pearls: [12000, 12000], crystals: 5, coins: { key: 'dobrao', n: [80, 80] }, gems: [[2, 1], [3, 1], [4, 0.35]],
       items: [
+        { item: 'geada', chance: 1, min: 1500, max: 2500 },
+        { item: 'peconha', chance: 1, min: 800, max: 1200 },
         { item: 'arpao', chance: 1, min: 20, max: 35 },
-        { item: 'mina', chance: 1, min: 2, max: 4 },
         { item: 'kit', chance: 1, min: 1, max: 2 },
         { item: 'sabre', chance: 0.5, min: 3, max: 6 },
         { item: 'escudo', chance: 0.4, min: 1, max: 1 },
@@ -174,6 +188,12 @@ export const GLINT = {
   /** sem mapa liberado no nível: o brilho vira um punhado de ouro */
   gold: [300, 600] as [number, number],
 } as const;
+
+/**
+ * Cartas náuticas: as peças do mapa do Cemitério de Naufrágios. Vêm da caça nos mares de nível 10 em diante e de parte dos
+ * brilhos; a meta é uma entrada por hora de caça.
+ */
+export const CARTAS = { minLevel: 10, hunt: 0.1, glint: 0.3 } as const;
 
 /** Destroços boiando: passar por cima recolhe ouro e o que sobrou no porão (mais nos mares de nível alto). */
 export const WRECK = {

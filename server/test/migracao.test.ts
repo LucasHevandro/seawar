@@ -1,4 +1,4 @@
-// Migrações 26, 28 e 29: contas dos 60 níveis antigos passam pelos 8 e chegam aos 40, e a economia sobe de escala, sem perder nada.
+// Migrações 26, 28, 29 e 30: contas dos 60 níveis antigos passam pelos 8 e chegam aos 40, e a economia sobe de escala, sem perder nada.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -45,11 +45,39 @@ test('conta antiga chega ao nível convertido, com os testes vencidos, o mesmo o
     assert.equal(p.missions.tests, mid === 1 ? 0 : mid, tag);
     assert.ok(p.xp >= xpAt(base) && p.xp <= xpAt(mid === 1 ? 5 : base + 5), tag);
     assert.equal(new Set(p.missions.done).size, p.missions.done.length);
-    assert.deepEqual([p.gold, p.pearls, p.crystals, p.stock.kit, p.upgrades.casco, p.shipModel, p.pvpKills], [(1234 + 150_000 + 400 + 900) * 10, 5500, 9 + 45 + 1 + 2, 42, 3, 'galeao', 2]);
-    assert.deepEqual([p.coins!.estilha, p.stock.brasa, p.gear!.forged, p.gear!.wl], [260, 600, 1, {}]);
+    assert.deepEqual([p.gold, p.pearls >= 5500, p.crystals, p.stock.kit, p.upgrades.casco, p.shipModel, p.pvpKills], [(1234 + 150_000 + 400 + 900) * 10, true, 9 + 45 + 1 + 2 + 3, 42, 3, 'galeao', 2]);
+    assert.deepEqual([p.coins!.estilha, p.stock.brasa, p.gear!.wl], [260, 600, {}]);
     assert.deepEqual(p.gear!.cn, { own: { ferro: 130 }, fit: { sloop: { ferro: 20 }, galeao: { ferro: 130 } } });
     if (mid > 1) assert.equal(p.missions.active.mar_aberto, undefined, 'já cumprida: sai das ativas');
   }
+  await repo.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('migração 30: a melhor folha vira talentos, pontos livres e peças antigas viram pérolas, e nada se perde', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seawar-m30-')), file = path.join(dir, 'velho.db');
+  const { START_STOCK, NO_UPGRADES } = await import('@seawar/shared');
+  const first = new SqliteRepo(file), ids: number[] = [];
+  for (const n of ['Cheio', 'Vazio', 'Lixo']) ids.push((await first.createAccount(n, 'x', { gold: 100, kills: 0, deaths: 0, xp: xpAt(10), pvpKills: 0, color: '#fff', shipModel: 'sloop', fleet: ['sloop'], stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES },
+    missions: { active: {}, done: [], tests: 2 }, sea: 'principal', pearls: 50, skills: { ranks: {} }, modules: { owned: {}, fit: {} }, crystals: 1 } as never)).id);
+  await first.close();
+  const db = new DatabaseSync(file), set = db.prepare('UPDATE progress SET skills = ?, gear = ?, modules = ? WHERE account_id = ?');
+  set.run(JSON.stringify({ ranks: { mercador: 1 }, respecs: 2, sheet: 1, sheets: [{ canhoneiro: 5, couraca_viva: 3, olho_agudo: 1 }, null] }),
+    JSON.stringify({ wl: { ferro: 2 }, cn: { own: { ferro: 30 }, fit: { sloop: { ferro: 20 } }, x: 1 }, ext: { x: 2, owned: { vela_estai: 1, viga_carvalho: 2 }, fit: { sloop: ['vela_estai', null] } }, forged: 2 }),
+    JSON.stringify({ owned: {}, fit: {}, pre: [{ n: 'Caça', ext: ['vela_estai'], mod: [] }] }), ids[0]!);
+  set.run('{"ranks":{}}', '{}', '{}', ids[1]!);
+  set.run('lixo', '[]', 'null', ids[2]!);
+  db.prepare('UPDATE schema_version SET version = 29').run();
+  db.close();
+  const repo = new SqliteRepo(file), [a, b, c] = await Promise.all(ids.map((i) => repo.getProgress(i)));
+  assert.deepEqual(a!.skills, { ranks: { bateria: 10, mira: 3, encaixes: 10 } });
+  assert.deepEqual([a!.gear!.cn, a!.gear!.wl], [{ own: { ferro: 30 }, fit: { sloop: { ferro: 20 } }, x: 1, t: 15 }, { ferro: 2 }]);
+  assert.deepEqual(a!.gear!.ext, { x: 2, t: 7, owned: {}, fit: {} });
+  // nível 10: 9 + 6 pontos e 2 forjados, 9 gastos na melhor folha: sobram 8
+  assert.deepEqual([a!.gold, a!.pearls, a!.crystals], [100 + 550_000, 50 + 8 * 300 + 1260 + 2 * 500, 1 + 8 + 3]);
+  assert.deepEqual(a!.modules.pre!.map((p) => [p.n, p.ext]), [['Predefinição 1', {}], ['Caça', {}]]);
+  assert.deepEqual([b!.gold, b!.pearls, b!.skills], [100, 50 + 15 * 300, { ranks: {} }]);
+  assert.equal(c!.gold, 100);
   await repo.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });

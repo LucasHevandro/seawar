@@ -63,8 +63,17 @@ export interface MonsterDef {
   sprite: string; hue: number; scale: number;
 }
 
-// Piratas e almirantes estão com menos casco do que na planilha do GDD: ela conta com os canhões T3 a T5, que ainda não existem.
-// Quando eles chegarem, os números voltam aos da planilha (docs/PLANO_PROGRESSAO.md).
+/** O que os navios piratas levam além do ouro: sucata (na faixa do mar) e, da Tormenta em diante, dobrões. Divide-se como o resto do prêmio. */
+export const SALVAGE: Partial<Record<MonsterKey, { sucata: [number, number]; dobrao?: [number, number] }>> = {
+  corsario: { sucata: [1, 2] }, saqueador: { sucata: [2, 3] }, bucaneiro: { sucata: [4, 6] }, cacador: { sucata: [6, 9] },
+  incendiario: { sucata: [9, 14], dobrao: [3, 5] }, naufrago: { sucata: [14, 20], dobrao: [7, 11] }, amotinado: { sucata: [6, 9], dobrao: [1, 2] },
+  corsario_algas: { sucata: [18, 26], dobrao: [9, 13] }, baleeiro: { sucata: [18, 26], dobrao: [9, 13] }, corsario_dunas: { sucata: [20, 30], dobrao: [10, 15] }, espectral: { sucata: [22, 34], dobrao: [12, 18] },
+  alm_farol: { sucata: [40, 60] }, alm_correntes: { sucata: [90, 130], dobrao: [30, 45] }, alm_tormenta: { sucata: [180, 260], dobrao: [140, 200] }, alm_cinzas: { sucata: [320, 440], dobrao: [340, 460] },
+  alm_motim: { sucata: [250, 350], dobrao: [180, 260] }, alm_miragens: { sucata: [380, 500], dobrao: [420, 560] }, alm_eclipse: { sucata: [450, 600], dobrao: [500, 700] },
+};
+
+// Casco dos piratas e almirantes: o da planilha do GDD, já somado o escudo dela. O Corsário, o Saqueador e o Almirante do Farol têm menos,
+// porque quem os enfrenta ainda usa os canhões de ferro.
 export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   serpe: {
     name: 'Serpe Coralina', power: 1, count: 12,
@@ -223,7 +232,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   corsario_algas: {
     name: 'Corsário das Algas', power: 42, sea: 'sargaco', count: 2, pirate: { color: '#2f5a2a', fleet: [2, 3] },
-    hp: 320000, speed: 145, dmg: 9600, cooldown: 1.8, range: 360, aggro: 440, burns: false, dodge: 0.26, dr: 0.38, respawn: 50,
+    hp: 700000, speed: 145, dmg: 9600, cooldown: 1.8, range: 360, aggro: 440, burns: false, dodge: 0.26, dr: 0.38, respawn: 50,
     gold: [26000, 32000], pearls: [1400, 1800], xp: [12000, 15000],
     loot: [
       { item: 'foguete', chance: 0.25, min: 3, max: 5 },
@@ -257,7 +266,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   baleeiro: {
     name: 'Baleeiro Renegado', power: 45, sea: 'degelo', count: 2, pirate: { color: '#5a6a78', fleet: [2, 3] },
-    hp: 380000, speed: 140, dmg: 10500, cooldown: 1.9, range: 370, aggro: 450, burns: false, dodge: 0.26, dr: 0.38, respawn: 55,
+    hp: 800000, speed: 140, dmg: 10500, cooldown: 1.9, range: 370, aggro: 450, burns: false, dodge: 0.26, dr: 0.38, respawn: 55,
     gold: [30000, 36000], pearls: [1700, 2100], xp: [14000, 17000],
     loot: [
       { item: 'arpao', chance: 0.4, min: 15, max: 25 },
@@ -302,7 +311,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   // ---------- Baía do Motim (raide) ----------
   amotinado: {
     name: 'Amotinado', power: 28, sea: 'motim', count: 7, pirate: { color: '#6a4a1a', fleet: [2, 3] },
-    hp: 180000, speed: 150, dmg: 5500, cooldown: 1.7, range: 300, aggro: 460, burns: false, dodge: 0.1, dr: 0.08, respawn: 30,
+    hp: 260000, speed: 150, dmg: 5500, cooldown: 1.7, range: 300, aggro: 460, burns: false, dodge: 0.1, dr: 0.08, respawn: 30,
     gold: [6600, 8100], pearls: [200, 240], xp: [1800, 2200],
     loot: [
       { item: 'marujo', chance: 0.3, min: 2, max: 4 },
@@ -343,9 +352,9 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     sprite: 'galeao', hue: 0, scale: 0.85,
   },
   alm_motim: {
-    name: 'Capitão Motineiro', power: 36, sea: 'motim', count: 0, admiral: { escort: 'amotinado' }, pearls: [1000, 1600], pirate: { color: '#3a2508', fleet: [1, 1] },
-    hp: 2500000, speed: 120, dmg: 8000, cooldown: 1.8, range: 340, aggro: 560, burns: true, dodge: 0.05, dr: 0.2, respawn: 0,
-    gold: [76000, 92000], xp: [18000, 22000],
+    name: 'Capitão Motineiro', power: 36, sea: 'motim', count: 0, admiral: { escort: 'amotinado' }, pearls: [2800, 4500], pirate: { color: '#3a2508', fleet: [1, 1] },
+    hp: 7000000, speed: 120, dmg: 8000, cooldown: 1.8, range: 340, aggro: 560, burns: true, dodge: 0.05, dr: 0.2, respawn: 0,
+    gold: [210000, 260000], xp: [50000, 62000],
     loot: [
       { item: 'medalhao', chance: 0.5, min: 1, max: 1 },
       { item: 'sabre', chance: 0.6, min: 4, max: 8 },
@@ -404,7 +413,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   corsario_dunas: {
     name: 'Corsário das Dunas', power: 48, sea: 'miragens', count: 2, pirate: { color: '#8a6a24', fleet: [2, 3] }, coin: [2, 4],
-    hp: 450000, speed: 150, dmg: 11500, cooldown: 1.8, range: 400, aggro: 470, burns: false, dodge: 0.27, dr: 0.39, respawn: 55,
+    hp: 900000, speed: 150, dmg: 11500, cooldown: 1.8, range: 400, aggro: 470, burns: false, dodge: 0.27, dr: 0.39, respawn: 55,
     gold: [36000, 44000], pearls: [2200, 2600], xp: [16000, 19000],
     loot: [
       { item: 'polvora', chance: 0.3, min: 10, max: 20 },
@@ -414,7 +423,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   alm_miragens: {
     name: 'Almirante Sol-Poente', power: 50, sea: 'miragens', count: 0, admiral: { escort: 'corsario_dunas' }, pearls: [29000, 35000], coin: [18, 26], pirate: { color: '#5a3f0c', fleet: [1, 1] },
-    hp: 5000000, speed: 125, dmg: 28000, cooldown: 2, range: 440, aggro: 580, burns: true, dodge: 0.04, dr: 0.22, respawn: 0,
+    hp: 14000000, speed: 125, dmg: 28000, cooldown: 2, range: 440, aggro: 580, burns: true, dodge: 0.04, dr: 0.22, respawn: 0,
     gold: [380000, 460000], xp: [140000, 170000],
     loot: [
       { item: 'escudo', chance: 1, min: 3, max: 5 },
@@ -447,7 +456,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   espectral: {
     name: 'Nau Espectral', power: 54, sea: 'eclipse', count: 2, pirate: { color: '#2b2a4a', fleet: [2, 3] }, coin: [3, 5],
-    hp: 600000, speed: 155, dmg: 13000, cooldown: 1.8, range: 420, aggro: 480, burns: false, dodge: 0.28, dr: 0.4, respawn: 55,
+    hp: 1100000, speed: 155, dmg: 13000, cooldown: 1.8, range: 420, aggro: 480, burns: false, dodge: 0.28, dr: 0.4, respawn: 55,
     gold: [47000, 57000], pearls: [2900, 3500], xp: [20000, 24000],
     loot: [
       { item: 'placa', chance: 0.3, min: 15, max: 25 },
@@ -457,7 +466,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   alm_eclipse: {
     name: 'Almirante Meia-Noite', power: 59, sea: 'eclipse', count: 0, admiral: { escort: 'espectral' }, pearls: [41000, 50000], coin: [25, 40], pirate: { color: '#120f22', fleet: [1, 1] },
-    hp: 9000000, speed: 130, dmg: 43000, cooldown: 2, range: 460, aggro: 600, burns: true, dodge: 0.05, dr: 0.25, respawn: 0,
+    hp: 20000000, speed: 130, dmg: 43000, cooldown: 2, range: 460, aggro: 600, burns: true, dodge: 0.05, dr: 0.25, respawn: 0,
     gold: [540000, 660000], xp: [180000, 220000],
     loot: [
       { item: 'escudo', chance: 1, min: 4, max: 6 },
@@ -469,7 +478,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   // ---------- chefes dos mapas bônus (só na última onda) ----------
   afogado: {
     name: 'Capitão Afogado', power: 18, count: 0, pirate: { color: '#1d3a3a', fleet: [1, 1] },
-    hp: 340000, speed: 120, dmg: 6000, cooldown: 2, range: 380, aggro: 2000, burns: false, dodge: 0.05, dr: 0.14, respawn: 0,
+    hp: 120000, speed: 120, dmg: 3500, cooldown: 2, range: 380, aggro: 2000, burns: false, dodge: 0.05, dr: 0.14, respawn: 0,
     gold: [7600, 9200], pearls: [230, 280], xp: [1900, 2300],
     loot: [{ item: 'sabre', chance: 0.5, min: 2, max: 4 }],
     sprite: 'galeao', hue: 0, scale: 1.6,
@@ -509,7 +518,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   bucaneiro: {
     name: 'Bucaneiro das Correntes', power: 12, sea: 'correntes', count: 2, pirate: { color: '#14524f', fleet: [2, 3] },
-    hp: 60000, speed: 150, dmg: 1900, cooldown: 1.8, range: 360, aggro: 440, burns: false, dodge: 0.12, dr: 0.15, respawn: 50,
+    hp: 80000, speed: 150, dmg: 1900, cooldown: 1.8, range: 360, aggro: 440, burns: false, dodge: 0.12, dr: 0.15, respawn: 50,
     gold: [4100, 5000], pearls: [130, 150], xp: [1200, 1400],
     loot: [
       { item: 'foguete', chance: 0.25, min: 3, max: 5 },
@@ -521,7 +530,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   cacador: {
     name: 'Caçador de Recompensas', power: 16, sea: 'correntes', count: 2, pirate: { color: '#3d2650', fleet: [2, 3] },
-    hp: 100000, speed: 140, dmg: 2800, cooldown: 1.9, range: 370, aggro: 450, burns: false, dodge: 0.16, dr: 0.2, respawn: 55,
+    hp: 140000, speed: 140, dmg: 2800, cooldown: 1.9, range: 370, aggro: 450, burns: false, dodge: 0.16, dr: 0.2, respawn: 55,
     gold: [6100, 7500], pearls: [210, 250], xp: [1900, 2300],
     loot: [
       { item: 'mina', chance: 0.25, min: 2, max: 3 },
@@ -533,7 +542,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   incendiario: {
     name: 'Incendiário da Tormenta', power: 22, sea: 'tormenta', count: 3, pirate: { color: '#5a1d0c', fleet: [2, 3] },
-    hp: 170000, speed: 140, dmg: 4800, cooldown: 1.9, range: 380, aggro: 460, burns: true, dodge: 0.2, dr: 0.28, respawn: 55,
+    hp: 280000, speed: 140, dmg: 4800, cooldown: 1.9, range: 380, aggro: 460, burns: true, dodge: 0.2, dr: 0.28, respawn: 55,
     gold: [11000, 14000], pearls: [470, 570], xp: [4100, 5100],
     loot: [
       { item: 'mina', chance: 0.25, min: 2, max: 4 },
@@ -546,7 +555,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   // ---------- almirantes (surgem pela cota de piratas afundados no mar) ----------
   naufrago: {
     name: 'Corsário Afogado', power: 32, sea: 'cinzas', count: 3, pirate: { color: '#27423d', fleet: [2, 3] }, coin: [2, 3],
-    hp: 300000, speed: 140, dmg: 9200, cooldown: 1.9, range: 390, aggro: 460, burns: false, dodge: 0.26, dr: 0.38, respawn: 55,
+    hp: 610000, speed: 140, dmg: 9200, cooldown: 1.9, range: 390, aggro: 460, burns: false, dodge: 0.26, dr: 0.38, respawn: 55,
     gold: [25000, 31000], pearls: [1300, 1600], xp: [11000, 14000],
     loot: [
       { item: 'mina', chance: 0.25, min: 2, max: 4 },
@@ -570,7 +579,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   alm_correntes: {
     name: 'Almirante das Marés', power: 19, sea: 'correntes', count: 0, admiral: { escort: 'bucaneiro' }, pearls: [3800, 4600], pirate: { color: '#0b3b39', fleet: [1, 1] },
-    hp: 900000, speed: 130, dmg: 7200, cooldown: 1.9, range: 390, aggro: 520, burns: false, dodge: 0.18, dr: 0.28, respawn: 0,
+    hp: 1750000, speed: 130, dmg: 7200, cooldown: 1.9, range: 390, aggro: 520, burns: false, dodge: 0.18, dr: 0.28, respawn: 0,
     gold: [68000, 83000], xp: [20000, 24000],
     loot: [
       { item: 'arpao', chance: 1, min: 25, max: 40 },
@@ -582,7 +591,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   alm_tormenta: {
     name: 'Almirante Tempestade', power: 28, sea: 'tormenta', count: 0, admiral: { escort: 'incendiario' }, pearls: [9900, 12000], pirate: { color: '#2a1238', fleet: [1, 1] },
-    hp: 1800000, speed: 125, dmg: 14000, cooldown: 2, range: 400, aggro: 540, burns: true, dodge: 0.24, dr: 0.36, respawn: 0,
+    hp: 4500000, speed: 125, dmg: 14000, cooldown: 2, range: 400, aggro: 540, burns: true, dodge: 0.24, dr: 0.36, respawn: 0,
     gold: [140000, 180000], xp: [52000, 64000],
     loot: [
       { item: 'arpao', chance: 1, min: 30, max: 50 },
@@ -594,7 +603,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   alm_cinzas: {
     name: 'Almirante Brasa-Viva', power: 38, sea: 'cinzas', count: 0, admiral: { escort: 'naufrago' }, pearls: [25000, 31000], coin: [10, 15], pirate: { color: '#3a0d05', fleet: [1, 1] },
-    hp: 3000000, speed: 120, dmg: 26000, cooldown: 2, range: 420, aggro: 560, burns: true, dodge: 0.3, dr: 0.45, respawn: 0,
+    hp: 11000000, speed: 120, dmg: 26000, cooldown: 2, range: 420, aggro: 560, burns: true, dodge: 0.3, dr: 0.45, respawn: 0,
     gold: [320000, 390000], xp: [130000, 150000],
     loot: [
       { item: 'arpao', chance: 1, min: 40, max: 60 },

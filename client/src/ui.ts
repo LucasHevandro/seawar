@@ -1,5 +1,5 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
-import { ELEMENTS, elementMul, BONUS_MAPS, COINS, COIN_KEYS, bonusOf, skillPoints, spentPoints } from '@seawar/shared';
+import { ELEMENTS, elementMul, BONUS_MAPS, COINS, COIN_KEYS, bonusOf } from '@seawar/shared';
 import { openProgress, renderProgress } from './progress.ts';
 import { extraBonus, renderCareer } from './career.ts';
 import { openMarket, renderMarket } from './market.ts';
@@ -61,14 +61,12 @@ export function updateHud() {
   $live('gold').textContent = fmt(me.gold); $live('kills').textContent = String(me.kills);
   $live('pearls').textContent = fmt(me.pearls);
   $live('crystals').textContent = fmt(me.cr);
+  $live('dobroes').textContent = fmt(me.co.dobrao);
   // moedas regionais que o capitão tem (cada uma com a sua cor)
-  $live('resCoins').innerHTML = COIN_KEYS.filter((k) => me.co[k] > 0).map((k) => `<span title="${COINS[k].name[1]}"><span class="obsidian coin-${k}"></span> <b>${fmt(me.co[k])}</b></span>`).join('');
+  $live('resCoins').innerHTML = COIN_KEYS.filter((k) => k !== 'dobrao' && me.co[k] > 0).map((k) => `<span title="${COINS[k].name[1]}"><span class="obsidian coin-${k}"></span> <b>${fmt(me.co[k])}</b></span>`).join('');
   const pcs = Object.values(me.pc).reduce((a, b) => a + b, 0);
   $live('resPieces').innerHTML = pcs ? `🗺️ <b>${pcs}</b>` : '';
   updateBuffs(mine);
-  const freePts = skillPoints(me.rk, me.gear.forged) - spentPoints(me.sk.ranks);
-  $live('skPts').textContent = freePts > 0 ? `📖 ${freePts}` : '';
-  $live('skillBtn').cls('glow', freePts > 0);
   renderProgress();
   $live('portrait').innerHTML = portrait(me.dsn.av);
   const div = divisionOf(me.lp);
@@ -333,7 +331,7 @@ export function closeTopWindow() {
 /** Assuntos do menu: cada um junta as janelas parentes, que aparecem como abas no cabeçalho. */
 const GROUPS: Record<string, [name: string, label: string][]> = {
   navio: [['navio', 'Vista geral'], ['equipamento', 'Equipamento naval'], ['deposito', 'Depósito'], ['propulsor', 'Propulsor']],
-  oficio: [['navio', '‹ Navio'], ['progresso', 'Habilidades'], ['oficina', 'Oficina']],
+  oficio: [['navio', '‹ Navio'], ['progresso', 'Talentos'], ['oficina', 'Oficina']],
   loja: [['loja', 'Comprar'], ['mercado', 'Mercado dos capitães'], ['caldeirao', 'Caldeirão das Marés']],
   carreira: [['carreira', 'Minha carreira'], ['liga', 'Liga e eventos'], ['ranking', 'Ranking']],
 };
@@ -352,8 +350,7 @@ function renderWinTabs(w: HTMLElement, name: string) {
   const head = w.querySelector('header')!;
   let nav = head.querySelector<HTMLElement>('.win-tabs');
   if (!nav) { nav = document.createElement('nav'); nav.className = 'win-tabs'; head.append(nav); }
-  const me = state.me, free = me ? skillPoints(me.rk, me.gear.forged) - spentPoints(me.sk.ranks) : 0;
-  nav.innerHTML = tabs.map(([n, label]) => `<button data-wtab="${n}" class="${n === name ? 'on' : ''}">${t(label)}${n === 'progresso' && free > 0 ? ` <i title="${t('Pontos de habilidade livres')}">${free}</i>` : ''}</button>`).join('');
+  nav.innerHTML = tabs.map(([n, label]) => `<button data-wtab="${n}" class="${n === name ? 'on' : ''}">${t(label)}</button>`).join('');
   nav.querySelectorAll<HTMLButtonElement>('button').forEach((b) => { b.onclick = () => { if (b.dataset.wtab !== name) openWindow(b.dataset.wtab!); }; });
 }
 export function openWindow(name: string) {

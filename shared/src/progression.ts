@@ -1,133 +1,105 @@
-// Progressão profunda: pérolas (moeda rara), árvore de habilidades e módulos encaixados no navio.
+// Progressão profunda: pérolas (moeda rara), talentos comprados com moeda e módulos encaixados no navio.
 // Tudo vira um só `Bonus`, que o servidor soma aos atributos do navio e às recompensas.
 import { isShipKey, type ShipModelKey } from './constants.ts';
 import { CANNON_KEYS, MAX_CANNONS, type CannonCount } from './canhoes.ts';
-import { gearBonus, isExtKey, type ExtKey, type GearState } from './gear.ts';
+import { EXT_IDS, MAX_EXT, extBonus, type ExtCount, type GearState } from './gear.ts';
+import { addPrice, type Price } from './precos.ts';
 import { DECK_KEYS, isPetKey, isPieceKey, type DeckKey, type PetKey, type PieceKey } from './workshop.ts';
 import { isDesignKey, type DesignKey } from './trophies.ts';
 
 // ---------- pérolas ----------
 /** Teto de pérolas guardadas. */
 export const MAX_PEARLS = 99_999_999;
-/** Redistribuir a árvore: a primeira vez é grátis; depois custa isto (sobe a cada vez, até o teto). */
-export const RESPEC = { base: 300, step: 200, max: 1500 } as const;
-export const respecCost = (done: number) => (done <= 0 ? 0 : Math.min(RESPEC.max, RESPEC.base + RESPEC.step * (done - 1)));
 
 // ---------- bônus ----------
-/** Frações somadas aos atributos (0,05 = +5%). `cooldown`, `price` são reduções. */
+/** Frações somadas aos atributos (0,05 = +5%). `cooldown`, `price` são reduções. `hull`, `shield` e `knots` são pontos inteiros de casco, Couraça e velocidade; `range`, células de alcance. */
 export interface Bonus {
   dmg: number; acc: number; crit: number; cooldown: number; harpoon: number;
   hp: number; ward: number; dodge: number; repair: number; dr: number; speed: number;
   gold: number; xp: number; loot: number; price: number; board: number;
+  critDmg: number; pearls: number; hull: number; shield: number; knots: number; range: number;
 }
 export type BonusKey = keyof Bonus;
-export const NO_BONUS: Bonus = { dmg: 0, acc: 0, crit: 0, cooldown: 0, harpoon: 0, hp: 0, ward: 0, dodge: 0, repair: 0, dr: 0, speed: 0, gold: 0, xp: 0, loot: 0, price: 0, board: 0 };
-/** Tetos para os bônus não quebrarem o jogo (somando habilidades e módulos). */
-const BONUS_CAP: Partial<Bonus> = { cooldown: 0.3, price: 0.2, dodge: 0.12, dr: 0.15, acc: 0.2, crit: 0.2 };
+export const NO_BONUS: Bonus = { dmg: 0, acc: 0, crit: 0, cooldown: 0, harpoon: 0, hp: 0, ward: 0, dodge: 0, repair: 0, dr: 0, speed: 0, gold: 0, xp: 0, loot: 0, price: 0, board: 0, critDmg: 0, pearls: 0, hull: 0, shield: 0, knots: 0, range: 0 };
+/** Tetos para os bônus não quebrarem o jogo (somando talentos, extensões e módulos). */
+const BONUS_CAP: Partial<Bonus> = { cooldown: 0.3, price: 0.2, dodge: 0.4, dr: 0.5, acc: 0.3, crit: 0.2, knots: 90 };
 
 /** Como cada bônus aparece na interface: +N% e o nome. */
 export const BONUS_LABEL: Record<BonusKey, string> = {
   dmg: 'dano', acc: 'acerto', crit: 'crítico', cooldown: 'recarga dos canhões', harpoon: 'dano do arpão',
   hp: 'casco', ward: 'Couraça', dodge: 'esquiva', repair: 'velocidade de reparo', dr: 'redução de dano', speed: 'velocidade',
   gold: 'ouro das caçadas', xp: 'experiência', loot: 'chance de saque', price: 'desconto na loja', board: 'chance de abordagem',
+  critDmg: 'dano crítico', pearls: 'pérolas das caçadas', hull: 'casco', shield: 'Couraça', knots: 'velocidade', range: 'alcance',
 };
-/** Bônus somado (cooldown e price aparecem como "-N%"). */
-export const bonusText = (k: BonusKey, v: number) => `${k === 'cooldown' ? '-' : '+'}${+(v * 100).toFixed(1)}% ${BONUS_LABEL[k]}`;
+/** Bônus em pontos, não em porcentagem. */
+const FLAT_BONUS: BonusKey[] = ['hull', 'shield', 'knots', 'range'];
+/** Bônus somado (o de recarga aparece como "-N%"; os de pontos, sem a porcentagem). */
+export const bonusText = (k: BonusKey, v: number) => (FLAT_BONUS.includes(k)
+  ? `${v < 0 ? '-' : '+'}${+Math.abs(v).toFixed(2)} ${k === 'range' ? 'células de ' : 'de '}${BONUS_LABEL[k]}`
+  : `${(k === 'cooldown') !== (v < 0) ? '-' : '+'}${+(Math.abs(v) * 100).toFixed(1)}% ${BONUS_LABEL[k]}`);
 
-// ---------- árvore de habilidades ----------
-export type BranchKey = 'artilharia' | 'casco' | 'comercio';
+// ---------- talentos ----------
+export type BranchKey = 'artilharia' | 'casco' | 'corsario';
 export const BRANCHES: Record<BranchKey, { name: string; desc: string }> = {
-  artilharia: { name: 'Artilharia', desc: 'Dano, mira e recarga dos canhões.' },
-  casco: { name: 'Casco', desc: 'Casco, Couraça, esquiva e reparo.' },
-  comercio: { name: 'Comércio', desc: 'Ouro, experiência, saque e abordagem.' },
+  artilharia: { name: 'Artilharia', desc: 'Canhões, mira, recarga e alcance.' },
+  casco: { name: 'Casco e manobra', desc: 'Encaixes, casco, defesa e reparo.' },
+  corsario: { name: 'Corsário', desc: 'Velocidade, caça, saque e descontos.' },
 };
 export const BRANCH_KEYS = Object.keys(BRANCHES) as BranchKey[];
 
 export type SkillKey =
-  | 'canhoneiro' | 'olho_agudo' | 'polvora_fina' | 'recarga_rapida' | 'arpoeiro'
-  | 'madeira_dura' | 'couraca_viva' | 'manobra' | 'remendo' | 'lastro'
-  | 'mercador' | 'instinto' | 'porao_fundo' | 'pechincha' | 'abordador';
-
+  | 'bateria' | 'recarga' | 'mira' | 'critico' | 'alcance'
+  | 'encaixes' | 'madeira' | 'costado' | 'leme' | 'carpintaria'
+  | 'vento' | 'monstros' | 'faro' | 'lendas' | 'estaleiro';
 export interface SkillDef {
-  name: string; branch: BranchKey; stat: BonusKey;
-  /** bônus por ponto */
-  per: number; max: number;
-  /** pontos já gastos no ramo para liberar */
-  req: number;
+  name: string; branch: BranchKey;
+  /** atributos que sobem, e quanto por ponto */
+  stats: BonusKey[]; per: number;
+  /** em vez de atributo, dá slots: de canhão ou de extensão (só os inteiros contam) */
+  slots?: 'gun' | 'ext';
 }
-/** A ordem define a coluna na janela: os de `req` maior ficam embaixo. */
+export const SKILL_MAX = 20;
 export const SKILLS: Record<SkillKey, SkillDef> = {
-  canhoneiro:     { name: 'Canhoneiro',      branch: 'artilharia', stat: 'dmg',      per: 0.03, max: 5, req: 0 },
-  olho_agudo:     { name: 'Olho agudo',      branch: 'artilharia', stat: 'acc',      per: 0.02, max: 3, req: 0 },
-  polvora_fina:   { name: 'Pólvora fina',    branch: 'artilharia', stat: 'crit',     per: 0.02, max: 3, req: 3 },
-  recarga_rapida: { name: 'Recarga rápida',  branch: 'artilharia', stat: 'cooldown', per: 0.03, max: 3, req: 5 },
-  arpoeiro:       { name: 'Arpoeiro',        branch: 'artilharia', stat: 'harpoon',  per: 0.1,  max: 3, req: 5 },
-  madeira_dura:   { name: 'Madeira dura',    branch: 'casco',      stat: 'hp',       per: 0.04, max: 5, req: 0 },
-  couraca_viva:   { name: 'Couraça viva',    branch: 'casco',      stat: 'ward',     per: 0.06, max: 3, req: 0 },
-  manobra:        { name: 'Manobra',         branch: 'casco',      stat: 'dodge',    per: 0.015, max: 3, req: 3 },
-  remendo:        { name: 'Remendo rápido',  branch: 'casco',      stat: 'repair',   per: 0.15, max: 3, req: 5 },
-  lastro:         { name: 'Lastro',          branch: 'casco',      stat: 'dr',       per: 0.02, max: 3, req: 5 },
-  mercador:       { name: 'Mercador',        branch: 'comercio',   stat: 'gold',     per: 0.05, max: 5, req: 0 },
-  instinto:       { name: 'Instinto de caça', branch: 'comercio',  stat: 'xp',       per: 0.04, max: 3, req: 0 },
-  porao_fundo:    { name: 'Porão fundo',     branch: 'comercio',   stat: 'loot',     per: 0.1,  max: 3, req: 3 },
-  pechincha:      { name: 'Pechincha',       branch: 'comercio',   stat: 'price',    per: 0.03, max: 3, req: 5 },
-  abordador:      { name: 'Abordador',       branch: 'comercio',   stat: 'board',    per: 0.05, max: 3, req: 5 },
+  bateria:     { name: 'Bateria ampliada',      branch: 'artilharia', stats: [], per: 1.5, slots: 'gun' },
+  recarga:     { name: 'Mãos ligeiras',         branch: 'artilharia', stats: ['cooldown'], per: 0.01 },
+  mira:        { name: 'Olho firme',            branch: 'artilharia', stats: ['acc'], per: 0.01 },
+  critico:     { name: 'Pólvora seca',          branch: 'artilharia', stats: ['critDmg'], per: 0.015 },
+  alcance:     { name: 'Vista da gávea',        branch: 'artilharia', stats: ['range'], per: 0.15 },
+  encaixes:    { name: 'Convés reforçado',      branch: 'casco', stats: [], per: 0.75, slots: 'ext' },
+  madeira:     { name: 'Madeira de lei',        branch: 'casco', stats: ['hull'], per: 5000 },
+  costado:     { name: 'Costado espesso',       branch: 'casco', stats: ['dr'], per: 0.01 },
+  leme:        { name: 'Mão no leme',           branch: 'casco', stats: ['dodge'], per: 0.008 },
+  carpintaria: { name: 'Carpinteiros de bordo', branch: 'casco', stats: ['repair'], per: 0.03 },
+  vento:       { name: 'Vento em popa',         branch: 'corsario', stats: ['knots'], per: 1.57 },
+  monstros:    { name: 'Caçador de monstros',   branch: 'corsario', stats: ['harpoon'], per: 0.05 },
+  faro:        { name: 'Faro de saqueador',     branch: 'corsario', stats: ['gold', 'pearls'], per: 0.015 },
+  lendas:      { name: 'Lendas do mar',         branch: 'corsario', stats: ['xp'], per: 0.02 },
+  estaleiro:   { name: 'Amigo do estaleiro',    branch: 'corsario', stats: ['price'], per: 0.01 },
 };
 export const SKILL_KEYS = Object.keys(SKILLS) as SkillKey[];
 export const isSkillKey = (k: unknown): k is SkillKey => typeof k === 'string' && Object.hasOwn(SKILLS, k);
 
 export type SkillRanks = Partial<Record<SkillKey, number>>;
-export interface SkillState {
-  /** pontos da folha em uso */
-  ranks: SkillRanks;
-  /** redistribuições já feitas (a primeira é grátis) */
-  respecs: number;
-  /** folha em uso (0, 1 ou 2) e as guardadas; a posição da folha em uso fica vazia (ela está em ranks) */
-  sheet?: number; sheets?: (SkillRanks | null)[];
-}
-export const NO_SKILLS: SkillState = { ranks: {}, respecs: 0 };
-/** Folhas de habilidade: cada uma tem os mesmos pontos, distribuídos à parte. Trocar é grátis, fora de combate. */
-export const SKILL_SHEETS = ['Folha I', 'Folha II', 'Folha III'] as const;
-export const cloneSkills = (s: SkillState): SkillState => ({ ranks: { ...s.ranks }, respecs: s.respecs,
-  ...(s.sheet ? { sheet: s.sheet } : {}), ...(s.sheets ? { sheets: s.sheets.map((r) => (r ? { ...r } : null)) } : {}) });
-/** Pontos de uma folha guardada (a em uso vem de ranks). */
-export const sheetRanks = (s: SkillState, i: number): SkillRanks => (i === (s.sheet ?? 0) ? s.ranks : s.sheets?.[i] ?? {});
-
-/** Um ponto por nível e mais 3 por Teste de Ascensão (veja rankFor), mais os forjados com cristais. */
-export const skillPoints = (rank: number, forged = 0) => Math.max(0, rank - 1) + forged;
+export interface SkillState { ranks: SkillRanks }
+export const NO_SKILLS: SkillState = { ranks: {} };
+export const cloneSkills = (s: SkillState): SkillState => ({ ranks: { ...s.ranks } });
 export const spentPoints = (r: SkillRanks) => SKILL_KEYS.reduce((n, k) => n + (r[k] ?? 0), 0);
 export const branchPoints = (r: SkillRanks, b: BranchKey) => SKILL_KEYS.reduce((n, k) => n + (SKILLS[k].branch === b ? r[k] ?? 0 : 0), 0);
+/** Preço do ponto `n` (1 a 20) de qualquer talento: ouro até o 5, pérolas até o 14, dobrões no fim. */
+export const skillPointCost = (n: number): Price => (n <= 5 ? { gold: Math.round(3000 * 1.45 ** (n - 1) / 100) * 100 }
+  : n <= 14 ? { pearls: Math.round(350 * 1.22 ** (n - 6) / 10) * 10 } : { dobrao: Math.round(30 * 1.28 ** (n - 15)) });
+/** Preço de comprar mais `n` pontos, já tendo `have`. */
+export const skillCost = (have: number, n: number): Price => Array.from({ length: Math.max(0, Math.min(n, SKILL_MAX - have)) }, (_, i) => skillPointCost(have + i + 1)).reduce(addPrice, {});
+/** Slots que os talentos dão. */
+export const skillSlots = (r: SkillRanks, kind: 'gun' | 'ext') => SKILL_KEYS.reduce((n, k) => n + (SKILLS[k].slots === kind ? Math.floor(SKILLS[k].per * (r[k] ?? 0)) : 0), 0);
+/** O que o talento dá com `r` pontos. */
+export const skillText = (k: SkillKey, r: number) => { const d = SKILLS[k]; return d.slots ? `+${Math.floor(d.per * r)} ${d.slots === 'gun' ? 'slots de canhão' : 'encaixes de extensão'}` : d.stats.map((s) => bonusText(s, d.per * r)).join(' · '); };
 
-/** Por que este ponto não pode ser comprado agora (null = pode). */
-export function skillBlock(st: SkillState, rank: number, k: SkillKey, forged = 0): string | null {
-  const d = SKILLS[k], cur = st.ranks[k] ?? 0;
-  if (cur >= d.max) return `${d.name} já está no máximo.`;
-  if (spentPoints(st.ranks) >= skillPoints(rank, forged)) return 'Sem pontos livres: cada nível rende um ponto, cada Teste de Ascensão rende mais 3 (e a forja de cristais, mais alguns).';
-  if (branchPoints(st.ranks, d.branch) < d.req) return `${d.name} libera com ${d.req} pontos em ${BRANCHES[d.branch].name}.`;
-  return null;
-}
-
-/** Habilidades vindas do banco: só chaves conhecidas, dentro do máximo e dos pontos do nível. */
-export function normalizeSkills(raw: unknown, rank: number, forged = 0): SkillState {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { ranks?: unknown; respecs?: unknown; sheet?: unknown; sheets?: unknown };
-  const one = (r: unknown): SkillRanks => {
-    const src = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>;
-    const ranks: SkillRanks = {};
-    let left = skillPoints(rank, forged);
-    for (const k of SKILL_KEYS) {
-      const n = Math.min(SKILLS[k].max, left, Math.max(0, Math.floor(Number(src[k]) || 0)));
-      if (n > 0) { ranks[k] = n; left -= n; }
-    }
-    return ranks;
-  };
-  const out: SkillState = { ranks: one(o.ranks), respecs: Math.max(0, Math.floor(Number(o.respecs) || 0)) };
-  const sheet = Math.floor(Number(o.sheet) || 0);
-  if (sheet > 0 && sheet < SKILL_SHEETS.length) out.sheet = sheet;
-  if (Array.isArray(o.sheets)) {
-    const list = SKILL_SHEETS.map((_, i) => (i === (out.sheet ?? 0) || !o.sheets || !(o.sheets as unknown[])[i] ? null : one((o.sheets as unknown[])[i])));
-    if (list.some(Boolean)) out.sheets = list;
-  }
-  return out;
+/** Talentos vindos do banco: só chaves conhecidas, dentro do máximo. */
+export function normalizeSkills(raw: unknown): SkillState {
+  const src = ((raw as { ranks?: unknown } | null)?.ranks ?? {}) as Record<string, unknown>, ranks: SkillRanks = {};
+  for (const k of SKILL_KEYS) { const n = Math.max(0, Math.min(SKILL_MAX, Math.floor(Number(src[k]) || 0))); if (n) ranks[k] = n; }
+  return { ranks };
 }
 
 // ---------- módulos ----------
@@ -177,31 +149,32 @@ export interface ModuleState {
 export const NO_MODULES: ModuleState = { owned: {}, fit: {} };
 /** Predefinição: o navio inteiro, de uma vez. O que falta (guardada por versões antigas) fica como está ao trocar. */
 export interface EquipPreset {
-  n: string; ship?: ShipModelKey; /** canhões de cada tipo */ cn?: CannonCount; ext: (ExtKey | null)[]; mod: (ModuleKey | null)[];
+  n: string; ship?: ShipModelKey; /** canhões de cada tipo */ cn?: CannonCount; ext: ExtCount; mod: (ModuleKey | null)[];
   deck?: Record<DeckKey, (PieceKey | null)[]>; pet?: PetKey | null; dsn?: DesignKey | null;
 }
 export const PRESET_MAX = 10;
 export const PRESET_NAME_MAX = 20;
 /** Sempre há ao menos uma predefinição. */
-export const presetsOf = (m: ModuleState): EquipPreset[] => (m.pre?.length ? [...m.pre] : [{ n: 'Predefinição 1', ext: [], mod: [] }]);
+export const presetsOf = (m: ModuleState): EquipPreset[] => (m.pre?.length ? [...m.pre] : [{ n: 'Predefinição 1', ext: {}, mod: [] }]);
 export const cloneModules = (m: ModuleState): ModuleState => ({ owned: { ...m.owned }, fit: Object.fromEntries(Object.entries(m.fit).map(([k, v]) => [k, [...(v ?? [])]])),
   ...(m.x ? { x: m.x } : {}), ...(m.pre ? { pre: structuredClone(m.pre), on: m.on ?? 0 } : {}) });
 function normalizePresets(raw: unknown, on: unknown): { pre: EquipPreset[]; on: number } | null {
   if (!Array.isArray(raw)) return null;
   const list = <T>(v: unknown, is: (k: unknown) => k is T, max: number) => (Array.isArray(v) ? v : []).slice(0, max).map((k) => (is(k) ? k : null));
+  const counts = <K extends string>(v: unknown, keys: K[], max: number) => Object.fromEntries(keys.map((k) => [k, Math.max(0, Math.min(max, Math.floor(Number((v as Record<string, unknown> | null)?.[k]) || 0)))]).filter(([, n]) => n)) as Partial<Record<K, number>>;
   const pre = raw.filter((p): p is Record<string, unknown> => !!p && typeof p === 'object').slice(0, PRESET_MAX).map((p, i): EquipPreset => {
     const deck = p.deck as Record<string, unknown> | undefined;
     return {
       n: String(p.n ?? '').replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX) || `Predefinição ${i + 1}`,
-      ...(isShipKey(p.ship) ? { ship: p.ship } : {}), ...(p.cn && typeof p.cn === 'object' ? { cn: Object.fromEntries(CANNON_KEYS.map((k) => [k, Math.max(0, Math.min(MAX_CANNONS, Math.floor(Number((p.cn as CannonCount)[k]) || 0)))]).filter(([, n]) => n)) as CannonCount } : {}),
-      ext: list(p.ext, isExtKey, 8), mod: list(p.mod, isModuleKey, 8),
+      ...(isShipKey(p.ship) ? { ship: p.ship } : {}), ...(p.cn && typeof p.cn === 'object' ? { cn: counts(p.cn, CANNON_KEYS, MAX_CANNONS) } : {}),
+      ext: counts(p.ext, EXT_IDS, MAX_EXT), mod: list(p.mod, isModuleKey, 8),
       ...(deck && typeof deck === 'object' ? { deck: Object.fromEntries(DECK_KEYS.map((d) => [d, list(deck[d], isPieceKey, 3)])) as Record<DeckKey, (PieceKey | null)[]> } : {}),
       ...(p.pet === null || isPetKey(p.pet) ? { pet: p.pet } : {}), ...(p.dsn === null || isDesignKey(p.dsn) ? { dsn: p.dsn } : {}),
     };
   });
   if (!pre.length) return null;
   // as três de antes não tinham uma ativa: o navio como está vira a primeira
-  if (!Number.isInteger(on)) return { pre: [{ n: 'Predefinição 1', ext: [], mod: [] }, ...pre].slice(0, PRESET_MAX), on: 0 };
+  if (!Number.isInteger(on)) return { pre: [{ n: 'Predefinição 1', ext: {}, mod: [] }, ...pre].slice(0, PRESET_MAX), on: 0 };
   return { pre, on: Math.max(0, Math.min(pre.length - 1, on as number)) };
 }
 
@@ -232,19 +205,19 @@ export function normalizeModules(raw: unknown): ModuleState {
 }
 
 // ---------- soma ----------
-/** Soma habilidades, módulos, extensões e `extra` (benefícios do clã), com os tetos. */
+/** Soma talentos, módulos, extensões e `extra` (benefícios do clã), com os tetos. */
 export function bonusOf(skills: SkillState, modules: ModuleState, ship: ShipModelKey, gear?: GearState, extra?: Partial<Bonus>): Bonus {
   const b = { ...NO_BONUS };
-  for (const k of SKILL_KEYS) { const r = skills.ranks[k] ?? 0; if (r) b[SKILLS[k].stat] += SKILLS[k].per * r; }
+  for (const k of SKILL_KEYS) { const r = skills.ranks[k] ?? 0; if (r) for (const stat of SKILLS[k].stats) b[stat] += +(SKILLS[k].per * r).toFixed(4); }
   for (const k of modules.fit[ship] ?? []) {
     if (!k) continue;
     for (const [stat, v] of Object.entries(MODULES[k].bonus) as [BonusKey, number][]) b[stat] += v;
   }
-  if (gear) for (const [stat, v] of Object.entries(gearBonus(gear, ship)) as [BonusKey, number][]) b[stat] += v;
+  if (gear) for (const [stat, v] of Object.entries(extBonus(gear.ext.fit[ship])) as [BonusKey, number][]) b[stat] += v;
   if (extra) for (const [stat, v] of Object.entries(extra) as [BonusKey, number][]) b[stat] += v;
   for (const [k, cap] of Object.entries(BONUS_CAP) as [BonusKey, number][]) b[k] = Math.min(b[k], cap);
   return b;
 }
 
-/** Preço com o desconto da Pechincha (sempre ao menos 1). */
+/** Preço com o desconto do talento Amigo do estaleiro (sempre ao menos 1). */
 export const priceWith = (price: number, b: Pick<Bonus, 'price'>) => Math.max(1, Math.ceil(price * (1 - b.price)));

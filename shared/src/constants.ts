@@ -1,7 +1,8 @@
 // Regras e dados do mundo compartilhados por cliente, servidor e ferramentas.
 import type { ElementKey } from './factions.ts';
 import type { Bonus } from './progression.ts';
-import { MIN_COOLDOWN, type Battery } from './canhoes.ts';
+import { CELL, MIN_COOLDOWN, type Battery } from './canhoes.ts';
+import type { Price } from './precos.ts';
 
 export const TICK_RATE = 20;
 /** Alcance da carta: capitães de fora do grupo e do clã só aparecem no minimapa até aqui. */
@@ -77,18 +78,18 @@ export interface ShipModelDef {
   cannons: number;
   /** nível do capitão para comprar */
   level: number;
-  price: number; pearls?: number;
+  price: Price;
   /** tamanho visual relativo à chalupa (usado quando o navio não tem sprite próprio) */
   scale: number;
   /** marujos que cabem no navio para a abordagem */
   crew: number;
 }
 export const SHIP_MODELS: Record<ShipModelKey, ShipModelDef> = {
-  sloop: { name: 'Chalupa', desc: 'Navio inicial, equilibrado.', hp: 25_000, ward: 5000, speed: 170, cannons: 20, level: 1, price: 0, scale: 1, crew: 10 },
-  escuna: { name: 'Escuna Ligeira', desc: 'O casco mais rápido: boa para fugir e perseguir.', hp: 40_000, ward: 10_000, speed: 197, cannons: 30, level: 5, price: 25_000, scale: 0.92, crew: 8 },
-  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos, casco reforçado e ainda ligeiro.', hp: 85_000, ward: 25_000, speed: 181, cannons: 55, level: 12, price: 120_000, pearls: 4500, scale: 1.12, crew: 16 },
-  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 160_000, ward: 55_000, speed: 166, cannons: 90, level: 22, price: 0, pearls: 25_000, scale: 1.3, crew: 24 },
-  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 280_000, ward: 100_000, speed: 152, cannons: 130, level: 32, price: 0, pearls: 60_000, scale: 1.5, crew: 36 },
+  sloop: { name: 'Chalupa', desc: 'Navio inicial, equilibrado.', hp: 25_000, ward: 5000, speed: 170, cannons: 20, level: 1, price: {}, scale: 1, crew: 10 },
+  escuna: { name: 'Escuna Ligeira', desc: 'O casco mais rápido: boa para fugir e perseguir.', hp: 40_000, ward: 10_000, speed: 197, cannons: 30, level: 5, price: { gold: 25_000 }, scale: 0.92, crew: 8 },
+  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos, casco reforçado e ainda ligeiro.', hp: 85_000, ward: 25_000, speed: 181, cannons: 55, level: 12, price: { gold: 120_000, pearls: 4500 }, scale: 1.12, crew: 16 },
+  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 160_000, ward: 55_000, speed: 166, cannons: 90, level: 22, price: { pearls: 25_000, dobrao: 400 }, scale: 1.3, crew: 24 },
+  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 280_000, ward: 100_000, speed: 152, cannons: 130, level: 32, price: { pearls: 60_000, dobrao: 1800 }, scale: 1.5, crew: 36 },
 };
 export const SHIP_KEYS = Object.keys(SHIP_MODELS) as ShipModelKey[];
 export const isShipKey = (k: unknown): k is ShipModelKey => typeof k === 'string' && Object.hasOwn(SHIP_MODELS, k);
@@ -115,7 +116,7 @@ for (let n = 1; n < MAX_LEVEL; n++) LEVEL_XP.push(LEVEL_XP[n - 1]! + xpStep(n));
 /** Experiência total com que se chega ao nível. */
 export const xpAt = (lvl: number) => LEVEL_XP[Math.max(1, Math.min(MAX_LEVEL, lvl)) - 1]!;
 /**
- * Força do capitão pelo nível, de 1 a 64: conta em pontos de habilidade (um a menos que ela), abordagem e prêmio de PvP.
+ * Força do capitão pelo nível, de 1 a 64: conta em abordagem e prêmio de PvP.
  * Cada nível vale 1 e cada Teste de Ascensão, mais 3.
  */
 export const rankFor = (lvl: number) => { const l = Math.max(1, Math.min(MAX_LEVEL, lvl)); return l + 3 * Math.floor(l / 5); };
@@ -247,19 +248,21 @@ export const UPGRADES: Record<UpgradeKey, UpgradeDef> = {
 };
 export const upgradeMax = (k: UpgradeKey) => UPGRADES[k].costs.length;
 
-/** Atributos finais do navio: casco + melhorias + habilidades e peças (`b`). O nível do capitão não dá atributo. */
-export function shipStats(model: ShipModelDef, up: Upgrades, b?: Pick<Bonus, 'hp' | 'speed' | 'ward'>) {
+/** Atributos finais do navio: casco + melhorias + talentos e peças (`b`). O nível do capitão não dá atributo. */
+export function shipStats(model: ShipModelDef, up: Upgrades, b?: Pick<Bonus, 'hp' | 'speed' | 'ward' | 'hull' | 'shield' | 'knots'>) {
   return {
-    maxHp: Math.round(model.hp * (1 + UPGRADES.casco.perLevel * up.casco + (b?.hp ?? 0))),
-    speed: Math.round(model.speed * (1 + UPGRADES.velas.perLevel * up.velas + (b?.speed ?? 0))),
-    maxWard: Math.round(model.ward * (1 + UPGRADES.couraca.perLevel * up.couraca + (b?.ward ?? 0))),
+    maxHp: Math.round(model.hp * (1 + UPGRADES.casco.perLevel * up.casco + (b?.hp ?? 0)) + (b?.hull ?? 0)),
+    speed: Math.round(model.speed * (1 + UPGRADES.velas.perLevel * up.velas + (b?.speed ?? 0)) + (b?.knots ?? 0)),
+    maxWard: Math.round(model.ward * (1 + UPGRADES.couraca.perLevel * up.couraca + (b?.ward ?? 0)) + (b?.shield ?? 0)),
   };
 }
 /** Uma salva inteira com esta bala, se todos os canhões acertarem um alvo sem defesa. */
 export const salvoDmg = (bat: Battery, ammo: AmmoDef) => bat.n * (bat.dmg + ammo.dmg * (ammo.elite ? bat.elite : 1));
 /** Dano de uma salva comum: medida dos arpões, foguetes e minas, para crescerem com o navio. */
 export const plainSalvo = (bat: Battery) => Math.max(1000, salvoDmg(bat, AMMO.ferro));
-/** Segundos entre salvas, já com a redução das habilidades. */
+/** Alcance que a bateria e os talentos somam ao de qualquer munição. */
+export const extraReach = (bat: Battery, b?: Pick<Bonus, 'range'>) => Math.round((bat.range + (b?.range ?? 0)) * CELL);
+/** Segundos entre salvas, já com a redução dos talentos. */
 export const reloadOf = (bat: Battery, cut = 0) => Math.max(MIN_COOLDOWN, bat.cooldown * (1 - cut));
 
 /** Limpa dados vindos do banco ou da rede: chaves conhecidas, inteiros dentro dos limites. */

@@ -1,7 +1,7 @@
-// Equipamento: a bateria (canhoes.ts) e o nível dos canhões, extensões encaixadas no navio e cristais
-// (que também forjam pontos de habilidade extras).
+// Equipamento: a bateria (canhoes.ts) e o nível dos canhões, as extensões do navio e os cristais.
 import { SHIP_KEYS, type ShipModelKey } from './constants.ts';
 import { CANNON_KEYS, CANNON_MAX_LEVEL, cloneCannons, newCannons, normalizeCannons, type CannonLevels, type CannonState } from './canhoes.ts';
+import type { Price } from './precos.ts';
 import type { Bonus, BonusKey } from './progression.ts';
 
 // ---------- cristais ----------
@@ -18,34 +18,63 @@ export const CRYSTAL = {
 } as const;
 
 // ---------- extensões ----------
-export type ExtKey = 'vela_latina' | 'vela_estai' | 'viga_carvalho' | 'viga_ferro' | 'escudo_proa' | 'corrente_ancora' | 'costado_liso' | 'oficina_bordo';
+export type ExtKey = 'vigas' | 'reliquia' | 'velame' | 'lanternas' | 'arpoador';
+type Step = [first: number, perLevel: number];
 export interface ExtDef {
   name: string; desc: string; icon: string;
-  bonus: Partial<Bonus>;
-  gold: number; crystals: number;
+  /** valores inteiros: cada peça soma os seus */
+  flat: Partial<Record<BonusKey, Step>>;
+  /** percentuais: vale a média de todas as peças no navio */
+  pct: Partial<Record<BonusKey, Step>>;
+  /** preço da peça de nível 1; cada nível custa 1,8 vez o anterior */
+  price: Price;
   /** nível do capitão para comprar */
   level: number;
 }
+/** Velocidade na escala do jogo: 380 da planilha são 170 aqui. */
+const KNOT = 170 / 380;
 export const EXTENSIONS: Record<ExtKey, ExtDef> = {
-  vela_latina:     { name: 'Vela latina',        icon: '⛵', desc: 'Vela triangular extra: pega vento de través.', bonus: { speed: 0.05 }, gold: 9000, crystals: 0, level: 1 },
-  vela_estai:      { name: 'Velas de estai',     icon: '🪁', desc: 'Jogo de velas entre os mastros.', bonus: { speed: 0.08 }, gold: 26000, crystals: 3, level: 15 },
-  viga_carvalho:   { name: 'Vigas de carvalho',  icon: '🪵', desc: 'Cavername reforçado.', bonus: { hp: 0.06 }, gold: 9000, crystals: 0, level: 1 },
-  viga_ferro:      { name: 'Vigas de ferro',     icon: '🔩', desc: 'Cavername de ferro batido.', bonus: { hp: 0.1 }, gold: 26000, crystals: 3, level: 15 },
-  escudo_proa:     { name: 'Escudo de proa',     icon: '🛡️', desc: 'Chapas que seguram o primeiro impacto.', bonus: { ward: 0.1 }, gold: 12000, crystals: 0, level: 1 },
-  corrente_ancora: { name: 'Correntes de costado', icon: '⛓️', desc: 'Correntes penduradas no costado amortecem as balas.', bonus: { dr: 0.03 }, gold: 18000, crystals: 1, level: 5 },
-  costado_liso:    { name: 'Costado liso',       icon: '💨', desc: 'Casco raspado e encerado: mais difícil de acertar.', bonus: { dodge: 0.02 }, gold: 20000, crystals: 2, level: 5 },
-  oficina_bordo:   { name: 'Oficina de bordo',   icon: '🧰', desc: 'Carpinteiros e madeira sobressalente.', bonus: { repair: 0.3 }, gold: 8000, crystals: 0, level: 1 },
+  vigas:     { name: 'Vigas de ferro',        icon: '🔩', desc: 'Cavername e placas de ferro batido: o navio que aguenta.', level: 5, price: { pearls: 500 },
+    flat: { hull: [2000, 600] }, pct: { dr: [0.12, 0.03] } },
+  reliquia:  { name: 'Relíquia das marés',    icon: '🔱', desc: 'Bronze antigo que alimenta a Couraça: bom para lutas longas.', level: 8, price: { pearls: 650 },
+    flat: { hull: [500, 150], shield: [2200, 650] }, pct: { dr: [0.06, 0.015] } },
+  velame:    { name: 'Velame de corso',       icon: '⛵', desc: 'Panos leves e muita manobra: difícil de acertar e de alcançar.', level: 8, price: { pearls: 700 },
+    flat: { hull: [400, 100], shield: [400, 100], knots: [2 * KNOT, KNOT] }, pct: { dodge: [0.1, 0.025] } },
+  lanternas: { name: 'Lanternas de batalha',  icon: '🏮', desc: 'Os artilheiros enxergam tudo, e o inimigo também: muito dano, menos defesa.', level: 20, price: { dobrao: 35 },
+    flat: {}, pct: { dmg: [0.08, 0.02], critDmg: [0.1, 0.025], dr: [-0.05, 0] } },
+  arpoador:  { name: 'Torre de arpoador',     icon: '🎯', desc: 'Sarilhos e apoio para o arpão: feita para caçar monstros.', level: 5, price: { pearls: 450 },
+    flat: { hull: [800, 200], knots: [KNOT, 0] }, pct: { dr: [0.04, 0.01], harpoon: [0.2, 0.06] } },
 };
 export const EXT_KEYS = Object.keys(EXTENSIONS) as ExtKey[];
-export const isExtKey = (k: unknown): k is ExtKey => typeof k === 'string' && Object.hasOwn(EXTENSIONS, k);
-/** Encaixes de extensão de cada navio. */
-export const EXT_SLOTS: Record<ShipModelKey, number> = { sloop: 2, escuna: 2, bergantim: 3, fragata: 4, galeao: 5 };
-export const MAX_EXT = 9;
+export const EXT_MAX_LEVEL = 5;
+/** Peça de um tipo e nível: "vigas3". */
+export type ExtId = `${ExtKey}${1 | 2 | 3 | 4 | 5}`;
+export const extId = (k: ExtKey, lvl: number) => `${k}${lvl}` as ExtId;
+/** Todas as peças, por tipo e nível. */
+export const EXT_IDS: ExtId[] = EXT_KEYS.flatMap((k) => Array.from({ length: EXT_MAX_LEVEL }, (_, i) => extId(k, i + 1)));
+const PARTS = new Map(EXT_IDS.map((id) => [id as string, { k: id.slice(0, -1) as ExtKey, lvl: Number(id.slice(-1)) }]));
+export const parseExt = (id: unknown) => (typeof id === 'string' ? PARTS.get(id) ?? null : null);
+export const isExtId = (id: unknown): id is ExtId => parseExt(id) !== null;
+export const extName = (id: ExtId) => { const p = parseExt(id)!; return `${EXTENSIONS[p.k].name} nível ${p.lvl}`; };
+const at = ([first, per]: Step, lvl: number) => +(first + per * (lvl - 1)).toFixed(4);
+const steps = (o: Partial<Record<BonusKey, Step>>, lvl: number) => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, at(s, lvl)])) as Partial<Bonus>;
+/** O que a peça dá: o que soma e o que entra na média. */
+export const extStats = (k: ExtKey, lvl: number) => ({ flat: steps(EXTENSIONS[k].flat, lvl), pct: steps(EXTENSIONS[k].pct, lvl) });
+export const extPrice = (k: ExtKey, lvl: number): Price => Object.fromEntries(Object.entries(EXTENSIONS[k].price).map(([m, v]) => [m, Math.floor(+(v * 1.8 ** (lvl - 1)).toFixed(4))]));
+/** Levar uma peça ao nível seguinte custa a diferença entre as duas. */
+export const extUpPrice = (k: ExtKey, lvl: number): Price | null => (lvl >= EXT_MAX_LEVEL ? null
+  : Object.fromEntries(Object.entries(extPrice(k, lvl + 1)).map(([m, v]) => [m, v - (extPrice(k, lvl) as Record<string, number>)[m]!])));
 
-// ---------- forja de pontos ----------
-/** Pontos de habilidade forjados com cristais: até `max`, cada um mais caro. */
-export const FORGE = { max: 10, base: 3, step: 2 } as const;
-export const forgeCost = (forged: number) => (forged >= FORGE.max ? null : FORGE.base + FORGE.step * forged);
+/** Encaixes de extensão de cada navio, fora os comprados e os do talento. */
+export const EXT_SLOTS: Record<ShipModelKey, number> = { sloop: 5, escuna: 8, bergantim: 14, fragata: 22, galeao: 32 };
+/** Teto de peças de cada tipo e nível. */
+export const MAX_EXT = 200;
+/** Encaixes extras: do 1º ao 35º em pérolas, do 36º ao 60º em dobrões. */
+export const EXT_SLOTS_EXTRA = 60;
+export const extSlotCost = (n: number): Price => (n <= 35 ? { pearls: Math.round(120 * 1.08 ** (n - 1) / 10) * 10 } : { dobrao: Math.round(20 * 1.085 ** (n - 36)) });
+
+export type ExtCount = Partial<Record<ExtId, number>>;
+export const countExt = (c: ExtCount | undefined) => Object.values(c ?? {}).reduce((n, v) => n + v, 0);
 
 // ---------- estado ----------
 export interface GearState {
@@ -53,23 +82,40 @@ export interface GearState {
   wl: CannonLevels;
   /** canhões possuídos, os que estão em cada navio e slots extras */
   cn: CannonState;
-  /** extensões possuídas e encaixadas em cada navio */
-  ext: { /** encaixes extras comprados (valem em todos os navios) */ x?: number; owned: Partial<Record<ExtKey, number>>; fit: Partial<Record<ShipModelKey, (ExtKey | null)[]>> };
-  /** pontos de habilidade forjados */
-  forged: number;
+  /** extensões possuídas e as que estão em cada navio; `x`: encaixes comprados; `t`: encaixes do talento */
+  ext: { x?: number; t?: number; owned: ExtCount; fit: Partial<Record<ShipModelKey, ExtCount>> };
 }
-export const newGear = (): GearState => ({ wl: {}, cn: newCannons(), ext: { owned: {}, fit: {} }, forged: 0 });
+export const newGear = (): GearState => ({ wl: {}, cn: newCannons(), ext: { owned: {}, fit: {} } });
 export const cloneGear = (g: GearState): GearState => ({
-  wl: { ...g.wl }, cn: cloneCannons(g.cn), forged: g.forged,
-  ext: { ...(g.ext.x ? { x: g.ext.x } : {}), owned: { ...g.ext.owned }, fit: Object.fromEntries(Object.entries(g.ext.fit).map(([k, v]) => [k, [...(v ?? [])]])) },
+  wl: { ...g.wl }, cn: cloneCannons(g.cn),
+  ext: { ...(g.ext.x ? { x: g.ext.x } : {}), ...(g.ext.t ? { t: g.ext.t } : {}), owned: { ...g.ext.owned }, fit: Object.fromEntries(Object.entries(g.ext.fit).map(([k, v]) => [k, { ...v }])) },
 });
-
-/** Quantas desta extensão estão encaixadas neste navio. Só um navio está no mar de cada vez, então a mesma peça serve a toda a frota. */
-export const extFitted = (g: GearState, k: ExtKey, ship: ShipModelKey) => (g.ext.fit[ship] ?? []).filter((x) => x === k).length;
-/** Encaixes extras de extensão que dá para comprar (preços em perfil.ts). */
-const EXT_EXTRA_MAX = 3;
+export const extSlots = (g: GearState, ship: ShipModelKey) => EXT_SLOTS[ship] + (g.ext.x ?? 0) + (g.ext.t ?? 0);
+/** Peças destas fora deste navio. Só um navio está no mar de cada vez, então a mesma peça serve a toda a frota. */
+export const spareExt = (g: GearState, ship: ShipModelKey, id: ExtId) => (g.ext.owned[id] ?? 0) - (g.ext.fit[ship]?.[id] ?? 0);
 
 const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
+/** Quantidades pedidas, cortadas no que o capitão tem e no que cabe (as de nível maior primeiro). */
+export function fitExt(g: GearState, ship: ShipModelKey, want: unknown): ExtCount {
+  const src = (want && typeof want === 'object' ? want : {}) as Record<string, unknown>, out: ExtCount = {};
+  let left = extSlots(g, ship);
+  for (let lvl = EXT_MAX_LEVEL; lvl >= 1; lvl--) for (const k of EXT_KEYS) {
+    const id = extId(k, lvl), n = int(src[id], 0, Math.min(left, g.ext.owned[id] ?? 0));
+    if (n) { out[id] = n; left -= n; }
+  }
+  return out;
+}
+/** Completa os encaixes com um tipo só, para não diluir a média: o que já é maioria no navio ou, sem nenhum, o que mais há. */
+export function fillExt(g: GearState, ship: ShipModelKey): ExtCount {
+  const now = { ...g.ext.fit[ship] }, of = (c: ExtCount, k: ExtKey) => EXT_IDS.reduce((n, id) => n + (parseExt(id)!.k === k ? c[id] ?? 0 : 0), 0);
+  const base = countExt(now) ? now : g.ext.owned, main = [...EXT_KEYS].sort((a, b) => of(base, b) - of(base, a))[0]!;
+  let left = extSlots(g, ship) - countExt(now);
+  for (let lvl = EXT_MAX_LEVEL; lvl >= 1; lvl--) {
+    const id = extId(main, lvl), n = Math.min(left, spareExt(g, ship, id));
+    if (n > 0) { now[id] = (now[id] ?? 0) + n; left -= n; }
+  }
+  return now;
+}
 
 /** Equipamento vindo do banco: chaves conhecidas, níveis no limite, nunca mais encaixes que peças. */
 export function normalizeGear(raw: unknown): GearState {
@@ -77,29 +123,26 @@ export function normalizeGear(raw: unknown): GearState {
   const wl: GearState['wl'] = {};
   const srcWl = (o.wl && typeof o.wl === 'object' ? o.wl : {}) as Record<string, unknown>;
   for (const k of CANNON_KEYS) { const n = int(srcWl[k], 0, CANNON_MAX_LEVEL); if (n) wl[k] = n; }
-  const ext = (o.ext && typeof o.ext === 'object' ? o.ext : {}) as { owned?: unknown; fit?: unknown };
-  const owned: GearState['ext']['owned'] = {};
+  const ext = (o.ext && typeof o.ext === 'object' ? o.ext : {}) as { owned?: unknown; fit?: unknown; x?: unknown; t?: unknown };
   const srcOwned = (ext.owned && typeof ext.owned === 'object' ? ext.owned : {}) as Record<string, unknown>;
-  for (const k of EXT_KEYS) { const n = int(srcOwned[k], 0, MAX_EXT); if (n) owned[k] = n; }
-  const out: GearState = { wl, cn: normalizeCannons(o.cn), ext: { owned, fit: {} }, forged: int(o.forged, 0, FORGE.max) };
-  const x = int((ext as { x?: unknown }).x, 0, EXT_EXTRA_MAX);
-  if (x) out.ext.x = x;
+  const x = int(ext.x, 0, EXT_SLOTS_EXTRA), t = int(ext.t, 0, 15);
+  const out: GearState = { wl, cn: normalizeCannons(o.cn), ext: { ...(x ? { x } : {}), ...(t ? { t } : {}), owned: {}, fit: {} } };
+  for (const id of EXT_IDS) { const n = int(srcOwned[id], 0, MAX_EXT); if (n) out.ext.owned[id] = n; }
   const fit = (ext.fit && typeof ext.fit === 'object' ? ext.fit : {}) as Record<string, unknown>;
-  for (const ship of SHIP_KEYS) {
-    const list = Array.isArray(fit[ship]) ? fit[ship] as unknown[] : [];
-    const slots: (ExtKey | null)[] = [];
-    for (let i = 0; i < EXT_SLOTS[ship] + x; i++) {
-      const k = list[i];
-      slots.push(isExtKey(k) && slots.filter((x) => x === k).length < (owned[k] ?? 0) ? k : null);
-    }
-    if (slots.some(Boolean)) out.ext.fit[ship] = slots;
-  }
+  for (const ship of SHIP_KEYS) { const c = fitExt(out, ship, fit[ship]); if (countExt(c)) out.ext.fit[ship] = c; }
   return out;
 }
 
-/** Bônus das extensões do navio em uso. */
-export function gearBonus(g: GearState, ship: ShipModelKey): Partial<Bonus> {
-  const b: Partial<Bonus> = {};
-  for (const k of g.ext.fit[ship] ?? []) if (k) for (const [s, v] of Object.entries(EXTENSIONS[k].bonus) as [BonusKey, number][]) b[s] = (b[s] ?? 0) + v;
+/** Quantos tipos de extensão estão misturados no navio: com mais de um, a média dilui os percentuais. */
+export const extKinds = (c: ExtCount | undefined): ExtKey[] => EXT_KEYS.filter((k) => EXT_IDS.some((id) => (c?.[id] ?? 0) > 0 && parseExt(id)!.k === k));
+/** Bônus das extensões: os valores inteiros somam; os percentuais são a média de todas as peças do navio. */
+export function extBonus(c: ExtCount | undefined): Partial<Bonus> {
+  const b: Partial<Bonus> = {}, n = countExt(c);
+  if (!n) return b;
+  for (const [id, q] of Object.entries(c!) as [ExtId, number][]) {
+    const p = parseExt(id)!, s = extStats(p.k, p.lvl);
+    for (const [k, v] of Object.entries(s.flat) as [BonusKey, number][]) b[k] = (b[k] ?? 0) + v * q;
+    for (const [k, v] of Object.entries(s.pct) as [BonusKey, number][]) b[k] = (b[k] ?? 0) + v * q / n;
+  }
   return b;
 }

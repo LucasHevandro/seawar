@@ -1,6 +1,6 @@
 // Passagens entre mares e mapas bônus: Coração das Brumas, raides e arenas.
 import {
-  BONUS_MAPS, BONUS_RULES, DESIGN_DROP, LEAGUE, MAPS, MAX_STOCK, RAID, arrivalAt, bonusName, passageAt, seaBlock, seaName, type BonusMapKey,
+  BONUS_MAPS, BONUS_RULES, CARTAS, DESIGN_DROP, LEAGUE, MAPS, MAX_STOCK, RAID, arrivalAt, bonusName, passageAt, seaBlock, seaName, type BonusMapKey,
   type DesignKey, type RunSnap,
 } from '@seawar/shared';
 import { DT, STOCK_NAME, cap, dist, rand, type PlayerShip } from './comum.ts';
@@ -27,7 +27,7 @@ export abstract class Instancias extends Inimigos {
     if (!this.map.persistent || s.dead) return `Você já está numa expedição.`;
     if (s.combatT > 0) return 'Em combate não dá para partir: espere o canhoneio acabar.';
     const party = s.partyId != null ? this.shared.parties.get(s.partyId) : undefined;
-    if (party && party.leader !== s.id) return `Só o líder do grupo abre ${bonusName(key)}.`;
+    if (party && !def.solo && party.leader !== s.id) return `Só o líder do grupo abre ${bonusName(key)}.`;
     if (s.level < def.minLevel) return `${cap(bonusName(key))} é para capitães a partir do nível ${def.minLevel}.`;
     if (def.minCrew) {
       const here = this.partyOf(s).filter((m) => m === s || (this.ships.get(m.id) === m && !m.dead && m.combatT <= 0 && m.level >= def.minLevel)).length;
@@ -36,7 +36,8 @@ export abstract class Instancias extends Inimigos {
     if ('ticket' in def.cost) {
       if (s.stock.bilhete <= 0) return 'Você precisa de um Bilhete das Brumas (à venda na loja).';
     } else if (s.pieces[key] < def.cost.pieces) {
-      return `Faltam peças: você tem ${s.pieces[key]}/${def.cost.pieces} do mapa ${bonusName(key, 'do')}. Elas vêm dos brilhos no mar.`;
+      return key === 'naufragios' ? `Faltam cartas náuticas: você tem ${s.pieces[key]}/${def.cost.pieces}. Elas vêm da caça nos mares de nível ${CARTAS.minLevel} em diante e dos brilhos.`
+        : `Faltam peças: você tem ${s.pieces[key]}/${def.cost.pieces} do mapa ${bonusName(key, 'do')}. Elas vêm dos brilhos no mar.`;
     }
     return null;
   }
@@ -46,8 +47,8 @@ export abstract class Instancias extends Inimigos {
     const def = BONUS_MAPS[key], why = this.bonusBlock(s, key);
     if (why) { this.ev.notify(s, why, 'bad'); return null; }
     const ready = (m: PlayerShip) => m === s || (this.ships.get(m.id) === m && !m.dead && m.combatT <= 0 && m.level >= def.minLevel);
-    const crew = this.partyOf(s).filter(ready);
-    for (const m of this.partyOf(s)) {
+    const group = def.solo ? [s] : this.partyOf(s), crew = group.filter(ready);
+    for (const m of group) {
       if (!ready(m)) this.ev.notify(m, `${s.name} abriu ${bonusName(key)}, mas só entra quem está no mesmo mar, fora de combate, e tem nível ${def.minLevel}+.`, 'bad');
     }
     if ('ticket' in def.cost) s.stock.bilhete--;
@@ -90,7 +91,7 @@ export abstract class Instancias extends Inimigos {
     const def = BONUS_MAPS[key];
     s.bonusCd = { k: 'entrar', m: key, t: n };
     this.ev.notify(s, `${def.name}: partida em ${n}s. Fique fora de combate.`, 'good');
-    for (const m of this.partyOf(s)) {
+    if (!def.solo) for (const m of this.partyOf(s)) {
       if (m !== s && this.ships.get(m.id) === m) this.ev.notify(m, `${s.name} parte para ${bonusName(key)} em ${n}s: quem estiver neste mar, fora de combate, vai junto.`, 'good');
     }
   }
@@ -124,7 +125,7 @@ export abstract class Instancias extends Inimigos {
     this.run = { wave: 0, st: 'pausa', next: 5, t: def.timeLimit, crew: new Set(crew.map((s) => s.id)),
       scale: 1 + BONUS_RULES.hpPerExtra * (crew.length - 1), endT: 0 };
     for (const s of crew) {
-      this.ev.notify(s, `${def.name}: ${def.waves.length} ondas e um baú no fim. Vocês têm ${def.timeLimit / 60} minutos.`, 'good');
+      this.ev.notify(s, `${def.name}: ${def.waves.length} ondas e um baú no fim. ${def.solo ? 'Você tem' : 'Vocês têm'} ${def.timeLimit / 60} minutos.`, 'good');
     }
   }
 
@@ -149,11 +150,11 @@ export abstract class Instancias extends Inimigos {
       if (r.next <= 0) this.spawnWave();
     } else if (![...this.ships.values()].some((o) => o.kind === 'npc' && !o.dead)) {
       if (r.wave >= def.waves.length) { this.endRun(true); return; }
-      r.st = 'pausa'; r.next = BONUS_RULES.pause;
+      r.st = 'pausa'; r.next = def.pause ?? BONUS_RULES.pause;
       const wc = def.waveCoin;
       for (const p of crew) {
         const got = wc && !p.dead ? ` +${this.addCoins(p, wc.key, wc.n)}.` : '';
-        this.ev.notify(p, `Onda ${r.wave} vencida!${got} A próxima vem em ${BONUS_RULES.pause}s.`, 'good');
+        this.ev.notify(p, `Onda ${r.wave} vencida!${got} A próxima vem em ${r.next}s.`, 'good');
         if (got) this.ev.progress(p);
       }
     }
@@ -201,7 +202,7 @@ export abstract class Instancias extends Inimigos {
       }
       parts.push(this.addPearls(p, Math.floor(rand(c.pearls[0], c.pearls[1] + 1))));
       parts.push(this.addCrystals(p, c.crystals));
-      for (let i = 0; i < 2; i++) { const gem = this.randomGem(p, i === 0 ? 2 : 1); if (gem) parts.push(gem); }
+      for (const [lvl, chance] of c.gems ?? [[2, 1], [1, 1]]) { const gem = Math.random() < chance ? this.randomGem(p, lvl) : null; if (gem) parts.push(gem); }
       if (c.coins) parts.push(this.addCoins(p, c.coins.key, Math.floor(rand(c.coins.n[0], c.coins.n[1] + 1))));
       const dz: DesignKey | null = def.key === 'abismo' ? 'abismo' : def.key === 'fenda' ? 'brasa' : null;
       if (dz && Math.random() < DESIGN_DROP[dz as keyof typeof DESIGN_DROP]) { const got = this.addDesign(p, dz); if (got) parts.push(got); }

@@ -24,7 +24,7 @@ async function setup() {
     changed: () => {}, now: () => clock,
     progress: (p) => ({ accountId: p.accountId, gold: p.gold, kills: 0, deaths: 0, xp: p.xp, stock: { ...p.stock }, upgrades: { ...NO_UPGRADES }, color: '#fff',
       shipModel: 'sloop', fleet: ['sloop'], pvpKills: 0, sea: 'principal', pearls: 0,
-      skills: { ranks: {}, respecs: 0 }, modules: { owned: {}, fit: {} }, missions: { active: {}, done: [] } }),
+      skills: { ranks: {} }, modules: { owned: {}, fit: {} }, missions: { active: {}, done: [] } }),
   });
   const captain = async (name: string) => {
     const r = await auth.register(name, 'senha-de-teste-1');

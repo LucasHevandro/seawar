@@ -1,10 +1,10 @@
-// Compras e melhorias: munição, habilidades, módulos, equipamento, missões e estaleiro.
+// Compras e melhorias: munição, talentos, módulos, equipamento, missões e estaleiro.
 import {
-  COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, FORGE, LEAGUE, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
+  COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, LEAGUE, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, MODULES, REGION_SHOP, REP, SEASON, SEASONS,
-  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_SHEETS, UPGRADES, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, countCannons, bonusText, coinName, extFitted, extSlots,
-  fittedCount, forgeCost, isExtKey, isRegionOfferKey, isCannonKey, missionBlock, missionDef, modSlots, priceWith, repTier, respecCost, seasonOfCoin, shipStats, skillBlock,
-  spentPoints, upgradeMax, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey, type ModuleKey,
+  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, UPGRADES, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, missing, mulPrice, parseExt, priceText, skillCost, skillSlots, skillText,
+  fittedCount, isRegionOfferKey, isCannonKey, missionBlock, missionDef, modSlots, priceWith, repTier, seasonOfCoin, shipStats,
+  upgradeMax, type ExtId, type Price, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey, type ModuleKey,
   type ShipModelKey, type SkillKey, type StockKey, type UpgradeKey, type CannonKey,
 } from '@seawar/shared';
 import { STOCK_NAME, type PlayerShip, type NpcShip } from './comum.ts';
@@ -51,41 +51,26 @@ export abstract class Loja extends Oficina {
     this.ev.progress(s);
   }
 
-  // ---------- habilidades ----------
-  commandSkill(s: PlayerShip, action: 'learn' | 'reset' | 'sheet', key?: SkillKey, sheet?: number) {
-    if (s.dead) return;
-    if (action === 'sheet') {
-      const i = Math.floor(Number(sheet)), cur = s.skills.sheet ?? 0;
-      if (!(i >= 0 && i < SKILL_SHEETS.length) || i === cur) return;
-      if (this.fighting(s)) return;
-      const sheets = SKILL_SHEETS.map((_, j) => (j === cur ? { ...s.skills.ranks } : s.skills.sheets?.[j] ?? null));
-      const ranks = sheets[i] ?? {};
-      sheets[i] = null;
-      s.skills = { ranks, respecs: s.skills.respecs, ...(i ? { sheet: i } : {}), sheets };
-      this.refreshStats(s);
-      this.ev.notify(s, `${SKILL_SHEETS[i]} em uso.${spentPoints(ranks) ? '' : ' Ela está vazia: distribua os pontos na árvore.'}`, 'good');
-      this.ev.progress(s);
-      return;
-    }
-    if (action === 'learn') {
-      if (!key || !SKILLS[key]) return;
-      const why = skillBlock(s.skills, s.rank, key, s.gear.forged);
-      if (why) { this.ev.notify(s, why, 'bad'); return; }
-      const d = SKILLS[key], r = (s.skills.ranks[key] ?? 0) + 1;
-      s.skills.ranks[key] = r;
-      this.refreshStats(s);
-      this.ev.notify(s, `${d.name} ${r}/${d.max}: ${bonusText(d.stat, d.per * r)}.`, 'good');
-      this.ev.progress(s);
-      return;
-    }
-    if (this.fighting(s)) return;
-    if (spentPoints(s.skills.ranks) === 0) { this.ev.notify(s, 'Nenhum ponto gasto para redistribuir.'); return; }
-    const cost = respecCost(s.skills.respecs);
-    if (s.pearls < cost) { this.ev.notify(s, `Redistribuir custa ${cost} pérolas.`, 'bad'); return; }
-    s.pearls -= cost;
-    s.skills = { ...s.skills, ranks: {}, respecs: s.skills.respecs + 1 }; // só a folha em uso; as outras ficam como estão
+  // ---------- pagamento ----------
+  /** Cobra um preço em qualquer mistura de moedas: tudo ou nada, com aviso do que falta. */
+  protected pay(s: PlayerShip, p: Price): boolean {
+    const lack = missing(p, { gold: s.gold, pearls: s.pearls, dobrao: s.coins.dobrao, sucata: s.coins.sucata });
+    if (lack) { this.ev.notify(s, `Não dá para pagar: faltam ${priceText(lack)}.`, 'bad'); return false; }
+    s.gold -= p.gold ?? 0; s.pearls -= p.pearls ?? 0; s.coins.dobrao -= p.dobrao ?? 0; s.coins.sucata -= p.sucata ?? 0;
+    return true;
+  }
+
+  // ---------- talentos ----------
+  /** Compra pontos de um talento, em qualquer lugar. */
+  commandSkill(s: PlayerShip, key: SkillKey, count: unknown = 1) {
+    const d = SKILLS[key], have = s.skills.ranks[key] ?? 0, n = Math.min(Math.floor(Number(count)), SKILL_MAX - have);
+    if (!d || s.dead || !(Number(count) >= 1)) return;
+    if (n <= 0) { this.ev.notify(s, `${d.name} já está no máximo.`, 'bad'); return; }
+    if (!this.pay(s, skillCost(have, n))) return;
+    s.skills.ranks[key] = have + n;
+    s.gear.cn.t = skillSlots(s.skills.ranks, 'gun'); s.gear.ext.t = skillSlots(s.skills.ranks, 'ext');
     this.refreshStats(s);
-    this.ev.notify(s, cost ? `Pontos devolvidos por ${cost} pérolas.` : 'Pontos devolvidos (a primeira vez é grátis).', 'good');
+    this.ev.notify(s, `Talento ${d.name}: ${have + n}/${SKILL_MAX}, ${skillText(key, have + n)}.`, 'good');
     this.ev.progress(s);
   }
 
@@ -123,64 +108,56 @@ export abstract class Loja extends Oficina {
   }
 
   // ---------- equipamento ----------
-  commandGear(s: PlayerShip, msg: { action: string; key?: unknown; slot?: unknown }) {
+  commandGear(s: PlayerShip, msg: { action: string; key?: unknown; n?: unknown }) {
     if (s.dead) return;
     const no = (t: string) => { this.ev.notify(s, t, 'bad'); };
-    const g = s.gear;
-    if (msg.action === 'forge') {
-      const cost = forgeCost(g.forged);
-      if (cost == null) return no(`A forja já deu todos os ${FORGE.max} pontos extras.`);
-      if (s.crystals < cost) return no(`Forjar um ponto custa ${cost} cristais.`);
-      s.crystals -= cost; g.forged++;
-      this.ev.notify(s, `Ponto de habilidade forjado (${g.forged}/${FORGE.max}). Gaste em Navio › Habilidades.`, 'good');
-      this.ev.progress(s);
-      return;
-    }
-    if ((msg.action === 'extFit' || msg.action === 'extUnfit') && this.fighting(s)) return;
+    const g = s.gear, k = msg.key, n = Math.floor(Number(msg.n));
     if (msg.action === 'cannonUp') {
-      const k = msg.key;
       if (!isCannonKey(k)) return;
       const d = CANNONS[k], cur = g.wl[k] ?? 0, price = cannonUpCost(k, cur);
       if (!g.cn.own[k]) return no(`Você ainda não tem: ${d.name}.`);
       if (price == null) return no(`${d.name} já está no nível máximo (${CANNON_MAX_LEVEL}).`);
-      if (s.gold < price) return no(`Ouro insuficiente: custa ${price}.`);
-      s.gold -= price;
+      if (!this.pay(s, price)) return;
       g.wl[k] = cur + 1;
       this.refreshStats(s);
       this.ev.notify(s, `${d.name} subiu para o nível ${cur + 1}. Vale para todas as peças iguais.`, 'good');
-      this.ev.progress(s);
-      return;
-    }
-    if (msg.action === 'extBuy') {
-      const k = msg.key;
-      if (!isExtKey(k)) return;
-      const d = EXTENSIONS[k];
-      if ((g.ext.owned[k] ?? 0) >= MAX_EXT) return no('Você já tem peças demais desse tipo.');
+    } else if (msg.action === 'cannonMelt') {
+      if (!isCannonKey(k) || !(n >= 1)) return;
+      const q = Math.min(n, meltable(g.cn, s.model, k));
+      if (q <= 0) return no(k === 'ferro' ? 'Só dá para desmanchar canhões guardados, e os 20 de ferro da chalupa ficam sempre.' : 'Só dá para desmanchar canhões guardados: tire do navio primeiro.');
+      const got = q * CANNONS[k].melt[g.wl[k] ?? 0]!;
+      g.cn.own[k]! -= q;
+      if (!g.cn.own[k]) delete g.cn.own[k];
+      for (const ship of Object.keys(g.cn.fit) as ShipModelKey[]) g.cn.fit[ship] = fitCannons(g.cn, ship, g.cn.fit[ship]); // os outros navios não ficam com peças que sumiram
+      this.ev.notify(s, `Desmanchou ${q}× ${CANNONS[k].name}: ${this.addCoins(s, 'sucata', got)}.`, 'good');
+    } else if (msg.action === 'extBuy') {
+      const p = parseExt(k), id = k as ExtId;
+      if (!p || !(n >= 1)) return;
+      const d = EXTENSIONS[p.k], q = Math.min(n, MAX_EXT - (g.ext.owned[id] ?? 0));
+      if (q <= 0) return no('Você já tem peças demais desse tipo.');
       if (s.level < d.level) return no(`${d.name} pede capitão nível ${d.level}.`);
-      const price = priceWith(d.gold, s.bonus);
-      if (s.gold < price) return no(`Ouro insuficiente: custa ${price}.`);
-      if (s.crystals < d.crystals) return no(`Cristais insuficientes: custa ${d.crystals}.`);
-      s.gold -= price; s.crystals -= d.crystals;
-      g.ext.owned[k] = (g.ext.owned[k] ?? 0) + 1;
-      this.ev.notify(s, `Você comprou: ${d.name}. Encaixe em Navio › Equipamento.`, 'good');
-      this.ev.progress(s);
-      return;
-    }
-    const n = extSlots(g, s.model), i = Math.floor(Number(msg.slot));
-    if (!(i >= 0 && i < n)) return;
-    const slots = g.ext.fit[s.model] ?? Array.from({ length: n }, () => null);
-    if (msg.action === 'extUnfit') {
-      if (!slots[i]) return;
-      slots[i] = null;
-    } else if (msg.action === 'extFit') {
-      const k = msg.key;
-      if (!isExtKey(k)) return;
-      const free = (g.ext.owned[k] ?? 0) - extFitted(g, k, s.model) + (slots[i] === k ? 1 : 0);
-      if (free <= 0) return no(`Nenhuma ${EXTENSIONS[k].name} livre: compre outra.`);
-      slots[i] = k;
+      if (!this.pay(s, mulPrice(extPrice(p.k, p.lvl), q))) return;
+      g.ext.owned[id] = (g.ext.owned[id] ?? 0) + q;
+      this.ev.notify(s, `Você comprou: ${q}× ${extName(id)}. Encaixe em Navio › Equipamento.`, 'good');
+    } else if (msg.action === 'extUp') {
+      const p = parseExt(k), id = k as ExtId;
+      if (!p || !(n >= 1)) return;
+      const price = extUpPrice(p.k, p.lvl);
+      if (!price) return no('Essa peça já está no nível máximo.');
+      const next = extId(p.k, p.lvl + 1), q = Math.min(n, g.ext.owned[id] ?? 0, MAX_EXT - (g.ext.owned[next] ?? 0));
+      if (q <= 0) return no('Nenhuma peça dessas na armazenagem.');
+      if (!this.pay(s, mulPrice(price, q))) return;
+      g.ext.owned[id]! -= q; g.ext.owned[next] = (g.ext.owned[next] ?? 0) + q;
+      if (!g.ext.owned[id]) delete g.ext.owned[id];
+      for (const ship of Object.keys(g.ext.fit) as ShipModelKey[]) { // as que estavam no navio continuam nele, já no nível novo
+        const fit = g.ext.fit[ship]!, lost = Math.max(0, (fit[id] ?? 0) - (g.ext.owned[id] ?? 0));
+        if (!lost) continue;
+        if (!(fit[id] = fit[id]! - lost)) delete fit[id];
+        fit[next] = (fit[next] ?? 0) + lost;
+      }
+      this.refreshStats(s);
+      this.ev.notify(s, `Melhorou ${q}× ${EXTENSIONS[p.k].name} para o nível ${p.lvl + 1}.`, 'good');
     } else return;
-    g.ext.fit[s.model] = slots;
-    this.refreshStats(s);
     this.ev.progress(s);
   }
   protected addCrystals(p: PlayerShip, n: number) {
@@ -278,16 +255,13 @@ export abstract class Loja extends Oficina {
   }
 
   // ---------- estaleiro ----------
-  /** Compra um navio novo (nível e ouro) e já embarca nele. */
+  /** Compra um navio novo (nível e preço) e já embarca nele. */
   commandBuyShip(s: PlayerShip, model: ShipModelKey) {
     const def = SHIP_MODELS[model];
     if (!def || s.dead) return;
     if (s.fleet.includes(model)) { this.commandSwitchShip(s, model); return; }
     if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
-    if (s.gold < def.price) { this.ev.notify(s, `Ouro insuficiente: faltam ${def.price - s.gold}.`, 'bad'); return; }
-    const pearls = def.pearls ?? 0;
-    if (s.pearls < pearls) { this.ev.notify(s, `Faltam ${pearls - s.pearls} pérolas.`, 'bad'); return; }
-    s.gold -= def.price; s.pearls -= pearls;
+    if (!this.pay(s, cutPrice(def.price, s.bonus.price))) return;
     s.fleet.push(model);
     this.ev.notify(s, `Você comprou: ${def.name}!`, 'good');
     this.ev.progress(s);
@@ -301,9 +275,7 @@ export abstract class Loja extends Oficina {
     if (!d || s.dead || !(Number(count) >= 1)) return;
     if (n <= 0) { this.ev.notify(s, 'Você já tem canhões demais desse tipo.', 'bad'); return; }
     if (s.level < d.level) { this.ev.notify(s, `${d.name}: requer nível ${d.level}.`, 'bad'); return; }
-    const price = d.price * n;
-    if (s.gold < price) { this.ev.notify(s, `Ouro insuficiente: faltam ${price - s.gold}.`, 'bad'); return; }
-    s.gold -= price;
+    if (!this.pay(s, mulPrice(d.price, n))) return;
     g.own[key] = have + n;
     const fit = (g.fit[s.model] ??= {}), free = s.combatT > 0 ? 0 : Math.min(n, cannonSlots(g, s.model) - countCannons(fit));
     if (free > 0) { fit[key] = (fit[key] ?? 0) + free; this.refreshStats(s); }

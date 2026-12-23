@@ -1,4 +1,5 @@
 export * from './constants.ts';
+export * from './precos.ts';
 export * from './canhoes.ts';
 export * from './missions.ts';
 export * from './monsters.ts';

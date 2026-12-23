@@ -829,7 +829,7 @@ export function frame() {
     if (mine && !mine.info.d && ammo) {
       const p = renderPos(mine, now);
       ctx.strokeStyle = 'rgba(255,230,170,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([6, 12]); ctx.lineDashOffset = -now / 60;
-      ctx.beginPath(); ctx.arc(p.x, p.y, ammo.range, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(p.x, p.y, ammo.range + (ammo === HARPOON ? 0 : me!.rx), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     }
     for (const s of ships.values()) spawnWake(s, renderPos(s, now), dt);
     drawGroundParticles();

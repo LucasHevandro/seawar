@@ -6,10 +6,14 @@ import type { BonusMapKey } from './bonus.ts';
 import type { DesignKey } from './trophies.ts';
 
 export type CoinKey = 'obsidiana' | 'ambar' | 'estilha' | 'selo' | 'ficha' | 'insignia'
-  | 'floco' | 'concha' | 'medalha' | 'vela';
-export interface CoinDef { name: [string, string]; sea: MapKey; icon: string; desc: string; /** mercado em todos os mares, com este nome */ anyPort?: true; shop?: string;
+  | 'floco' | 'concha' | 'medalha' | 'vela' | 'dobrao' | 'sucata';
+export interface CoinDef { /** moeda da progressão: compra em toda a loja, não tem mercado próprio */ main?: true; name: [string, string]; sea: MapKey; icon: string; desc: string; /** mercado em todos os mares, com este nome */ anyPort?: true; shop?: string;
   /** moeda de temporada: o mercado só abre na temporada e a sobra vira ouro depois */ season?: true }
 export const COINS: Record<CoinKey, CoinDef> = {
+  dobrao: { name: ['dobrão', 'dobrões'], sea: 'tormenta', icon: '◉', main: true,
+    desc: 'Ouro pesado de guerra. Vem dos piratas da Tormenta em diante, dos almirantes e do Cemitério de Naufrágios. Paga cascos grandes, canhões quebra-mar, lanternas e o fim dos talentos e dos slots.' },
+  sucata: { name: ['sucata', 'sucatas'], sea: 'principal', icon: '⚙', main: true,
+    desc: 'Bronze e ferro para subir o nível dos canhões. Vem dos navios piratas e do desmanche de canhões guardados.' },
   obsidiana: { name: ['obsidiana', 'obsidianas'], sea: 'cinzas', icon: '◆',
     desc: 'Lasca de vidro vulcânico. Só as criaturas do Mar das Cinzas soltam, e só o Mercado das Cinzas aceita.' },
   ambar: { name: ['âmbar', 'âmbares'], sea: 'miragens', icon: '⬢',
@@ -33,9 +37,9 @@ export const COINS: Record<CoinKey, CoinDef> = {
 };
 export const COIN_KEYS = Object.keys(COINS) as CoinKey[];
 export const isCoinKey = (k: unknown): k is CoinKey => typeof k === 'string' && Object.hasOwn(COINS, k);
-export const MAX_COINS = 99999;
+export const MAX_COINS = 999_999;
 export type Coins = Record<CoinKey, number>;
-export const NO_COINS: Coins = { obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0 };
+export const NO_COINS: Coins = { obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0, dobrao: 0, sucata: 0 };
 export function normalizeCoins(raw: unknown): Coins {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...NO_COINS };
   for (const k of COIN_KEYS) out[k] = Math.max(0, Math.min(MAX_COINS, Math.floor(Number(r[k]) || 0)));
@@ -56,7 +60,7 @@ export type RegionOfferKey = 'cristais' | 'perola' | 'kits' | 'escudos' | 'presa
   | 'vela_design' | 'vela_peconha' | 'vela_cristais' | 'vela_perolas'
   | 'insignia_cristais' | 'insignia_sangria' | 'insignia_medalhoes' | 'insignia_perolas';
 export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
-  cristais: { name: 'Saco de cristais', desc: '5 cristais para extensões, conveses e forja de pontos.', coin: 'obsidiana', price: 25, give: { crystals: 5 } },
+  cristais: { name: 'Saco de cristais', desc: '5 cristais para os conveses.', coin: 'obsidiana', price: 25, give: { crystals: 5 } },
   perola: { name: 'Pérola negra', desc: '100 pérolas.', coin: 'obsidiana', price: 40, give: { pearls: 100 } },
   kits: { name: 'Caixa de reparo', desc: '2 kits de reparo.', coin: 'obsidiana', price: 12, give: { stock: { kit: 2 } } },
   escudos: { name: 'Escudos de basalto', desc: '2 escudos.', coin: 'obsidiana', price: 20, give: { stock: { escudo: 2 } } },
