@@ -1,7 +1,7 @@
 // Consumíveis da barra, minas, itens passivos e o reparo em alto-mar.
 import {
   AMULET, BELL, BONUS_RULES, FROST, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, SMOKE, USE_COOLDOWN, isBeast, splitReward, type PassiveKey, type UseKey,
-  dmgMul, plainSalvo,
+  dmgMul, plainSalvo, repairGold,
 } from '@seawar/shared';
 import { DT, USE_NAME, dist, type PlayerShip } from './comum.ts';
 import { Combate } from './combate.ts';
@@ -156,13 +156,33 @@ export abstract class Itens extends Combate {
     if (s.repairing) { this.stopRepair(s); return; } // o mesmo comando para o conserto
     if (s.hp >= s.maxHp) { this.ev.notify(s, 'O casco já está inteiro.'); return; }
     if (s.combatT > 0) { this.ev.notify(s, `Em combate: espere ${Math.ceil(s.combatT)}s para reparar.`, 'bad'); return; }
-    s.repairing = true;
+    s.repairing = true; s.repairPaid = 0;
     s.attacking = false;
     s.destX = s.destY = null;
   }
+  /** Um passo do reparo. O casco recuperado custa ouro; sem ouro, segue de graça e mais devagar. */
+  protected tickRepair(s: PlayerShip) {
+    const step = s.maxHp * REPAIR.ratePerSec * (1 + s.bonus.repair) * DT, due = repairGold(1, s.level) * Math.max(0, 1 - s.bonus.price);
+    const heal = Math.min(s.maxHp - s.hp, due > 0 && s.gold <= 0 ? step * REPAIR.broke : step);
+    s.hp += heal;
+    if (due > 0 && s.gold > 0) {
+      s.repairDue += heal * due;
+      const pay = Math.min(s.gold, Math.floor(s.repairDue));
+      if (pay > 0) {
+        s.gold -= pay; s.repairPaid += pay; s.repairDue -= pay;
+        if (!s.gold) this.ev.notify(s, 'O ouro acabou: o reparo segue de graça, mais devagar.', 'bad');
+      }
+    }
+    if (s.hp >= s.maxHp - 1e-6) { s.hp = s.maxHp; this.stopRepair(s); }
+  }
+  /** Encerra o reparo e diz o que ele custou. */
   protected stopRepair(s: PlayerShip, why?: string) {
     if (!s.repairing) return;
-    s.repairing = false;
+    s.repairing = false; s.repairDue = 0;
+    const paid = s.repairPaid; s.repairPaid = 0;
+    if (paid) this.ev.progress(s);
+    if (s.hp >= s.maxHp) this.ev.notify(s, paid ? `Reparo concluído por ${paid} de ouro.` : 'Reparo concluído.', 'good');
+    else if (paid) this.ev.notify(s, `Reparo interrompido: ${paid} de ouro pelo que foi feito.`);
     if (why) this.ev.notify(s, why, 'bad');
   }
 }

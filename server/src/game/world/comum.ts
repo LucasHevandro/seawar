@@ -1,7 +1,7 @@
 // Tipos e contas usados por todas as camadas do mar.
 import type { Spot } from '../../db/repo.ts';
 import {
-  TICK_RATE, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
+  IRON, TICK_RATE, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
   type DesignState, type FortKey, type GearState, type ItemCooldowns, type LeagueStanding, type MapKey, type MissionState, type PresetState,
   type MonsterDef, type MonsterKey, type PassiveKey, type Pieces, type Rep, type SeasonKey, type ServerMsg, type ShipModelDef, type ShipModelKey,
   type SkillState, type Stock, type StockKey, type TowerKey, type UseKey, type Battery, type Workshop,
@@ -67,6 +67,10 @@ export interface PlayerShip extends ShipBase {
   boarding: { id: number; t: number } | null; boardCd: number;
   /** fora de combate: conta até a próxima ponta de arpão forjada a bordo */
   forgeT: number;
+  /** segundos juntados para fundir a próxima salva de ferro */
+  ironT: number;
+  /** ouro devido pelo reparo em curso (fração que ainda não deu 1), e o que ele já custou */
+  repairDue: number; repairPaid: number;
   gold: number; kills: number; deaths: number; xp: number; level: number;
   /** força do nível, de 1 a 64 (pontos de habilidade, abordagem, prêmio de PvP): veja rankFor */
   rank: number;
@@ -122,7 +126,9 @@ export const USE_NAME: Record<UseKey, { one: string; plural: string }> = {
   gelo: { one: 'Corrente de gelo', plural: 'correntes de gelo' },
   sino: { one: 'Sino das Marés', plural: 'sinos das marés' },
 };
-export const SPECIAL_AMMO_NAME: Record<Exclude<AmmoKey, 'ferro'>, string> = { corrente: 'balas de corrente', brasa: 'balas de brasa', peconha: 'balas de peçonha', sangria: 'balas sangradoras', presa: 'balas de presa',
+/** aviso de porão sem ferro */
+export const NO_IRON = `Sem balas de ferro: compre na loja ou espere, fora de combate, a tripulação fundir até ${IRON.salvos} salvas de graça.`;
+export const AMMO_NAME: Record<AmmoKey, string> = { ferro: 'balas de ferro', corrente: 'balas de corrente', brasa: 'balas de brasa', peconha: 'balas de peçonha', sangria: 'balas sangradoras', presa: 'balas de presa',
   geada: 'balas de geada', cinza: 'balas de cinza viva', centelha: 'balas de centelha', lastro: 'balas de lastro' };
 export interface NpcShip extends ShipBase {
   kind: 'npc';
@@ -156,6 +162,7 @@ export const SKIRT = 72;
 /** até onde um navio atacado persegue quem atirou */
 export const CHASE_MIN = 700;
 export const STOCK_NAME: Record<StockKey, [string, string]> = {
+  ferro: ['bala de ferro', 'balas de ferro'],
   corrente: ['bala de corrente', 'balas de corrente'],
   brasa: ['bala de brasa', 'balas de brasa'],
   peconha: ['bala de peçonha', 'balas de peçonha'],

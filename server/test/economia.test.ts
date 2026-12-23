@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  COINS, FESTA, MAPS, MARKET, REGION_SHOP, START_STOCK, listingBlock, marketNet,
+  COINS, FESTA, IRON, MAPS, MARKET, REGION_SHOP, REPAIR, START_STOCK, TICK_RATE, listingBlock, marketNet, tradable, xpAt,
   type ServerMsg,
 } from '@seawar/shared';
 import { xpFor } from './niveis.ts';
@@ -122,4 +122,50 @@ test('fichas de festa: o Kraken paga a todos que dividem; a Barraca do Festival 
   assert.equal(p.coins.ficha, 50 - REGION_SHOP.ficha_bilhetes.price);
   assert.equal(p.stock.bilhete, tickets + 2);
   assert.ok(before > 0);
+});
+
+// ---------- gastos de todo dia: bala de ferro e reparo ----------
+const lone = (lvl: number, gold: number) => {
+  const notices: string[] = [];
+  const world = new World({ near: () => {}, progress: () => {}, notify: (_s, t) => notices.push(t), to: () => {}, broadcast: () => {} }, false, MAPS.correntes);
+  const p = world.addPlayer({ accountId: 77, name: 'Poupado', pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
+    missions: { active: {}, done: [], tests: 8 }, gold, kills: 0, deaths: 0, xp: xpAt(lvl), stock: { ...START_STOCK } });
+  return { world, p, notices, run: (s: number) => { for (let i = 0; i < s * TICK_RATE; i++) world.tick(); } };
+};
+
+test('bala de ferro: uma por canhão; no fim, para de atirar, e fora de combate a tripulação funde 10 salvas de graça', () => {
+  const { world, p, notices, run } = lone(10, 0);
+  const foe = world.spawnMonster('bucaneiro', { x: 3000, y: 3000 }); foe.maxHp = foe.hp = 1e9; foe.cooldown = 1e9;
+  Object.assign(p, { x: 2800, y: 3000, maxHp: 1e9, hp: 1e9 });
+  p.stock.ferro = p.bat.n + 5;
+  world.commandTarget(p, foe.id); world.commandAttack(p, true);
+  run(1); assert.equal(p.stock.ferro, 5);
+  run(p.bat.cooldown); assert.equal(p.stock.ferro, 0, 'a última salva sai com o que resta');
+  run(p.bat.cooldown + 0.5);
+  assert.equal(p.attacking, false);
+  assert.ok(notices.some((t) => /Sem balas de ferro/.test(t)));
+  Object.assign(p, { x: 600, y: 600, combatT: 0 }); foe.x = foe.y = 6000;
+  run(IRON.forge * IRON.salvos + 1);
+  assert.equal(p.stock.ferro, p.bat.n * IRON.salvos);
+  run(IRON.forge * 2); assert.equal(p.stock.ferro, p.bat.n * IRON.salvos, 'não passa da reserva');
+  assert.equal(tradable('ferro'), false, 'bala de graça não vai ao mercado');
+});
+
+test('reparo: custa ouro pelo casco recuperado, é de graça até o nível 4 e nunca trava por falta de ouro', () => {
+  const rich = lone(10, 10_000); rich.p.hp = rich.p.maxHp / 2;
+  const lost = rich.p.maxHp - rich.p.hp;
+  rich.world.commandRepair(rich.p); rich.run(20);
+  assert.equal(rich.p.hp, rich.p.maxHp);
+  assert.ok(Math.abs(10_000 - rich.p.gold - lost * REPAIR.goldPerHp) <= 1, String(rich.p.gold));
+  assert.match(rich.notices.at(-1)!, /Reparo concluído por \d+ de ouro/);
+
+  const young = lone(3, 10_000); young.p.hp = 1;
+  young.world.commandRepair(young.p); young.run(20);
+  assert.deepEqual([young.p.hp, young.p.gold], [young.p.maxHp, 10_000]);
+
+  const poor = lone(10, 3); poor.p.hp = 1;
+  poor.world.commandRepair(poor.p); poor.run(12);
+  assert.equal(poor.p.gold, 0);
+  assert.ok(poor.p.repairing && poor.p.hp > poor.p.maxHp * 0.3, 'segue, mais devagar');
+  poor.run(30); assert.equal(poor.p.hp, poor.p.maxHp);
 });

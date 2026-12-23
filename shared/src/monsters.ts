@@ -658,6 +658,17 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
 };
 export const MONSTER_KEYS = Object.keys(MONSTERS) as MonsterKey[];
+
+/**
+ * Parte do ouro da planilha que cada caça paga. A planilha dá uns 115 milhões até o nível 40, contra 5 milhões de gastos; por isso o ouro
+ * cai nos mares altos. Criaturas pagam menos que navios: não revidam, e caçá-las não gasta balas nem casco. Experiência e pérolas não mudam.
+ */
+export const goldPart = (def: { power: number; pirate?: unknown }) => {
+  const [low, mid, high] = def.pirate ? [1, 0.45, 0.2] : [0.6, 0.25, 0.12];
+  return def.power < 10 ? 1 : def.power < 20 ? low : def.power < 30 ? mid : high;
+};
+export const round2 = (n: number) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1); return Math.round(n / p) * p; };
+for (const def of Object.values(MONSTERS)) { const part = goldPart(def); if (part < 1) def.gold = [round2(def.gold[0] * part), round2(def.gold[1] * part)]; }
 export const isMonsterKey = (k: unknown): k is MonsterKey => typeof k === 'string' && Object.hasOwn(MONSTERS, k);
 
 /** O chefão volta entre `min` e `max` segundos depois de afundar (e no início do servidor). */

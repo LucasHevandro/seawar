@@ -2047,7 +2047,6 @@
 "Rasgam as velas: o alvo perde mais da metade da velocidade por alguns segundos.": "They tear the sails: the target loses more than half its speed for a few seconds.",
 "Elite, elemento fogo: 10% a mais de dano em navios piratas e muito mais nas criaturas de gelo.": "Elite, fire element: 10% more damage to pirate ships and much more to ice creatures.",
 "Elite, elemento gelo: tiram 15% da velocidade do alvo por 3 segundos. Muito mais dano em criaturas de fogo, menos nas de gelo.": "Elite, ice element: they cut the target's speed by 15% for 3 seconds. Much more damage to fire creatures, less to ice ones.",
-"Sólida e de graça: o porão nunca fica sem.": "Solid and free: the hold never runs out.",
 "Rasga as velas: o alvo perde mais da metade da velocidade por alguns segundos.": "Tears the sails: the target loses more than half its speed for a few seconds.",
 "Elite. Fogo 🔥: {}% a mais de dano em navios piratas e muito mais nas criaturas de gelo.": "Elite. Fire 🔥: {}% more damage to pirate ships and much more to ice creatures.",
 "Elite. Gelo ❄️: tira {}% da velocidade do alvo por {}s. Muito mais dano em criaturas de fogo, menos nas de gelo.": "Elite. Ice ❄️: cuts the target's speed by {}% for {}s. Much more damage to fire creatures, less to ice ones.",
@@ -2549,5 +2548,15 @@
 "Faro de saqueador {}/{}": "Looter's nose {}/{}",
 "Lendas do mar {}/{}": "Legends of the sea {}/{}",
 "Amigo do estaleiro {}/{}": "Friend of the shipyard {}/{}",
-"+{}% pérolas das caçadas": "+{}% pearls from hunts"
+"+{}% pérolas das caçadas": "+{}% pearls from hunts",
+"Sólida e barata, comprada com ouro. Fora de combate, a tripulação funde até {} salvas de graça.": "Solid and cheap, bought with gold. Out of combat, the crew casts up to {} salvos for free.",
+"Para o navio e recupera {}% do casco por segundo. Só fora de combate; clicar de novo interrompe ({repair}). A partir do nível {}, custa {} de ouro a cada 1.000 de casco; sem ouro, segue de graça e mais devagar.": "Stops the ship and restores {}% of the hull per second. Only out of combat; click again to stop ({repair}). From level {}, it costs {} gold per 1,000 hull; without gold it goes on for free, only slower.",
+"Sem balas de ferro: compre na loja ou espere, fora de combate, a tripulação fundir até {} salvas de graça.": "Out of iron shot: buy some in the shop or wait, out of combat, while the crew casts up to {} salvos for free.",
+"O ouro acabou: o reparo segue de graça, mais devagar.": "Out of gold: the repair goes on for free, only slower.",
+"Reparo concluído por {} de ouro.": "Repair complete for {} gold.",
+"Reparo interrompido: {} de ouro pelo que foi feito.": "Repair stopped: {} gold for the work done.",
+"Balas de ferro": "Iron shot",
+"balas de ferro": "iron shot",
+"{} balas de ferro": "{} iron shot",
+"A bala do dia a dia: sólida e barata. Fora de combate, a tripulação funde até {} salvas de graça.": "The everyday shot: solid and cheap. Out of combat, the crew casts up to {} salvos for free."
 }

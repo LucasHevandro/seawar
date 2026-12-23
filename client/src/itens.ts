@@ -1,7 +1,7 @@
 // Catálogo do que se usa pela barra de baixo (comandos, munição, arpão, canhões, itens e mapas)
 // e o estado de cada um agora: quantidade, recarga, em uso ou indisponível. A barra, os atalhos e
 // os menus suspensos leem daqui, por isso mostram sempre a mesma coisa.
-import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CARTAS, CAULDRON, FROST, HARPOON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
+import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CARTAS, CAULDRON, FROST, HARPOON, IRON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
   SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, pieceOf, piecesNeeded, pvpBlock,
   type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type Battery } from '@seawar/shared';
 import { send } from './net.ts';
@@ -34,7 +34,7 @@ export interface ItemDef {
 }
 
 export const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: string }> = {
-  ferro:    { name: 'Bala de ferro', ball: 'ball-iron', desc: 'Sólida e de graça: o porão nunca fica sem.' },
+  ferro:    { name: 'Bala de ferro', ball: 'ball-iron', desc: `Sólida e barata, comprada com ouro. Fora de combate, a tripulação funde até ${IRON.salvos} salvas de graça.` },
   corrente: { name: 'Bala de corrente', ball: 'ball-chain', desc: 'Rasga as velas: o alvo perde mais da metade da velocidade por alguns segundos.' },
   brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: `Elite. Fogo 🔥: ${Math.round(AMMO.brasa.wood! * 100)}% a mais de dano em navios piratas e muito mais nas criaturas de gelo.` },
   peconha:  { name: 'Bala de peçonha', ball: 'ball-poison', desc: `Elite: mais dano que o ferro e envenena por ${AMMO.peconha.poison}s, mesmo fora do alcance. Compre com pérolas.` },
@@ -64,7 +64,7 @@ export const ITEMS: ItemDef[] = [
   { id: 'act:stop', name: 'Parar ataque', desc: 'Para de disparar, mantendo o alvo ({attack}).', icon: ICON.stop, pop: null, use: () => send({ type: 'attack', on: false }) },
   { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco e a até ${BOARD.range} de distância. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (força do nível + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
     icon: emoji('🏴‍☠️'), pop: null, use: () => send({ type: 'board' }) },
-  { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate; clicar de novo interrompe ({repair}).`, icon: ICON.repair, pop: null, use: () => send({ type: 'repair' }) },
+  { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate; clicar de novo interrompe ({repair}). A partir do nível ${REPAIR.freeBelow}, custa ${REPAIR.goldPerHp * 1000} de ouro a cada 1.000 de casco; sem ouro, segue de graça e mais devagar.`, icon: ICON.repair, pop: null, use: () => send({ type: 'repair' }) },
   ...AMMO_KEYS.map((k): ItemDef => ({
     id: `ammo:${k}`, name: AMMO_LOOK[k].name, desc: AMMO_LOOK[k].desc, pop: 'municao',
     icon: `<span class="ball ${AMMO_LOOK[k].ball}"></span>`, use: () => send({ type: 'ammo', ammo: k }),
@@ -152,7 +152,7 @@ export function stateOf(id: string): ItemState {
   }
   if (cat === 'ammo') {
     const k = key as AmmoKey;
-    if (k === 'ferro') { st.qty = '∞'; st.off = dead; } else st.off = stock(k) <= 0 || dead;
+    st.off = stock(k) <= 0 || dead;
     st.on = me.ammo === k;
     if (st.on) st.cd = Math.min(1, me.cd / Math.max(reloadOf(myBattery()), me.cd));
     return st;

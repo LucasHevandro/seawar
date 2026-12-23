@@ -4,10 +4,10 @@
 //   base → tesouros → oficina → loja → grupo → combate → itens → movimento → inimigos → instancias → World
 // Uma camada usa livremente as de baixo; do que precisa das de cima, só o que `Base` declara como abstract.
 import {
-  AMMO, BOSS_RESPAWN, OVERLOAD, FORT_PERKS, HARPOON, LEAGUE, MAPS, PASSIVE, RAID, REP, REPAIR, USE_KEYS, WARD, elementMul, reloadOf, salvoDmg, factionHunting,
+  AMMO, BOSS_RESPAWN, OVERLOAD, FORT_PERKS, HARPOON, IRON, LEAGUE, MAPS, PASSIVE, RAID, REP, REPAIR, USE_KEYS, WARD, elementMul, reloadOf, salvoDmg, factionHunting,
   isBeast, repTier, seaName, splitReward,
 } from '@seawar/shared';
-import { DT, SPECIAL_AMMO_NAME, dist, rand, type PlayerShip } from './world/comum.ts';
+import { DT, AMMO_NAME, NO_IRON, dist, rand, type PlayerShip } from './world/comum.ts';
 import { Instancias } from './world/instancias.ts';
 
 export { DT, sameClanOnly, newShared } from './world/comum.ts';
@@ -83,6 +83,9 @@ export class World extends Instancias {
     if (s.smokeT > 0) s.smokeT = Math.max(0, s.smokeT - DT);
     if (s.stock.arpao >= HARPOON.reserve || s.combatT > 0) s.forgeT = 0;
     else if ((s.forgeT += DT) >= HARPOON.forge) { s.forgeT = 0; s.stock.arpao++; }
+    const iron = s.bat.n * IRON.salvos; // balas de ferro de graça: ninguém fica sem ter como lutar
+    if (s.stock.ferro >= iron || s.combatT > 0) s.ironT = 0;
+    else if ((s.ironT += DT) >= IRON.forge) { s.ironT = 0; s.stock.ferro = Math.min(iron, s.stock.ferro + s.bat.n); }
     if (s.bonusCd && this.tickBonusCd(s)) return; // partiu ou saiu: o navio já está em outro mar
     if (this.chests.length && !s.dead) this.pickChest(s);
     if (this.glints.length && !s.dead) this.pickGlint(s);
@@ -90,8 +93,7 @@ export class World extends Instancias {
     if (this.wrecks.length && !s.dead) this.pickWreck(s);
     if (s.combatT <= 0 && s.ward < s.maxWard) s.ward = Math.min(s.maxWard, s.ward + s.maxWard * WARD.regen * DT);
     if (s.repairing) {
-      s.hp = Math.min(s.maxHp, s.hp + s.maxHp * REPAIR.ratePerSec * (1 + s.bonus.repair) * DT);
-      if (s.hp >= s.maxHp) { s.repairing = false; this.ev.notify(s, 'Reparo concluído.', 'good'); }
+      this.tickRepair(s);
       return;
     }
     if (s.boarding) { this.tickBoarding(s); return; }
@@ -107,10 +109,11 @@ export class World extends Instancias {
     // o navio não persegue: saiu do alcance, os canhões esperam ele voltar
     if (dist(s, t) <= this.reach(s, t) && s.cooldown <= 0) {
       let guns = s.bat.n;
-      if (s.ammo !== 'ferro') {
-        // munição especial: uma bala por canhão; acabou, volta para o ferro
+      {
+        // uma bala por canhão; acabou a especial, volta para o ferro
         if (s.stock[s.ammo] <= 0) {
-          this.ev.notify(s, `Acabaram as ${SPECIAL_AMMO_NAME[s.ammo]}. Voltando ao ferro.`, 'bad');
+          if (s.ammo === 'ferro') { s.attacking = false; this.ev.notify(s, NO_IRON, 'bad'); return; }
+          this.ev.notify(s, `Acabaram as ${AMMO_NAME[s.ammo]}. Voltando ao ferro.`, 'bad');
           s.ammo = 'ferro';
           return;
         }

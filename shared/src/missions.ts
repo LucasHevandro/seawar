@@ -1,7 +1,7 @@
 // Quadro de missões. Aceita, cumpre e recebe em qualquer lugar; o progresso conta em qualquer lugar.
 import type { Stock } from './constants.ts';
 import type { MapKey } from './maps.ts';
-import type { MonsterKey } from './monsters.ts';
+import { goldPart, round2, type MonsterKey } from './monsters.ts';
 import { ELEMENTS, FACTIONS, type ElementKey, type FactionKey } from './factions.ts';
 
 export type MissionGoal =
@@ -344,6 +344,8 @@ export const MISSIONS = {
 
 export type MissionKey = keyof typeof MISSIONS;
 export const MISSION_KEYS = Object.keys(MISSIONS) as MissionKey[];
+// contratos podem ser refeitos sem fim: o ouro deles cai nos mares altos junto com o da caça (veja goldPart)
+for (const k of MISSION_KEYS) { const m: MissionDef = MISSIONS[k]; if (m.repeat) m.reward.gold = round2(m.reward.gold * goldPart({ power: m.level, pirate: true })); }
 export const isMissionKey = (k: unknown): k is MissionKey => typeof k === 'string' && Object.hasOwn(MISSIONS, k);
 export const missionDef = (k: MissionKey): MissionDef => MISSIONS[k];
 

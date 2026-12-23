@@ -4,7 +4,7 @@ import {
   elementMul, extraReach, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
-import { DT, SPECIAL_AMMO_NAME, dist, type Vec, type PlayerShip, type NpcShip, type Ship, type HitSource, type PendingHit } from './comum.ts';
+import { DT, NO_IRON, AMMO_NAME, dist, type Vec, type PlayerShip, type NpcShip, type Ship, type HitSource, type PendingHit } from './comum.ts';
 import { Grupo } from './grupo.ts';
 
 export abstract class Combate extends Grupo {
@@ -86,8 +86,8 @@ export abstract class Combate extends Grupo {
 
   commandAmmo(s: PlayerShip, ammo: AmmoKey) {
     if (s.dead) return;
-    if (ammo !== 'ferro' && s.stock[ammo] <= 0) {
-      this.ev.notify(s, `Sem ${SPECIAL_AMMO_NAME[ammo]}. Compre na loja.`, 'bad');
+    if (s.stock[ammo] <= 0) {
+      this.ev.notify(s, ammo === 'ferro' ? NO_IRON : `Sem ${AMMO_NAME[ammo]}. Compre na loja.`, 'bad');
       return;
     }
     s.ammo = ammo;

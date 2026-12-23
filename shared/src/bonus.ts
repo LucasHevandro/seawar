@@ -217,7 +217,7 @@ export const WRECK = {
   pickup: 80,
   respawn: [60, 120] as [number, number],
   /** ouro: base mais tanto por nível mínimo do mar */
-  gold: [1200, 2600] as [number, number], goldPerLevel: 220,
+  gold: [1200, 2600] as [number, number], goldPerLevel: 50,
   /** chance de cada achado */
   kit: 0.35, marujo: 0.3, ammo: 0.3,
 } as const;

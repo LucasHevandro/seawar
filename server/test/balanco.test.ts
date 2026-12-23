@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  AMMO, BONUS_MAPS, absorb, CANNON_KEYS, CANNON_MAX_LEVEL, HARPOON, MONSTERS, MONSTER_KEYS, SHIP_KEYS, SHIP_MODELS, batteryOf, cannonAt, cannonSlotCost, dmgMul, expectedDps, hitChance,
+  AMMO, BONUS_MAPS, absorb, repairGold, CANNON_KEYS, CANNON_MAX_LEVEL, HARPOON, MONSTERS, MONSTER_KEYS, SHIP_KEYS, SHIP_MODELS, batteryOf, cannonAt, cannonSlotCost, dmgMul, expectedDps, hitChance,
   isBeast, monsterCombat, xpStep, EXTRA_SLOTS, SKILL_KEYS, addPrice, extSlotCost, mulPrice, skillCost, skillPointCost, newCannons, plainSalvo, playerCombat, reloadOf, salvoDmg, type AmmoKey, type Battery, type CannonKey, type MonsterKey, type ShipModelKey,
 } from '@seawar/shared';
 
@@ -109,4 +109,30 @@ test('fórmula do GDD: salva, limites de acerto e de dano, recarga mínima', () 
   assert.equal(reloadOf(start, 0.9), 2);
   const mix = batteryOf({ own: { ferro: 20, almirante: 10 }, fit: { sloop: { ferro: 10, almirante: 10 } } }, {}, 'sloop');
   assert.deepEqual([mix.n, mix.dmg, +mix.cooldown.toFixed(2), mix.xp], [20, 35, 6.7, 0.025]);
+});
+
+test('economia: até o nível 40 o ouro líquido fica entre 5 e 55 milhões, e bala de ferro troca ouro por pérolas', () => {
+  const mid = (r?: readonly [number, number]) => (r ? (r[0] + r[1]) / 2 : 0);
+  /** Uma caça com navio montado (gemas, talentos e extensões crescem com o nível): segundos, ouro e pérolas líquidos. */
+  const hunt = (m: MonsterKey, lvl: number, ammo: 'ferro' | 'brasa') => {
+    const d = MONSTERS[m], t = monsterCombat(d), [ship, bat] = typical(lvl), q = Math.min(1, Math.max(0, (lvl - 5) / 30));
+    const me = playerCombat(bat, { dmg: 0.35 * q, acc: 0.25 * q, crit: 0, critDmg: 0.5 * q, dodge: 0.25 * q, dr: 0.3 * q });
+    if (isBeast(d)) { const s = killTime(bat, m); return { s, gold: mid(d.gold) - s / HARPOON.cooldown * 24, pearls: mid(d.pearls), xp: mid(d.xp) }; }
+    const s = d.hp / expectedDps(me, bat, AMMO[ammo], t), balls = s / bat.cooldown * bat.n;
+    const hit = d.dmg / d.cooldown * hitChance(t.acc, me.dodge) * dmgMul(0, me.dr) * s, hull = Math.max(hit * 0.4, hit - SHIP_MODELS[ship].ward);
+    const paid = ammo === 'ferro' ? Math.max(balls * 0.5, balls - bat.n * 3) * 2.5 : 0;
+    return { s, gold: mid(d.gold) - paid - repairGold(hull, lvl), pearls: mid(d.pearls) - (ammo === 'ferro' ? 0 : balls * 0.45), xp: mid(d.xp) };
+  };
+  const total = (beasts: boolean, ammo: 'ferro' | 'brasa') => {
+    let gold = 0, pearls = 0;
+    for (let l = 1; l < 40; l++) {
+      const best = foes.filter((k) => isBeast(MONSTERS[k]) === beasts && MONSTERS[k].power <= Math.max(3, l)).map((k) => hunt(k, l, ammo)).sort((a, b) => b.xp / (b.s + 15) - a.xp / (a.s + 15))[0]!;
+      const n = xpStep(l) / best.xp; gold += n * best.gold; pearls += n * best.pearls;
+      assert.ok(gold > 0, `sem ouro no nível ${l}`);
+    }
+    return { gold, pearls };
+  };
+  const iron = total(false, 'ferro'), elite = total(false, 'brasa'), beast = total(true, 'ferro');
+  for (const [k, v] of Object.entries({ iron, elite, beast })) assert.ok(v.gold > 5e6 && v.gold < 55e6, `${k}: ${(v.gold / 1e6).toFixed(1)} milhões`);
+  assert.ok(elite.gold > iron.gold && iron.pearls > elite.pearls);
 });

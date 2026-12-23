@@ -17,8 +17,8 @@ export const MARKET = {
   history: 20,
 } as const;
 
-/** Itens que não vão ao mercado. */
-const BLOCKED: StockKey[] = [];
+/** Itens que não vão ao mercado: ferro, que a tripulação funde de graça. */
+const BLOCKED: StockKey[] = ['ferro'];
 export const tradable = (k: unknown): k is StockKey => isStockKey(k) && !BLOCKED.includes(k);
 /** Quanto o vendedor recebe por uma venda. */
 export const marketNet = (price: number) => price - Math.ceil(price * MARKET.tax);

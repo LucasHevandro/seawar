@@ -1,5 +1,13 @@
 # Mudanças
 
+## Em preparação — economia
+
+- A bala de ferro deixou de ser infinita: 2.500 de ouro por 1.000, uma por canhão a cada salva. Todas as contas recebem 3.000. Fora de combate, a tripulação funde até 10 salvas de graça, uma a cada 6 segundos; por isso a bala de ferro não vai ao mercado dos capitães.
+- O reparo em alto-mar custa 5 de ouro a cada 1.000 de casco, a partir do nível 5. Sem ouro ele continua de graça, a 40% da velocidade.
+- O ouro da caça e dos contratos que se repetem cai nos mares altos. Navios: 45% da planilha do nível 20 ao 29 e 20% do 30 em diante. Criaturas, que não gastam balas nem casco: 60% do 10 ao 19, 25% do 20 ao 29 e 12% do 30 em diante. Os destroços também pagam menos nos mares altos. Experiência e pérolas não mudam.
+- Pelas contas, chegar ao nível 40 só caçando deixa de 15 a 50 milhões de ouro, no lugar de 115 a 130 milhões. Nos mares altos, a bala de ferro gasta ouro e guarda pérolas; a de elite faz o contrário.
+- A munição ganhou um terceiro botão de compra na loja, com 25.000 balas.
+
 ## 0.6.0 — a nova progressão
 
 As seis etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo, e as contas são convertidas sozinhas.

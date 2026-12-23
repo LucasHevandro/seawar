@@ -117,7 +117,7 @@ export abstract class Base {
       missions: cloneMissions(p.missions),
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, bat: batteryOf(gear.cn, gear.wl, p.model), def, ward: st.maxWard, maxWard: st.maxWard,
       ammo: 'ferro', attacking: false, repairing: false, combatT: 0,
-      harpoonCd: 0, boarding: null, boardCd: 0, forgeT: 0,
+      harpoonCd: 0, boarding: null, boardCd: 0, forgeT: 0, ironT: 0, repairDue: 0, repairPaid: 0,
       stock: { ...p.stock }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, rank, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, presets: clonePresets(p.presets ?? {}), bonus, gear,

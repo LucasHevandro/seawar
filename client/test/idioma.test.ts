@@ -58,7 +58,7 @@ test('todo texto fixo da página tem inglês', () => {
 
 test('casos que já saíram misturados', () => {
   assert.equal(en('⚓ Bem-vindo a bordo, capitão Conferente. Boa caçada!'), '⚓ Welcome aboard, Captain Conferente. Good hunting!');
-  assert.equal(en('Bala de ferro\nSólida e de graça: o porão nunca fica sem.'), 'Iron shot\nSolid and free: the hold never runs out.');
+  assert.equal(en('Bala de ferro\nSólida e barata, comprada com ouro. Fora de combate, a tripulação funde até 10 salvas de graça.'), 'Iron shot\nSolid and cheap, bought with gold. Out of combat, the crew casts up to 10 salvos for free.');
   assert.equal(en('Caíram 3 marujos e 2 sabres.'), 'Lost 3 sailors and 2 sabers.');
   assert.equal(en('Casco 1170 / 1170 · Couraça (faixa azul) 527 / 527: segura parte de cada dano e se recupera fora de combate'), 'Hull 1170 / 1170 · Plating (blue bar) 527 / 527: absorbs part of each hit and recovers out of combat');
   assert.equal(en('Cavername e placas de ferro batido: o navio que aguenta. +5% velocidade. Nível 3.'), 'Frames and plates of wrought iron: the ship that endures. +5% speed. Level 3.');

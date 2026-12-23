@@ -10,7 +10,7 @@ import { state } from './state.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const NAMES = Object.fromEntries(MONSTER_KEYS.map((k) => [k, MONSTERS[k].name])) as Record<MonsterKey, string>;
-const STOCK_LABEL: Record<StockKey, string> = { corrente: 'corrente', brasa: 'brasa', peconha: 'peçonha', sangria: 'sangradoras', presa: 'presa', geada: 'geada', cinza: 'cinza viva', centelha: 'centelha', lastro: 'lastro', kit: 'kit', mina: 'mina', foguete: 'foguete', escudo: 'escudo',
+const STOCK_LABEL: Record<StockKey, string> = { ferro: 'balas de ferro', corrente: 'corrente', brasa: 'brasa', peconha: 'peçonha', sangria: 'sangradoras', presa: 'presa', geada: 'geada', cinza: 'cinza viva', centelha: 'centelha', lastro: 'lastro', kit: 'kit', mina: 'mina', foguete: 'foguete', escudo: 'escudo',
   amuleto: 'amuleto', fumaca: 'fumaça', sino: 'sino das marés', gelo: 'gelo', polvora: 'pólvora', placa: 'placas', marujo: 'marujos', sabre: 'sabres', bilhete: 'bilhete', arpao: 'arpões', medalhao: 'medalhão' };
 const coin = (n: number) => `<span class="coin"></span> ${n}`;
 

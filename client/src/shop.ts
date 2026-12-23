@@ -9,7 +9,7 @@ import { t } from './i18n.ts';
 import { extraBonus } from './career.ts';
 import {
   CANNONS, CANNON_KEYS, CANNON_MAX_LEVEL, cannonAt, cannonUpCost, cannonUpLevel, cannonSlots, countCannons, type CannonKey, SEASONS,
-  SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS,
+  MAX_PACKS_PER_BUY, SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS,
   type ShipModelKey, type ShopItem, type StockKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
@@ -22,6 +22,7 @@ import { applySearch, attachSearch } from './search.ts';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const ITEM_ICON: Record<StockKey, string> = {
+  ferro: '<span class="ball ball-iron"></span>',
   corrente: '<span class="ball ball-chain"></span>',
   brasa: '<span class="ball ball-fire"></span>',
   peconha: '<span class="ball ball-poison"></span>',
@@ -48,6 +49,8 @@ const ITEM_ICON: Record<StockKey, string> = {
   arpao: '<span class="shop-emoji">🔱</span>',
 };
 const BULK = 5;
+/** munição sai aos milhares por luta: ganha um pacote maior */
+const packsOf = (it: ShopItem) => it.pack >= 1000 ? [1, BULK, MAX_PACKS_PER_BUY] : [1, BULK];
 /** tamanho das miniaturas do estaleiro em relação ao sprite */
 const ICON_SCALE = 0.4;
 
@@ -102,8 +105,7 @@ export function renderShop() {
         <div class="shop-ico">${ITEM_ICON[it.key]}</div>
         <div class="shop-info"><b>${it.name}</b><small>${it.desc}</small><small class="have">No porão: <b data-have></b></small></div>
         <div class="shop-buy">
-          <button class="shop-btn" data-buy="1">+${it.pack}<span>${cost(it, 1)}</span></button>
-          <button class="shop-btn" data-buy="${BULK}">+${it.pack * BULK}<span>${cost(it, BULK)}</span></button>
+          ${packsOf(it).map((n) => `<button class="shop-btn" data-buy="${n}">+${it.pack * n}<span>${cost(it, n)}</span></button>`).join('')}
         </div>
       </div>`).join('')}
     </section>

@@ -129,24 +129,34 @@ export const REPAIR = {
   combatLock: 8,
   /** fração do casco recuperada por segundo */
   ratePerSec: 0.08,
+  /** ouro por ponto de casco recuperado, a partir do nível `freeBelow` */
+  goldPerHp: 0.005,
+  freeBelow: 5,
+  /** sem ouro o reparo não para: segue de graça, nesta fração da velocidade */
+  broke: 0.4,
 } as const;
+/** Bala de ferro: compra-se com ouro, mas fora de combate a tripulação funde até `salvos` salvas da bateria em uso, de graça, uma a cada `forge` segundos. */
+export const IRON = { salvos: 10, forge: 6 } as const;
+/** Quanto custa em ouro recuperar `hp` pontos de casco, antes dos descontos. */
+export const repairGold = (hp: number, level: number) => (level < REPAIR.freeBelow ? 0 : hp * REPAIR.goldPerHp);
 
 // ---------- Loja ----------
-/** Itens com estoque. O ferro é infinito e não entra aqui. */
-export type StockKey = 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'cinza' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
+/** Itens com estoque. */
+export type StockKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'cinza' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
   | 'amuleto' | 'fumaca' | 'gelo' | 'sino' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'medalhao';
-export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'peconha', 'sangria', 'presa', 'geada', 'cinza', 'centelha', 'lastro', 'kit', 'mina', 'foguete', 'escudo',
+export const STOCK_KEYS: StockKey[] = ['ferro', 'corrente', 'brasa', 'peconha', 'sangria', 'presa', 'geada', 'cinza', 'centelha', 'lastro', 'kit', 'mina', 'foguete', 'escudo',
   'amuleto', 'fumaca', 'gelo', 'sino', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao', 'medalhao'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 999_999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
-export const START_STOCK: Stock = { corrente: 1200, brasa: 800, peconha: 0, sangria: 0, presa: 0, geada: 0, cinza: 0, centelha: 0, lastro: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
+export const START_STOCK: Stock = { ferro: 3000, corrente: 1200, brasa: 800, peconha: 0, sangria: 0, presa: 0, geada: 0, cinza: 0, centelha: 0, lastro: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
   amuleto: 0, fumaca: 0, gelo: 0, sino: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30, medalhao: 0 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
 /** `pearls` e `dobrao`: o preço é em pérolas ou dobrões (munição de elite), sem desconto. */
 export interface ShopItem { key: StockKey; name: string; desc: string; pack: number; price: number; pearls?: true; dobrao?: true; group: 'municao' | 'elite' | 'combate' | 'tripulacao' | 'outros' }
 export const SHOP_ITEMS: ShopItem[] = [
+  { key: 'ferro', group: 'municao', name: 'Balas de ferro', desc: `A bala do dia a dia: sólida e barata. Fora de combate, a tripulação funde até ${IRON.salvos} salvas de graça.`, pack: 1000, price: 2500 },
   { key: 'corrente', group: 'municao', name: 'Balas de corrente', desc: 'Rasgam as velas: o alvo perde mais da metade da velocidade por alguns segundos.', pack: 1000, price: 4000 },
   { key: 'centelha', group: 'municao', name: 'Balas de centelha', desc: 'Elemento raio: muito mais dano em criaturas de terra, menos nas de raio. Voam mais rápido.', pack: 1000, price: 5000 },
   { key: 'lastro', group: 'municao', name: 'Balas de lastro', desc: 'Elemento terra: muito mais dano em criaturas de raio, menos nas de terra.', pack: 1000, price: 5000 },
@@ -172,7 +182,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'medalhao', group: 'outros', name: 'Medalhão do Motim', desc: 'Abre a Baía do Motim (raide, nível 25+) na barra, em Outros itens. Afundar lá dentro leva você de volta ao Mar do Farol.', pack: 1, price: 500, pearls: true },
   { key: 'bilhete', group: 'outros', name: 'Bilhete das Brumas', desc: 'Abre uma expedição ao Coração das Brumas para você e seu grupo (na barra, em Outros itens).', pack: 1, price: 1500 },
 ];
-export const MAX_PACKS_PER_BUY = 10;
+export const MAX_PACKS_PER_BUY = 25;
 
 export const REPAIR_KIT = {
   /** fração do casco recuperada */
