@@ -1,6 +1,14 @@
 # Mudanças
 
-## Em preparação — mascotes com desenho próprio
+## Em preparação — passe da temporada e mascotes com desenho próprio
+
+### Passe da temporada
+- Cada temporada agora tem um passe gratuito de 12 degraus, na aba Temporada da janela Missões, do nível 5 em diante. Conta e paga sozinho.
+- São 16 missões em quatro levas, uma a cada cinco dias. Cada uma dá 100 pontos; cada missão do dia, 25; cada criatura da temporada, 50. Um degrau pede 150 pontos.
+- Os degraus pagam moedas da temporada, pérolas conforme o nível, kits, cartas náuticas, munição de elite e dobrões. O último entrega o design da temporada.
+- O passe recomeça a cada temporada, e o que não for alcançado até o fim se perde.
+
+### Mascotes
 
 - Os quatro mascotes ganharam desenho próprio e animado, em vez de ícones: o papagaio bate asas sobre o navio, o macaco vai de chapéu num botezinho, o gato viaja numa tina e a tartaruga nada com musgo e lampião no casco.
 - Macaco e gato vão presos por uma corda, e todos viram junto com o navio. A miniatura nova aparece na oficina, no navio, no alvo e nos efeitos ativos.

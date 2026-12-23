@@ -248,6 +248,15 @@ body:not(.playing) .ui, body:not(.playing) .window { display: none !important; }
 .m-path li > i { font-style: normal; opacity: 0.7; }
 .m-path li.ok > i { color: #a3e08a; opacity: 1; }
 .t-path { border-bottom: 1px dashed #ece4d022; }
+/* passe da temporada: degraus em duas fileiras */
+.m-pass { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
+.m-pass li { position: relative; min-width: 0; padding: 14px 4px 6px; border: 1px solid #c9a86655; border-radius: 3px; background: #1a0d0d66; text-align: center; }
+.m-pass em { position: absolute; top: 2px; left: 5px; font-size: 10px; font-style: normal; opacity: 0.7; }
+.m-pass b { display: block; font-size: 12px; white-space: nowrap; }
+.m-pass small { display: block; font-size: 10px; line-height: 1.2; opacity: 0.8; }
+.m-pass li.now { border-color: #ffd166; }
+.m-pass li.ok { border-color: #a3e08a88; background: #1f3a1a66; }
+.m-pass li.ok::after { content: '✔'; position: absolute; top: 1px; right: 5px; font-size: 11px; color: #a3e08a; }
 .m-bar { position: relative; height: 12px; margin: 4px 0 2px; background: #1a0d0d; border-radius: 2px; overflow: hidden; }
 .m-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#a3b98a, #3fae3a); }
 .m-bar span { position: relative; display: block; text-align: center; font-size: 10px; line-height: 12px; color: #fff; text-shadow: 0 1px 1px #000; }

@@ -59,6 +59,11 @@ export function seasonEndsAt(k: SeasonKey, now: number): number {
   const year = s.from[0] > s.to[0] && m >= s.from[0] ? y + 1 : y;
   return Date.UTC(year, s.to[0] - 1, s.to[1] + 1) - BRT_OFFSET_MS;
 }
+/** Início (ms) da temporada que vale agora. */
+export function seasonBeganAt(k: SeasonKey, now: number): number {
+  const { y, m } = localDate(now), s = SEASONS[k];
+  return Date.UTC(s.from[0] > s.to[0] && m <= s.to[0] ? y - 1 : y, s.from[0] - 1, s.from[1]) - BRT_OFFSET_MS;
+}
 /** Início (ms) da próxima ocorrência da temporada. */
 export function seasonStartsAt(k: SeasonKey, now: number): number {
   const { y } = localDate(now), s = SEASONS[k];

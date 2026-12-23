@@ -226,12 +226,15 @@ export abstract class Grupo extends Equipar {
       if (def.coin && coin) parts.push(this.addCoins(p, coin, Math.floor(rand(def.coin[0], def.coin[1] + 1) * coinMul)));
       if (prey) parts.push(this.addRep(p, prey, REP.perKill(def.power)));
       // fichas de festa: o Kraken paga a todos; na Maré Dourada, às vezes, quem saqueia
-      if (def.season && this.shared.season) parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, Math.floor(rand(SEASON.boss[0], SEASON.boss[1] + 1))));
+      let flakes = 0; // moedas da temporada nesta caçada
+      if (def.season && this.shared.season) { flakes = Math.floor(rand(SEASON.boss[0], SEASON.boss[1] + 1)); parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, flakes)); }
       else if (def.event) parts.push(this.addCoins(p, 'ficha', Math.floor(rand(FESTA.kraken[0], FESTA.kraken[1] + 1))));
       else if (this.shared.goldMul > 1 && p === looter && !def.fort && Math.random() < FESTA.tide) parts.push(this.addCoins(p, 'ficha', 1));
       // temporada: quem saqueia pode levar a moeda dela (mais chance nas presas de nível alto)
-      if (this.shared.season && !def.season && !def.fort && p === looter && Math.random() < SEASON.drop + SEASON.dropPerLevel * def.power)
-        parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, 1 + Math.floor(def.power / 20)));
+      if (this.shared.season && !def.season && !def.fort && p === looter && Math.random() < SEASON.drop + SEASON.dropPerLevel * def.power) {
+        const n = 1 + Math.floor(def.power / 20);
+        parts.push(this.addCoins(p, SEASONS[this.shared.season].coin, n)); flakes += n;
+      }
       if (def.season && this.shared.season && Math.random() < 0.1) { const got = this.addDesign(p, SEASONS[this.shared.season].design); if (got) parts.push(got); }
       { // gemas: chefões e almirantes dão uma a cada um; o resto, às vezes, a quem saqueia
         const gem = splitReward(def) ? this.randomGem(p, GEM.drop(def.power) + (Math.random() < GEM.bossUp ? 1 : 0))
@@ -253,6 +256,12 @@ export abstract class Grupo extends Equipar {
       this.missionProgress(p, s, boarded && p === (looter ?? killer));
       if (isBeast(def)) this.tutorStep(p, 'afundar');
       this.dailyStep(p, (g) => (g.kind === 'beast' ? g.monster === s.type : g.kind === 'pirate' ? !!def.pirate && !s.merc && g.sea === this.map.key : g.kind === 'board' && boarded && p === (looter ?? killer)));
+      if (!def.fort && !s.merc) {
+        this.seasonStep(p, def.pirate ? 'pirate' : 'beast');
+        if (def.pirate && boarded && p === (looter ?? killer)) this.seasonStep(p, 'board');
+      }
+      if (flakes) this.seasonStep(p, 'coin', flakes);
+      if (def.season) this.seasonStep(p, 'boss');
       p.ach.by[s.type] = (p.ach.by[s.type] ?? 0) + 1;
       if (!def.fort) this.bumpAch(p, def.admiral ? 'almirantes' : def.boss || def.event ? 'chefoes' : def.pirate ? 'piratas' : 'criaturas');
       if (splitReward(def)) this.ev.score?.(p, def.admiral ? LEAGUE.admiral : LEAGUE.boss);

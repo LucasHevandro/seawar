@@ -2,9 +2,10 @@
 // O servidor confere tudo; aqui só mostramos e enviamos aceitar, receber e abandonar.
 import {
   DAILY, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, FACTIONS, REP, repTier, MAX_ACTIVE_MISSIONS, MAX_LEVEL, MISSION_KEYS, MONSTERS, MONSTER_KEYS, SEA_NAMES, TESTS, goalText, levelCap, missionBlock, missionDef, openTest,
-  STORY_KEYS, storyNext, visitSpot, testGoalText, testProgress, unlocksAt, xpAt,
-  type MeSnap, type MissionDef, type MissionKey, type MonsterKey, type StockKey,
+  COINS, DESIGNS, PASS, PASS_BATCHES, PASS_GOALS, PASS_MAX, PASS_STEPS, SEASONS, passOpen, passOpensAt, passPrize, passStep, passText, STORY_KEYS, storyNext, visitSpot, testGoalText, testProgress, unlocksAt, xpAt,
+  type MeSnap, type PassPrize, type SeasonKey, type MissionDef, type MissionKey, type MonsterKey, type StockKey,
 } from '@seawar/shared';
+import { leagueState } from './league.ts';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
@@ -53,6 +54,52 @@ function dailyHtml(me: MeSnap) {
     ${row(all ? 'Dia completo' : 'Cumpra as três hoje', n, DAILY.slots, `<span class="pearl"></span> ${pearls * DAILY.allMul}${cards ? ` · ${cards} cartas náuticas` : ''}`)}`;
 }
 
+/** Temporada no ar e o passe do capitão nela, se já abriu. */
+function season(me: MeSnap) {
+  const now = leagueState.events.season?.active, pass = me.ms.pass;
+  return now ? { ...now, pass: pass?.k === now.key ? pass : undefined } : null;
+}
+const brDate = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+const PASS_STOCK: Partial<Record<StockKey, string>> = { kit: 'kits de reparo', geada: 'balas de geada', sangria: 'balas sangradoras', brasa: 'balas de brasa', peconha: 'balas de peçonha' };
+/** Um prêmio do passe: ícone, quantidade e o nome por extenso. */
+function prizeOf(g: PassPrize, k: SeasonKey): [string, string, string] {
+  if (g.kind === 'design') { const d = DESIGNS[SEASONS[k].design].name; return ['🎨', 'Design', d]; }
+  if (g.kind === 'pearls') return ['<span class="pearl"></span>', String(g.n), 'pérolas'];
+  if (g.kind === 'cards') return ['🗺', String(g.n), 'cartas náuticas'];
+  if (g.kind === 'stock') return ['📦', String(g.n), PASS_STOCK[g.item] ?? STOCK_LABEL[g.item]];
+  const c = g.kind === 'dobrao' ? 'dobrao' : SEASONS[k].coin;
+  return [`<span class="obsidian coin-${c}"></span>`, String(g.n), COINS[c].name[1]];
+}
+/** Passe da temporada: os degraus com os prêmios e as missões, leva por leva. Tudo conta e paga sozinho. */
+function seasonHtml(me: MeSnap) {
+  const ss = season(me);
+  if (!ss) {
+    const next = leagueState.events.season?.next;
+    return `<p class="shop-note">Nenhuma temporada no ar agora.</p>${next ? `<p class="shop-note">A próxima: ${SEASONS[next.key].name}, em ${brDate(next.start)}.</p>` : ''}`;
+  }
+  const d = SEASONS[ss.key], pass = ss.pass, now = Date.now();
+  const head = `<b>${d.icon} <span>${d.name}</span></b><small>Até ${brDate(ss.end - 1)}</small>`;
+  if (!pass) return `<div class="m-path open">${head}</div><p class="shop-note">O passe da temporada abre no nível ${PASS.minLevel}.</p>`;
+  const at = passStep(pass.pts), full = at >= PASS_STEPS;
+  const steps = Array.from({ length: PASS_STEPS }, (_, i) => {
+    const [icon, n, name] = prizeOf(passPrize(ss.key, i, me.lvl), ss.key);
+    return `<li class="${i < pass.n ? 'ok' : i === at ? 'now' : ''}"><em>${i + 1}</em><b>${icon} ${n}</b><small>${name}</small></li>`;
+  }).join('');
+  const batches = Array.from({ length: PASS_BATCHES }, (_, b) => {
+    const first = b * PASS.batchSize, open = passOpen(ss.key, first, now);
+    const rows = PASS_GOALS.slice(first, first + PASS.batchSize).map((g, j) => {
+      const cur = pass.p[first + j] ?? 0, ok = cur >= g.count;
+      return `<div class="m-row${ok ? '' : ' on'}"><div class="m-info"><b>${passText(g, ss.key)}</b>${bar(cur, g.count)}</div><div class="m-btns">${ok ? '<span class="m-done">✔ Cumprida</span>' : `<span class="m-reward">${PASS.goal} pontos</span>`}</div></div>`;
+    }).join('');
+    return `<h4>Leva ${b + 1}</h4>${open ? rows : `<p class="shop-note">🔒 Abre em ${brDate(passOpensAt(ss.key, b, now))}</p>`}`;
+  }).join('');
+  return `<div class="m-path open">${head}
+      <small>${full ? 'Passe completo. Bons ventos até a próxima temporada!' : `Degrau ${at} de ${PASS_STEPS}`}</small>${bar(full ? PASS_MAX : pass.pts - at * PASS.step, full ? PASS_MAX : PASS.step)}</div>
+    <ol class="m-pass">${steps}</ol>
+    <p class="shop-note">De graça para todos: conta e paga sozinho. Cada missão do dia dá ${PASS.daily} pontos, e cada criatura da temporada, ${PASS.boss}. O que não for alcançado até o fim se perde.</p>
+    ${batches}`;
+}
+
 /** Lugares que as missões ativas mandam visitar neste mar. */
 export const visitSpots = () => (Object.entries(state.me?.ms.active ?? {}) as [MissionKey, number][]).flatMap(([k, n]) => visitSpot(k, n, state.mapKey) ?? []);
 
@@ -66,7 +113,7 @@ function storyHtml(me: MeSnap, row: (k: MissionKey) => string) {
 
 /** Assinatura do que a janela mostra: só redesenha quando algo muda. */
 let lastSig = '';
-type MTab = 'historia' | 'dia' | 'ativas' | 'livres' | 'presas' | 'cumpridas';
+type MTab = 'historia' | 'dia' | 'temporada' | 'ativas' | 'livres' | 'presas' | 'cumpridas';
 let mTab: MTab = 'livres';
 /** Ao abrir: mostra as ativas, se houver; senão, o que dá para aceitar. */
 export function openMissions() { mTab = Object.keys(state.me?.ms.active ?? {}).length ? 'ativas' : state.me?.ms.day && dailyDone(state.me.ms.day) < DAILY.slots ? 'dia' : 'livres'; renderMissions(true); }
@@ -74,7 +121,7 @@ export function openMissions() { mTab = Object.keys(state.me?.ms.active ?? {}).l
 export function renderMissions(force = false) {
   const me = state.me;
   if (!me || $('win-missoes').hidden) return;
-  const sig = JSON.stringify([me.ms, me.lvl, me.xp, me.fr]);
+  const ss = season(me), sig = JSON.stringify([me.ms, me.lvl, me.xp, me.fr, ss?.key]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
   const active = me.ms.active, nActive = Object.keys(active).length;
@@ -107,6 +154,7 @@ export function renderMissions(force = false) {
   const TABS: [MTab, string, string][] = [
     ['historia', 'História', ''],
     ['dia', 'Do dia', ''],
+    ['temporada', 'Temporada', ''],
     ['ativas', 'Ativas', 'Nenhuma missão ativa. Aceite uma na aba Disponíveis.'],
     ['livres', 'Disponíveis', 'Nada disponível agora: suba de nível ou cumpra as ativas.'],
     ['presas', 'Bloqueadas', 'Nenhuma missão bloqueada.'],
@@ -118,8 +166,8 @@ export function renderMissions(force = false) {
     <div class="shop-status ok">Aceite, cumpra e receba em qualquer mar.
       <span class="gold">${nActive}/${MAX_ACTIVE_MISSIONS} ativas</span></div>
     ${pathHtml(me)}
-    <div class="cl-tabs">${TABS.map(([m, n]) => `<button data-mtab="${m}" class="${m === mTab ? 'on' : ''}">${n} (${m === 'historia' ? `${STORY_KEYS.filter((k) => me.ms.done.includes(k)).length}/${STORY_KEYS.length}` : m === 'dia' ? `${me.ms.day ? dailyDone(me.ms.day) : 0}/${DAILY.slots}` : of(m).length})</button>`).join('')}</div>
-    ${mTab === 'historia' ? storyHtml(me, row) : mTab === 'dia' ? dailyHtml(me) : list.length ? '' : `<p class="shop-note">${TABS.find(([m]) => m === mTab)![2]}</p>`}
+    <div class="cl-tabs">${TABS.map(([m, n]) => `<button data-mtab="${m}" class="${m === mTab ? 'on' : ''}">${n}${m === 'temporada' ? (ss ? ` (${passStep(ss.pass?.pts ?? 0)}/${PASS_STEPS})` : '') : ` (${m === 'historia' ? `${STORY_KEYS.filter((k) => me.ms.done.includes(k)).length}/${STORY_KEYS.length}` : m === 'dia' ? `${me.ms.day ? dailyDone(me.ms.day) : 0}/${DAILY.slots}` : of(m).length})`}</button>`).join('')}</div>
+    ${mTab === 'historia' ? storyHtml(me, row) : mTab === 'dia' ? dailyHtml(me) : mTab === 'temporada' ? seasonHtml(me) : list.length ? '' : `<p class="shop-note">${TABS.find(([m]) => m === mTab)![2]}</p>`}
     ${tale.length ? `<h4>História</h4>${tale.map(row).join('')}` : ''}
     ${story.length ? `<h4>Campanha</h4>${story.map(row).join('')}` : ''}
     ${dares.length ? `<h4>Desafios</h4>${dares.map(row).join('')}` : ''}
@@ -140,17 +188,19 @@ export function updateMissionTracker() {
   if (!me) return;
   const keys = Object.keys(me.ms.active) as MissionKey[];
   const test = openTest(me.xp, me.ms.tests), pct = Math.floor(xpPart(me) * 100), ended = me.lvl >= MAX_LEVEL;
-  const sig = JSON.stringify([me.ms, me.lvl, pct]);
+  const ss = season(me), nPass = passStep(ss?.pass?.pts ?? 0), going = !!ss?.pass && nPass < PASS_STEPS;
+  const sig = JSON.stringify([me.ms, me.lvl, pct, ss?.key]);
   if (sig === lastTrack) return;
   lastTrack = sig;
-  $('missionPanel').hidden = ended && keys.length === 0 && !(me.ms.day && dailyDone(me.ms.day) < DAILY.slots);
+  $('missionPanel').hidden = ended && keys.length === 0 && !(me.ms.day && dailyDone(me.ms.day) < DAILY.slots) && !going;
   const steps = test ? testProgress(test, me.ms) : [];
   const goal = ended ? '' : test
     ? `<div class="t-row t-path ok"><b>Teste de Ascensão</b><span>nível ${test.level}</span></div>${test.goals.map((g, i) => `<div class="t-row${steps[i]! >= g.count ? ' ok' : ''}"><b>${testGoalText(g)}</b><span>${steps[i]}/${g.count}</span></div>`).join('')}`
     : `<div class="t-row t-path"><b>Nível ${me.lvl}</b><span>XP ${pct}%</span></div>`;
   const day = me.ms.day, nDay = day ? dailyDone(day) : 0;
   const daily = day && nDay < DAILY.slots ? `<div class="t-row"><b>Missões do dia</b><span>${nDay}/${DAILY.slots}</span></div>` : '';
-  el.innerHTML = goal + daily + keys.map((k) => {
+  const pass = going ? `<div class="t-row"><b>Passe da temporada</b><span>${nPass}/${PASS_STEPS}</span></div>` : '';
+  el.innerHTML = goal + daily + pass + keys.map((k) => {
     const d = missionDef(k), p = me.ms.active[k]!, ok = p >= d.goal.count;
     return `<div class="t-row${ok ? ' ok' : ''}"><b>${d.name}</b><span>${ok ? '✔ pronta: receba' : `${p}/${d.goal.count}`}</span></div>`;
   }).join('');

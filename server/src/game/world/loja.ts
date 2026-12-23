@@ -3,7 +3,7 @@ import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_EXT,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, RIGS, RIG_STEPS, isRigKey, rigNext, priceText, skillCost, skillSlots, skillText,
-  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
+  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, PASS, PASS_GOALS, PASS_MAX, PASS_STEPS, newPass, passId, passOpen, passPrize, passStep, passText, type PassKind, type SeasonKey, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
   type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
   type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
 } from '@seawar/shared';
@@ -219,6 +219,7 @@ export abstract class Loja extends Oficina {
   // ---------- missões do dia ----------
   /** Abre as missões de hoje, se as salvas forem de outro dia. Vira à meia-noite de Brasília, com o capitão no mar ou não. */
   protected rollDaily(s: PlayerShip) {
+    this.rollPass(s);
     if (s.level < DAILY.minLevel) return;
     const today = dayKey(this.now());
     if (s.missions.day?.d !== today) s.missions.day = newDaily(today, s.level);
@@ -233,12 +234,59 @@ export abstract class Loja extends Oficina {
       if (++day.p[i]! < g.count) return;
       const done = dailyDone(day), pearls = dailyPearls(day.lvl);
       this.ev.notify(s, `Missão do dia cumprida (${done}/${DAILY.slots}): ${dailyText(g, SEA_NAMES)}. Prêmio: ${this.addPearls(s, pearls)}.`, 'good');
+      this.passPoints(s, PASS.daily);
       if (done < DAILY.slots) return;
       const cards = Math.min(dailyCards(day.lvl), MAX_PIECES - s.pieces.naufragios);
       s.pieces.naufragios += Math.max(0, cards);
       const all = this.addPearls(s, pearls * DAILY.allMul);
       this.ev.notify(s, cards > 0 ? `As três missões do dia cumpridas! ${all} e ${cards} cartas náuticas.` : `As três missões do dia cumpridas! ${all}.`, 'good');
+      this.seasonStep(s, 'daily');
     });
+  }
+
+  // ---------- passe da temporada ----------
+  /** Abre o passe desta temporada, se o salvo for de outra. */
+  private rollPass(s: PlayerShip) {
+    const k = this.shared.season;
+    if (!k || s.level < PASS.minLevel) return;
+    const now = this.now(), old = s.missions.pass;
+    if (old?.k !== k || old.id !== passId(k, now)) s.missions.pass = newPass(k, now);
+  }
+  /** Conta um passo nas missões abertas da temporada. */
+  protected seasonStep(s: PlayerShip, kind: PassKind, n = 1) {
+    const k = this.shared.season;
+    this.rollPass(s);
+    const pass = s.missions.pass;
+    if (!k || !pass || pass.k !== k) return;
+    const now = this.now();
+    PASS_GOALS.forEach((g, i) => {
+      if (g.kind !== kind || pass.p[i]! >= g.count || !passOpen(k, i, now)) return;
+      pass.p[i] = Math.min(g.count, pass.p[i]! + n);
+      if (pass.p[i]! < g.count) return;
+      this.ev.notify(s, `Missão da temporada cumprida: ${passText(g, k)}. ${PASS.goal} pontos no passe.`, 'good');
+      this.passPoints(s, PASS.goal);
+    });
+    if (kind === 'boss') this.passPoints(s, PASS.boss);
+  }
+  /** Soma pontos ao passe e paga os degraus alcançados. */
+  private passPoints(s: PlayerShip, n: number) {
+    const k = this.shared.season, pass = s.missions.pass;
+    if (!k || !pass || pass.k !== k) return;
+    pass.pts = Math.min(PASS_MAX, pass.pts + n);
+    while (pass.n < passStep(pass.pts)) {
+      const text = this.payPass(s, k, pass.n++);
+      this.ev.notify(s, `Passe da temporada, degrau ${pass.n} de ${PASS_STEPS}: ${text}.`, 'good');
+    }
+  }
+  private payPass(s: PlayerShip, k: SeasonKey, step: number): string {
+    const g = passPrize(k, step, s.level);
+    if (g.kind === 'coin') return this.addCoins(s, SEASONS[k].coin, g.n);
+    if (g.kind === 'dobrao') return this.addCoins(s, 'dobrao', g.n);
+    if (g.kind === 'pearls') return this.addPearls(s, g.n);
+    if (g.kind === 'cards') { s.pieces.naufragios = Math.min(MAX_PIECES, s.pieces.naufragios + g.n); return `${g.n} cartas náuticas`; }
+    if (g.kind === 'stock') { s.stock[g.item] = Math.min(MAX_STOCK, s.stock[g.item] + g.n); return `${g.n} ${STOCK_NAME[g.item][1]}`; }
+    // o design: quem já o tem leva pérolas no lugar
+    return this.addDesign(s, SEASONS[k].design) || this.addPearls(s, 3 * dailyPearls(s.level));
   }
 
   /** Conta uma criatura afundada nas missões ativas do capitão. */
