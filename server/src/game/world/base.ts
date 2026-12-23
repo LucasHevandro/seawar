@@ -196,6 +196,8 @@ export abstract class Base {
 
   /** Tira o navio deste mar sem desconectar (vai para outro mar): continua no grupo. */
   detach(id: number) {
+    const s = this.ships.get(id);
+    if (this.run && s?.kind === 'player') this.quitRun(s);
     this.ships.delete(id);
     for (let i = this.mines.length - 1; i >= 0; i--) if (this.mines[i]!.owner === id) this.mines.splice(i, 1);
     for (let i = this.pending.length - 1; i >= 0; i--) if (this.pending[i]!.targetId === id) this.pending.splice(i, 1);
@@ -235,7 +237,7 @@ export abstract class Base {
 
   // ---------- Mar das Brumas ----------
   /** expedição em andamento (só nas instâncias do mapa bônus) */
-  run: { wave: number; st: RunSnap['st']; next: number; t: number; crew: Set<number>; scale: number; endT: number } | null = null;
+  run: { wave: number; st: RunSnap['st']; next: number; t: number; crew: Set<number>; scale: number; endT: number; /** conta de quem abriu: é dela o progresso salvo */ owner: number } | null = null;
 
   /**
    * Quem entra nas Brumas com `s`: ele e os companheiros que estão no mesmo mar, fora de combate (nível mínimo).
@@ -287,6 +289,7 @@ export abstract class Base {
   abstract fortWhy(att: PlayerShip, f: Fort): string | null;
   protected abstract stopRepair(s: PlayerShip, why?: string): void;
   protected abstract gainXp(s: PlayerShip, amount: number): void;
+  protected abstract quitRun(s: PlayerShip): void;
   protected abstract dailyStep(s: PlayerShip, match: (g: DailyGoal) => boolean): void;
   protected abstract testStep(s: PlayerShip, match: (g: TestGoal) => boolean): void;
   protected abstract captureFort(s: NpcShip, f: Fort): void;

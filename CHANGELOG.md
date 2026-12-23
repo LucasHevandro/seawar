@@ -1,6 +1,11 @@
 # Mudanças
 
-## Em preparação — economia, missões do dia e arpões
+## Em preparação — economia, missões do dia, arpões e expedições
+
+### Expedições salvas
+- Quem sai no meio de uma expedição, cai ou pega o servidor reiniciando retoma depois: as ondas vencidas e o tempo que restava ficam guardados, sem pagar de novo. A onda pela metade recomeça.
+- O progresso é de quem abriu o mapa. Se o grupo continua lá dentro, a expedição segue com ele e não fica salva. Afundar ou estourar o tempo encerra, como antes.
+- Fechar a aba em combate dentro de uma expedição não tira mais o navio da luta: ele fica até 30 segundos, como em mar aberto.
 
 ### Tipos de arpão
 - Além do arpão comum, forjado de graça, há três à venda: de corda longa (1.000 de ouro por 25; alcança 380 no lugar de 240, com 10% a menos de dano), farpado (500 pérolas; 40% a mais de dano) e de obsidiana (10 dobrões; 80% a mais de dano e alcance 280).

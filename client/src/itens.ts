@@ -1,7 +1,7 @@
 // Catálogo do que se usa pela barra de baixo (comandos, munição, arpão, canhões, itens e mapas)
 // e o estado de cada um agora: quantidade, recarga, em uso ou indisponível. A barra, os atalhos e
 // os menus suspensos leem daqui, por isso mostram sempre a mesma coisa.
-import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CARTAS, CAULDRON, FROST, HARPOON, HARPOONS, HARPOON_KEYS, type HarpoonKey, IRON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
+import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, type BonusMapKey, CARTAS, CAULDRON, FROST, HARPOON, HARPOONS, HARPOON_KEYS, type HarpoonKey, IRON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
   SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, pieceOf, piecesNeeded, pvpBlock,
   type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type Battery } from '@seawar/shared';
 import { send } from './net.ts';
@@ -107,7 +107,7 @@ export const ITEMS: ItemDef[] = [
     desc: `Raide aberto a todos os capitães (nível ${MAPS.motim.minLevel}+), com combate entre capitães. Use um Medalhão do Motim para partir. A cada ${RAID.quota} amotinados afundados surge o Capitão Motineiro; a cada ${RAID.bossEvery / 3600} horas, o Rei das Marés Negras. Afundar lá dentro leva você ao Mar do Farol; para sair inteiro, use a passagem ao sul.`,
     use: () => send({ type: 'raid' }) },
   { id: 'map:sair', name: 'Sair da expedição', pop: 'diversos', short: 'Volta ao mar aberto', icon: emoji('⚓'),
-    desc: `Volta ao mar aberto depois de ${BONUS_RULES.countdown}s. A expedição continua para quem ficar.`, use: () => send({ type: 'bonus', action: 'leave' }) },
+    desc: `Volta ao mar aberto depois de ${BONUS_RULES.countdown}s. Quem abriu a expedição guarda as ondas vencidas e pode retomar sem pagar de novo; se o grupo ficar, ela continua com ele.`, use: () => send({ type: 'bonus', action: 'leave' }) },
 ];
 export const byId = new Map(ITEMS.map((i) => [i.id, i]));
 
@@ -126,6 +126,9 @@ const truce = () => target()?.info.k === 0 && !!pvpBlock(MAPS[state.mapKey]);
 
 /** Está disponível neste lugar? (sair da expedição só existe dentro de uma) */
 export const present = (id: string) => id !== 'map:sair' || !MAPS[state.mapKey].persistent;
+
+/** Expedição minha parada no meio (o cartão do Coração das Brumas chama-se bilhete). */
+const savedRun = (key: string) => state.me?.ms.runs?.[(key === 'bilhete' ? 'coracao' : key) as BonusMapKey];
 
 // ---------- estado de cada item ----------
 export interface ItemState {
@@ -183,6 +186,8 @@ export function stateOf(id: string): ItemState {
     const away = !MAPS[state.mapKey].persistent; // já está numa expedição
     if (key === 'sair') { st.off = !away || dead; return st; }
     const busy = dead || away || me.combat > 0 || !!me.bc;
+    const saved = savedRun(key);
+    if (saved) { st.qty = '▶'; st.off = busy; return st; }
     if (isBonusKey(key) && key !== 'coracao') { const need = piecesNeeded(key); const have = me.pc[pieceOf(key)]; st.qty = `${have}/${need}`; st.off = have < need || me.lvl < BONUS_MAPS[key].minLevel || busy; return st; }
     st.off = stock(key === 'motim' ? 'medalhao' : 'bilhete') <= 0 || me.lvl < (key === 'motim' ? MAPS.motim.minLevel : BONUS.minLevel) || busy;
     return st;
@@ -199,6 +204,7 @@ export function shortOf(it: ItemDef) {
   if (!me) return '';
   if (cat === 'ammo') { const a = AMMO[key as AmmoKey], b = myBattery(); return `Dano: ${brief(salvoDmg(b, a))} · Tiro: ${secs(reloadOf(b))} · Alcance: ${a.range + (state.me?.rx ?? 0)}`; }
   if (cat === 'arp') { const h = HARPOONS[key as HarpoonKey]; return `Dano: ${brief(HARPOON.salvos * h.dmg * plainSalvo(myBattery()))} · Alcance: ${h.range}`; }
+  if (cat === 'map' && savedRun(key)) return `Retomar: ${savedRun(key)!.w}/${BONUS_MAPS[key === 'bilhete' ? 'coracao' : key as BonusMapKey].waves.length} ondas vencidas`;
   if (cat === 'pas') return me.pv.includes(key as PassiveKey) ? 'Ligado: ' + it.short!.toLowerCase() : it.short!;
   return it.short ?? '';
 }

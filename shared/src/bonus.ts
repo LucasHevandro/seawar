@@ -222,6 +222,19 @@ export const WRECK = {
   kit: 0.35, marujo: 0.3, ammo: 0.3,
 } as const;
 
+/** Expedição parada no meio, guardada com quem a abriu: ondas já vencidas e segundos que restam. Retomar não custa nada. */
+export interface SavedRun { w: number; t: number }
+export type SavedRuns = Partial<Record<BonusMapKey, SavedRun>>;
+/** Limpa o que vem do banco. */
+export function normalizeRuns(raw: unknown): SavedRuns {
+  const out: SavedRuns = {}, o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, Partial<SavedRun> | null>;
+  for (const k of BONUS_KEYS) {
+    const r = Object.hasOwn(o, k) ? o[k] : null, w = Math.floor(Number(r?.w)), t = Math.floor(Number(r?.t));
+    if (w >= 0 && w < BONUS_MAPS[k].waves.length && t > 0) out[k] = { w, t: Math.min(t, BONUS_MAPS[k].timeLimit) };
+  }
+  return out;
+}
+
 /** Estado da expedição, como o cliente vê. */
 export interface RunSnap {
   /** mapa bônus */

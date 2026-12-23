@@ -33,6 +33,7 @@ export abstract class Instancias extends Inimigos {
       const here = this.partyOf(s).filter((m) => m === s || (this.ships.get(m.id) === m && !m.dead && m.combatT <= 0 && m.level >= def.minLevel)).length;
       if (here < def.minCrew) return `${cap(bonusName(key))} é um mapa de grupo: pede ${def.minCrew} capitães do grupo neste mar, fora de combate, nível ${def.minLevel}+ (agora: ${here}).`;
     }
+    if (s.missions.runs?.[key]) return null; // retoma a que ficou no meio: já está paga
     if ('ticket' in def.cost) {
       if (s.stock.bilhete <= 0) return 'Você precisa de um Bilhete das Brumas (à venda na loja).';
     } else if (s.pieces[pieceOf(key)] < def.cost.pieces) {
@@ -51,6 +52,7 @@ export abstract class Instancias extends Inimigos {
     for (const m of group) {
       if (!ready(m)) this.ev.notify(m, `${s.name} abriu ${bonusName(key)}, mas só entra quem está no mesmo mar, fora de combate, e tem nível ${def.minLevel}+.`, 'bad');
     }
+    if (s.missions.runs?.[key]) return crew;
     if ('ticket' in def.cost) s.stock.bilhete--;
     else s.pieces[pieceOf(key)] -= def.cost.pieces;
     this.ev.progress(s);
@@ -119,11 +121,45 @@ export abstract class Instancias extends Inimigos {
     return true;
   }
 
-  /** Começa a expedição com estes capitães (já presos a este mar). */
-  startRun(crew: PlayerShip[]) {
-    const def = this.bonusDef!;
-    this.run = { wave: 0, st: 'pausa', next: 5, t: def.timeLimit, crew: new Set(crew.map((s) => s.id)),
+  /** O progresso salvo de quem abriu a expedição: ondas vencidas e tempo que resta. */
+  private saveRun(s: PlayerShip) {
+    const r = this.run!;
+    s.missions.runs = { ...s.missions.runs, [this.bonusDef!.key]: { w: r.st === 'onda' ? r.wave - 1 : r.wave, t: Math.max(1, Math.floor(r.t)) } };
+    this.ev.progress(s);
+  }
+  private forgetRun(s: PlayerShip) {
+    if (!s.missions.runs?.[this.bonusDef!.key]) return;
+    const { [this.bonusDef!.key]: _gone, ...rest } = s.missions.runs;
+    s.missions.runs = rest;
+    this.ev.progress(s);
+  }
+  /**
+   * Um capitão está deixando a expedição em andamento. Quem a abriu guarda o progresso, menos se afundou
+   * ou se o grupo continua lá dentro: aí ela segue com eles, e guardar também renderia dois baús pelo mesmo mapa.
+   */
+  protected quitRun(s: PlayerShip) {
+    const r = this.run!, def = this.bonusDef;
+    if (!def || r.owner !== s.accountId || r.st === 'vitoria' || r.st === 'derrota') return;
+    if (s.dead) { this.forgetRun(s); return; }
+    if (this.crewHere().some((p) => p !== s && !p.dead)) {
+      this.forgetRun(s);
+      this.ev.notify(s, 'A expedição continua com o seu grupo. Para entrar de novo, abra outra.');
+      return;
+    }
+    this.saveRun(s);
+    this.ev.notify(s, `Expedição salva (${s.missions.runs![def.key]!.w}/${def.waves.length} ondas vencidas): ${bonusName(def.key)} espera por você, sem pagar de novo.`, 'good');
+  }
+
+  /** Começa a expedição com estes capitães (já presos a este mar), ou retoma a que `owner` deixou no meio. */
+  startRun(crew: PlayerShip[], owner = crew[0]!) {
+    const def = this.bonusDef!, saved = owner.missions.runs?.[def.key];
+    this.run = { wave: saved?.w ?? 0, st: 'pausa', next: 5, t: saved?.t ?? def.timeLimit, owner: owner.accountId, crew: new Set(crew.map((s) => s.id)),
       scale: 1 + BONUS_RULES.hpPerExtra * (crew.length - 1), endT: 0 };
+    this.saveRun(owner); // desde já: se o servidor cair, o mapa pago não se perde
+    if (saved) {
+      for (const s of crew) this.ev.notify(s, `${def.name}: expedição retomada, com ${saved.w}/${def.waves.length} ondas vencidas. Restam ${Math.ceil(saved.t / 60)} minutos.`, 'good');
+      return;
+    }
     for (const s of crew) {
       this.ev.notify(s, `${def.name}: ${def.waves.length} ondas e um baú no fim. ${def.solo ? 'Você tem' : 'Vocês têm'} ${def.timeLimit / 60} minutos.`, 'good');
     }
@@ -156,6 +192,8 @@ export abstract class Instancias extends Inimigos {
         return;
       }
       r.st = 'pausa'; r.next = def.pause ?? BONUS_RULES.pause;
+      const owner = crew.find((p) => p.accountId === r.owner);
+      if (owner) this.saveRun(owner);
       for (const p of crew) {
         const got = wc && !p.dead ? ` +${this.addCoins(p, wc.key, wc.n)}.` : '';
         this.ev.notify(p, `Onda ${r.wave} vencida!${got} A próxima vem em ${r.next}s.`, 'good');
@@ -190,6 +228,7 @@ export abstract class Instancias extends Inimigos {
     const r = this.run!, def = this.bonusDef!;
     r.st = win ? 'vitoria' : 'derrota';
     r.endT = BONUS_RULES.exitDelay;
+    for (const p of this.crewHere()) if (p.accountId === r.owner) this.forgetRun(p);
     for (const o of [...this.ships.values()]) if (o.kind === 'npc') this.removeShip(o.id);
     for (const p of this.crewHere()) {
       p.bonusCd = null;

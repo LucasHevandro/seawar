@@ -1810,7 +1810,6 @@
 "Use um Bilhete das Brumas para abrir uma expedição só sua (e do seu grupo que estiver neste mar, fora de combate): {} ondas de criaturas e um baú no fim. Nível {}+, {} minutos. A partida leva {}s. Afundar lá dentro leva você de volta ao mar aberto.": "Use a Ticket of the Mists to open an expedition of your own (and of your party members in this sea, out of combat): {} waves of creatures and a chest at the end. Level {}+, {} minutes. Departure takes {}s. Sinking there takes you back to the open sea.",
 "{}Mapa montado com {} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, é só abrir: {} ondas e um baú no fim{}. Nível {}+, {} minutos, partida em {}s.": "{}Map assembled from {} pieces, which come from the golden glints at sea (and from the markets). With the full map, just open it: {} waves and a chest at the end{}. Level {}+, {} minutes, departure in {}s.",
 "Raide aberto a todos os capitães (nível {}+), com combate entre capitães. Use um Medalhão do Motim para partir. A cada {} amotinados afundados surge o Capitão Motineiro; a cada {} horas, o Rei das Marés Negras. Afundar lá dentro leva você ao Mar do Farol; para sair inteiro, use a passagem ao sul.": "Raid open to all captains (level {}+), with combat between captains. Use a Mutiny Medallion to depart. Every {} mutineers sunk, the Mutineer Captain appears; every {} hours, the King of the Black Tides. Sinking there takes you to the Lighthouse Sea; to leave in one piece, use the southern passage.",
-"Volta ao mar aberto depois de {}s. A expedição continua para quem ficar.": "Returns to the open sea after {}s. The expedition goes on for those who stay.",
 "Munição de elite: compre com pérolas. Escolha em Munição, na barra de baixo.": "Elite ammo: buy with pearls. Pick it under Ammo, on the bottom bar.",
 "Abre o Mar das Brumas para você e seu grupo (na barra, em Outros itens).": "Opens the Sea of Mists for you and your party (from the bar, under Other items).",
 "Segunda página e conjuntos": "Second page and sets",
@@ -2597,5 +2596,10 @@
 "Os mais fortes: 80% a mais de dano em monstros e alcance um pouco maior.": "The strongest: 80% more damage to monsters and slightly longer range.",
 "Munição de elite: compre com pérolas (cinza viva e obsidiana, com dobrões). Escolha em Munição ou em Arpão, na barra de baixo.": "Elite ammo: buy with pearls (live ash and obsidian, with doubloons). Pick it under Ammo or Harpoon, on the bottom bar.",
 "Escolher arpão\nEm uso: {}": "Choose harpoon\nIn use: {}",
-"Dano: {} · Alcance: {}": "Dmg: {} · Range: {}"
+"Dano: {} · Alcance: {}": "Dmg: {} · Range: {}",
+"Volta ao mar aberto depois de {}s. Quem abriu a expedição guarda as ondas vencidas e pode retomar sem pagar de novo; se o grupo ficar, ela continua com ele.": "Returns to the open sea after {}s. Whoever opened the expedition keeps the waves won and can resume without paying again; if the party stays, it goes on with them.",
+"Retomar: {}/{} ondas vencidas": "Resume: {}/{} waves won",
+"A expedição continua com o seu grupo. Para entrar de novo, abra outra.": "The expedition goes on with your party. To enter again, open another one.",
+"Expedição salva ({}/{} ondas vencidas): {} espera por você, sem pagar de novo.": "Expedition saved ({}/{} waves won): {} awaits you, with nothing more to pay.",
+"{}: expedição retomada, com {}/{} ondas vencidas. Restam {} minutos.": "{}: expedition resumed, with {}/{} waves won. {} minutes left."
 }

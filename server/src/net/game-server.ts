@@ -200,7 +200,7 @@ export class GameServer {
     const inst = this.makeWorld(MAPS[key], false);
     this.instances.add(inst);
     for (const m of crew) { this.moveTo(m, inst); this.origin.set(m, from); }
-    inst.startRun(crew);
+    inst.startRun(crew, s);
   }
 
   /** Capitão saiu do jogo: deixa o mar em que estava. */
@@ -368,8 +368,8 @@ export class GameServer {
       if (!s) return;
       c.ship = null;
       this.unlink(s);
-      // fugir fechando a aba não funciona: em combate, o navio fica parado no mar até a luta esfriar
-      if (s.combatT > 0 && !s.dead && this.sea(s).map.persistent) {
+      // fugir fechando a aba não funciona, nem numa expedição: em combate, o navio fica parado no mar até a luta esfriar
+      if (s.combatT > 0 && !s.dead) {
         this.sea(s).commandStop(s);
         s.attacking = false;
         this.linger.set(s, Date.now() + LINGER_MS);

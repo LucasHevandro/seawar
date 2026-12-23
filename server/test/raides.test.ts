@@ -2,18 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BONUS_MAPS, BONUS_RULES, COINS, MAPS, RAID, REGION_SHOP, REPAIR_KIT, START_STOCK, TICK_RATE,
-  type MapDef, type MapKey,
+  normalizeMissions, type MapDef, type MapKey,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
-function setup(map: MapDef = MAPS.principal) {
+function setup(map: MapDef = MAPS.principal, near?: World) {
   const notices: string[] = [], trips: { s: PlayerShip; to: MapKey }[] = [];
   const ev: WorldEvents = {
     near: () => {}, progress: () => {}, notify: (_s, t) => notices.push(t), to: () => {}, broadcast: () => {},
     travel: (s, to) => trips.push({ s, to }),
   };
-  const world = new World(ev, false, map);
+  const world = new World(ev, false, map, near?.shared);
   return { world, notices, trips, last: () => notices.at(-1) ?? '' };
 }
 let acc = 1;
@@ -155,4 +155,72 @@ test('Loja da Fenda: os selos valem em qualquer mar; as moedas dos mares, só no
   assert.match(last(), /Mar das Cinzas/);
   assert.equal(p.coins.obsidiana, 100);
   assert.ok(COINS.selo.anyPort);
+});
+
+// ---------- progresso salvo ----------
+const NAUF = BONUS_MAPS.naufragios;
+/** Afunda tudo o que estiver vivo. */
+const sweep = (w: World, by: PlayerShip) => { for (let k = 0; k < 5; k++) for (const o of [...w.ships.values()]) if (o.kind === 'npc' && !o.dead) hit(w, o, 1e9, by); };
+/** Vence ondas até `n` estarem vencidas (a partir da pausa). */
+const winWaves = (w: World, p: PlayerShip, n: number) => {
+  for (let guard = 0; guard < 400 && w.run!.wave < n; guard++) ticks(w, 0.5);
+  sweep(w, p); ticks(w, 0.2);
+};
+
+test('expedição salva: quem sai no meio retoma da onda seguinte, com o tempo que restava e sem pagar de novo', () => {
+  const { world: sea } = setup();
+  const p = captain(sea);
+  p.pieces.naufragios = 15;
+  assert.deepEqual(sea.bonusCrew(p, 'naufragios'), [p]);
+  assert.equal(p.pieces.naufragios, 0);
+  const a = setup(MAPS.naufragios, sea).world;
+  sea.detach(p.id); a.attach(p); a.startRun([p]);
+  assert.deepEqual(p.missions.runs!.naufragios, { w: 0, t: NAUF.timeLimit }, 'salva desde a entrada');
+  for (let n = 1; n <= 3; n++) winWaves(a, p, n);
+  assert.equal(p.missions.runs!.naufragios!.w, 3);
+  for (let i = 0; i < 100 && a.run!.st !== 'onda'; i++) ticks(a, 0.5); // no meio da quarta
+  assert.equal(a.run!.wave, 4);
+  const left = Math.floor(a.run!.t);
+  a.detach(p.id); sea.attach(p); p.combatT = 0;
+  assert.deepEqual(p.missions.runs!.naufragios, { w: 3, t: left }, 'a onda pela metade recomeça');
+
+  assert.equal(sea.bonusBlock(p, 'naufragios'), null, 'sem carta nenhuma');
+  assert.deepEqual(sea.bonusCrew(p, 'naufragios'), [p]);
+  assert.equal(p.pieces.naufragios, 0);
+  const b = setup(MAPS.naufragios, sea);
+  sea.detach(p.id); b.world.attach(p); b.world.startRun([p]);
+  assert.match(b.last(), /retomada, com 3\/12/);
+  assert.deepEqual([b.world.run!.wave, Math.floor(b.world.run!.t)], [3, left]);
+  for (let n = 4; n <= NAUF.waves.length; n++) winWaves(b.world, p, n);
+  assert.equal(b.world.runSnap()!.st, 'vitoria');
+  assert.equal(p.missions.runs!.naufragios, undefined, 'vencida: não se retoma');
+  b.world.detach(p.id); sea.attach(p);
+  assert.match(sea.bonusBlock(p, 'naufragios') ?? '', /Faltam cartas/);
+});
+
+test('expedição salva: afundar ou perder no tempo apaga; no grupo, só guarda quem abriu e sai por último', () => {
+  const start = (n: number) => { const { world } = setup(MAPS.fenda); const crew = Array.from({ length: n }, () => captain(world)); world.startRun(crew); ticks(world, 1); return { world, crew }; };
+  const sunk = start(1); hit(sunk.world, sunk.crew[0]!, 1e9, null); sunk.crew[0]!.dead = true;
+  sunk.world.detach(sunk.crew[0]!.id);
+  assert.equal(sunk.crew[0]!.missions.runs!.fenda, undefined);
+
+  const late = start(1); late.world.run!.t = 0.01; ticks(late.world, 0.2);
+  assert.equal(late.world.runSnap()!.st, 'derrota');
+  late.world.detach(late.crew[0]!.id);
+  assert.equal(late.crew[0]!.missions.runs!.fenda, undefined);
+
+  const first = start(2); // quem abriu sai e o amigo fica: segue com ele, e ninguém guarda
+  first.world.detach(first.crew[0]!.id); first.world.detach(first.crew[1]!.id);
+  assert.deepEqual(first.crew.map((p) => p.missions.runs?.fenda), [undefined, undefined]);
+
+  const end = start(2);
+  end.world.detach(end.crew[1]!.id); end.world.detach(end.crew[0]!.id);
+  assert.equal(end.crew[1]!.missions.runs, undefined);
+  assert.equal(end.crew[0]!.missions.runs!.fenda!.w, 0);
+});
+
+test('expedição salva: o que volta do banco é conferido', () => {
+  assert.deepEqual(normalizeMissions({ runs: { naufragios: { w: 4, t: 600 } } }).runs, { naufragios: { w: 4, t: 600 } });
+  assert.deepEqual(normalizeMissions({ runs: { naufragios: { w: 4, t: 1e9 }, fenda: { w: 99, t: 5 }, coracao: null, xyz: { w: 1, t: 1 }, abismo: { w: 0, t: 0 } } }).runs, { naufragios: { w: 4, t: NAUF.timeLimit } });
+  assert.equal(normalizeMissions({ runs: 'x' }).runs, undefined);
 });

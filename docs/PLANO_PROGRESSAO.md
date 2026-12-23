@@ -128,6 +128,7 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 - **Economia: pronta no ramo, ainda não publicada.** A bala de ferro e o reparo passaram a custar ouro, e o ganho cai a partir do nível 10 para criaturas e do 20 para navios. O corte está em `goldPart` (`shared/src/monsters.ts`), e o teste "economia" em `server/test/balanco.test.ts` acusa se o total até o nível 40 sair da faixa de 5 a 55 milhões.
 - **Missões do dia: prontas no ramo, ainda não publicadas.** O GDD só diz que elas dão pérolas e cartas náuticas; as metas e os valores são nossos e estão em `shared/src/daily.ts`.
 - **Tipos de arpão: prontos no ramo, ainda não publicados.** O GDD pede o menu "Selecionar tipo de arpão", sem listar tipos nem valores; os quatro são nossos e estão em `HARPOONS` (`shared/src/hunt.ts`).
+- **Expedições salvas: prontas no ramo, ainda não publicadas.** O progresso fica em `missions.runs`, sem migração.
 
 ## 7. Decisões tomadas
 

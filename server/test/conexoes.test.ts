@@ -81,3 +81,26 @@ test('snapshot: o que não mudou não viaja, e o cliente remonta o navio inteiro
   assert.deepEqual([known.get(b.ship.id)!.sl, known.get(b.ship.id)!.lv], [0, 7]);
   await g.end();
 });
+
+test('cair no meio de uma expedição: em combate o navio fica lá; depois sai, e o progresso fica salvo no banco', async () => {
+  const g = await startServer(), a = await g.join('Coveiro');
+  type Inner = { online: Map<number, unknown>; openBonus(s: unknown, crew: unknown[], key: string): void; sea(s: unknown): { map: { key: string }; run: { wave: number; st: string } | null } };
+  const game = g.game as unknown as Inner;
+  game.openBonus(a.ship, [a.ship], 'naufragios');
+  const w = game.sea(a.ship); w.run!.wave = 5; w.run!.st = 'pausa';
+  a.ship.combatT = 4;
+  a.ws.close(); await wait(60);
+  assert.equal(game.sea(a.ship).map.key, 'naufragios', 'fechar a aba não tira o navio da luta');
+  const b = await g.enter(a);
+  assert.equal(game.online.get(a.id), a.ship, 'volta ao mesmo navio');
+  a.ship.combatT = 0;
+  b.ws.close();
+  await until(() => !game.online.size, 'sair da expedição');
+  await wait(40);
+  const saved = (await g.repo.getProgress(a.id))!;
+  assert.equal(saved.missions.runs!.naufragios!.w, 5);
+  assert.equal(saved.sea, 'principal');
+  const c = await g.enter(a);
+  assert.equal(c.ship.missions.runs!.naufragios!.w, 5);
+  await g.end();
+});
