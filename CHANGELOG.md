@@ -1,14 +1,16 @@
 # Mudanças
 
-## Em preparação — loja, missões, taverna e talentos redesenhados
+## Em preparação — loja, missões, taverna e talentos redesenhados, castelos do navio e ilhas de clã
 
 - **Navio › Trocar navio ou design:** a tela mostra lado a lado todos os navios que você já tem e os seus designs. Clicar num navio assume o comando dele, fora de combate. A tela continua aberta depois da escolha, para acertar navio e design de uma vez.
 - **Loja:** virou uma barraca do cais. As prateleiras mostram os itens em quadros, com preço e quantos você já tem; o item escolhido aparece grande no balcão, com os detalhes e os botões de compra. Tripulação, itens de bordo e navios ganharam prateleiras próprias, e a busca procura em todas.
 - **Missões:** a lista fica no meio e os detalhes da missão escolhida à direita, com objetivo, prêmios em quadros e um botão grande. Dá para filtrar por tipo e mostrar só as que você pode aceitar.
 - **Histórico de missões:** ativas, concluídas e canceladas, com data e hora, mais o diário da história. Guarda as 40 últimas; o que foi concluído antes desta versão aparece sem data.
-- **Taverna (nova, tecla Y):** escolha quantos marujos e sabres embarcam em cada navio, veja na hora o valor de abordagem, a chance e as baixas. A escolha também fica guardada nas predefinições. Quem não escolher continua levando todos os que cabem.
+- **Taverna (nova, tecla I):** escolha quantos marujos e sabres embarcam em cada navio, veja na hora o valor de abordagem, a chance e as baixas. A escolha também fica guardada nas predefinições. Quem não escolher continua levando todos os que cabem.
 - **Mascotes e oficiais** agora ficam na Taverna, cada um na sua aba. Os quatro oficiais ganharam retrato, e de lá eles saem em expedição.
-- **Talentos** têm janela própria no menu, com uma aba por ramo. O talento escolhido mostra o efeito agora, no próximo ponto e no ponto 20.
+- **Talentos em pergaminhos:** a janela abre com três pergaminhos lacrados, Dano, Defensivo e Financeiro, e cada um leva à sua trilha. O talento seguinte da linha abre com 5 pontos no anterior; quem já tinha pontos não perde nada. Velocidade passou para o Defensivo.
+- **Talentos Dominantes:** três por pergaminho, de graça, com 30%, 60% e 80% dele completo.
+- **Castelos do navio (nível 10):** seis castelos com três nichos cada, na janela Navio. Os nichos abrem e sobem até o nível 10 com pérolas; os 24 módulos sobem com ouro e valem até o nível do nicho. Cada castelo só aceita os módulos dele, e a montagem fica nas predefinições.
 
 ## 0.11.1 — revisão de desempenho
 

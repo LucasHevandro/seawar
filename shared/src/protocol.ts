@@ -16,6 +16,7 @@ import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey } fro
 import type { PresetState, SkillKey, SkillState } from './progression.ts';
 import type { CannonKey } from './canhoes.ts';
 import type { ExtId, GearState } from './gear.ts';
+import type { CastleKey, ModuleKey } from './castelos.ts';
 import type { RigKey } from './aparelho.ts';
 import type { Focus, MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey } from './constants.ts';
@@ -47,6 +48,11 @@ export type ClientMsg =
   | { type: 'equip'; action: 'fill' | 'clear'; cat: EquipCat }              // enche ou esvazia a categoria
   | { type: 'equip'; action: 'clearAll' }
   | { type: 'equip'; action: 'crew'; id: 'marujo' | 'sabre'; n: number | null } // quantos piratas embarcam (null = todos os que couberem)
+  | { type: 'castle'; action: 'open'; castle: CastleKey; slot: number }               // abre um nicho (pérolas)
+  | { type: 'castle'; action: 'up'; castle: CastleKey; slot: number; to: number }     // sobe o nicho até o nível (pérolas)
+  | { type: 'castle'; action: 'mod'; mod: ModuleKey }                                 // compra o módulo ou sobe um nível dele (ouro)
+  | { type: 'castle'; action: 'fit'; castle: CastleKey; slot: number; mod: ModuleKey | null } // põe ou tira (fora de combate)
+  | { type: 'castle'; action: 'fill'; castle: CastleKey }                             // enche o castelo com os melhores
   | { type: 'equip'; action: 'slots'; gun: number; ext: number } // compra encaixes extras
   | { type: 'profile'; avatar?: AvatarKey; fav?: DesignKey }                // retrato, ou marca/desmarca um design favorito
   | { type: 'rename'; name: string }                                        // troca o nome do capitão (também o de entrada)

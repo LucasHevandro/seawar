@@ -1,6 +1,7 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
 import { ELEMENTS, elementMul, BONUS_MAPS, COINS, COIN_KEYS } from '@seawar/shared';
 import { initProgress, openProgress, renderProgress } from './progress.ts';
+import { initCastelo, openCastelo, renderCastelo } from './castelo.ts';
 import { initTaverna, openTaverna, renderTaverna } from './taverna.ts';
 import { renderCareer } from './career.ts';
 import { openMarket, renderMarket } from './market.ts';
@@ -12,7 +13,7 @@ import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindo
 import { send } from './net.ts';
 import type { Focus, MissionKey } from '@seawar/shared';
 import { leagueState, openLeague, renderLeague, updateEventBar } from './league.ts';
-import { DAILY, PASS, fmtRace, EVENTS, PERKS, PETS, bonusText, type PerkKey } from '@seawar/shared';
+import { CASTLE, DAILY, PASS, fmtRace, EVENTS, PERKS, PETS, bonusText, type PerkKey } from '@seawar/shared';
 import { keyLabel, onSettings, settings, saveSettings, type ChatShowKey, type KeyAction } from './settings.ts';
 import { renderOptions } from './options.ts';
 import { $live, live, esc } from './dom.ts';
@@ -74,6 +75,7 @@ export function updateHud() {
   updateBuffs(mine);
   renderProgress();
   renderTaverna();
+  renderCastelo();
   $live('portrait').innerHTML = portrait(me.dsn.av);
   const div = DIVISIONS[me.lg.div];
   $live('lgPts').innerHTML = me.lp ? `${div.icon} <b>${fmt(me.lp)}</b>` : '';
@@ -339,18 +341,18 @@ export function closeTopWindow() {
 }
 /** Assuntos do menu: cada um junta as janelas parentes, que aparecem como abas no cabeçalho. */
 const GROUPS: Record<string, [name: string, label: string][]> = {
-  navio: [['navio', 'Vista geral'], ['equipamento', 'Equipamento naval'], ['deposito', 'Depósito'], ['propulsor', 'Propulsor']],
+  navio: [['navio', 'Vista geral'], ['equipamento', 'Equipamento naval'], ['deposito', 'Depósito'], ['propulsor', 'Propulsor'], ['castelo', 'Castelos']],
   oficio: [['navio', '‹ Navio'], ['oficina', 'Oficina']],
   missoes: [['missoes', 'Missões'], ['diarias', 'Do dia'], ['temporada', 'Temporada'], ['historico', 'Histórico']],
   taverna: [['taverna', 'Tripulação'], ['mascotes', 'Mascotes'], ['oficiais', 'Oficiais']],
-  progresso: [['progresso', 'Artilharia'], ['manobra', 'Casco e manobra'], ['corsario', 'Corsário']],
+  progresso: [['progresso', 'Talentos'], ['dano', 'Dano'], ['defensivo', 'Defensivo'], ['financeiro', 'Financeiro']],
   loja: [['loja', 'Comprar'], ['mercado', 'Mercado dos capitães'], ['caldeirao', 'Caldeirão das Marés']],
   carreira: [['carreira', 'Minha carreira'], ['liga', 'Liga e eventos'], ['ranking', 'Ranking']],
 };
 /** Abas que dividem a mesma janela. */
-const SHARED: Record<string, string> = { equipamento: 'navio', deposito: 'navio', propulsor: 'navio', diarias: 'missoes', temporada: 'missoes', historico: 'missoes', mascotes: 'taverna', oficiais: 'taverna', manobra: 'progresso', corsario: 'progresso' };
+const SHARED: Record<string, string> = { equipamento: 'navio', deposito: 'navio', propulsor: 'navio', diarias: 'missoes', temporada: 'missoes', historico: 'missoes', mascotes: 'taverna', oficiais: 'taverna', dano: 'progresso', defensivo: 'progresso', financeiro: 'progresso' };
 /** Abas que só aparecem a partir de um nível: antes disso, nem se fala nelas. */
-const TAB_LEVEL: Record<string, number> = { diarias: DAILY.minLevel, temporada: PASS.minLevel };
+const TAB_LEVEL: Record<string, number> = { diarias: DAILY.minLevel, temporada: PASS.minLevel, castelo: CASTLE.level };
 const groupOf = (name: string) => Object.keys(GROUPS).find((g) => GROUPS[g]!.some(([n]) => n === name)) ?? name;
 /** Marca no menu o assunto aberto. */
 function markMenu() {
@@ -385,6 +387,7 @@ export function openWindow(name: string) {
   if (w.id === 'win-taverna') openTaverna();
   if (name === 'mundo') openWorldMap();
   if (w.id === 'win-progresso') openProgress();
+  if (name === 'castelo') openCastelo();
   if (name === 'liga') openLeague();
   if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
   if (name === 'carreira') renderCareer(true);
@@ -485,7 +488,7 @@ export function initUi(onLogout: () => void) {
   });
   $('logoutBtn').onclick = onLogout;
   initNavio();
-  initMissions(); initTaverna(); initProgress();
+  initMissions(); initTaverna(); initProgress(); initCastelo();
 }
 
 /** O mercado redesenha no máximo a cada segundo (os campos de venda não perdem o que foi digitado). */

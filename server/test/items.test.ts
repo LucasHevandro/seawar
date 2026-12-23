@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   AMMO, HARPOONS, MAPS, type HarpoonKey, AMULET, BOARD, MEND, FROST, CENTER, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
   boardChance, boardCrew, boardDefense, boardPower, type ServerMsg,
-  normalizeGear } from '@seawar/shared';
+  bonusOf, dominantsOf, moduleCost, slotOpenCost, normalizeGear } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
@@ -216,6 +216,52 @@ test('taverna: o capitão escolhe quantos piratas embarcam, por navio e por pred
   assert.deepEqual(world.crewOf(p), { crew: 4, sabres: 1 });
   world.commandPreset(p, 'use', 1);
   assert.deepEqual(world.crewOf(p), { crew: cap, sabres: cap });
+});
+
+test('talentos dominantes: abrem de graça conforme a aba enche', () => {
+  const r = { madeira: 20, costado: 16 }; // 36 de 120 = 30%
+  assert.deepEqual(dominantsOf(r, 'casco').map((d) => d.name), ['Couraça polida']);
+  assert.equal(dominantsOf({ madeira: 20, costado: 15 }, 'casco').length, 0);
+  assert.equal(bonusOf({ ranks: r }, 'sloop').ward, 0.05);
+  assert.equal(dominantsOf({ monstros: 20, faro: 20, lendas: 20, estaleiro: 4 }, 'corsario').length, 3);
+});
+
+test('castelos: abrir nicho, melhorar, montar módulos, predefinição e pedidos tortos', () => {
+  const { world, notices } = setup();
+  const p = player(world, 'Castelao'), at = (...m: Record<string, unknown>[]) => { for (const x of m) world.commandCastle(p, x); };
+  p.pearls = 1e6; p.gold = 1e7; p.level = 5;
+  at({ action: 'open', castle: 'alojamento', slot: 0 });
+  assert.match(notices.at(-1)!, /abrem no nível 10/);
+  p.level = 12;
+  at({ action: 'fit', castle: 'alojamento', slot: 0, mod: 'enfermaria' });
+  assert.match(notices.at(-1)!, /Abra este nicho/);
+  at({ action: 'open', castle: 'alojamento', slot: 0 }, { action: 'open', castle: 'alojamento', slot: 0 });
+  assert.equal(p.pearls, 1e6 - slotOpenCost(0).pearls!, 'abrir de novo não cobra');
+  for (let i = 0; i < 3; i++) at({ action: 'mod', mod: 'enfermaria' });
+  assert.equal(p.gold, 1e7 - [0, 1, 2].reduce((n, l) => n + moduleCost(l).gold!, 0));
+  const hp0 = p.maxHp;
+  at({ action: 'fit', castle: 'alojamento', slot: 0, mod: 'enfermaria' });
+  assert.equal(p.bonus.hp, 0.005, 'o nível 3 do módulo é limitado pelo nicho 1');
+  at({ action: 'up', castle: 'alojamento', slot: 0, to: 5 });
+  assert.equal(p.bonus.hp, 0.015); assert.ok(p.maxHp > hp0);
+  const before = JSON.stringify(p.gear.castle), pearls = p.pearls;
+  at({ action: 'up', castle: 'alojamento', slot: 0, to: 11 }, { action: 'up', castle: 'alojamento', slot: 0, to: 5 }, { action: 'open', castle: 'x', slot: 0 }, { action: 'open', castle: 'proa', slot: 3 }, { action: 'open', castle: 'proa', slot: 0.5 },
+    { action: 'fit', castle: 'alojamento', slot: 0, mod: 'cacador' }, { action: 'fit', castle: 'alojamento', slot: 0, mod: 'armas' }, { action: 'mod', mod: '__proto__' });
+  assert.deepEqual([JSON.stringify(p.gear.castle), p.pearls], [before, pearls]);
+  // o mesmo módulo não fica em dois nichos
+  at({ action: 'open', castle: 'alojamento', slot: 1 }, { action: 'fit', castle: 'alojamento', slot: 1, mod: 'enfermaria' });
+  assert.deepEqual(p.gear.castle!.fit.alojamento, [null, 'enfermaria', null]);
+  at({ action: 'fill', castle: 'alojamento' });
+  assert.deepEqual(p.gear.castle!.fit.alojamento, ['enfermaria', null, null]);
+  assert.deepEqual(normalizeGear(JSON.parse(JSON.stringify(p.gear))).castle, p.gear.castle);
+  world.commandPreset(p, 'new');
+  at({ action: 'fit', castle: 'alojamento', slot: 0, mod: null });
+  assert.equal(p.bonus.hp, 0);
+  world.commandPreset(p, 'use', 0);
+  assert.equal(p.bonus.hp, 0.015);
+  p.combatT = 5;
+  at({ action: 'fit', castle: 'alojamento', slot: 0, mod: null });
+  assert.equal(p.bonus.hp, 0.015, 'em combate não troca');
 });
 
 test('esquiva: salva perdida contra alvo na fumaça pode vir marcada como esquivada; sem esquiva, nunca', () => {

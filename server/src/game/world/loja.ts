@@ -3,7 +3,7 @@ import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_EXT,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, RIGS, RIG_STEPS, isRigKey, rigNext, priceText, skillCost, skillSlots, skillText,
-  DAILY, logMission, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, MASTERY, MASTERY_SEAS, masteryPoints, masteryRank, PASS, PASS_GOALS, PASS_MAX, PASS_STEPS, newPass, passId, passOpen, passPrize, passStep, passText, type PassKind, type SeasonKey, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
+  DAILY, SKILL_GATE, bonusText, dominantsOf, skillOpen, type BonusKey, logMission, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, MASTERY, MASTERY_SEAS, masteryPoints, masteryRank, PASS, PASS_GOALS, PASS_MAX, PASS_STEPS, newPass, passId, passOpen, passPrize, passStep, passText, type PassKind, type SeasonKey, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
   GUIDE_LEVEL, openTest, seekOf, suggestMission, type Focus, type MonsterKey,
   type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
   type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
@@ -45,11 +45,14 @@ export abstract class Loja extends Oficina {
     const d = SKILLS[key], have = s.skills.ranks[key] ?? 0, n = Math.min(Math.floor(Number(count)), SKILL_MAX - have);
     if (!d || s.dead || !(Number(count) >= 1)) return;
     if (n <= 0) { this.ev.notify(s, `${d.name} já está no máximo.`, 'bad'); return; }
+    if (!skillOpen(s.skills.ranks, key)) { this.ev.notify(s, `${d.name} abre com ${SKILL_GATE} pontos no talento anterior da trilha.`, 'bad'); return; }
     if (!this.pay(s, skillCost(have, n))) return;
+    const before = dominantsOf(s.skills.ranks, d.branch).length;
     s.skills.ranks[key] = have + n;
     s.gear.cn.t = skillSlots(s.skills.ranks, 'gun'); s.gear.ext.t = skillSlots(s.skills.ranks, 'ext');
     this.refreshStats(s);
     this.ev.notify(s, `Talento ${d.name}: ${have + n}/${SKILL_MAX}, ${skillText(key, have + n)}.`, 'good');
+    for (const x of dominantsOf(s.skills.ranks, d.branch).slice(before)) this.ev.notify(s, `Talento Dominante: ${x.name}! ${Object.entries(x.bonus).map(([b, v]) => bonusText(b as BonusKey, v)).join(', ')}.`, 'good');
     this.ev.progress(s);
   }
 

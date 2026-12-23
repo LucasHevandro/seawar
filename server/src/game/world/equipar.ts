@@ -3,6 +3,7 @@ import {
   DESIGNS, EQUIP_CATS, EXTRA_SLOTS, GEMS, GEM_SLOTS, PETS, PRESET_MAX, PRESET_NAME_MAX, SHIP_MODELS,
   bestBattery, cannonSlots, countCannons, fitCannons, isCannonKey, spareCannons,
   addPrice, countExt, extSlots, extraSlotCost, fillExt, fitExt, isExtId, spareExt, isAvatarKey, isDesignKey, isEquipCat, isPetKey,
+  CASTLE, CASTLES, MODULES, MODULE_KEYS, isCastleKey, isModuleKey, moduleCost, newCastle, openSlots, slotLevel, slotOpenCost, slotUpCost, usableFit, type CastleFit,
   RIGS, RIG_SLOT_KEYS, bestRig, fitRig, isRigKey, isRigSlot, gemFreeSlot, parseGem, presetsOf, swapDesign, type CannonCount, type EquipCat, type EquipPreset, type GemId, type PetKey,
 } from '@seawar/shared';
 import type { PlayerShip } from './comum.ts';
@@ -135,6 +136,59 @@ export abstract class Equipar extends Loja {
     this.ev.progress(s);
   }
 
+  // ---------- castelos ----------
+  /** Abre e melhora nichos, melhora módulos e escolhe quais vão em cada castelo. */
+  commandCastle(s: PlayerShip, msg: { action?: unknown; castle?: unknown; slot?: unknown; to?: unknown; mod?: unknown }) {
+    const no = (t: string) => { this.ev.notify(s, t, 'bad'); };
+    if (s.dead) return;
+    if (s.level < CASTLE.level) return no(`Os castelos abrem no nível ${CASTLE.level}.`);
+    const c = s.gear.castle ?? newCastle(), hp = s.hp / s.maxHp, ward = s.maxWard ? s.ward / s.maxWard : 0;
+    if (msg.action === 'mod') {
+      const k = msg.mod;
+      if (!isModuleKey(k)) return;
+      const cur = c.mods[k] ?? 0;
+      if (cur >= CASTLE.max) return no(`${MODULES[k].name} já está no nível máximo.`);
+      if (!this.pay(s, moduleCost(cur))) return;
+      c.mods[k] = cur + 1; s.gear.castle = c;
+      this.ev.notify(s, `${MODULES[k].name} no nível ${cur + 1}.`, 'good');
+      return this.refit(s, hp, ward);
+    }
+    const k = msg.castle, i = Number(msg.slot);
+    if (!isCastleKey(k)) return;
+    const list = c.fit[k] ?? [null, null, null], put = (l: CastleFit[typeof k]) => { c.fit = usableFit(c, { ...c.fit, [k]: l }); s.gear.castle = c; this.refit(s, hp, ward); };
+    if (msg.action === 'fill') { // os módulos de nível mais alto nos nichos de nível mais alto
+      if (this.fighting(s)) return;
+      const mods = MODULE_KEYS.filter((m) => MODULES[m].castle === k && c.mods[m]).sort((a, b) => c.mods[b]! - c.mods[a]!), out: typeof list = [null, null, null];
+      [0, 1, 2].filter((x) => slotLevel(c, k, x)).sort((a, b) => slotLevel(c, k, b) - slotLevel(c, k, a)).forEach((x, n) => { out[x] = mods[n] ?? null; });
+      return put(out);
+    }
+    if (!Number.isInteger(i) || i < 0 || i >= CASTLE.slots) return;
+    const lvl = slotLevel(c, k, i);
+    if (msg.action === 'open') {
+      if (lvl) return;
+      if (!this.pay(s, slotOpenCost(openSlots(c)))) return;
+      const sl = c.slots[k] ??= [0, 0, 0];
+      sl[i] = 1; s.gear.castle = c;
+      this.ev.notify(s, `${CASTLES[k].name}: nicho ${i + 1} aberto.`, 'good');
+      return this.ev.progress(s);
+    }
+    if (!lvl) return no('Abra este nicho primeiro.');
+    if (msg.action === 'up') {
+      const to = Math.floor(Number(msg.to));
+      if (!(to > lvl && to <= CASTLE.max) || !this.pay(s, slotUpCost(lvl, to))) return;
+      c.slots[k]![i] = to;
+      this.ev.notify(s, `${CASTLES[k].name}: nicho ${i + 1} no nível ${to}.`, 'good');
+      return this.refit(s, hp, ward);
+    }
+    if (msg.action === 'fit') {
+      if (this.fighting(s)) return;
+      const m = msg.mod;
+      if (m !== null && (!isModuleKey(m) || MODULES[m].castle !== k)) return;
+      if (m && !c.mods[m]) return no(`Você ainda não tem: ${MODULES[m].name}.`);
+      put([0, 1, 2].map((x) => (x === i ? m : list[x] === m ? null : list[x] ?? null)));
+    }
+  }
+
   /** Compra encaixes extras: tudo ou nada. */
   private buySlots(s: PlayerShip, gun: unknown, ext: unknown) {
     const c = s.gear.cn, g = s.gear.ext, n = (v: unknown, have: number, max: number) => { const x = Math.floor(Number(v)); return x > 0 ? Math.min(x, max - have) : 0; };
@@ -150,7 +204,7 @@ export abstract class Equipar extends Loja {
   // ---------- predefinições ----------
   /** O navio como está agora: modelo, canhões, peças, mascote e design (as gemas acompanham o design). */
   private capture(s: PlayerShip, n: string): EquipPreset {
-    return { n, ship: s.model, cn: { ...s.gear.cn.fit[s.model] }, ext: { ...s.gear.ext.fit[s.model] }, rig: { ...s.gear.rig.fit[s.model] }, pet: s.ws.on, dsn: s.designs.on, cr: s.gear.crew?.[s.model] ?? null };
+    return { n, ship: s.model, cn: { ...s.gear.cn.fit[s.model] }, ext: { ...s.gear.ext.fit[s.model] }, rig: { ...s.gear.rig.fit[s.model] }, pet: s.ws.on, dsn: s.designs.on, cr: s.gear.crew?.[s.model] ?? null, ca: structuredClone(s.gear.castle?.fit ?? {}) };
   }
   /** Veste uma predefinição. O que ela não diz fica como está; devolve o que faltou. */
   private wear(s: PlayerShip, p: EquipPreset) {
@@ -164,6 +218,7 @@ export abstract class Equipar extends Loja {
     if (p.pet !== undefined) { if (!p.pet || s.ws.pets.includes(p.pet)) s.ws.on = p.pet; else miss.push(PETS[p.pet].name); }
     if (p.dsn !== undefined) { if (!p.dsn || s.designs.owned.includes(p.dsn)) swapDesign(s.designs, s.ws, p.dsn); else miss.push(DESIGNS[p.dsn].name); }
     if (p.cr) (s.gear.crew ??= {})[s.model] = { ...p.cr }; else if (p.cr === null && s.gear.crew) delete s.gear.crew[s.model];
+    if (p.ca && s.gear.castle) s.gear.castle.fit = usableFit(s.gear.castle, structuredClone(p.ca));
     this.refit(s, hp, ward);
     return miss;
   }

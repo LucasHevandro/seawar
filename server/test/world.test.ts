@@ -1376,6 +1376,10 @@ test('talentos: cada ponto custa mais que o anterior, tudo ou nada, até o 20', 
   assert.match(notices.at(-1)!, /já está no máximo/);
   // os que dão slots: só os inteiros contam
   p.gold = 1e6;
+  world.commandSkill(p, 'bateria', 3);
+  assert.match(notices.at(-1)!, /Bateria ampliada abre com 5 pontos/);
+  assert.equal(p.skills.ranks.bateria, undefined);
+  world.commandSkill(p, 'mira', 5); world.commandSkill(p, 'recarga', 5); world.commandSkill(p, 'carpintaria', 5);
   world.commandSkill(p, 'bateria', 3); world.commandSkill(p, 'encaixes', 3);
   assert.deepEqual([p.gear.cn.t, p.gear.ext.t], [4, 2]);
   p.gear.cn.own.ferro = 60; world.commandEquip(p, { action: 'fill', cat: 'canhoes' });
@@ -1386,7 +1390,8 @@ test('Amigo do estaleiro baixa o preço da loja; Faro de saqueador aumenta o our
   const { world } = setup();
   const p = veteran(world, 'Mercador', 12);
   p.gold = 1e6; p.pearls = 1e5; p.coins.dobrao = 1e4;
-  world.commandSkill(p, 'faro', 20); world.commandSkill(p, 'estaleiro', 20);
+  p.skills.ranks.faro = 1; // quem já tinha o talento antes da trilha segue subindo
+  world.commandSkill(p, 'faro', 19); world.commandSkill(p, 'estaleiro', 20);
   assert.equal(p.skills.ranks.estaleiro, 20);
   inPort(p); p.gold = 1000;
   const item = SHOP_ITEMS.find((i) => i.key === 'kit')!;

@@ -2,6 +2,7 @@
 import { SHIP_KEYS, type ShipModelKey } from './constants.ts';
 import { CANNON_KEYS, CANNON_MAX_LEVEL, cloneCannons, countCannons, fitCannons, newCannons, normalizeCannons, type CannonLevels, type CannonState } from './canhoes.ts';
 import { cloneRig, newRig, normalizeRig, type RigState } from './aparelho.ts';
+import { cloneCastle, normalizeCastle, type CastleState } from './castelos.ts';
 import { normalizeCrewWant, type CrewWant } from './hunt.ts';
 import type { Price } from './precos.ts';
 import type { Bonus, BonusKey } from './progression.ts';
@@ -77,10 +78,12 @@ export interface GearState {
   rig: RigState;
   /** piratas a bordo de cada navio, quando o capitão escolheu quantos */
   crew?: Partial<Record<ShipModelKey, CrewWant>>;
+  /** castelos do navio: nichos, módulos e montagem (ausente = ainda não começou) */
+  castle?: CastleState;
 }
 export const newGear = (): GearState => ({ wl: {}, cn: newCannons(), ext: { owned: {}, fit: {} }, rig: newRig() });
 export const cloneGear = (g: GearState): GearState => ({
-  wl: { ...g.wl }, cn: cloneCannons(g.cn), rig: cloneRig(g.rig), ...(g.crew ? { crew: Object.fromEntries(Object.entries(g.crew).map(([k, v]) => [k, { ...v }])) } : {}),
+  wl: { ...g.wl }, cn: cloneCannons(g.cn), rig: cloneRig(g.rig), ...(g.castle ? { castle: cloneCastle(g.castle) } : {}), ...(g.crew ? { crew: Object.fromEntries(Object.entries(g.crew).map(([k, v]) => [k, { ...v }])) } : {}),
   ext: { ...(g.ext.x ? { x: g.ext.x } : {}), ...(g.ext.t ? { t: g.ext.t } : {}), ...(g.ext.l ? { l: g.ext.l } : {}), owned: { ...g.ext.owned }, fit: Object.fromEntries(Object.entries(g.ext.fit).map(([k, v]) => [k, { ...v }])) },
 });
 export const extSlots = (g: GearState, ship: ShipModelKey) => EXT_SLOTS[ship] + (g.ext.x ?? 0) + (g.ext.t ?? 0) + (g.ext.l ?? 0);
@@ -138,6 +141,7 @@ export function normalizeGear(raw: unknown): GearState {
   for (const id of EXT_IDS) { const n = int(srcOwned[id], 0, MAX_EXT); if (n) out.ext.owned[id] = n; }
   const fit = (ext.fit && typeof ext.fit === 'object' ? ext.fit : {}) as Record<string, unknown>;
   for (const ship of SHIP_KEYS) { const c = fitExt(out, ship, fit[ship]); if (countExt(c)) out.ext.fit[ship] = c; }
+  if (o.castle) out.castle = normalizeCastle(o.castle);
   const crew = (o.crew && typeof o.crew === 'object' ? o.crew : {}) as Record<string, unknown>;
   for (const ship of SHIP_KEYS) { const w = normalizeCrewWant(crew[ship]); if (w) (out.crew ??= {})[ship] = w; }
   return out;

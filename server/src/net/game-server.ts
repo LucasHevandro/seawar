@@ -537,6 +537,7 @@ export class GameServer {
       case 'gear': world.commandGear(me, msg); break;
       case 'preset': world.commandPreset(me, msg.action, 'slot' in msg ? msg.slot : undefined, 'name' in msg ? msg.name : undefined); break;
       case 'equip': world.commandEquip(me, msg); break;
+      case 'castle': world.commandCastle(me, msg); break;
       case 'profile': world.commandProfile(me, msg); break;
       case 'rename': this.inOrder(me.accountId, () => this.rename(me, msg.name)).catch((e) => console.error('[nome]', e)); break;
       case 'passive': if (isPassiveKey(msg.item)) world.commandPassive(me, msg.item, !!msg.on); break;
