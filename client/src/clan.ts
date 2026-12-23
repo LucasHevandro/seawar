@@ -82,7 +82,7 @@ function foundHtml() {
       <input id="clName" maxlength="20" placeholder="Nome do clã (3 a 20)">
       <input id="clTag" maxlength="4" placeholder="Sigla" class="cl-tag-in">
     </div>
-    <div class="cl-colors">${CLAN_COLORS.map((col, i) => `<button class="cl-color${i === colorPick ? ' on' : ''}" data-color="${i}" style="background:${col}" title="Cor da bandeira"></button>`).join('')}</div>
+    <div class="cl-colors">${CLAN_COLORS.map((col, i) => `<button class="cl-color${i === colorPick ? ' on' : ''}" data-color="${i}" style="background:${col} !important" title="Cor da bandeira"></button>`).join('')}</div>
     <div class="cl-found"><button class="shop-btn" id="clFound" ${lvlOk && goldOk ? '' : 'disabled'}>Fundar<span>${coin(CLAN.foundGold)}</span></button>
       <small>${lvlOk ? '' : `Exige nível ${CLAN.foundLevel}. `}${goldOk ? '' : `Custa ${fmt(CLAN.foundGold)} de ouro.`}${lvlOk && goldOk ? 'Você será o líder.' : ''}</small></div>
     <p class="shop-note">Para entrar num clã existente, peça um convite a um líder ou oficial.</p>

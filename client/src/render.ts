@@ -10,6 +10,7 @@ import { t } from './i18n.ts';
 import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, VISIT_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, DESIGNS, SEASONS, TOWERS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
+import { drawSeaChart } from './worldmap.ts';
 import { CAPTAIN_ART, artOf, drawCaptainShip, petArt } from './navios.ts';
 import { moveTutorArrow } from './tutor.ts';
 import { visitSpots } from './missions.ts';
@@ -423,6 +424,7 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
       emit({ type: 'spark', x: pos.x + rnd(-22, 22), y: pos.y + rnd(-16, 16), z: rnd(35, 60), vz: rnd(25, 55), vx: rnd(-10, 10), vy: rnd(-10, 10), life: rnd(0.4, 0.8), size: rnd(2.5, 4), color: Math.random() < 0.5 ? '#ffb347' : '#ff6a2a' });
   }
   if (info.sh) drawShield(pos, size, now);
+  if (info.gd) drawShield(pos, size * 1.1, now, '255,205,110', '255,236,180'); // acabou de renascer: ninguém o fere
   if (info.rp) drawRepair(pos, size, now);
   if (info.fz) drawFrost(pos, size, now);
   if (info.sm && Math.random() < 0.7) // fumaça: nuvem cinza em volta do navio
@@ -722,12 +724,12 @@ function drawMine([id, x, y, mine]: MineSnap, now: number) {
 }
 
 /** Escudo: bolha azulada em volta do navio, pulsando. */
-function drawShield(pos: { x: number; y: number }, size: number, now: number) {
+function drawShield(pos: { x: number; y: number }, size: number, now: number, rgb = '120,200,255', edge = '190,235,255') {
   const c = toScreen(pos.x, pos.y, 34 * size), r = 78 * size, pulse = 0.5 + Math.sin(now / 160) * 0.15;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const grd = ctx.createRadialGradient(c.x, c.y, r * 0.55, c.x, c.y, r);
-  grd.addColorStop(0, 'rgba(120,200,255,0)'); grd.addColorStop(0.85, `rgba(120,200,255,${0.18 * pulse})`); grd.addColorStop(1, `rgba(190,235,255,${0.55 * pulse})`);
+  grd.addColorStop(0, `rgba(${rgb},0)`); grd.addColorStop(0.85, `rgba(${rgb},${0.18 * pulse})`); grd.addColorStop(1, `rgba(${edge},${0.55 * pulse})`);
   ctx.fillStyle = grd; ctx.beginPath(); ctx.ellipse(c.x, c.y, r, r * 0.8, 0, 0, TAU); ctx.fill();
   ctx.restore();
 }
@@ -741,6 +743,11 @@ function drawEdges(w: { w: number; h: number }, now: number) {
     band.addColorStop(0, 'rgba(6,12,14,0.75)'); band.addColorStop(1, 'rgba(6,12,14,0)');
     ctx.fillStyle = band;
     ctx.fillRect(Math.min(x1, x1 + nx * 90, x2), Math.min(y1, y1 + ny * 90, y2), Math.abs(x2 - x1) || 90, Math.abs(y2 - y1) || 90);
+    // além do limite: água escura, que some na névoa (as faixas de cima e de baixo cobrem os cantos)
+    const far = 1600, out = ctx.createLinearGradient(x1, y1, x1 - nx * 420, y1 - ny * 420);
+    out.addColorStop(0, 'rgba(6,12,14,0.75)'); out.addColorStop(1, 'rgba(6,10,13,0.97)');
+    ctx.fillStyle = out;
+    if (nx) ctx.fillRect(nx > 0 ? x1 - far : x1, y1, far, y2 - y1); else ctx.fillRect(x1 - far, ny > 0 ? y1 - far : y1, x2 - x1 + far * 2, far);
     if (!g) continue;
     const open = !!state.me && !seaBlock(g.to, state.me.lvl), q = EDGE;
     ctx.strokeStyle = open ? 'rgba(150,200,170,0.4)' : 'rgba(170,170,175,0.25)'; ctx.lineWidth = 3;
@@ -831,6 +838,26 @@ function drawSeason(kind: 'neve' | 'sol' | 'fogos' | 'nevoa', now: number) {
   }
 }
 
+/** Destino do navio: dois aros na água e quatro riscos, até ele chegar. */
+function drawDest(d: { x: number; y: number; t: number }, now: number) {
+  const breath = Math.sin(now / 300) * 3;
+  ctx.strokeStyle = 'rgba(255,235,160,0.85)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(d.x, d.y, 24 + breath, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.arc(d.x, d.y, 5, 0, TAU); ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + TAU / 8, c = Math.cos(a), s = Math.sin(a); ctx.moveTo(d.x + c * (31 + breath), d.y + s * (31 + breath)); ctx.lineTo(d.x + c * (43 + breath), d.y + s * (43 + breath)); }
+  ctx.stroke();
+}
+/** Tabuleta com o nome do que está sob o mouse. */
+function drawName(n: { x: number; y: number; text: string }) {
+  const p = toScreen(n.x, n.y, 60);
+  ctx.font = '14px Georgia, serif'; ctx.textAlign = 'center';
+  const w = ctx.measureText(n.text).width + 20;
+  ctx.fillStyle = 'rgba(28,19,11,0.88)'; ctx.fillRect(p.x - w / 2, p.y - 16, w, 24);
+  ctx.strokeStyle = '#6b5334'; ctx.lineWidth = 1; ctx.strokeRect(p.x - w / 2, p.y - 16, w, 24);
+  ctx.fillStyle = '#ffe9b8'; ctx.fillText(n.text, p.x, p.y + 1);
+}
+
 // ---------- quadro ----------
 let lastFrame = performance.now(), lastMini = 0;
 export function frame() {
@@ -869,6 +896,7 @@ export function frame() {
       const isTarget = id === me?.target;
       if (isTarget || id === state.hoverId) drawSelection(renderPos(s, now), isTarget, now, sizeOf(s.info));
     }
+    if (state.dest) drawDest(state.dest, now);
     drawGroundEffects(now);
     ctx.restore();
     // --- objetos em pé, de trás para a frente ---
@@ -903,6 +931,7 @@ export function frame() {
     // --- no ar ---
     drawAirParticles();
     drawAirEffects(now);
+    if (state.hoverName) drawName(state.hoverName);
   }
   ctx.restore();
   if (world) {
@@ -914,7 +943,7 @@ export function frame() {
       if (ss && MAPS[state.mapKey].persistent) drawSeason(SEASONS[ss.key].weather, now);
     }
     ctx.drawImage(vignette, 0, 0);
-    if (now - lastMini > 66) { lastMini = now; drawMinimap(); } // a carta não precisa de 60 quadros
+    if (now - lastMini > 66) { lastMini = now; drawMinimap(); drawSeaChart(); } // a carta não precisa de 60 quadros
   }
   requestAnimationFrame(frame);
 }

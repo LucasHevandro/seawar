@@ -63,7 +63,7 @@ export abstract class Inimigos extends Movimento {
     s.destX = s.destY = null;
     const range = s.def.range * (1 + tw.range);
     const hostile = (o: Ship | undefined): o is PlayerShip => {
-      if (!o || o.kind !== 'player' || o.dead || dist(s, o) > range) return false;
+      if (!o || o.kind !== 'player' || o.dead || o.safeT > 0 || dist(s, o) > range) return false;
       const rel = f.owner != null ? this.shared.clanRel(o.clanId, f.owner) : null;
       if (isFriendlyRel(rel)) return false;
       return s.dmgBy.has(o.id) || (rel === 'guerra' && this.map.pvp); // no mar inicial, só revida
@@ -162,7 +162,7 @@ export abstract class Inimigos extends Movimento {
 
   /** Navios só brigam com quem atirou neles (ou na frota). */
   protected foeOf(s: NpcShip, o: Ship | undefined): o is PlayerShip {
-    return !!o && o.kind === 'player' && !o.dead && s.dmgBy.has(o.id);
+    return !!o && o.kind === 'player' && !o.dead && o.safeT <= 0 && s.dmgBy.has(o.id);
   }
 
   protected npcThink(s: NpcShip) {

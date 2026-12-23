@@ -3,7 +3,7 @@
 import { bonusOf, bonusText, priceWith, type BonusKey,
   RIGS, RIG_KEYS, RIG_MAX_LEVEL, RIG_SLOTS, RIG_SLOT_KEYS, rigNext, rigStats, type RigKey,
   EXTENSIONS, EXT_KEYS, EXT_MAX_LEVEL, extId, extPrice, extStats, extUpPrice, meltable, mulPrice, type ExtKey,
-  COINS, COIN_KEYS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
+  BONUS, COINS, COIN_KEYS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
 import { pearl } from './progress.ts';
 import { canPay, discounted, lackText, payOk, priceHtml, walletHtml } from './carteira.ts';
 import { t } from './i18n.ts';
@@ -80,6 +80,29 @@ function showCat(query = '') {
   const body = $('shopBody');
   body.querySelectorAll<HTMLElement>('[data-scat]').forEach((s) => { s.hidden = !query && s.dataset.scat !== shopCat; });
   body.querySelectorAll<HTMLElement>('[data-cat]').forEach((b) => b.classList.toggle('on', !query && b.dataset.cat === shopCat));
+  trim(!!query);
+}
+
+/** Mostra tudo, até o que só abre daqui a muitos níveis? */
+let seeAll = false;
+/** Nível para usar cada item de suprimento (os outros servem desde o começo). */
+const ITEM_LEVEL: Partial<Record<StockKey, number>> = { bilhete: BONUS.minLevel, medalhao: MAPS.motim.minLevel };
+/** Deixa à vista o que já dá para usar e, de cada seção, só a próxima coisa a abrir. A busca procura em tudo. */
+function trim(searching: boolean) {
+  const me = state.me, body = $('shopBody');
+  if (!me) return;
+  const later = <K extends string>(attr: string, keys: readonly K[], level: (k: K) => number, mine: (k: K) => boolean) => {
+    const shut = keys.filter((k) => level(k) > me.lvl && !mine(k)).sort((a, b) => level(a) - level(b));
+    shut.forEach((k, i) => body.querySelector(`[data-${attr}="${k}"]`)?.classList.toggle('later', i > 0 && !seeAll && !searching));
+    for (const k of keys) if (!shut.includes(k)) body.querySelector(`[data-${attr}="${k}"]`)?.classList.remove('later');
+  };
+  later('stock', SHOP_ITEMS.map((i) => i.key), (k) => ITEM_LEVEL[k] ?? 1, (k) => me.stock[k] > 0);
+  later('ship', SHIP_KEYS, (k) => SHIP_MODELS[k].level, (k) => me.fleet.includes(k));
+  later('gun', CANNON_KEYS, (k) => CANNONS[k].level, (k) => !!me.gear.cn.own[k]);
+  later('ext', EXT_KEYS, (k) => EXTENSIONS[k].level, () => false);
+  for (const slot of RIG_SLOT_KEYS) later('rig', RIG_KEYS.filter((k) => RIGS[k].slot === slot), (k) => rigNext(0)!.level, (k) => !!me.gear.rig.own[k]);
+  const all = body.querySelector<HTMLElement>('.see-all');
+  if (all && all.textContent !== (seeAll ? 'Só o que uso' : 'Ver tudo')) all.textContent = seeAll ? 'Só o que uso' : 'Ver tudo';
 }
 
 /** Monta a janela (uma vez por abertura). Os valores mudam em updateShop(). */
@@ -88,7 +111,7 @@ export function renderShop() {
   attachSearch(body, 'Buscar na loja…', showCat);
   body.innerHTML = `
     <div id="shopStatus" class="shop-status ok"></div>
-    <div class="shop-cols"><nav class="shop-cats">${CATS.map(([k, ic, n]) => `<button data-cat="${k}"><span>${ic}</span>${n}</button>`).join('')}</nav><div class="shop-list">
+    <div class="shop-cols"><nav class="shop-cats">${CATS.map(([k, ic, n]) => `<button data-cat="${k}"><span>${ic}</span>${n}</button>`).join('')}<button class="see-all" title="A loja mostra o que você já pode usar e a próxima coisa a abrir"></button></nav><div class="shop-list">
     <section data-scat="especiais">
     <p class="shop-note" id="noRegion">Este mar não tem mercado de moeda regional.</p>
     <div id="regionShop">
@@ -178,6 +201,7 @@ export function renderShop() {
       applySearch(body); $('win-loja').scrollTop = 0;
     };
   });
+  body.querySelector<HTMLButtonElement>('.see-all')!.onclick = () => { seeAll = !seeAll; updateShop(); };
   body.querySelectorAll<HTMLButtonElement>('[data-regionbuy]').forEach((b) => {
     b.onclick = () => send({ type: 'region', offer: b.dataset.regionbuy as RegionOfferKey });
   });
@@ -230,8 +254,6 @@ export function renderShop() {
     const model = b.dataset.shipbtn as ShipModelKey;
     b.onclick = () => send(state.me?.fleet.includes(model) ? { type: 'switchShip', model } : { type: 'buyShip', model });
   });
-  // a descrição ocupa uma linha; inteira ao passar o mouse
-  body.querySelectorAll<HTMLElement>('.shop-info > small:not(.have)').forEach((s) => { s.title = s.textContent ?? ''; });
   updateShop();
   applySearch(body);
 }
@@ -256,6 +278,11 @@ export function updateShop() {
   document.querySelectorAll<HTMLElement>('#regionShop .region-block').forEach((b) => { b.hidden = !open(b.dataset.coin as CoinKey); });
   $('regionShop').hidden = !COIN_KEYS.some(open);
   $('noRegion').style.display = COIN_KEYS.some(open) ? 'none' : '';
+  // sem mercado regional aqui, a categoria só aparece em Ver tudo
+  const special = COIN_KEYS.some(open) || seeAll;
+  document.querySelector<HTMLElement>('#shopBody [data-cat="especiais"]')!.hidden = !special;
+  if (!special && shopCat === 'especiais') { shopCat = 'suprimentos'; applySearch($('shopBody')); }
+  trim(!!$('win-loja').querySelector<HTMLInputElement>('.list-search input')?.value.trim());
   for (const k of REGION_OFFER_KEYS) {
     if (!open(REGION_SHOP[k].coin)) continue;
     const o = REGION_SHOP[k], b = document.querySelector<HTMLButtonElement>(`[data-regionbuy="${k}"]`)!;

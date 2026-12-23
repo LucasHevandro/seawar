@@ -14,6 +14,7 @@ export * from './maestria.ts';
 export * from './maps.ts';
 export * from './bonus.ts';
 export * from './ascensao.ts';
+export * from './rumo.ts';
 export * from './combat.ts';
 export * from './hunt.ts';
 export * from './progression.ts';

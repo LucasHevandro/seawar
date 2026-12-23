@@ -34,6 +34,7 @@ export abstract class Grupo extends Equipar {
     if (rel === 'mesmo') return `${vic.name} é do seu clã.`;
     if (rel === 'alianca') return `${vic.name} é de um clã aliado.`;
     if (rel === 'pacto') return `${vic.name} é de um clã com quem vocês têm pacto de não agressão.`;
+    if (vic.safeT > 0) return `${vic.name} acabou de voltar ao mar: protegido por ${Math.ceil(vic.safeT)}s.`;
     return pvpBlock(this.map); // o mar inteiro vale
   }
   protected tellParty(partyId: number, text: string, kind?: 'bad' | 'good', except?: PlayerShip) {
@@ -286,7 +287,7 @@ export abstract class Grupo extends Equipar {
     this.levelUp(s);
     const test = openTest(s.xp, tests);
     if (test && !was) {
-      s.missions.prog = test.goals.map(() => 0);
+      s.missions.prog = test.goals.map(() => 0); s.missions.foc = 'teste';
       this.ev.notify(s, `Teste de Ascensão: ${test.name}! ${test.goals.map(testGoalText).join(' e ')} para chegar ao nível ${test.level}.`, 'good');
     }
   }

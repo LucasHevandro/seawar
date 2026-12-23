@@ -2,7 +2,7 @@
 import type { Spot } from '../../db/repo.ts';
 import {
   BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_PIECES,
-  NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, batteryOf, bestBattery, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, clonePresets, cloneSkills, cloneWorkshop,
+  NO_SKILLS, RAID, RESPAWN_HP, RESPAWN_SAFE, SHIP_MODELS, WRECK, achDef, addBonus, batteryOf, bestBattery, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, clonePresets, cloneSkills, cloneWorkshop,
   isBonusKey, missing, priceText, type Price, cloneMissions, newGear, newWorkshop, playerLevel, rankFor, shipStats, splitReward, gemBonus, achBonus, achSlots, masteryBonus, cloneStanding, grantSlots, leagueBonus, leagueSlots, newStanding, seaFortBonus, type BonusDef, type TestGoal, type DailyGoal, type PassKind, type TutorStep, type CoinKey,
   type FortKey, type MapDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
 } from '@seawar/shared';
@@ -118,7 +118,7 @@ export abstract class Base {
       hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, bat: batteryOf(gear.cn, gear.wl, p.model), def, ward: st.maxWard, maxWard: st.maxWard,
       ammo: 'ferro', attacking: false, repairing: false, combatT: 0,
       harpoonCd: 0, harpoon: 'arpao', boarding: null, boardCd: 0, hookT: 0, boardSafe: 0, forgeT: 0, ironT: 0, repairDue: 0, repairPaid: 0,
-      stock: { ...p.stock }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, mendT: 0, passives: new Set(), partyId: null,
+      stock: { ...p.stock }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, safeT: 0, smokeT: 0, mendT: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, rank, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, presets: clonePresets(p.presets ?? {}), bonus, gear,
       coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, heat: 0, bonusCd: null, regatta: null,
@@ -214,7 +214,7 @@ export abstract class Base {
     s.vx = s.vy = 0; s.destX = s.destY = null; s.targetId = null;
     s.attacking = s.repairing = false; s.regatta = null; // trocar de mar encerra a regata
     s.dead = false; s.respawnT = 0; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.burnBy = s.poisonBy = null;
-    if (s.hp <= 0) { s.hp = Math.ceil(s.maxHp * RESPAWN_HP); s.ward = s.maxWard; }
+    if (s.hp <= 0) { s.hp = Math.ceil(s.maxHp * RESPAWN_HP); s.ward = s.maxWard; s.safeT = RESPAWN_SAFE; }
     // o bônus dos fortes é de cada mar: o casco muda de tamanho sem reparar nem ferir o navio
     const hp = s.hp / s.maxHp, ward = s.maxWard ? s.ward / s.maxWard : 0;
     this.refreshStats(s);
@@ -248,7 +248,7 @@ export abstract class Base {
 
   protected respawn(s: Ship) {
     s.dead = false; s.hp = s.kind === 'player' ? Math.ceil(s.maxHp * RESPAWN_HP) : s.maxHp; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.vx = s.vy = 0;
-    if (s.kind === 'player') { Object.assign(s, this.startSpot()); s.ward = s.maxWard; this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) }); }
+    if (s.kind === 'player') { Object.assign(s, this.startSpot()); s.ward = s.maxWard; s.safeT = RESPAWN_SAFE; this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) }); }
     else {
       const p = this.freeSpot(4); // num ponto qualquer do mar, só não em cima de outra
       s.x = p.x; s.y = p.y; s.dmgBy.clear(); s.heldT = 0; s.destX = s.destY = null; s.wanderT = 0; s.roaming = false; s.calmT = 0;
@@ -268,7 +268,7 @@ export abstract class Base {
       x: Math.round(s.x), y: Math.round(s.y), a: +s.angle.toFixed(2),
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
-      ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}),
+      ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}), ...(s.kind === 'player' && s.safeT > 0 ? { gd: 1 as const } : {}),
       ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), ...(s.gear.rig.fit[s.model]?.proa ? { pr: s.gear.rig.fit[s.model]!.proa } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), ...(s.league.div !== 'bronze' ? { dv: s.league.div } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: s.def.power, ...(s.merc ? { c: s.merc.color, cl: s.merc.tag, mc: 1 as const } : s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }

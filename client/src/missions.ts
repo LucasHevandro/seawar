@@ -2,10 +2,12 @@
 // O servidor confere tudo; aqui só mostramos e enviamos aceitar, receber e abandonar.
 import {
   DAILY, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, FACTIONS, REP, repTier, MAX_ACTIVE_MISSIONS, MAX_LEVEL, MISSION_KEYS, MONSTERS, MONSTER_KEYS, SEA_NAMES, TESTS, goalText, levelCap, missionBlock, missionDef, openTest,
-  COINS, DESIGNS, MASTERIES, MASTERY, MASTERY_SEAS, achGain, isMasterySea, masteryState, PASS, PASS_BATCHES, PASS_GOALS, PASS_MAX, PASS_STEPS, SEASONS, passOpen, passOpensAt, passPrize, passStep, passText, STORY_KEYS, storyNext, visitSpot, testGoalText, testProgress, unlocksAt, xpAt,
+  COINS, DESIGNS, MASTERIES, MASTERY, MASTERY_SEAS, achGain, isMasterySea, masteryState, PASS, PASS_BATCHES, PASS_GOALS, PASS_MAX, PASS_STEPS, SEASONS, passOpen, passOpensAt, passPrize, passStep, passText, STORY_KEYS, storyNext, focusOf, suggestMission, tutorNext, visitSpot, testGoalText, testProgress, unlocksAt, xpAt,
   type MeSnap, type PassPrize, type SeasonKey, type MissionDef, type MissionKey, type MonsterKey, type StockKey,
 } from '@seawar/shared';
 import { leagueState } from './league.ts';
+import { $live } from './dom.ts';
+import { heading } from './rumo.ts';
 import { send } from './net.ts';
 import { state } from './state.ts';
 
@@ -52,8 +54,8 @@ function pathHtml(me: MeSnap) {
     : `<small>${next.goals.map(testGoalText).join(' · ')}</small><small>Abre com a barra cheia no nível ${levelCap(tests)}</small>`;
   return `<div class="m-path${test ? ' open' : ''}"><b>Caminho para o nível ${me.lvl + 1}</b><ol>
     ${step(!!test, 'Experiência', bar(have, need))}
-    ${step(false, `Teste de Ascensão do nível ${next.level}: ${next.name}`, `${test ? `<small>${next.desc}</small>` : ''}${goals}`)}</ol>
-    <small>Prêmio: ${coin(next.reward.gold)} · ${next.reward.pearls} pérolas${opens.length ? `. Abre: ${opens.join(', ')}` : ''}</small></div>`;
+    ${!test && me.lvl < levelCap(tests) ? '' : step(false, `Teste de Ascensão do nível ${next.level}: ${next.name}`, `${test ? `<small>${next.desc}</small>` : ''}${goals}`)}</ol>
+    ${!test && me.lvl < levelCap(tests) ? '' : `<small>Prêmio: ${coin(next.reward.gold)} · ${next.reward.pearls} pérolas${opens.length ? `. Abre: ${opens.join(', ')}` : ''}</small>`}</div>`;
 }
 
 /** As três missões do dia: contam e pagam sozinhas, então não têm botão. */
@@ -130,7 +132,10 @@ function storyHtml(me: MeSnap, row: (k: MissionKey) => string) {
 let lastSig = '';
 type MTab = 'historia' | 'dia' | 'temporada' | 'ativas' | 'livres' | 'presas' | 'cumpridas';
 let mTab: MTab = 'livres';
-/** Ao abrir: mostra as ativas, se houver; senão, o que dá para aceitar. */
+/** Missão de facção só para quem já tem o respeito dela. */
+const trusted = (me: MeSnap) => (k: MissionKey) => { const f = missionDef(k).faction; return !f || repTier(me.fr?.[f] ?? 0) >= REP.contracts; };
+const suggestion = (me: MeSnap) => suggestMission(me.ms, me.lvl, trusted(me));
+/** Ao abrir: mostra as ativas, se houver; senão, as do dia ou o que dá para aceitar. */
 export function openMissions() { mTab = Object.keys(state.me?.ms.active ?? {}).length ? 'ativas' : state.me?.ms.day && dailyDone(state.me.ms.day) < DAILY.slots ? 'dia' : 'livres'; renderMissions(true); }
 
 export function renderMissions(force = false) {
@@ -140,6 +145,7 @@ export function renderMissions(force = false) {
   if (!force && sig === lastSig) return;
   lastSig = sig;
   const active = me.ms.active, nActive = Object.keys(active).length;
+  const focus = focusOf(me.ms, me.xp), next = nActive ? null : suggestion(me);
   const row = (k: MissionKey) => {
     const d = missionDef(k), prog = active[k], done = me.ms.done.includes(k);
     const repLock = !!d.faction && repTier(me.fr?.[d.faction] ?? 0) < REP.contracts;
@@ -149,6 +155,7 @@ export function renderMissions(force = false) {
       const ready = prog >= d.goal.count;
       btns = `<button class="shop-btn" data-m="claim" data-id="${k}" ${ready ? '' : 'disabled'}
                 title="${ready ? '' : 'Ainda não cumprida'}">Receber</button>
+              ${ready ? '' : focus === k ? '<span class="m-focus" title="A seta segue este objetivo">➤ Em destaque</span>' : `<button class="m-abandon m-follow" data-m="focus" data-id="${k}" title="Pôr em destaque: a seta passa a seguir esta missão">➤</button>`}
               <button class="m-abandon" data-m="abandon" data-id="${k}" title="Abandonar (perde o progresso)">✕</button>`;
     } else if (done) btns = '<span class="m-done">✔ Cumprida</span>';
     else if (locked) btns = `<span class="m-lock"${shut ? ` title="${shut}"` : ''}>🔒 ${shut ? `Nível ${d.level}` : REP.names[REP.contracts]}</span>`;
@@ -166,16 +173,16 @@ export function renderMissions(force = false) {
     if (me.ms.done.includes(k)) return 'cumpridas';
     return missionBlock(k, me.lvl) || (d.faction && repTier(me.fr?.[d.faction] ?? 0) < REP.contracts) ? 'presas' : 'livres';
   };
+  const day = me.lvl >= DAILY.minLevel, pass = me.lvl >= PASS.minLevel; // antes disso, nem se fala nelas
   const TABS: [MTab, string, string][] = [
     ['historia', 'História', ''],
-    ['dia', 'Do dia', ''],
-    ['temporada', 'Temporada', ''],
-    ['ativas', 'Ativas', 'Nenhuma missão ativa. Aceite uma na aba Disponíveis.'],
+    ...(day ? [['dia', 'Do dia', '']] as [MTab, string, string][] : []),
+    ...(pass ? [['temporada', 'Temporada', '']] as [MTab, string, string][] : []),
+    ['ativas', 'Ativas', next ? 'Você está sem missão. Que tal esta?' : 'Nenhuma missão ativa. Aceite uma na aba Disponíveis.'],
     ['livres', 'Disponíveis', 'Nada disponível agora: suba de nível ou cumpra as ativas.'],
-    ['presas', 'Bloqueadas', 'Nenhuma missão bloqueada.'],
     ['cumpridas', 'Cumpridas', 'Nenhuma missão cumprida ainda.'],
   ];
-  const of = (m: MTab) => MISSION_KEYS.filter((k) => (m === 'ativas' || !missionDef(k).fim) && kind(k) === m), list = mTab === 'historia' ? [] : of(mTab);
+  const of = (m: MTab) => MISSION_KEYS.filter((k) => (m === 'ativas' || !missionDef(k).fim) && kind(k) === m), list = mTab === 'historia' ? [] : of(mTab), later = MISSION_KEYS.map((k) => missionDef(k).level).filter((l) => l > me.lvl);
   const tale = list.filter((k) => missionDef(k).fim), story = list.filter((k) => !missionDef(k).fim && !missionDef(k).repeat && !missionDef(k).desafio), dares = list.filter((k) => missionDef(k).desafio), contracts = list.filter((k) => missionDef(k).repeat);
   $('missionsBody').innerHTML = `
     <div class="shop-status ok">Aceite, cumpra e receba em qualquer mar.
@@ -183,14 +190,17 @@ export function renderMissions(force = false) {
     ${pathHtml(me)}
     <div class="cl-tabs">${TABS.map(([m, n]) => `<button data-mtab="${m}" class="${m === mTab ? 'on' : ''}">${n}${m === 'temporada' ? (ss ? ` (${passStep(ss.pass?.pts ?? 0)}/${PASS_STEPS})` : '') : ` (${m === 'historia' ? `${STORY_KEYS.filter((k) => me.ms.done.includes(k)).length}/${STORY_KEYS.length}` : m === 'dia' ? `${me.ms.day ? dailyDone(me.ms.day) : 0}/${DAILY.slots}` : of(m).length})`}</button>`).join('')}</div>
     ${mTab === 'historia' ? storyHtml(me, row) : mTab === 'dia' ? dailyHtml(me) : mTab === 'temporada' ? seasonHtml(me) : list.length ? '' : `<p class="shop-note">${TABS.find(([m]) => m === mTab)![2]}</p>`}
+    ${mTab === 'ativas' && next ? row(next) : ''}
     ${tale.length ? `<h4>História</h4>${tale.map(row).join('')}` : ''}
     ${story.length ? `<h4>Campanha</h4>${story.map(row).join('')}` : ''}
     ${dares.length ? `<h4>Desafios</h4>${dares.map(row).join('')}` : ''}
-    ${contracts.length ? `<h4>Contratos (repetíveis)</h4>${contracts.map(row).join('')}` : ''}`;
+    ${contracts.length ? `<h4>Contratos (repetíveis)</h4>${contracts.map(row).join('')}` : ''}
+    ${mTab === 'livres' && later.length ? `<p class="shop-note">Novas missões no nível ${Math.min(...later)}.</p>` : ''}`;
   $('missionsBody').querySelectorAll<HTMLButtonElement>('[data-mtab]').forEach((b) => { b.onclick = () => { mTab = b.dataset.mtab as MTab; renderMissions(true); }; });
   $('missionsBody').querySelectorAll<HTMLButtonElement>('[data-m]').forEach((b) => {
     b.onclick = () => {
       if (b.dataset.m === 'claim' && missionDef(b.dataset.id as MissionKey).fim) mTab = 'historia'; // o desfecho fica no diário
+      if (b.dataset.m === 'focus') { send({ type: 'focus', id: b.dataset.id as MissionKey }); return; }
       send({ type: 'mission', action: b.dataset.m as 'accept' | 'claim' | 'abandon', id: b.dataset.id as MissionKey });
     };
   });
@@ -201,23 +211,26 @@ let lastTrack = '';
 export function updateMissionTracker() {
   const me = state.me, el = $('missionTracker');
   if (!me) return;
-  const keys = Object.keys(me.ms.active) as MissionKey[];
+  const keys = Object.keys(me.ms.active) as MissionKey[], focus = focusOf(me.ms, me.xp), next = keys.length || tutorNext(me.ms.tut) && !me.ms.tut!.off ? null : suggestion(me);
+  const way = heading(), hint = $('focusHint');
+  if (hint) $live('focusHint').textContent = way?.text ?? '';
   const test = openTest(me.xp, me.ms.tests), pct = Math.floor(xpPart(me) * 100), ended = me.lvl >= MAX_LEVEL;
   const ss = season(me), nPass = passStep(ss?.pass?.pts ?? 0), going = !!ss?.pass && nPass < PASS_STEPS;
-  const mast = seaMastery(me), sig = JSON.stringify([me.ms, me.lvl, pct, ss?.key, mast]);
+  const mast = seaMastery(me), sig = JSON.stringify([me.ms, me.lvl, pct, ss?.key, mast, focus, next]);
   if (sig === lastTrack) return;
   lastTrack = sig;
-  $('missionPanel').hidden = ended && keys.length === 0 && !(me.ms.day && dailyDone(me.ms.day) < DAILY.slots) && !going && !mast;
-  const steps = test ? testProgress(test, me.ms) : [];
+  $('missionPanel').hidden = ended && keys.length === 0 && !next && !(me.ms.day && dailyDone(me.ms.day) < DAILY.slots) && !going && !mast;
+  const steps = test ? testProgress(test, me.ms) : [], hintRow = '<div class="t-hint" id="focusHint"></div>';
   const goal = ended ? (mast ? `<div class="t-row t-path"><b>Maestria</b><span>grau ${mast.rank}${mast.need ? ` · ${mast.have}/${mast.need}` : ''}</span></div>` : '') : test
-    ? `<div class="t-row t-path ok"><b>Teste de Ascensão</b><span>nível ${test.level}</span></div>${test.goals.map((g, i) => `<div class="t-row${steps[i]! >= g.count ? ' ok' : ''}"><b>${testGoalText(g)}</b><span>${steps[i]}/${g.count}</span></div>`).join('')}`
+    ? `<div class="t-row t-path ok${focus === 'teste' ? ' focus' : ''}" data-focus="teste"><b>Teste de Ascensão</b><span>nível ${test.level}</span></div>${test.goals.map((g, i) => `<div class="t-row t-goal${steps[i]! >= g.count ? ' ok' : ''}${focus === 'teste' ? ' focus' : ''}"><b>${testGoalText(g)}</b><span>${steps[i]}/${g.count}</span></div>`).join('')}${focus === 'teste' ? hintRow : ''}`
     : `<div class="t-row t-path"><b>Nível ${me.lvl}</b><span>XP ${pct}%</span></div>`;
   const day = me.ms.day, nDay = day ? dailyDone(day) : 0;
   const daily = day && nDay < DAILY.slots ? `<div class="t-row"><b>Missões do dia</b><span>${nDay}/${DAILY.slots}</span></div>` : '';
   const pass = going ? `<div class="t-row"><b>Passe da temporada</b><span>${nPass}/${PASS_STEPS}</span></div>` : '';
   el.innerHTML = goal + daily + pass + keys.map((k) => {
     const d = missionDef(k), p = me.ms.active[k]!, ok = p >= d.goal.count;
-    return `<div class="t-row${ok ? ' ok' : ''}"><b>${d.name}</b><span>${ok ? '✔ pronta: receba' : `${p}/${d.goal.count}`}</span></div>`;
-  }).join('');
+    return `<div class="t-row${ok ? ' ok' : ''}${focus === k ? ' focus' : ''}"${ok ? '' : ` data-focus="${k}"`} title="${ok ? 'Abre a janela Missões' : focus === k ? 'A seta segue este objetivo' : 'Clique: pôr em destaque'}"><b>${d.name}</b><span>${ok ? '✔ pronta: receba' : `${p}/${d.goal.count}`}</span></div>${focus === k ? hintRow : ''}`;
+  }).join('') + (next ? `<div class="t-next"><small>Sugestão</small><b>${missionDef(next).name}</b><button data-take="${next}">Aceitar</button></div>` : '');
+  if (way && $('focusHint')) $('focusHint').textContent = way.text;
 }
 

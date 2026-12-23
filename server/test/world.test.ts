@@ -4,7 +4,7 @@ import {
   AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, CENTER, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE,
   HARPOON, STORY_KEYS, storyNext, missionDef, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, GEM, parseGem, priceWith, skillCost, spentPoints,
   FORTS, FORT_KEYS, PARTY, partyShare, CANNONS, plainSalvo, salvoDmg, dmgMul, MAPS, BONUS, BONUS_MAPS, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, missionBlock, rankFor, respawnWait, MAX_LEVEL, TESTS, testsFor, xpAt, xpStep, xpCap, admiralQuota, isBeast, MISSION_KEYS,
-  RESPAWN_HP, DIVISIONS,
+  RESPAWN_HP, RESPAWN_SAFE, DIVISIONS,
 } from '@seawar/shared';
 import { xpFor } from './niveis.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -144,7 +144,7 @@ test('PvP: afundar outro capitão dá recompensa pelo posto dele, uma vez a cada
     engage(world, a, b.id);
     for (let i = 0; i < 40 * TICK_RATE && !b.dead; i++) world.tick();
     assert.equal(b.dead, true);
-    ticks(world, 6); // b renasce
+    ticks(world, 6 + RESPAWN_SAFE); // b renasce e perde a proteção
   };
   sinkB();
   const r = pvpReward(b.rank);

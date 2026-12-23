@@ -238,6 +238,8 @@ export const SMOKE = { time: 6, dodge: 0.3 } as const;
 export const BELL = { range: 650, min: 120 } as const;
 /** Ao afundar, o navio volta ao mar aberto com esta fração do casco. */
 export const RESPAWN_HP = 0.4;
+/** Segundos sem levar dano depois de renascer; atacar encerra antes. */
+export const RESPAWN_SAFE = 10;
 /**
  * Canhão de reparo: conserta `heal` do casco do aliado, no máximo `cap` do casco de quem atira (navio pequeno não
  * enche um galeão), e o mesmo navio só aceita outro remendo depois de `fresh` segundos, venha de quem vier.

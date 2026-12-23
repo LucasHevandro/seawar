@@ -9,6 +9,7 @@ import { initNavio, openNavio, renderNavio, shipPinned } from './navio.ts';
 import { portrait } from './retratos.ts';
 import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindow } from './clan.ts';
 import { send } from './net.ts';
+import type { Focus, MissionKey } from '@seawar/shared';
 import { leagueState, openLeague, renderLeague, updateEventBar } from './league.ts';
 import { fmtRace, EVENTS, PERKS, PETS, bonusText, type PerkKey } from '@seawar/shared';
 import { keyLabel, onSettings, settings, saveSettings, type ChatShowKey, type KeyAction } from './settings.ts';
@@ -182,6 +183,7 @@ function updateBuffs(mine: { sh?: 1; sm?: 1; sl: 0 | 1; br: 0 | 1; pz?: 1; fz?: 
   if (perks.length) out.push({ i: '🏴', t: 'Benefícios do clã: ' + perks.map(([k, n]) => `${PERKS[k].name} (${bonusText(PERKS[k].stat, PERKS[k].per * n)})`).join(', ') });
   const ev = leagueState.events.active;
   if (ev) out.push({ i: EVENTS[ev.key].icon, t: EVENTS[ev.key].name, c: leftTxt(ev.end - now) });
+  if (me.safe) out.push({ i: '⚓', t: 'Protegido depois de renascer: ninguém fere seu navio até você atacar', c: `${Math.ceil(me.safe)}s` });
   if (mine.sh) out.push({ i: '🛡️', t: 'Escudo' });
   if (mine.sm) out.push({ i: '🌫️', t: 'Fumaça: mais esquiva' });
   if (mine.sl) out.push({ i: '⛓', t: 'Velas rasgadas: lento', bad: true });
@@ -442,7 +444,13 @@ function renderRanking() {
 export function initUi(onLogout: () => void) {
   followChat();
   initTutor();
-  $('missionTracker').onclick = () => openWindow('missoes');
+  // clicar numa missão a põe em destaque; no resto, abre a janela
+  $('missionTracker').onclick = (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-take], [data-focus]');
+    if (el?.dataset.take) send({ type: 'mission', action: 'accept', id: el.dataset.take as MissionKey });
+    else if (el?.dataset.focus && !el.classList.contains('focus')) send({ type: 'focus', id: el.dataset.focus as Focus });
+    else openWindow('missoes');
+  };
   $('tAttack').onclick = () => send({ type: 'attack', on: !state.me?.att });
   $('tBoard').onclick = () => send({ type: 'board' });
   $('tInspect').onclick = () => { $('tInfo').hidden = !$('tInfo').hidden; $('tInspect').classList.toggle('on', !$('tInfo').hidden); updateHud(); };

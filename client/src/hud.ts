@@ -1,14 +1,14 @@
 // Barra de baixo: medidores (Couraça, casco, canhões e experiência), atalhos 1 a 0 em várias
 // páginas, fileira de comandos e os menus suspensos (munição, arpão, itens...) que abrem acima dela.
 import { play } from './audio.ts';
-import { BONUS_MAPS, HARPOON, MAX_LEVEL, PASSIVE_KEYS, SHIP_MODELS, reloadOf, bonusName, openTest, passageAt, seaBlock, seaName, testGoalText, xpAt, type AmmoKey, type PassiveKey } from '@seawar/shared';
+import { BONUS_MAPS, HARPOON, MAX_LEVEL, PASSIVE_KEYS, SHIP_MODELS, reloadOf, bonusName, openTest, testProgress, MAPS, passageAt, seaBlock, seaName, testGoalText, xpAt, type AmmoKey, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 import { seaMastery, xpPart } from './missions.ts';
 import { $live, live } from './dom.ts';
 import { icon } from './icons.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
-import { AMMO_LOOK, ICON, ITEMS, PASSIVE_LOOK, byId, hunting, present, shortOf, stateOf, type ItemDef, type Pop, myBattery } from './itens.ts';
+import { AMMO_LOOK, ICON, ITEMS, PASSIVE_LOOK, byId, hunting, present, shortOf, stateOf, type ItemDef, type Pop, myBattery, inStock } from './itens.ts';
 import { openWindow } from './ui.ts';
 import { t } from './i18n.ts';
 
@@ -128,22 +128,22 @@ const setTitle = (i: number) => { const g = sets[i], key = settings.keys[`set${i
 const setOn = (g: GearSet | null) => { const me = state.me; return !!g && !!me && g.ammo === me.ammo && PASSIVE_KEYS.every((k) => me.pv.includes(k) === g.pv.includes(k)); };
 
 // ---------- fileira de comandos ----------
-interface Cmd { label: string; icon: string; title?: string; key?: KeyAction; item?: string; pop?: Pop; win?: string; set?: number; use?: () => void }
+interface Cmd { /** nome curto embaixo do ícone */ tag?: string; label: string; icon: string; title?: string; key?: KeyAction; item?: string; pop?: Pop; win?: string; set?: number; use?: () => void }
 const act = (id: string, key?: KeyAction): Cmd => { const it = byId.get(id)!; return { label: it.name, icon: it.icon, title: tooltip(it), key, item: id, use: it.use }; };
-const POPS: Record<Pop, { label: string; title: string; icon: string }> = {
+const POPS: Record<Pop, { tag?: string; label: string; title: string; icon: string }> = {
   municao: { label: 'Munição', title: 'Escolher munição', icon: '' },
   arpao: { label: 'Arpão', title: 'Escolher arpão', icon: icon('tridente') },
-  outros: { label: 'Nos outros', title: 'Usar item em outros', icon: icon('alvo') },
-  voce: { label: 'Em você', title: 'Usar item em você', icon: icon('escudo') },
-  diversos: { label: 'Outros itens', title: 'Usar outros itens', icon: icon('caixa') },
+  outros: { tag: 'No alvo', label: 'Nos outros', title: 'Usar item em outros', icon: icon('alvo') },
+  voce: { tag: 'Em mim', label: 'Em você', title: 'Usar item em você', icon: icon('escudo') },
+  diversos: { tag: 'Viagem', label: 'Outros itens', title: 'Usar outros itens', icon: icon('caixa') },
 };
-const menu = (p: Pop, item?: string): Cmd => ({ label: POPS[p].label, icon: POPS[p].icon, title: POPS[p].title, pop: p, item });
+const menu = (p: Pop, item?: string): Cmd => ({ tag: POPS[p].tag, label: POPS[p].label, icon: POPS[p].icon, title: POPS[p].title, pop: p, item });
 const win = (name: string, label: string, ico: string, key?: KeyAction): Cmd => ({ label, icon: icon(ico), title: label, key, win: name, item: `win:${name}`, use: () => openWindow(name) });
 const cmdPages = (): Cmd[][] => [
-  [act('act:attack', 'attack'), act('act:stop'), act('act:board', 'board'), menu('municao', `ammo:${state.me?.ammo ?? 'ferro'}`), menu('arpao', `arp:${state.me?.harp ?? 'arpao'}`), menu('outros'), menu('voce'), menu('diversos'),
+  [act('act:attack', 'attack'), { ...act('act:stop'), tag: 'Parar' }, act('act:board', 'board'), menu('municao', `ammo:${state.me?.ammo ?? 'ferro'}`), menu('arpao', `arp:${state.me?.harp ?? 'arpao'}`), menu('outros'), menu('voce'), menu('diversos'),
     win('caldeirao', 'Caldeirão', 'frasco'), act('act:repair', 'repair')],
-  [win('equipamento', 'Canhões', 'canhao'), ...ROMAN.map((r, i): Cmd => ({ label: `Conjunto ${r}`, icon: `<b class="roman">${r}</b>`, title: setTitle(i), key: `set${i + 1}` as KeyAction, set: i })),
-    win('loja', 'Loja', 'balanca', 'shop'), win('missoes', 'Missões', 'pergaminho', 'missions'), win('oficina', 'Oficina', 'martelo', 'workshop'), win('mundo', 'Mapa-múndi', 'globo', 'world'), win('progresso', 'Talentos', 'estrela', 'skills')],
+  [win('equipamento', 'Canhões', 'canhao'), ...ROMAN.map((r, i): Cmd => ({ label: `Conjunto ${r}`, icon: `<b class="roman">${r}</b>`, tag: `Conj. ${r}`, title: setTitle(i), key: `set${i + 1}` as KeyAction, set: i })),
+    win('loja', 'Loja', 'balanca', 'shop'), win('missoes', 'Missões', 'pergaminho', 'missions'), win('oficina', 'Oficina', 'martelo', 'workshop'), { ...win('mundo', 'Mapa', 'globo', 'world') }, win('progresso', 'Talentos', 'estrela', 'skills')],
 ];
 let cmdPage = 0;
 function renderMainbar() {
@@ -155,7 +155,7 @@ function renderMainbar() {
     b.className = 'mbtn';
     b.title = c.title ?? c.label;
     b.setAttribute('aria-label', c.label);
-    b.innerHTML = `${key ? `<span class="key">${keyLabel(key)}</span>` : ''}${face(c.icon)}<span class="wait"></span>${c.pop ? '<span class="caret">▲</span>' : ''}`;
+    b.innerHTML = `${key ? `<span class="key">${keyLabel(key)}</span>` : ''}${face(c.icon)}<span class="tag">${c.tag ?? c.label}</span><span class="wait"></span>${c.pop ? '<span class="caret">▲</span>' : ''}`;
     if (c.item) b.dataset.item = c.item;
     if (c.pop) { b.dataset.pop = c.pop; b.onclick = () => togglePop(c.pop!); }
     else if (c.set != null) {
@@ -179,7 +179,7 @@ function turnCmds(by: number) {
 const ONE_COL = 5, SEARCH_FROM = 7;
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const pops = new Map<Pop, { el: HTMLElement; pinned: boolean; ids: string }>();
-const itemsOf = (p: Pop) => ITEMS.filter((i) => i.pop === p && present(i.id));
+const itemsOf = (p: Pop) => ITEMS.filter((i) => i.pop === p && present(i.id) && inStock(i.id));
 
 function togglePop(p: Pop) {
   if (pops.has(p)) { closePop(p); return; }
@@ -190,7 +190,7 @@ function togglePop(p: Pop) {
   el.innerHTML = `<header><b>${POPS[p].title}</b><button class="pin"></button><button class="x" title="Fechar">✕</button></header>
     <label class="pop-search">${icon('lupa')}<input type="text" maxlength="30" placeholder="Buscar…" aria-label="Buscar"><button title="Limpar a busca" hidden>✕</button></label>
     <div class="pop-items"></div>`;
-  const me = { el, pinned: false, ids: '' };
+  const me = { el, pinned: false, ids: '-' };
   pops.set(p, me);
   $('pops').appendChild(el);
   el.querySelector<HTMLButtonElement>('.x')!.onclick = () => closePop(p);
@@ -219,6 +219,10 @@ function fillPop(p: Pop) {
     dragItem(b, it.id);
     box.appendChild(b);
   }
+  if (!list.length) {
+    box.innerHTML = `<div class="pop-empty"><p>${p === 'diversos' ? 'Nada em estoque. Bilhetes e pedaços de mapa vêm da caça e da Loja.' : 'Nada em estoque.'}</p><button>Ir para a Loja</button></div>`;
+    box.querySelector('button')!.onclick = () => { closePop(p); openWindow('loja'); };
+  }
   box.insertAdjacentHTML('beforeend', '<p class="pop-none" hidden>Nada encontrado.</p>');
   filterPop(me.el);
 }
@@ -230,7 +234,7 @@ function filterPop(el: HTMLElement) {
     const it = byId.get(c.dataset.item!)!, hit = !q || plain(t(`${it.name}\n${it.desc}`)).includes(q);
     c.hidden = !hit; if (hit) n++;
   });
-  el.querySelector<HTMLElement>('.pop-none')!.hidden = n > 0;
+  el.querySelector<HTMLElement>('.pop-none')!.hidden = n > 0 || !q;
 }
 function closePop(p: Pop) { pops.get(p)?.el.remove(); pops.delete(p); placePops(); updateDock(); }
 /** Fecha os que não estão fixados. */
@@ -253,15 +257,19 @@ function placePops() {
   box.classList.toggle('down', dock.getBoundingClientRect().top < innerHeight * 0.45); // barra movida para o alto: abre para baixo
 }
 
-// ---------- aviso rápido ----------
-let toastTimer = 0;
+// ---------- avisos sobre o mar ----------
+/** Quantos cabem empilhados; o mais novo fica embaixo. */
+const TOASTS = 4;
 export function toast(text: string, kind?: 'good' | 'bad') {
-  const t = $('toast');
-  t.textContent = text;
-  t.className = kind ?? '';
-  t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { t.hidden = true; }, 2600);
+  const box = $('toasts'), same = [...box.children].find((x) => (x as HTMLElement).dataset.text === text);
+  same?.remove(); // o mesmo aviso de novo só renova o tempo
+  const el = document.createElement('div');
+  el.className = `toast ${kind ?? ''}`;
+  el.dataset.text = el.textContent = text;
+  box.append(el);
+  while (box.children.length > TOASTS) box.firstElementChild!.remove();
+  // texto comprido fica mais tempo
+  setTimeout(() => el.remove(), Math.min(8000, 3200 + text.length * 35));
 }
 
 // ---------- atualização a cada snapshot ----------
@@ -339,7 +347,10 @@ export function updateEdge() {
   const g = me && s && !s.info.d && state.world ? passageAt({ ...state.world, passages: state.passages }, s.next) : null;
   live(el).hidden = !g;
   if (!g || !me) return;
-  const why = seaBlock(g.to, me.lvl) ?? (me.combat > 0 ? `Em combate: espere ${Math.ceil(me.combat)}s` : null), key = settings.keys.cross;
+  const test = openTest(me.xp, me.ms.tests), prog = test ? testProgress(test, me.ms) : [];
+  // experiência cheia: o que falta é o teste, e não mais um nível
+  const gate = test && test.level >= MAPS[g.to].minLevel ? ['Falta vencer o Teste de Ascensão', ...test.goals.map((o, i) => `${testGoalText(o)} (${prog[i]}/${o.count})`)].join('</small><small>') : null;
+  const why = (seaBlock(g.to, me.lvl) && gate) ?? seaBlock(g.to, me.lvl) ?? (me.combat > 0 ? `Em combate: espere ${Math.ceil(me.combat)}s` : null), key = settings.keys.cross;
   const html = `<b>Viajar para ${seaName(g.to, 'o')}</b><small>${why ?? (key ? `tecla ${keyLabel(key)}` : 'clique para partir')}</small>`;
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
   live(el).disabled = !!why;

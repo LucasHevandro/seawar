@@ -37,7 +37,7 @@ import './style.css';
 import { startEngrave } from './engrave.ts';
 
 /** Partes de `me` que podem faltar (e, se faltam, acabaram). */
-const OPTIONAL_ME = ['pt', 'run', 'bc', 'rg', 'brd'] as const;
+const OPTIONAL_ME = ['pt', 'run', 'bc', 'rg', 'brd', 'safe', 'tu'] as const;
 let lastHud = 0;
 /** Remendo no casco: faíscas verdes subindo. */
 const mendSparks = (x: number, y: number) => {
@@ -56,7 +56,7 @@ function handle(m: ServerMsg) {
   switch (m.type) {
     case 'welcome':
       Object.assign(state, { myId: m.id, myName: m.name, acc: m.acc, world: m.world, islands: m.islands, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
-      state.ships.clear(); state.me = null; cam.look = null; resetClock(); resetTutor();
+      state.ships.clear(); state.me = null; state.dest = state.hoverName = null; cam.look = null; resetClock(); resetTutor();
       prepareWorldArt();
       initDock();
       document.body.classList.add('playing');
@@ -64,7 +64,7 @@ function handle(m: ServerMsg) {
       break;
     case 'map': // o navio passou para outro mar
       Object.assign(state, { world: m.world, islands: m.islands, mapKey: m.key, mapName: m.name, passages: m.passages });
-      state.ships.clear(); state.mines = []; state.mini = []; state.boss = null; cam.look = null;
+      state.ships.clear(); state.mines = []; state.mini = []; state.boss = null; state.dest = state.hoverName = null; cam.look = null;
       effects.length = 0;
       prepareWorldArt();
       sys(`Você está ${seaName(m.key, 'no')}.`, m.key === 'principal' ? 'good' : 'bad');
@@ -103,6 +103,7 @@ function handle(m: ServerMsg) {
         }
       }
       for (const id of state.ships.keys()) if (!seen.has(id)) state.ships.delete(id);
+      checkDest(now);
       if (now - lastHud >= 90) { lastHud = now; updateHud(); } // 10x por segundo basta para ler números
       break;
     }
@@ -276,14 +277,36 @@ function pickShip(mx: number, my: number) {
   }
   return best;
 }
+/** O que boia perto do mouse, com o nome e o que fazer com ele. */
+function pickThing(mx: number, my: number) {
+  const p = toWorld(mx, my), r = 40;
+  const list: [number, number, string][] = [
+    ...leagueState.chests.map(([, x, y]): [number, number, string] => [x, y, 'Baú: chegue perto para abrir']),
+    ...state.glints.map(([, x, y]): [number, number, string] => [x, y, 'Brilho dourado: chegue perto para recolher']),
+    ...state.wrecks.map(([, x, y]): [number, number, string] => [x, y, 'Destroços: chegue perto para recolher']),
+    ...state.mines.map(([, x, y, own]): [number, number, string] => [x, y, own ? 'Mina sua' : 'Mina: passe longe']),
+  ];
+  const hit = list.find(([x, y]) => Math.hypot(x - p.x, y - p.y) < r);
+  return hit ? { x: hit[0], y: hit[1], text: hit[2] } : null;
+}
 canvas.addEventListener('mousemove', (e) => {
   if (state.myId == null) return;
   state.hoverId = pickShip(e.clientX, e.clientY);
-  canvas.style.cursor = state.hoverId ? 'pointer' : 'crosshair';
+  state.hoverName = state.hoverId ? null : pickThing(e.clientX, e.clientY);
+  canvas.style.cursor = state.hoverId || state.hoverName ? 'pointer' : 'crosshair';
 });
+/** Apaga a marca do destino quando o navio chega, afunda ou fica parado (encostou numa ilha, foi abordado…). */
+let movedAt = 0;
+function checkDest(now: number) {
+  const s = state.ships.get(state.myId ?? -1), d = state.dest;
+  if (!s || !d) return;
+  if (s.next.x !== s.prev.x || s.next.y !== s.prev.y) movedAt = now;
+  if (s.info.d || Math.hypot(s.next.x - d.x, s.next.y - d.y) < 50 || (now - d.t > 2000 && now - movedAt > 2000)) state.dest = null;
+}
 /** Manda o navio navegar; quem estava saindo do jogo desistiu. */
 function sailTo(x: number, y: number) {
   send({ type: 'move', x, y });
+  state.dest = { x, y, t: performance.now() };
   if (cancelLeave()) toast(t('Saída cancelada: você voltou a navegar.'));
 }
 canvas.addEventListener('mousedown', (e) => {
@@ -384,6 +407,13 @@ mini.addEventListener('mousedown', (e) => {
   if (e.shiftKey) { cam.look = p; document.body.classList.add('cam-free'); return; }
   sailTo(Math.round(p.x), Math.round(p.y));
   effects.push({ kind: 'marker', x: p.x, y: p.y, t0: performance.now(), dur: 700 });
+});
+// carta grande da janela Mapa: clicar também navega
+document.getElementById('worldBody')!.addEventListener('mousedown', (e) => {
+  const c = e.target as HTMLElement;
+  if (e.button !== 0 || c.id !== 'seaChart' || !state.world) return;
+  const p = miniToWorld(e.clientX, e.clientY, c as HTMLCanvasElement);
+  sailTo(Math.round(p.x), Math.round(p.y));
 });
 export function centerCamera() { cam.look = null; document.body.classList.remove('cam-free'); }
 for (const id of ['centerBtn', 'dockCenter']) document.getElementById(id)?.addEventListener('click', centerCamera);

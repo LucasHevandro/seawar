@@ -6,7 +6,7 @@ import { SHIP_MODELS } from '@seawar/shared';
 
 const canvas = { width: 1280, height: 720, getContext: () => ({}) };
 Object.assign(globalThis, { document: { getElementById: () => canvas }, localStorage: { getItem: () => null, setItem: () => {} } });
-const { cam, clampCam, renderPos, resetClock, setZoom, state, syncClock, toScreen, toWorld, unzoom, lerpAngle } = await import('../src/state.ts');
+const { cam, clampCam, clearView, renderPos, resetClock, setZoom, state, syncClock, toScreen, toWorld, unzoom, lerpAngle } = await import('../src/state.ts');
 
 test('clicar num ponto da tela devolve o mesmo ponto do mar, em qualquer zoom', () => {
   for (const z of [0.7, 1, 1.4]) {
@@ -16,12 +16,19 @@ test('clicar num ponto da tela devolve o mesmo ponto do mar, em qualquer zoom', 
   }
 });
 
-test('a câmera não mostra além da borda do mar', () => {
+test('a câmera passa da borda só o bastante para o navio não ficar atrás dos painéis', () => {
   state.world = { w: 4000, h: 4000 } as never;
   setZoom(1); Object.assign(cam, { x: -500, y: 9000 });
   clampCam();
-  assert.ok(toWorld(0, 0).x >= -1e-6);
-  assert.ok(toWorld(0, 720).y <= 4000 + 1e-6);
+  const v = clearView(), W = canvas.width, H = canvas.height;
+  assert.ok(v.l > 0 && v.r < W && v.t > 0 && v.b < H);
+  // a borda encosta no limite da área livre: nem antes, nem no meio da tela
+  assert.ok(Math.abs(toWorld(v.l, 0).x) < 1e-6);
+  assert.ok(Math.abs(toWorld(0, v.b).y - 4000) < 1e-6);
+  Object.assign(cam, { x: 9000, y: -500 });
+  clampCam();
+  assert.ok(Math.abs(toWorld(v.r, 0).x - 4000) < 1e-6);
+  assert.ok(toWorld(0, H * 0.35).y >= -1e-6 && toWorld(0, 0).y < 0);
 });
 
 test('o navio anda em ritmo constante mesmo com snapshots chegando aos trancos', () => {

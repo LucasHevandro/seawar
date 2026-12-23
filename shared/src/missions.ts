@@ -380,13 +380,18 @@ export interface MissionState {
   tut?: TutorState;
   /** expedições paradas no meio (veja SavedRun em bonus.ts) */
   runs?: SavedRuns;
+  /** objetivo que o capitão pôs em destaque (veja rumo.ts) */
+  foc?: Focus;
 }
-export const cloneMissions = (m: MissionState): MissionState => ({ active: { ...m.active }, done: [...m.done], tests: m.tests ?? 0, prog: [...(m.prog ?? [])], ...(m.day ? { day: { ...m.day, p: [...m.day.p] } } : {}), ...(m.pass ? { pass: clonePass(m.pass) } : {}), ...(m.tut ? { tut: { ...m.tut, d: [...m.tut.d] } } : {}), ...(m.runs ? { runs: structuredClone(m.runs) } : {}) });
+/** Missão ativa ou o Teste de Ascensão. */
+export type Focus = MissionKey | 'teste';
+export const isFocus = (k: unknown): k is Focus => k === 'teste' || isMissionKey(k);
+export const cloneMissions = (m: MissionState): MissionState => ({ active: { ...m.active }, done: [...m.done], ...(m.foc ? { foc: m.foc } : {}), tests: m.tests ?? 0, prog: [...(m.prog ?? [])], ...(m.day ? { day: { ...m.day, p: [...m.day.p] } } : {}), ...(m.pass ? { pass: clonePass(m.pass) } : {}), ...(m.tut ? { tut: { ...m.tut, d: [...m.tut.d] } } : {}), ...(m.runs ? { runs: structuredClone(m.runs) } : {}) });
 export const NO_MISSIONS: MissionState = { active: {}, done: [] };
 
 /** Limpa o que vem do banco: chaves conhecidas, progresso dentro do objetivo, sem passar do limite. */
 export function normalizeMissions(raw: unknown): MissionState {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { active?: unknown; done?: unknown; tests?: unknown; prog?: unknown; day?: unknown; tut?: unknown; runs?: unknown; pass?: unknown };
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { active?: unknown; done?: unknown; tests?: unknown; prog?: unknown; day?: unknown; tut?: unknown; runs?: unknown; pass?: unknown; foc?: unknown };
   const runs = normalizeRuns(o.runs);
   const pass = normalizePass(o.pass), day = normalizeDaily(o.day), tut = normalizeTutor(o.tut);
   const int = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
@@ -397,7 +402,7 @@ export function normalizeMissions(raw: unknown): MissionState {
     if (!(k in a) || done.includes(k) || Object.keys(active).length >= MAX_ACTIVE_MISSIONS) continue;
     active[k] = Math.max(0, Math.min(missionDef(k).goal.count, Math.floor(Number(a[k]) || 0)));
   }
-  return { active, done, tests: int(o.tests, 8), prog: Array.isArray(o.prog) ? o.prog.slice(0, 2).map((v) => int(v, 99)) : [], ...(day ? { day } : {}), ...(pass ? { pass } : {}), ...(tut ? { tut } : {}), ...(Object.keys(runs).length ? { runs } : {}) };
+  return { active, done, ...(isFocus(o.foc) ? { foc: o.foc } : {}), tests: int(o.tests, 8), prog: Array.isArray(o.prog) ? o.prog.slice(0, 2).map((v) => int(v, 99)) : [], ...(day ? { day } : {}), ...(pass ? { pass } : {}), ...(tut ? { tut } : {}), ...(Object.keys(runs).length ? { runs } : {}) };
 }
 
 /** Capítulos da história, na ordem. */

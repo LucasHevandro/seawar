@@ -1,6 +1,26 @@
 # Mudanças
 
-## Em preparação — passe da temporada, maestria dos mares e mascotes com desenho próprio
+## Em preparação — passe da temporada, maestria dos mares, mascotes com desenho próprio e mais facilidade para se localizar
+
+### Para se localizar no mar
+- **Objetivo em destaque:** uma missão por vez fica marcada na lista ao lado da carta, com a dica do que fazer. Clicar em outra missão troca o destaque. Sem missão, a lista sugere a próxima, com o botão Aceitar.
+- **Seta com distância:** aponta a presa mais próxima da missão até o nível 10 e, em qualquer nível, os lugares da história e a borda que leva ao mar da missão.
+- **Mapa (tecla M):** a aba nova Este mar mostra o mar atual em tamanho grande, com nomes, legenda e o que está à vista. Clicar navega até o ponto.
+- Na carta pequena e na grande, criaturas e piratas aparecem só quando estão no campo de visão do navio. Passar o mouse sobre uma marca mostra o nome dela.
+- O ponto clicado no mar fica marcado até o navio chegar. Destroços, brilhos, baús e minas dizem o que são ao passar o mouse.
+- A câmera passa um pouco da borda do mar, para o navio não sumir atrás dos painéis. As janelas abrem abaixo do menu, que fica sempre à mostra.
+
+### Começo de jogo
+- Abertura curta na primeira entrada. Ao fim dos primeiros passos, o primeiro capítulo da história já vira o objetivo.
+- Quem renasce fica protegido por 10 segundos, ou até atacar.
+- Com a experiência cheia, a borda do mar e a lista de missões dizem o que falta no Teste de Ascensão, em vez de pedir mais um nível.
+- As abas Do dia e Temporada só aparecem a partir do nível 5, e o Teste de Ascensão, quando está perto. A loja mostra o que já serve e a próxima coisa a abrir; Ver tudo mostra o resto.
+
+### Leitura
+- Nenhum texto da interface tem menos de 13 pixels. Os comandos da barra têm o nome embaixo do ícone, e as descrições da loja aparecem inteiras.
+- Saques, compras e avisos ficam alguns segundos sobre o mar, até quatro de uma vez.
+- As listas da barra não mostram itens sem saldo. Nos atalhos 1 a 0, o item acabado fica no lugar, apagado.
+- As cores da bandeira voltaram a aparecer na fundação do clã.
 
 ### Maestria dos mares
 - Depois do nível 40, a carreira segue no Sargaço, no Degelo, nas Miragens e no Eclipse: cada afundamento dá pontos naquele mar, até o grau 10. Presas raras valem mais, e o que já foi caçado também conta.

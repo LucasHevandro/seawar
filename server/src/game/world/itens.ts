@@ -18,6 +18,7 @@ export abstract class Itens extends Combate {
     const ok = item === 'kit' ? this.useKit(s) : item === 'mina' ? this.useMine(s) : item === 'foguete' ? this.useRocket(s)
       : item === 'escudo' ? this.useShield(s) : item === 'amuleto' ? this.useAmulet(s) : item === 'fumaca' ? this.useSmoke(s) : item === 'sino' ? this.useBell(s) : item === 'remendo' ? this.useMend(s) : this.useFrost(s);
     if (!ok) return;
+    if (item === 'mina' || item === 'foguete' || item === 'gelo') s.safeT = 0; // atacar encerra a proteção de quem renasceu
     s.stock[item]--;
     s.itemCd[item] = USE_COOLDOWN[item];
     this.ev.progress(s);

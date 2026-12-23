@@ -136,6 +136,15 @@ const truce = () => target()?.info.k === 0 && !!pvpBlock(MAPS[state.mapKey]);
 /** Está disponível neste lugar? (sair da expedição só existe dentro de uma) */
 export const present = (id: string) => id !== 'map:sair' || !MAPS[state.mapKey].persistent;
 
+/** Há o que usar? Item sem saldo não entra nas listas da barra (expedição parada no meio sempre entra). */
+export function inStock(id: string): boolean {
+  const me = state.me, [cat, key] = id.split(':') as [string, string];
+  if (!me || cat === 'act' || cat === 'win' || id === 'map:sair') return true;
+  if (cat !== 'map') return !isStockKey(key) || me.stock[key] > 0;
+  if (savedRun(key)) return true;
+  return isBonusKey(key) && key !== 'coracao' ? me.pc[pieceOf(key)] > 0 : me.stock[key === 'motim' ? 'medalhao' : 'bilhete'] > 0;
+}
+
 /** Expedição minha parada no meio (o cartão do Coração das Brumas chama-se bilhete). */
 const savedRun = (key: string) => state.me?.ms.runs?.[(key === 'bilhete' ? 'coracao' : key) as BonusMapKey];
 

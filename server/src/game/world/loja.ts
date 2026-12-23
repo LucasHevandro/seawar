@@ -4,6 +4,7 @@ import {
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, RIGS, RIG_STEPS, isRigKey, rigNext, priceText, skillCost, skillSlots, skillText,
   DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, MASTERY, MASTERY_SEAS, masteryPoints, masteryRank, PASS, PASS_GOALS, PASS_MAX, PASS_STEPS, newPass, passId, passOpen, passPrize, passStep, passText, type PassKind, type SeasonKey, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
+  GUIDE_LEVEL, openTest, seekOf, suggestMission, type Focus, type MonsterKey,
   type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
   type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
 } from '@seawar/shared';
@@ -145,6 +146,7 @@ export abstract class Loja extends Oficina {
     if (action === 'abandon') {
       if (prog == null) return;
       delete ms.active[id];
+      if (ms.foc === id) delete ms.foc;
       this.ev.notify(s, `Missão abandonada: ${def.name}.`);
       this.ev.progress(s);
       return;
@@ -160,7 +162,7 @@ export abstract class Loja extends Oficina {
       if (Object.keys(ms.active).length >= MAX_ACTIVE_MISSIONS) {
         this.ev.notify(s, `No máximo ${MAX_ACTIVE_MISSIONS} missões ao mesmo tempo.`, 'bad'); return;
       }
-      ms.active[id] = 0;
+      ms.active[id] = 0; ms.foc = id;
       this.ev.notify(s, `Missão aceita: ${def.name}.`, 'good');
       this.tutorStep(s, 'missao');
       this.ev.progress(s);
@@ -170,6 +172,7 @@ export abstract class Loja extends Oficina {
     if (prog == null) return;
     if (prog < def.goal.count) { this.ev.notify(s, `Ainda falta: ${prog}/${def.goal.count}.`, 'bad'); return; }
     delete ms.active[id];
+    if (ms.foc === id) delete ms.foc;
     if (!def.repeat) ms.done.push(id);
     if (def.fim) this.ev.notify(s, def.fim, 'good');
     s.gold += def.reward.gold;
@@ -197,16 +200,25 @@ export abstract class Loja extends Oficina {
     if (t.d.length >= TUTOR_STEPS.length) {
       delete t.off;
       s.gold += TUTOR_REWARD.gold;
+      const story = suggestMission(s.missions, s.level); // a história começa onde o roteiro acaba
+      if (story && missionDef(story).fim && Object.keys(s.missions.active).length < MAX_ACTIVE_MISSIONS) { s.missions.active[story] = 0; s.missions.foc = story; }
       this.ev.notify(s, `Primeiros passos concluídos: ${TUTOR_REWARD.gold} de ouro e ${this.addPearls(s, TUTOR_REWARD.pearls)}.`, 'good');
     }
     this.ev.progress(s);
   }
-  /** Onde está a caça mais próxima que o roteiro pede, mesmo fora da vista (null = fora do roteiro ou nenhuma viva). */
+  /** Onde está a caça mais próxima que o roteiro ou o objetivo em destaque pede, mesmo fora da vista (null = nada a apontar). */
   tutorGuide(s: PlayerShip): [number, number] | null {
-    const prey = tutorPrey(s.missions);
+    const first = tutorPrey(s.missions), seek = first || s.level > GUIDE_LEVEL || !this.map.persistent ? null : seekOf(s.missions, s.xp);
+    const wants = first ? (t: MonsterKey) => t === first : seek && (!seek.sea || seek.sea === this.map.key) ? seek.prey : undefined;
     let best: Vec | null = null, d = Infinity;
-    if (prey) for (const o of this.ships.values()) if (o.kind === 'npc' && o.type === prey && !o.dead && dist(s, o) < d) { best = o; d = dist(s, o); }
+    if (wants) for (const o of this.ships.values()) if (o.kind === 'npc' && !o.dead && !o.merc && !o.def.fort && wants(o.type, o.def) && dist(s, o) < d) { best = o; d = dist(s, o); }
     return best && [Math.round(best.x), Math.round(best.y)];
+  }
+  /** Põe um objetivo em destaque: a seta passa a segui-lo. */
+  commandFocus(s: PlayerShip, id: Focus) {
+    if (id === 'teste' ? !openTest(s.xp, s.missions.tests) : s.missions.active[id] == null) return;
+    s.missions.foc = id;
+    this.ev.progress(s);
   }
   /** Pula o roteiro ou o retoma de onde parou. */
   commandTutor(s: PlayerShip, on: boolean) {

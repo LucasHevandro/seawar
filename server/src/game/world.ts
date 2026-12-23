@@ -84,6 +84,7 @@ export class World extends Instancias {
     if (s.harpoonCd > 0) s.harpoonCd = Math.max(0, s.harpoonCd - DT);
     if (s.boardCd > 0) s.boardCd = Math.max(0, s.boardCd - DT);
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
+    if (s.safeT > 0) s.safeT = Math.max(0, s.safeT - DT);
     if (s.hookT > 0) s.hookT = Math.max(0, s.hookT - DT);
     if (s.boardSafe > 0) s.boardSafe = Math.max(0, s.boardSafe - DT);
     if (s.mendT > 0) s.mendT = Math.max(0, s.mendT - DT);

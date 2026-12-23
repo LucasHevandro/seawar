@@ -161,7 +161,7 @@
           title="Afastar (roda do mouse)">−</button><button id="centerBtn"
           title="Voltar a câmera ao navio">⌖</button><button id="camFreeBtn"
           title="Soltar ou prender a câmera">✥</button></div>
-      <button id="worldBtn" data-open="mundo" title="Mapa-múndi">🌐</button>
+      <button id="worldBtn" data-open="mundo" title="Mapa">🌐</button>
     </div>
     <div id="runPanel" hidden></div>
   </div>
@@ -181,18 +181,19 @@
     <input id="chatInput" maxlength="140" placeholder="Enter para conversar…">
   </div>
 
+  <div id="chartTip" hidden></div>
   <div id="tutor" class="panel ui" hidden><div id="tutorBody"></div></div>
-  <div id="tutorArrow" hidden aria-hidden="true"><i></i></div>
+  <div id="tutorArrow" hidden aria-hidden="true"><span id="tutorDir"><i></i></span><b id="tutorTag" data-raw hidden></b></div>
 
   <div id="missionPanel" class="panel ui" hidden>
     <div class="mp-head">📜 Missões ativas</div>
-    <div id="missionTracker" title="Missões ativas (abre a janela Missões)"></div>
+    <div id="missionTracker"></div>
   </div>
 
   <div id="alertEdge"></div>
 
   <div id="dock" class="ui">
-    <div id="toast" hidden></div>
+    <div id="toasts" role="status"></div>
     <div id="bonusCd" hidden></div>
     <button id="edgeGo" hidden></button>
     <div id="pops"></div>
@@ -245,7 +246,7 @@
   </section>
   <section id="win-mundo" class="window panel wide" hidden>
     <header>
-      <h3>🌐 Mapa-múndi</h3><button class="close">✕</button>
+      <h3>🌐 Mapa</h3><button class="close">✕</button>
     </header>
     <div class="body" id="worldBody"></div>
   </section>
@@ -336,6 +337,15 @@
     </div>
   </div>
 
+  <div id="intro" role="dialog" aria-labelledby="introTitle" hidden>
+    <div class="panel">
+      <h3 id="introTitle">A luz roubada</h3>
+      <p>Você é um capitão novo no Mar do Farol, com uma chalupa e a tripulação que coube nela.</p>
+      <p>Numa noite sem lua, o grande farol apagou: alguém levou a lente, e desde então piratas e criaturas tomaram estas águas.</p>
+      <p>Aprenda a navegar e a caçar, fique mais forte e siga o rastro da luz, um mar de cada vez.</p>
+      <button id="introGo" class="btn-gold">Zarpar</button>
+    </div>
+  </div>
   <div id="dead">
     <div>☠ Naufragou!<small>Voltando ao mar em <span id="deadTimer"></span>s…</small></div>
   </div>

@@ -1,10 +1,12 @@
 // Primeiros passos do capitão novo: um quadro ao lado da carta náutica diz o que fazer agora, uma seta aponta a
 // criatura mais próxima e o botão certo pulsa. O servidor marca os passos; aqui só se ensina.
 import { HARPOONS, MONSTERS, SHOP_ITEMS, TUTOR_STEPS, isBeast, missionDef, tutorNext, tutorPrey, type MeSnap, type MissionKey, type MonsterKey, type TutorStep } from '@seawar/shared';
+import { live } from './dom.ts';
+import { t } from './i18n.ts';
 import { send } from './net.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
-import { visitSpots } from './missions.ts';
-import { cam, canvas, renderPos, state, toScreen } from './state.ts';
+import { heading } from './rumo.ts';
+import { cam, canvas, clearView, renderPos, state, toScreen } from './state.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const NAME: Record<TutorStep, string> = {
@@ -31,9 +33,14 @@ function nearest(only?: MonsterKey) {
 function spot(at: number | [number, number], now: number) {
   const s = typeof at === 'number' ? state.ships.get(at) : null;
   if (s === undefined) return null;
-  const p = s ? renderPos(s, now) : { x: (at as number[])[0]!, y: (at as number[])[1]! }, q = toScreen(p.x, p.y, 110), W = canvas.width, H = canvas.height, pad = 40, bottom = H - 230;
-  const x = (q.x - W / 2) * cam.zoom + W / 2, y = (q.y - H / 2) * cam.zoom + H / 2;
-  return { x: Math.max(pad, Math.min(W - pad, x)), y: Math.max(pad, Math.min(bottom, y)), seen: x > pad && x < W - pad && y > pad && y < bottom, dir: Math.atan2(y - H / 2, x - W / 2) };
+  const p = s ? renderPos(s, now) : { x: (at as number[])[0]!, y: (at as number[])[1]! }, W = canvas.width, H = canvas.height, v = clearView();
+  const flat = (o: { x: number; y: number }, z = 0) => { const q = toScreen(o.x, o.y, z); return { x: (q.x - W / 2) * cam.zoom + W / 2, y: (q.y - H / 2) * cam.zoom + H / 2 }; };
+  const { x, y } = flat(p, 110), me = state.ships.get(state.myId ?? -1), far = me ? Math.hypot(p.x - renderPos(me, now).x, p.y - renderPos(me, now).y) : 0;
+  if (x > v.l && x < v.r && y > v.t && y < v.b) return { x, y, seen: true, dir: 0, far };
+  // fora da área livre: na direção do alvo a partir do navio, onde a linha encosta na borda dela
+  const from = me ? flat(renderPos(me, now), 30) : { x: W / 2, y: H / 2 }, dx = x - from.x, dy = y - from.y, room = (o: number, d: number, a: number, b: number) => (d > 0 ? (b - o) / d : d < 0 ? (a - o) / d : 1);
+  const k = Math.max(0, Math.min(1, room(from.x, dx, v.l, v.r), room(from.y, dy, v.t, v.b)));
+  return { x: from.x + dx * k, y: from.y + dy * k, seen: false, dir: Math.atan2(dy, dx), far };
 }
 
 interface Hint { text: string; /** o que pulsa: o primeiro seletor que estiver à vista */ glow?: string[]; /** o que a seta aponta: um navio à vista ou um ponto do mar */ mark?: number | [number, number] }
@@ -69,9 +76,11 @@ function hint(step: TutorStep, me: MeSnap): Hint {
   }
 }
 
-let last = '', was: TutorStep | null = null, finished = false, glowing: Element[] = [], mark: Hint['mark'] | null = null;
+let last = '', was: TutorStep | null = null, finished = false, sailed = false, glowing: Element[] = [], mark: Hint['mark'] | null = null, label = '';
+/** O roteiro ainda está ensinando? */
+export const tutoring = () => was != null;
 /** Entrou outro capitão: esquece o quadro final do anterior. */
-export function resetTutor() { was = null; finished = false; last = ''; }
+export function resetTutor() { was = null; finished = sailed = false; last = ''; $('intro').hidden = true; }
 /** A cada leitura do servidor: o passo de agora, a dica do momento e o que pulsa. */
 export function updateTutor() {
   const me = state.me, box = $('tutor');
@@ -79,10 +88,13 @@ export function updateTutor() {
   const t = me.ms.tut, step = t && !t.off ? tutorNext(t) : null;
   if (was && t && !tutorNext(t)) finished = true; // acabou de cumprir o último
   was = step;
-  const h: Hint | null = step ? hint(step, me) : null;
+  // primeira vez no mar: a abertura vem antes do roteiro
+  const intro = step === 'navegar' && !sailed;
+  live($('intro')).hidden = !intro;
+  const h: Hint | null = step && !intro ? hint(step, me) : null;
   box.hidden = !h && !finished;
-  const place = h ? undefined : visitSpots()[0]; // sem roteiro, a seta mostra o lugar da história
-  mark = h?.mark ?? (place && !document.body.classList.contains('in-run') ? [place.x, place.y] : null);
+  const way = h || intro || me.att ? null : heading(); // sem roteiro, a seta segue o objetivo em destaque (e sai da frente no meio da luta)
+  mark = h?.mark ?? way?.mark ?? null; label = h ? '' : way?.label ?? '';
   const glow = (h?.glow ?? []).map((q) => document.querySelector(q)).find(Boolean) ?? null;
   for (const el of glowing) if (el !== glow) el.classList.remove('tut-glow');
   glowing = glow ? [glow] : [];
@@ -100,16 +112,30 @@ export function updateTutor() {
       <li>Encha a barra de experiência para subir de nível e abrir navios, canhões e mares novos.</li></ul><button data-tu="close">Entendi</button>` : '';
 }
 
+let tagText = '', tagHalf = 60;
 /** A seta acompanha a criatura quadro a quadro; fora da tela, fica na borda, do lado dela. */
 export function moveTutorArrow(now: number) {
   const el = $('tutorArrow'), at = mark != null ? spot(mark, now) : null;
   el.hidden = !at;
-  if (at) el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) rotate(${at.seen ? 0 : at.dir - Math.PI / 2}rad)`;
+  if (!at) return;
+  el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+  live($('tutorDir')).css('transform', `rotate(${(at.seen ? 0 : at.dir - Math.PI / 2).toFixed(2)}rad)`);
+  // longe: o nome e a distância, do lado de dentro da seta
+  const tag = $('tutorTag'), text = at.seen ? '' : `${label ? `${t(label)} · ` : ''}${(Math.round(at.far / 20) * 20).toLocaleString('pt-BR')} m`;
+  live(tag).textContent = text; live(tag).hidden = !text;
+  if (text && text !== tagText) { tagText = text; tagHalf = tag.offsetWidth / 2; }
+  live(tag).css('transform', `translate(-50%, -50%) translate(${Math.round(-Math.cos(at.dir) * (tagHalf + 42))}px, ${Math.round(-Math.sin(at.dir) * 54)}px)`);
 }
 
 export const tutorPaused = () => { const t = state.me?.ms.tut; return !!t?.off && !!tutorNext(t); };
 export const resumeTutor = () => send({ type: 'tutor', on: true });
 export function initTutor() {
+  const go = () => { sailed = true; updateTutor(); };
+  $('introGo').onclick = go;
+  addEventListener('keydown', (e) => { // com a abertura na tela, as teclas do jogo esperam
+    if ($('intro').hidden) return;
+    e.stopImmediatePropagation(); if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); go(); }
+  }, true);
   $('tutorBody').addEventListener('click', (e) => {
     const act = (e.target as HTMLElement).closest<HTMLElement>('[data-tu]')?.dataset.tu;
     if (act === 'skip') send({ type: 'tutor', on: false });

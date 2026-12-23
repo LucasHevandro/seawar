@@ -55,6 +55,8 @@ export interface PlayerShip extends ShipBase {
   itemCd: ItemCooldowns;
   /** segundos de escudo restantes */
   shieldT: number;
+  /** proteção depois de renascer (s) */
+  safeT: number;
   /** segundos de fumaça (mais esquiva) */
   smokeT: number;
   /** segundos até aceitar outro remendo do canhão de reparo */

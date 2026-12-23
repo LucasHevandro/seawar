@@ -14,7 +14,7 @@ export const KEY_ACTIONS = {
   zoomIn: 'Aproximar',
   zoomOut: 'Afastar',
   shop: 'Loja',
-  world: 'Mapa-múndi',
+  world: 'Mapa',
   skills: 'Talentos',
   league: 'Liga e eventos',
   career: 'Carreira',

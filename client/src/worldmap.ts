@@ -2,10 +2,11 @@
 import { esc } from './dom.ts';
 import {
   TESTS, admiralQuota, BONUS_KEYS, BONUS_MAPS, BONUS_RULES, COINS, FORTS, FORT_KEYS, MAPS, MONSTERS, MONSTER_KEYS, PATCH, SEA_KEYS, TOWERS,
-  passageSide, pieceOf, piecesNeeded, seaBlock, type MapKey, type MeSnap,
+  passageSide, pieceOf, piecesNeeded, seaBlock, seaRoute, type MapKey, type MeSnap,
 } from '@seawar/shared';
 import { clanState } from './clan.ts';
-import { seaSeal } from './minimap.ts';
+import { drawBigChart, inSight, nameOnHover, seaSeal } from './minimap.ts';
+import { live } from './dom.ts';
 import { state } from './state.ts';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR');
@@ -17,11 +18,11 @@ const short = (k: MapKey) => MAPS[k].name.replace(/^Mar d[aeo]s? /, '');
 /** Centro do selo de um mar, em % da carta. */
 const at = (k: MapKey) => { const [c, r] = MAPS[k].grid!; return { x: (c + 0.5) / COLS * 100, y: (r + 0.36) / ROWS * 100 }; };
 
-let tab: 'mares' | 'bonus' = 'mares', picked: MapKey = 'principal';
+let tab: 'mar' | 'mares' | 'bonus' = 'mar', picked: MapKey = 'principal';
 
 export function openWorldMap() {
   picked = MAPS[state.mapKey].grid ? state.mapKey : 'principal';
-  tab = 'mares';
+  tab = 'mar';
   render();
 }
 
@@ -36,8 +37,34 @@ body.addEventListener('click', (e) => {
 function render() {
   const me = state.me;
   if (!me) return;
-  body.innerHTML = `<div class="cl-tabs"><button data-wmtab="mares" class="${tab === 'mares' ? 'on' : ''}">Mares</button><button data-wmtab="bonus" class="${tab === 'bonus' ? 'on' : ''}">Mapas bônus</button></div>
-    ${tab === 'mares' ? chart(me) + sheet(me, picked) : bonus(me)}`;
+  body.innerHTML = `<div class="cl-tabs"><button data-wmtab="mar" class="${tab === 'mar' ? 'on' : ''}">Este mar</button><button data-wmtab="mares" class="${tab === 'mares' ? 'on' : ''}">Mares</button><button data-wmtab="bonus" class="${tab === 'bonus' ? 'on' : ''}">Mapas bônus</button></div>
+    ${tab === 'mar' ? here() : tab === 'mares' ? chart(me) + sheet(me, picked) : bonus(me)}`;
+  if (tab === 'mar') { nameOnHover(body.querySelector<HTMLCanvasElement>('#seaChart')!); drawSeaChart(true); }
+}
+
+// ---------- este mar: a carta grande ----------
+/** [cor, forma, nome] de cada marca da carta. */
+const LEGEND: [string, string, string][] = [
+  ['#6fa3c9', 'tx', 'Seu navio'], ['#1d6670', '', 'Criatura à vista'], ['#1a1310', 'lo', 'Pirata à vista'], ['#a02818', '', 'Outro capitão'], ['#3f6a34', '', 'Aliado ou grupo'],
+  ['#d06a50', 'tx', 'Chefão'], ['#e6dcc0', 'sq', 'Forte de clã'], ['#d08a1c', '', 'Brilho dourado'], ['#5e3a1a', 'sq', 'Destroços'], ['#d06a50', 'tx', 'Lugar da história'],
+];
+const GLYPH: Record<string, string> = { 'Seu navio': '➤', 'Chefão': '☠', 'Lugar da história': '✕' };
+function here() {
+  return `<div class="sea-now"><canvas id="seaChart" title="Clique: navegar até lá"></canvas>
+    <div class="sea-side"><h3>${MAPS[state.mapKey].name}</h3><h4>À vista agora</h4><ul id="seaSight"></ul>
+    <h4>Legenda</h4><ul>${LEGEND.map(([k, cls, name]) => `<li><i class="${cls}" style="--k:${k}">${GLYPH[name] ?? ''}</i><span>${name}</span></li>`).join('')}</ul></div></div>`;
+}
+/** Redesenha a carta grande enquanto ela está aberta. */
+let lastBig = 0;
+export function drawSeaChart(now = false) {
+  if (tab !== 'mar' || document.getElementById('win-mundo')!.hidden) return;
+  const c = document.getElementById('seaChart') as HTMLCanvasElement | null, list = document.getElementById('seaSight');
+  if (!c || !list || (!now && performance.now() - lastBig < 200)) return;
+  lastBig = performance.now();
+  drawBigChart(c);
+  const by = new Map<string, { n: number; pirate: boolean; lv: number }>();
+  for (const s of inSight()) { const o = by.get(s.info.n) ?? { n: 0, pirate: !!s.def.pirate, lv: s.info.lv ?? s.def.power }; o.n++; by.set(s.info.n, o); }
+  live(list).innerHTML = [...by].map(([name, o]) => `<li><i class="${o.pirate ? 'lo' : ''}" style="--k:${o.pirate ? '#1a1310' : '#1d6670'}"></i><span>${esc(name)}</span><em>${o.n > 1 ? `${o.n} × ` : ''}Nível ${o.lv}</em></li>`).join('') || '<li class="wm-none">Nada à vista do seu navio</li>';
 }
 
 // ---------- carta das rotas ----------
@@ -56,13 +83,7 @@ function chart(me: MeSnap) {
 
 /** Mares a atravessar até o destino, só pelos liberados (null = sem caminho). */
 function route(me: MeSnap, to: MapKey): MapKey[] | null {
-  const from = state.mapKey, prev = new Map<MapKey, MapKey>([[from, from]]), queue: MapKey[] = [from];
-  for (let k = queue.shift(); k && k !== to; k = queue.shift())
-    for (const p of MAPS[k].passages) if (!prev.has(p.to) && !seaBlock(p.to, me.lvl)) { prev.set(p.to, k); queue.push(p.to); }
-  if (!prev.has(to)) return null;
-  const path: MapKey[] = [];
-  for (let k = to; k !== from; k = prev.get(k)!) path.unshift(k);
-  return path;
+  return seaRoute(state.mapKey, to, me.lvl);
 }
 
 // ---------- ficha do mar ----------

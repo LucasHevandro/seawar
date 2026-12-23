@@ -25,7 +25,7 @@ export abstract class Combate extends Grupo {
     const fort = this.fortOf(t);
     const why = t.kind === 'player' ? this.pvpWhy(s, t) : fort ? this.fortWhy(s, fort) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return; }
-    s.attacking = true;
+    s.attacking = true; s.safeT = 0; // quem ataca abre mão da proteção
     this.stopRepair(s);
     this.tutorStep(s, 'atacar');
   }
@@ -44,6 +44,7 @@ export abstract class Combate extends Grupo {
     if (s.boardCd > 0) return no(`Sua tripulação ainda se recupera: ${Math.ceil(s.boardCd)}s.`);
     if (t.hp > t.maxHp * frac) return no(`O navio ainda está forte: baixe o casco dele para menos de ${Math.round(frac * 100)}%.`);
     if (dist(s, t) > BOARD.range) return no('Longe demais para abordar: encoste no navio.');
+    s.safeT = 0;
     s.boarding = { id: t.id, t: BOARD.time };
     s.attacking = false; s.destX = s.destY = null;
     s.combatT = REPAIR.combatLock;
@@ -157,7 +158,7 @@ export abstract class Combate extends Grupo {
 
   /** Bala ou salva chegou: rola acerto e crítico contra a esquiva do alvo. */
   protected hitWith(target: Ship, h: PendingHit, total: number, from?: Vec) {
-    if (target.dead) return;
+    if (target.dead || (target.kind === 'player' && target.safeT > 0)) return;
     const def = this.combatOf(target), dodge = def.dodge;
     if (!h.att) { this.damage(target, total * dmgMul(0, def.dr), h.shooterId, h.ammo, from); return; }
     const r = rollSalvo(total, h.att, def, this.rng);
@@ -183,6 +184,7 @@ export abstract class Combate extends Grupo {
   /** Tira do alvo um dano já descontada a prevenção dele. */
   protected damage(target: Ship, amount: number, shooterId: number | null, ammo: HitSource | null, from?: Vec, crit = false) {
     if (target.dead) return;
+    if (target.kind === 'player' && target.safeT > 0) return; // acabou de renascer
     if (target.kind === 'npc' && target.merc) return; // mercenários não afundam: vão embora quando o contrato acaba
     if (target.kind === 'player' && this.pvpBlocked(target, shooterId, from)) return; // regra de PvP vale até para tiros já no ar
     if (target.kind === 'npc' && isBeast(target.def) && ammo && ammo !== 'arpao') return; // couro de monstro: só o arpão entra

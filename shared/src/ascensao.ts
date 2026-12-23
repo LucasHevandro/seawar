@@ -1,6 +1,7 @@
 // Níveis 1 a 40 e os Testes de Ascensão: a cada 5 níveis a barra de experiência enche e trava até o capitão passar no teste.
 import { MAX_LEVEL, SHIP_KEYS, SHIP_MODELS, xpAt } from './constants.ts';
 import { BONUS_KEYS, BONUS_MAPS, type BonusMapKey } from './bonus.ts';
+import { DAILY } from './daily.ts';
 import { MAPS, MAP_KEYS, seaName } from './maps.ts';
 import { MONSTERS, type MonsterKey } from './monsters.ts';
 import type { MissionState } from './missions.ts';
@@ -81,6 +82,7 @@ export function unlocksAt(level: number): string[] {
     ...(level === after ? ['os mares além das Cinzas'] : seas.map((k) => seaName(k, 'o'))),
     ...SHIP_KEYS.filter((k) => level > 1 && SHIP_MODELS[k].level === level).map((k) => SHIP_MODELS[k].name),
     ...BONUS_KEYS.filter((k) => BONUS_MAPS[k].minLevel === level).map((k) => BONUS_MAPS[k].name),
+    ...(level === DAILY.minLevel ? ['missões do dia e passe da temporada'] : []),
     ...TESTS.filter((t) => t.level === level && t.extra).map((t) => t.extra!),
   ];
 }

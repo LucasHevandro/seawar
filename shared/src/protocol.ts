@@ -17,7 +17,7 @@ import type { PresetState, SkillKey, SkillState } from './progression.ts';
 import type { CannonKey } from './canhoes.ts';
 import type { ExtId, GearState } from './gear.ts';
 import type { RigKey } from './aparelho.ts';
-import type { MissionKey, MissionState } from './missions.ts';
+import type { Focus, MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey } from './constants.ts';
 
 // ---------- cliente -> servidor ----------
@@ -52,6 +52,7 @@ export type ClientMsg =
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
+  | { type: 'focus'; id: Focus }                      // objetivo em destaque (a seta o segue)
   | { type: 'tutor'; on: boolean }                     // primeiros passos: pular ou retomar
   | { type: 'chat'; text: string; ch?: ChatChannel; to?: string }        // to: nome do capitão (privado)
   | { type: 'party'; action: 'invite' | 'kick'; id: number }
@@ -125,6 +126,7 @@ export interface ShipSnap {
   dv?: DivisionKey; // divisão da liga do capitão nesta temporada
   b?: 1;           // chefão ou almirante
   sh?: 1;          // escudo ativo
+  gd?: 1;          // protegido: acabou de renascer
   fz?: 1;          // preso no gelo
   sm?: 1;          // coberto de fumaça
   pz?: 1;          // envenenado
@@ -136,7 +138,7 @@ export interface ShipSnap {
 }
 
 /** Partes do navio que mudam a toda hora; o resto só vai quando muda. */
-export const LIVE_SHIP = ['x', 'y', 'a', 'hp', 'd', 'sl', 'br', 'sh', 'fz', 'sm', 'pz', 'wd', 'rp'] as const satisfies readonly (keyof ShipSnap)[];
+export const LIVE_SHIP = ['x', 'y', 'a', 'hp', 'd', 'sl', 'br', 'sh', 'gd', 'fz', 'sm', 'pz', 'wd', 'rp'] as const satisfies readonly (keyof ShipSnap)[];
 type LiveKey = (typeof LIVE_SHIP)[number];
 /** Navio no snapshot: só o id se está igual ao anterior; `r` traz as partes fixas quando são novas para quem recebe. */
 export type ShipWire = number | (Pick<ShipSnap, 'id' | 'x' | 'y' | 'a' | 'hp'> & Partial<Pick<ShipSnap, LiveKey>> & { r?: Omit<ShipSnap, LiveKey | 'id'> });
@@ -182,7 +184,8 @@ export interface MeSnap {
   fleet: ShipModelKey[]; // navios comprados
   model: ShipModelKey;   // navio em uso
   ms: MissionState;      // missões em andamento e as de jornada já feitas
-  tu?: [number, number]; // primeiros passos: onde está a caça mais próxima
+  tu?: [number, number]; // onde está a caça mais próxima que o roteiro ou o objetivo em destaque pede
+  safe?: number;         // segundos de proteção depois de renascer (ausente = sem proteção)
   pt?: PartyMember[];    // grupo de caça (ausente fora de grupo)
   run?: RunSnap;         // expedição num mapa bônus
   bc?: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number }; // contagem para entrar ou sair de um mapa bônus

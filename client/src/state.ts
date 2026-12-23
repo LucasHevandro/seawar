@@ -24,6 +24,10 @@ export const state = {
   mapName: '',
   ammo: {} as Record<AmmoKey, AmmoDef>,
   me: null as MeSnap | null,
+  /** para onde o capitão mandou navegar (null = parado ou chegou) */
+  dest: null as { x: number; y: number; t: number } | null,
+  /** nome do que está sob o mouse no mar: destroços, brilhos, baús e minas */
+  hoverName: null as { x: number; y: number; text: string } | null,
   ships: new Map<number, ShipView>(),
   /** outros capitães na carta */
   mini: [] as ChartMark[],
@@ -72,12 +76,17 @@ export function moveCam(ship: { x: number; y: number } | undefined, dt: number) 
     cam.x += (cam.look.x - cam.x) * Math.min(1, dt * 10); cam.y += (cam.look.y - cam.y) * Math.min(1, dt * 10);
   } else if (ship) { cam.x = ship.x; cam.y = ship.y; }
 }
-/** Ponto mais próximo em que a câmera cabe dentro do mar. */
+/** Parte da tela livre dos painéis (px): o navio e a seta ficam dentro dela. */
+export function clearView() {
+  const z = settings.ui.scale, W = canvas.width, H = canvas.height, side = Math.min(300 * z, W * 0.3);
+  return { l: side, r: W - side, t: Math.min(100 * z, H * 0.2), b: H - Math.min(250 * z, H * 0.36) };
+}
+/** Ponto mais próximo que a câmera alcança: perto da borda do mar ela passa um pouco do limite, para o navio não sumir atrás dos painéis. */
 function inBounds(p: { x: number; y: number }) {
   const w = state.world;
   if (!w) return p;
-  const hw = canvas.width / 2 / cam.zoom, hh = canvas.height / 2 / proj.K / cam.zoom;
-  return { x: Math.min(w.w - hw, Math.max(hw, p.x)), y: Math.min(w.h - hh, Math.max(hh, p.y)) };
+  const v = clearView(), top = Math.min(v.t + 85, canvas.height * 0.35), cx = canvas.width / 2, cy = canvas.height / 2, ky = proj.K * cam.zoom;
+  return { x: Math.min(w.w - (cx - v.l) / cam.zoom, Math.max((cx - v.l) / cam.zoom, p.x)), y: Math.min(w.h - (v.b - cy) / ky, Math.max((cy - top) / ky, p.y)) };
 }
 export function clampCam() {
   const w = state.world;
