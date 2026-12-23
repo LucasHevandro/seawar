@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — navios piratas com desenho próprio
+## 0.9.0 — navios piratas com desenho próprio
 
 - Os 14 navios piratas e os 7 almirantes ganharam desenho próprio, em vez do navio dos jogadores escurecido: cada frota tem sua madeira, velas com emblema e enfeites do mar dela.
 - As velas dos piratas giram conforme o rumo, então a cor e o emblema aparecem de qualquer lado.

@@ -130,7 +130,7 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 - **Tipos de arpão: publicados na 0.7.0.** O GDD pede o menu "Selecionar tipo de arpão", sem listar tipos nem valores; os quatro são nossos e estão em `HARPOONS` (`shared/src/hunt.ts`).
 - **Expedições salvas: publicadas na 0.7.0.** O progresso fica em `missions.runs`, sem migração.
 - **Arte das criaturas: publicada na 0.8.0.** As 31 têm folha própria, gerada por `client/tools/criaturas.js` (veja `ASSETS.md`).
-- **Arte dos piratas e almirantes: pronta no ramo, ainda não publicada.** Os 21 têm folha própria, gerada por `client/tools/piratas.js`.
+- **Arte dos piratas e almirantes: publicada na 0.9.0.** Os 21 têm folha própria, gerada por `client/tools/piratas.js`.
 
 ## 7. Decisões tomadas
 
