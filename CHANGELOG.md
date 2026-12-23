@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — primeiros passos, aparelho do navio, ilhas e fortes com desenho próprio
+## 0.10.0 — história, abordagem de capitães, canhão de reparo e aparelho do navio
 
 ### Primeiros passos
 - Conta nova ganha um roteiro de seis passos ao lado da carta náutica: navegar, arpoar uma criatura, afundá-la, comprar arpões, aceitar uma missão e receber o prêmio dela. A dica muda conforme o que o capitão está fazendo, uma seta aponta a criatura mais próxima e o botão certo ganha um contorno que pulsa.

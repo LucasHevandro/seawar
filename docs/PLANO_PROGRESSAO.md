@@ -131,8 +131,9 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 - **Expedições salvas: publicadas na 0.7.0.** O progresso fica em `missions.runs`, sem migração.
 - **Arte das criaturas: publicada na 0.8.0.** As 31 têm folha própria, gerada por `client/tools/criaturas.js` (veja `ASSETS.md`).
 - **Arte dos piratas e almirantes: publicada na 0.9.0.** Os 21 têm folha própria, gerada por `client/tools/piratas.js`.
-- **Arte das ilhas e dos fortes: feita, ainda não publicada.** Modelos em `client/tools/lugares.js`; a escolha do desenho está em `client/src/ilhas.ts`.
-- **Figura de proa, velas e núcleo: feitos, ainda não publicados.** O GDD só cita os nomes; peças, valores e preços são nossos, aprovados em 23/12/2026, e estão em `shared/src/aparelho.ts`. Na simulação, três peças de nível 5 dão perto de 15% de vantagem entre dois navios iguais. Ainda não aparecem no casco.
+- **Arte das ilhas e dos fortes: publicada na 0.10.0.** Modelos em `client/tools/lugares.js`; a escolha do desenho está em `client/src/ilhas.ts`.
+- **Figura de proa, velas e núcleo: publicados na 0.10.0.** O GDD só cita os nomes; peças, valores e preços são nossos, aprovados em 23/12/2026, e estão em `shared/src/aparelho.ts`. Na simulação, três peças de nível 5 dão perto de 15% de vantagem entre dois navios iguais. A figura de proa aparece no casco.
+- **Canhão de reparo, abordagem de almirantes e capitães, e história: publicados na 0.10.0.** As regras e os valores são nossos: `MEND` (`shared/src/constants.ts`), `BOARD` (`shared/src/hunt.ts`) e `shared/src/historia.ts`.
 
 ## 7. Decisões tomadas
 
