@@ -2,7 +2,7 @@
 // O servidor confere tudo; aqui só mostramos e enviamos aceitar, receber e abandonar.
 import {
   DAILY, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, FACTIONS, REP, repTier, MAX_ACTIVE_MISSIONS, MAX_LEVEL, MISSION_KEYS, MONSTERS, MONSTER_KEYS, SEA_NAMES, TESTS, goalText, levelCap, missionBlock, missionDef, openTest,
-  COINS, DESIGNS, PASS, PASS_BATCHES, PASS_GOALS, PASS_MAX, PASS_STEPS, SEASONS, passOpen, passOpensAt, passPrize, passStep, passText, STORY_KEYS, storyNext, visitSpot, testGoalText, testProgress, unlocksAt, xpAt,
+  COINS, DESIGNS, MASTERIES, MASTERY, MASTERY_SEAS, achGain, isMasterySea, masteryState, PASS, PASS_BATCHES, PASS_GOALS, PASS_MAX, PASS_STEPS, SEASONS, passOpen, passOpensAt, passPrize, passStep, passText, STORY_KEYS, storyNext, visitSpot, testGoalText, testProgress, unlocksAt, xpAt,
   type MeSnap, type PassPrize, type SeasonKey, type MissionDef, type MissionKey, type MonsterKey, type StockKey,
 } from '@seawar/shared';
 import { leagueState } from './league.ts';
@@ -27,9 +27,24 @@ const bar = (cur: number, max: number) =>
 /** Quanto da barra do nível já encheu, de 0 a 1. */
 export const xpPart = (me: MeSnap) => (me.lvl >= MAX_LEVEL ? 1 : Math.max(0, Math.min(1, (me.xp - xpAt(me.lvl)) / (xpAt(me.lvl + 1) - xpAt(me.lvl)))));
 
+/** Depois do nível 40: o grau de maestria em cada mar além das Cinzas. */
+function masteryHtml(me: MeSnap) {
+  const seas = MASTERY_SEAS.map((k) => {
+    const { rank, have, need } = masteryState(k, me.ach.by), next = MASTERIES[k].gains.find((g) => g.at > rank);
+    return `<li class="${need ? '' : 'ok'}"><div><b>${SEA_NAMES[k]}</b><small>Grau ${rank} de ${MASTERY.max}</small>${bar(need ? have : 1, need || 1).replace('1/1', '✔')}
+      ${rank ? `<small>Neste mar: +${Math.round(rank * MASTERY.sea * 100)}% de dano e -${Math.round(rank * MASTERY.sea * 100)}% de dano sofrido</small>` : ''}
+      ${next ? `<small>Para sempre no grau ${next.at}: ${achGain({ bonus: next.bonus })}</small>` : ''}</div></li>`;
+  }).join('');
+  return `<div class="m-path open"><b>Soberano dos Sete Mares</b><small>Agora a carreira segue nos mares além das Cinzas: cada caçada neles soma maestria, e cada grau paga pérolas e dobrões.</small><ol class="m-seas">${seas}</ol></div>`;
+}
+/** Maestria do mar em que o capitão está (null = nível abaixo do 40 ou outro mar). */
+export function seaMastery(me: MeSnap) {
+  return me.lvl >= MAX_LEVEL && isMasterySea(state.mapKey) ? masteryState(state.mapKey, me.ach.by) : null;
+}
+
 /** Caminho para o próximo nível: a barra de experiência e o Teste de Ascensão (o aberto ou o próximo). */
 function pathHtml(me: MeSnap) {
-  if (me.lvl >= MAX_LEVEL) return '<div class="m-path open"><b>Soberano dos Sete Mares</b><small>Você venceu todos os Testes de Ascensão. Os mares além das Cinzas estão abertos.</small></div>';
+  if (me.lvl >= MAX_LEVEL) return masteryHtml(me);
   const step = (ok: boolean, title: string, body: string) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? '✔' : '○'}</i><div><b>${title}</b>${body}</div></li>`;
   const tests = me.ms.tests ?? 0, test = openTest(me.xp, tests), next = TESTS[tests]!, prog = testProgress(next, me.ms);
   const have = me.xp - xpAt(me.lvl), need = xpAt(me.lvl + 1) - xpAt(me.lvl), opens = unlocksAt(next.level);
@@ -121,7 +136,7 @@ export function openMissions() { mTab = Object.keys(state.me?.ms.active ?? {}).l
 export function renderMissions(force = false) {
   const me = state.me;
   if (!me || $('win-missoes').hidden) return;
-  const ss = season(me), sig = JSON.stringify([me.ms, me.lvl, me.xp, me.fr, ss?.key]);
+  const ss = season(me), sig = JSON.stringify([me.ms, me.lvl, me.xp, me.fr, ss?.key, me.lvl >= MAX_LEVEL && me.ach.by]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
   const active = me.ms.active, nActive = Object.keys(active).length;
@@ -189,12 +204,12 @@ export function updateMissionTracker() {
   const keys = Object.keys(me.ms.active) as MissionKey[];
   const test = openTest(me.xp, me.ms.tests), pct = Math.floor(xpPart(me) * 100), ended = me.lvl >= MAX_LEVEL;
   const ss = season(me), nPass = passStep(ss?.pass?.pts ?? 0), going = !!ss?.pass && nPass < PASS_STEPS;
-  const sig = JSON.stringify([me.ms, me.lvl, pct, ss?.key]);
+  const mast = seaMastery(me), sig = JSON.stringify([me.ms, me.lvl, pct, ss?.key, mast]);
   if (sig === lastTrack) return;
   lastTrack = sig;
-  $('missionPanel').hidden = ended && keys.length === 0 && !(me.ms.day && dailyDone(me.ms.day) < DAILY.slots) && !going;
+  $('missionPanel').hidden = ended && keys.length === 0 && !(me.ms.day && dailyDone(me.ms.day) < DAILY.slots) && !going && !mast;
   const steps = test ? testProgress(test, me.ms) : [];
-  const goal = ended ? '' : test
+  const goal = ended ? (mast ? `<div class="t-row t-path"><b>Maestria</b><span>grau ${mast.rank}${mast.need ? ` · ${mast.have}/${mast.need}` : ''}</span></div>` : '') : test
     ? `<div class="t-row t-path ok"><b>Teste de Ascensão</b><span>nível ${test.level}</span></div>${test.goals.map((g, i) => `<div class="t-row${steps[i]! >= g.count ? ' ok' : ''}"><b>${testGoalText(g)}</b><span>${steps[i]}/${g.count}</span></div>`).join('')}`
     : `<div class="t-row t-path"><b>Nível ${me.lvl}</b><span>XP ${pct}%</span></div>`;
   const day = me.ms.day, nDay = day ? dailyDone(day) : 0;

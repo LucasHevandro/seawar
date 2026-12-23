@@ -1,5 +1,6 @@
 // Diário de conquistas: metas permanentes da carreira e de cada mar. Cada uma paga pérolas uma vez e dá um
 // bônus pequeno para sempre; algumas liberam um título, que aparece junto do nome do navio.
+import { masteryTotal, normalizeMastery, type MasteryRanks } from './maestria.ts';
 import type { MapKey } from './maps.ts';
 import { isMonsterKey, type MonsterKey } from './monsters.ts';
 import { bonusText, type Bonus, type BonusKey } from './progression.ts';
@@ -7,8 +8,8 @@ import { bonusText, type Bonus, type BonusKey } from './progression.ts';
 /** Contadores guardados (nível e PvP vêm do próprio capitão). */
 export type AchStat = 'criaturas' | 'piratas' | 'chefoes' | 'almirantes' | 'fortes' | 'expedicoes';
 export const ACH_STATS: AchStat[] = ['criaturas', 'piratas', 'chefoes', 'almirantes', 'fortes', 'expedicoes'];
-/** Tudo o que uma conquista pode medir (`mar`: criaturas e navios da lista `of`; `elite`: Nível de Elite). */
-export type AchMeasure = AchStat | 'pvp' | 'nivel' | 'elite' | 'mar';
+/** Tudo o que uma conquista pode medir (`mar`: criaturas e navios da lista `of`; `elite`: Nível de Elite; `mestre`: graus de maestria somados). */
+export type AchMeasure = AchStat | 'pvp' | 'nivel' | 'elite' | 'mar' | 'mestre';
 
 export interface AchDef { name: string; desc: string; icon: string; measure: AchMeasure; goal: number; pearls: number; title?: string;
   /** o que se ganha para sempre: atributos, slots de canhão e de extensão */
@@ -57,6 +58,9 @@ export const ACHIEVEMENTS = {
   farol_1: feras('principal', 'Águas da costa', '🐍', ['serpe', 'abissal'], 150, 500, { hull: 1000 }, 'criaturas do Mar do Farol'),
   farol_2: { name: 'Recife limpo', desc: 'Afunde ou tome 100 Corsários do Recife.', icon: '☠', measure: 'mar', goal: 100, pearls: 800, gun: 2, sea: 'principal', of: ['corsario'] },
   farol_3: { name: 'O velho do Farol', desc: 'Ajude a afundar o Leviatã Ancestral 3 vezes.', icon: '🐋', measure: 'mar', goal: 3, pearls: 1500, title: 'Domador do Leviatã', bonus: { dr: 0.01 }, sea: 'principal', of: ['leviata'] },
+  mestre_1: { name: 'Além das Cinzas', desc: 'Some 10 graus de maestria nos mares finais.', icon: '🧭', measure: 'mestre', goal: 10, pearls: 10_000, bonus: { hull: 2500 }, level: 40 },
+  mestre_2: { name: 'Sem mar estranho', desc: 'Some 25 graus de maestria nos mares finais.', icon: '🧭', measure: 'mestre', goal: 25, pearls: 25_000, bonus: { shield: 2500 }, title: 'Navegador do Além', level: 40 },
+  mestre_3: { name: 'Os quatro cantos', desc: 'Alcance o grau 10 de maestria nos quatro mares finais.', icon: '🧭', measure: 'mestre', goal: 40, pearls: 60_000, bonus: { dmg: 0.01 }, title: 'Mestre dos Mares', level: 40 },
   brumas_1: feras('brumas', 'Através da névoa', '🐍', ['neblina', 'brasa'], 200, 800, { shield: 1000 }, 'criaturas do Mar das Brumas'),
   brumas_2: { name: 'Fim dos saques', desc: 'Afunde ou tome 100 Saqueadores Rubros.', icon: '☠', measure: 'mar', goal: 100, pearls: 1000, bonus: { acc: 0.01 }, sea: 'brumas', of: ['saqueador'] },
   brumas_3: almirante('brumas', 'Penas do Corvo', 'alm_farol', 'o Almirante Corvo-Negro', 2000, 'Quebra-Névoa', { ext: 1 }),
@@ -92,13 +96,15 @@ export interface AchState {
   by: Partial<Record<MonsterKey, number>>;
   /** conquista cujo título o capitão usa (null = nenhum) */
   title: AchKey | null;
+  /** graus de maestria já pagos (veja maestria.ts) */
+  mae?: MasteryRanks;
 }
 export const NO_ACH: AchState = { stats: { criaturas: 0, piratas: 0, chefoes: 0, almirantes: 0, fortes: 0, expedicoes: 0 }, done: [], by: {}, title: null };
-export const cloneAch = (a: AchState): AchState => ({ stats: { ...a.stats }, done: [...a.done], by: { ...a.by }, title: a.title });
+export const cloneAch = (a: AchState): AchState => ({ stats: { ...a.stats }, done: [...a.done], by: { ...a.by }, title: a.title, ...(a.mae ? { mae: { ...a.mae } } : {}) });
 /** Quanto o capitão já fez desta meta. */
 export function achValue(k: AchKey, a: AchState, me: { pvp: number; level: number; elite: number }) {
   const { measure: m, of } = achDef(k);
-  return m === 'mar' ? of!.reduce((n, t) => n + (a.by[t] ?? 0), 0) : m === 'pvp' ? me.pvp : m === 'nivel' ? me.level : m === 'elite' ? me.elite : a.stats[m];
+  return m === 'mar' ? of!.reduce((n, t) => n + (a.by[t] ?? 0), 0) : m === 'pvp' ? me.pvp : m === 'nivel' ? me.level : m === 'elite' ? me.elite : m === 'mestre' ? masteryTotal(a.mae) : a.stats[m];
 }
 /** O que a conquista dá para sempre, por extenso (vazio = só as pérolas). */
 export const achGain = (d: Pick<AchDef, 'bonus' | 'gun' | 'ext'>) => [
@@ -119,6 +125,8 @@ export function normalizeAch(raw: unknown): AchState {
   for (const k of ACH_STATS) out.stats[k] = Math.max(0, Math.floor(Number(st[k]) || 0));
   const by = (r.by && typeof r.by === 'object' ? r.by : {}) as Record<string, unknown>;
   for (const k of Object.keys(by)) { const n = Math.max(0, Math.floor(Number(by[k]) || 0)); if (n && isMonsterKey(k)) out.by[k] = n; }
+  const mae = normalizeMastery(r.mae);
+  if (mae) out.mae = mae;
   out.done = [...new Set(Array.isArray(r.done) ? r.done.filter(isAchKey) : [])];
   out.title = isAchKey(r.title) && out.done.includes(r.title) && achDef(r.title).title ? r.title : null;
   return out;

@@ -3,7 +3,7 @@ import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_EXT,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, RIGS, RIG_STEPS, isRigKey, rigNext, priceText, skillCost, skillSlots, skillText,
-  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, PASS, PASS_GOALS, PASS_MAX, PASS_STEPS, newPass, passId, passOpen, passPrize, passStep, passText, type PassKind, type SeasonKey, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
+  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, MASTERY, MASTERY_SEAS, masteryPoints, masteryRank, PASS, PASS_GOALS, PASS_MAX, PASS_STEPS, newPass, passId, passOpen, passPrize, passStep, passText, type PassKind, type SeasonKey, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
   type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
   type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
 } from '@seawar/shared';
@@ -221,6 +221,7 @@ export abstract class Loja extends Oficina {
   protected rollDaily(s: PlayerShip) {
     this.rollPass(s);
     if (s.level < DAILY.minLevel) return;
+    if (s.level >= MASTERY.level && MASTERY_SEAS.some((k) => masteryRank(masteryPoints(k, s.ach.by)) > (s.ach.mae?.[k] ?? 0))) this.checkAch(s); // graus de caçadas antigas
     const today = dayKey(this.now());
     if (s.missions.day?.d !== today) s.missions.day = newDaily(today, s.level);
   }

@@ -3,7 +3,7 @@ import type { Spot } from '../../db/repo.ts';
 import {
   BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_PIECES,
   NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, batteryOf, bestBattery, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, clonePresets, cloneSkills, cloneWorkshop,
-  isBonusKey, missing, priceText, type Price, cloneMissions, newGear, newWorkshop, playerLevel, rankFor, shipStats, splitReward, gemBonus, achBonus, achSlots, cloneStanding, grantSlots, leagueBonus, leagueSlots, newStanding, seaFortBonus, type BonusDef, type TestGoal, type DailyGoal, type PassKind, type TutorStep, type CoinKey,
+  isBonusKey, missing, priceText, type Price, cloneMissions, newGear, newWorkshop, playerLevel, rankFor, shipStats, splitReward, gemBonus, achBonus, achSlots, masteryBonus, cloneStanding, grantSlots, leagueBonus, leagueSlots, newStanding, seaFortBonus, type BonusDef, type TestGoal, type DailyGoal, type PassKind, type TutorStep, type CoinKey,
   type FortKey, type MapDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
 } from '@seawar/shared';
 import { dist, clamp, rand, newShared, type Vec, type ShipBase, type PlayerShip, type PlayerInit, type NpcShip, type Ship, type WorldEvents, type PendingHit, type Mine, type SharedState, type Fort } from './comum.ts';
@@ -159,9 +159,9 @@ export abstract class Base {
 
   /** O clã, os benefícios dele ou a liga do capitão mudaram: recalcula os bônus. */
   clanChanged(s: PlayerShip) { this.refreshStats(s); }
-  /** Bônus de fora do navio: clã, fortes deste mar, gemas, conquistas e liga. */
+  /** Bônus de fora do navio: clã, fortes deste mar, gemas, conquistas, maestria e liga. */
   extraBonus(s: Pick<PlayerShip, 'clanId' | 'ws' | 'ach' | 'league'>) {
-    return [seaFortBonus(this.shared.clanForts(s.clanId), this.map.key), gemBonus(s.ws), achBonus(s.ach.done), leagueBonus(s.league, this.now())]
+    return [seaFortBonus(this.shared.clanForts(s.clanId), this.map.key), gemBonus(s.ws), achBonus(s.ach.done), masteryBonus(s.ach.mae), leagueBonus(s.league, this.now())]
       .reduce(addBonus, this.shared.clanBonus(s.clanId));
   }
   /** Slots das conquistas e do bônus do mês (true = diminuíram e algo saiu do navio). */

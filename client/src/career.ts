@@ -1,7 +1,7 @@
 // Janela Carreira: diário de conquistas (metas da carreira e de cada mar, bônus, títulos), Liga de Capitães e a reputação com as facções elementais.
 import {
   ELEMENTS, FACTIONS, FACTION_KEYS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, REP, missionDef, repTier,
-  ACH_KEYS, ACH_SEAS, MAPS, achBonus, achDef, achGain, achSlots, achValue, eliteLevel, leagueBonus, seaFortBonus, addBonus, clanBonusOf, gemBonus,
+  ACH_KEYS, ACH_SEAS, MAPS, achBonus, masteryBonus, achDef, achGain, achSlots, achValue, eliteLevel, leagueBonus, seaFortBonus, addBonus, clanBonusOf, gemBonus,
   CAPTAINS, CAPTAIN_KEYS, EXPEDITIONS, EXPEDITION_KEYS, CREW, tripHours,
   type MapKey, type CaptainKey, type ExpeditionKey,
   type AchKey, type Bonus,
@@ -20,7 +20,7 @@ export function extraBonus(): Partial<Bonus> {
   const me = state.me;
   const clan = clanBonusOf(clanState.clan?.perks ?? {}, clanState.clan?.forts.length ?? 0);
   if (!me) return clan;
-  return [seaFortBonus(clanState.clan?.forts ?? [], state.mapKey), gemBonus(me.ws), achBonus(me.ach.done), leagueBonus(me.lg, Date.now())].reduce(addBonus, clan);
+  return [seaFortBonus(clanState.clan?.forts ?? [], state.mapKey), gemBonus(me.ws), achBonus(me.ach.done), masteryBonus(me.ach.mae), leagueBonus(me.lg, Date.now())].reduce(addBonus, clan);
 }
 
 type Tab = 'conquistas' | 'liga' | 'faccoes';

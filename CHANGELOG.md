@@ -1,6 +1,12 @@
 # Mudanças
 
-## Em preparação — passe da temporada e mascotes com desenho próprio
+## Em preparação — passe da temporada, maestria dos mares e mascotes com desenho próprio
+
+### Maestria dos mares
+- Depois do nível 40, a carreira segue no Sargaço, no Degelo, nas Miragens e no Eclipse: cada afundamento dá pontos naquele mar, até o grau 10. Presas raras valem mais, e o que já foi caçado também conta.
+- Cada grau dá, naquele mar, 1% a mais de dano em criaturas e piratas e 1% a menos do dano deles. Também paga pérolas e dobrões. Os graus 3, 6 e 10 dão um bônus pequeno para sempre, em todos os mares.
+- Três conquistas novas, com os títulos Navegador do Além e Mestre dos Mares.
+- A janela Missões, o quadro ao lado da carta e a barra do capitão mostram o grau do mar.
 
 ### Passe da temporada
 - Cada temporada agora tem um passe gratuito de 12 degraus, na aba Temporada da janela Missões, do nível 5 em diante. Conta e paga sozinho.

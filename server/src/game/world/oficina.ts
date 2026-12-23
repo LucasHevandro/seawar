@@ -1,7 +1,7 @@
 // Oficina do navio, conquistas, expedições, designs e o Caldeirão.
 import {
   ACH_KEYS, BONUS_MAPS, CAPTAINS, CAULDRON, CAULDRON_ELITE, CREW, DESIGNS, EXPEDITIONS, GEM, GEMS, GEM_KEYS, GEM_SLOTS, gemFusePrice, mulPrice, MAX_PIECES, MAX_STOCK,
-  PETS, PIECE_KINDS, achDef, achGain, achValue, eliteLevel, bonusName, cauldronCost, gemId, gemName, isAchKey, isCaptainKey, isDesignKey, isExpeditionKey,
+  PETS, PIECE_KINDS, achDef, achGain, MASTERIES, MASTERY, MASTERY_SEAS, masteryPoints, masteryRank, seaName, achValue, eliteLevel, bonusName, cauldronCost, gemId, gemName, isAchKey, isCaptainKey, isDesignKey, isExpeditionKey,
   isGemKey, isPetKey, parseGem, piecesNeeded, rollCauldron, swapDesign,
   tripHours, type AchStat, type CauldronPrize, type CauldronPrizeKey, type DesignKey, type GemId, type GemKey,
 } from '@seawar/shared';
@@ -89,7 +89,7 @@ export abstract class Oficina extends Tesouros {
   protected bumpAch(s: PlayerShip, k: AchStat, n = 1) { s.ach.stats[k] += n; this.checkAch(s); }
   /** Paga as conquistas recém-cumpridas (pérolas, às vezes um título) e liga o bônus delas. */
   checkAch(s: PlayerShip) {
-    let any = false;
+    let any = this.checkMastery(s);
     const me = { pvp: s.pvpKills, level: s.level, elite: eliteLevel(s.league.elite) };
     for (const k of ACH_KEYS) {
       if (s.ach.done.includes(k)) continue;
@@ -100,6 +100,20 @@ export abstract class Oficina extends Tesouros {
       this.ev.notify(s, `🏆 Conquista: ${d.name}! +${got}.${achGain(d) ? ` Para sempre: ${achGain(d)}.` : ''}${d.title ? ` Título liberado: «${d.title}» (Carreira › Conquistas).` : ''}`, 'good');
     }
     if (any) { this.refreshStats(s); this.ev.progress(s); }
+  }
+  /** Paga os graus de maestria recém-alcançados nos mares além das Cinzas (true = algum). */
+  private checkMastery(s: PlayerShip) {
+    if (s.level < MASTERY.level) return false;
+    let any = false;
+    for (const sea of MASTERY_SEAS) {
+      const rank = masteryRank(masteryPoints(sea, s.ach.by));
+      for (let r = (s.ach.mae?.[sea] ?? 0) + 1; r <= rank; r++) {
+        (s.ach.mae ??= {})[sea] = r; any = true;
+        const gain = MASTERIES[sea].gains.find((g) => g.at === r)?.bonus;
+        this.ev.notify(s, `🧭 Maestria: grau ${r} ${seaName(sea, 'no')}! ${this.addPearls(s, r * MASTERIES[sea].pearls)} e ${this.addCoins(s, 'dobrao', r * MASTERY.dobrao)}.${gain ? ` Para sempre: ${achGain({ bonus: gain })}.` : ''}`, 'good');
+      }
+    }
+    return any;
   }
   /** Usa o título de uma conquista feita (null = nenhum). */
   commandTitle(s: PlayerShip, key: unknown) {

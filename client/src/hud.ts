@@ -4,7 +4,7 @@ import { play } from './audio.ts';
 import { BONUS_MAPS, HARPOON, MAX_LEVEL, PASSIVE_KEYS, SHIP_MODELS, reloadOf, bonusName, openTest, passageAt, seaBlock, seaName, testGoalText, xpAt, type AmmoKey, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
-import { xpPart } from './missions.ts';
+import { seaMastery, xpPart } from './missions.ts';
 import { $live, live } from './dom.ts';
 import { icon } from './icons.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
@@ -286,9 +286,10 @@ export function updateDock() {
   live($('dHp').parentElement!).title = `Casco ${mine.hp} / ${mine.mhp}`;
 
   const test = openTest(me.xp, me.ms.tests), ended = me.lvl >= MAX_LEVEL, from = xpAt(me.lvl), to = xpAt(me.lvl + 1);
-  bar('dXp', xpPart(me));
+  const mast = seaMastery(me); // no nível 40, a barra mostra a maestria do mar
+  bar('dXp', mast?.need ? mast.have / mast.need : xpPart(me));
   $live('dLvl').textContent = `Nível ${me.lvl}`;
-  $live('dXpText').textContent = ended ? 'Nível máximo' : test ? 'Teste de Ascensão' : `${brief(me.xp - from)} / ${brief(to - from)}`;
+  $live('dXpText').textContent = mast ? (mast.need ? `Maestria ${mast.rank} · ${mast.have} / ${mast.need}` : `Maestria ${mast.rank}`) : ended ? 'Nível máximo' : test ? 'Teste de Ascensão' : `${brief(me.xp - from)} / ${brief(to - from)}`;
   const xp = $('dXp').parentElement!;
   live(xp).title = ended ? `Experiência: ${me.xp}` : test ? `Barra cheia. Teste de Ascensão do nível ${test.level}: ${test.goals.map(testGoalText).join(' · ')}` : `Experiência no nível ${me.lvl}: ${me.xp - from} de ${to - from}`;
   live(xp).cls('capped', !!test);

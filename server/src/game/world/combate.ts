@@ -1,7 +1,7 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
   admiralQuota, AMMO, BOARD, BURN, HARPOON, HARPOONS, type HarpoonKey, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardFrac, boardCrew, boardDefense, boardPower,
-  elementMul, extraReach, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoKey,
+  elementMul, extraReach, factionHunting, masteryEdge, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
 import { DT, STOCK_NAME, NO_IRON, AMMO_NAME, dist, type Vec, type PlayerShip, type NpcShip, type Ship, type HitSource, type PendingHit } from './comum.ts';
@@ -191,6 +191,11 @@ export abstract class Combate extends Grupo {
       const att = shooterId != null ? this.ships.get(shooterId) : undefined;
       if (att?.kind !== 'player' || this.fortWhy(att, fort)) return; // só capitão de clã, fora da trégua, fere o forte
       fort.quietT = 0;
+    }
+    { // maestria: neste mar, o capitão fere mais quem vive nele e sofre menos
+      const by = shooterId != null ? this.ships.get(shooterId) : undefined;
+      if (target.kind === 'npc' && !fort && by?.kind === 'player') amount *= 1 + masteryEdge(by.ach.mae, this.map.key);
+      else if (target.kind === 'player' && by?.kind === 'npc' && !by.merc && !by.def.fort) amount *= 1 - masteryEdge(target.ach.mae, this.map.key);
     }
     if (target.kind === 'player' && target.shieldT > 0) amount *= SHIELD.pass;
     if (ammo && target.kind === 'player' && target.passives.has('placa') && target.stock.placa > 0) { // placa segura parte de cada golpe
