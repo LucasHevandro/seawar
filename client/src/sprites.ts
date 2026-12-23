@@ -51,6 +51,7 @@ class SpriteStore {
   /** sprites "lazy" ainda não baixados, e os que já estão baixando */
   private pending = new Map<string, ManifestEntry>();
   private loading = new Set<string>();
+  private lazy = new Map<string, ManifestEntry>();
   private loadOne: (key: string, def: ManifestEntry) => Promise<void> = async () => {};
   projection: { elevation: number } | null = null;
 
@@ -107,7 +108,7 @@ class SpriteStore {
     };
     const eager: Promise<void>[] = [];
     for (const [key, def] of Object.entries(manifest.sprites ?? {})) {
-      if (def.lazy) this.pending.set(key, def);
+      if (def.lazy) { this.pending.set(key, def); this.lazy.set(key, def); }
       else eager.push(this.loadOne(key, def));
     }
     await Promise.all(eager);
@@ -122,6 +123,14 @@ class SpriteStore {
       void this.loadOne(key, def).then(() => this.pending.delete(key));
     }
     return false;
+  }
+  /** Tira da memória um sprite "lazy"; ele baixa de novo (do cache do navegador) quando for pedido. */
+  release(key: string) {
+    const def = this.lazy.get(key), cut = this.slices.get(key);
+    if (!def || !this.defs.has(key)) return;
+    for (const b of [...cut?.frames ?? [], ...cut?.masks ?? []]) b.close();
+    this.slices.delete(key); this.defs.delete(key); this.images.delete(key); this.masks.delete(key); this.loading.delete(key);
+    this.pending.set(key, def);
   }
   get count() { return this.defs.size; }
 

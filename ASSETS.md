@@ -19,7 +19,7 @@ A inclinação aparece no manifesto como `"projection": { "elevation": 45 }`. Se
 ## Fluxo de trabalho
 
 1. Rode o projeto com `npm run dev` e abra `http://localhost:5173/tools/bake.html`.
-2. Clique em **Gerar e salvar sprites**. Isso renderiza modelos 3D provisórios (navio, serpente, ilhas) com a câmera e a luz descritas acima e grava os PNGs e o `manifest.json` em `client/public/assets/`. Use os arquivos gerados como **gabarito** de tamanho, âncora e ordem das direções.
+2. Clique em **Gerar e salvar sprites**. Isso renderiza modelos 3D provisórios (navios, criaturas, ilhas) com a câmera e a luz descritas acima e grava os PNGs e o `manifest.json` em `client/public/assets/`. Use os arquivos gerados como **gabarito** de tamanho, âncora e ordem das direções.
 3. Substitua cada PNG pela arte final com o mesmo nome, ou crie um nome novo e aponte o manifesto para ele.
 4. Aumente o campo `"version"` do manifesto. Isso força o navegador a baixar as imagens novas.
 
@@ -107,7 +107,7 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `fragata` | Fragata, 3 mastros, bateria longa | ~1,3× |
 | `galeao` | Galeão de Guerra, 4 mastros, 2 fileiras de canhões | ~1,5× |
 | `<navio>_icon.webp` | miniatura do estaleiro: só um WebP, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
-| `serpent` | todas as criaturas por enquanto: o jogo muda cor e tamanho por tipo (`MONSTERS` em `shared/src/monsters.ts`) | ~90 unidades |
+| `serpe`, `abissal`, `kraken`, `colosso`… | as 31 criaturas, uma folha por chave de `MONSTERS` (`shared/src/monsters.ts`), sempre com `lazy: true`. O tamanho (`scale` de `MONSTERS`) já vem na folha: 24 direções × 8 quadros | ~110 unidades de comprimento × `scale` |
 | `corsario`, `saqueador`, `bucaneiro`, `cacador`, `incendiario`, `naufrago`, `afogado` | navios piratas (frotas). Sem arte, usam o sprite do modelo de navio (`sprite` em `MONSTERS`) escurecido | o tamanho do modelo de navio |
 | `alm_farol`, `alm_correntes`, `alm_tormenta`, `alm_cinzas` | naus capitânias dos almirantes piratas, maiores que a escolta | ~1,5–1,75× |
 | `forte` | forte de clã (torre de pedra numa ilha, parada). Um sprite serve a todos os mares; a bandeira deve aceitar a cor do clã dono (`tint`). Sem arte, o jogo desenha uma torre procedural | base de ~70 px de diâmetro, ~140 px com a bandeira |
@@ -124,7 +124,7 @@ O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servid
 
 Para um **navio novo**, acrescente o modelo em `SHIP_MODELS` (`shared/src/constants.ts`), a entrada no manifesto e a miniatura `<chave>_icon.webp`. Enquanto o sprite não existir, o jogo desenha a chalupa ampliada pelo campo `scale` do modelo.
 
-Uma **criatura nova** (ou um navio pirata) pode ganhar arte própria: crie a entrada com a mesma chave de `MONSTERS` (por exemplo `abissal` ou `corsario`) e o jogo deixa de usar a serpente recolorida ou o navio escurecido.
+Uma **criatura nova** precisa de uma folha com a mesma chave de `MONSTERS`; um teste do cliente avisa se faltar. Os modelos provisórios ficam em `client/tools/criaturas.js`: acrescente uma linha em `CRIATURAS`, escolhendo a família (serpe, tartaruga, cetáceo, colosso…) e as cores, e clique em **Gerar só as criaturas** no `bake.html`, que não mexe nas outras artes. Depois de colocar arte final numa criatura, não use mais esse botão. Um **navio pirata** também pode ter arte própria: com a entrada `corsario`, por exemplo, o jogo deixa de usar o navio escurecido.
 
 Entradas com `"lazy": true` só são baixadas quando aparecem no mar. Use isso para navios e criaturas que poucos jogadores veem; o navio inicial deve vir no carregamento.
 

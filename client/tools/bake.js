@@ -1,7 +1,8 @@
 // Ferramenta de desenvolvimento: gera sprites provisórios renderizando modelos 3D simples.
 // Abra com o jogo rodando (npm run dev): http://localhost:5173/tools/bake.html
 import * as THREE from 'three';
-import { ISLANDS as islands } from '@seawar/shared';
+import { ISLANDS as islands, MONSTERS } from '@seawar/shared';
+import { CRIATURAS } from './criaturas.js';
 
 // ===== Convenções (as mesmas do ASSETS.md) =====
 const ELEVATION = 45;                                // inclinação da câmera, em graus
@@ -24,7 +25,7 @@ renderer.toneMappingExposure = 0.95; // luz de mar fechado: menos estourada
 
 const WATER = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)]; // corta tudo abaixo da linha d'água
 
-function makeScene(shadowExtent) {
+function makeScene(shadowExtent, fill = 0) {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xc9ccc4, 0x2a3330, 1.15)); // céu nublado, reflexo do mar escuro
   const sun = new THREE.DirectionalLight(0xeedcbc, 2.3);
@@ -34,6 +35,7 @@ function makeScene(shadowExtent) {
   Object.assign(sun.shadow.camera, { left: -shadowExtent, right: shadowExtent, top: shadowExtent, bottom: -shadowExtent, near: 1, far: 1600 });
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.6;
   scene.add(sun);
+  if (fill) { const l = new THREE.DirectionalLight(0xdfe8ea, fill); l.position.set(120, 260, 380); scene.add(l); } // criaturas: luz fraca de frente
   const catcher = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.ShadowMaterial({ opacity: 0.32 }));
   catcher.rotation.x = -Math.PI / 2; catcher.position.y = 0.05; catcher.receiveShadow = true;
   catcher.userData.shadowCatcher = true;
@@ -281,39 +283,6 @@ function buildShip(phase, spec = SHIP_SPECS.sloop) {
   return root;
 }
 
-// ===== Serpente (cabeça em +X) =====
-function buildSerpent(phase) {
-  const P = phase * TAU, root = new THREE.Group();
-  const skin = std({ color: 0x3f5f54, roughness: 0.6, metalness: 0.05 }); // couro escuro e áspero
-  const belly = std({ color: 0x8e9884, roughness: 0.7 });
-  const fin = std({ color: 0x2a3e36, roughness: 0.7, side: THREE.DoubleSide });
-  const N = 14;
-  for (let i = 0; i < N; i++) {
-    const x = 34 - i * 6.2, z = Math.sin(P - i * 0.6) * (1.5 + i * 0.9);
-    const y = Math.sin(P - i * 0.85) * 7 + 1 - i * 0.15;   // ondula entrando e saindo da água
-    const r = 10.5 - i * 0.55;
-    const seg = mesh(new THREE.SphereGeometry(r, 18, 12), i % 2 ? skin : skin); seg.position.set(x, y, z); root.add(seg);
-    if (i > 0 && i < N - 2) {
-      const spike = mesh(new THREE.ConeGeometry(2.2, 8, 6), fin); spike.position.set(x, y + r + 2, z); spike.rotation.z = 0.5; root.add(spike);
-    }
-  }
-  // cabeça
-  const hy = Math.sin(P) * 7 + 9, hz = Math.sin(P) * 1.5;
-  const head = mesh(new THREE.SphereGeometry(11, 20, 14), skin); head.scale.set(1.55, 0.85, 1); head.position.set(44, hy, hz); root.add(head);
-  const jaw = mesh(new THREE.SphereGeometry(8, 16, 10), belly); jaw.scale.set(1.6, 0.6, 0.9); jaw.position.set(46, hy - 5, hz); root.add(jaw);
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xd8c070, emissive: 0xb89a30, emissiveIntensity: 0.9, clippingPlanes: WATER });
-  for (const s of [-1, 1]) {
-    const eye = mesh(new THREE.SphereGeometry(2.4, 10, 8), eyeMat, false); eye.position.set(52, hy + 4, hz + s * 6.5); root.add(eye);
-    const horn = mesh(new THREE.ConeGeometry(2, 11, 6), fin); horn.position.set(38, hy + 9, hz + s * 5); horn.rotation.set(s * 0.4, 0, 1.0); root.add(horn);
-    const side = mesh(new THREE.ConeGeometry(4, 16, 3), fin); side.position.set(30, 4, Math.sin(P) * 1.5 + s * 13); side.rotation.set(s * 1.3, 0, 0.3 + Math.sin(P * 2) * 0.2); root.add(side);
-  }
-  // anéis na água
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.35 * (1 - phase), depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(26 + phase * 22, 28.5 + phase * 22, 48), ringMat);
-  ring.rotation.x = -Math.PI / 2; ring.position.set(10, 0.2, 0); ring.scale.set(1.5, 1, 1); root.add(ring);
-  return root;
-}
-
 // ===== Ilha =====
 function seeded(seed) { let s = Math.abs(Math.round(seed)) % 2147483647 || 1; return () => (s = s * 16807 % 2147483647) / 2147483647; }
 function buildIsland(is) {
@@ -421,12 +390,12 @@ function lumToAlpha(canvas) {
   return canvas;
 }
 
-async function bakeDirectional({ build, frameW, frameH, anchorX, anchorY, directions, frames, mask, shadowExtent }) {
+async function bakeDirectional({ build, frameW, frameH, anchorX, anchorY, directions, frames, mask, shadowExtent, fill }) {
   const sheet = document.createElement('canvas'); sheet.width = frameW * frames; sheet.height = frameH * directions;
   const sg = sheet.getContext('2d');
   let mSheet, mg;
   if (mask) { mSheet = document.createElement('canvas'); mSheet.width = sheet.width; mSheet.height = sheet.height; mg = mSheet.getContext('2d'); }
-  const scene = makeScene(shadowExtent), cam = makeCamera(frameW, frameH, anchorX, anchorY);
+  const scene = makeScene(shadowExtent, fill), cam = makeCamera(frameW, frameH, anchorX, anchorY);
   const catcher = scene.children.find((o) => o.userData.shadowCatcher);
   for (let f = 0; f < frames; f++) {
     const model = build(f / frames);
@@ -468,7 +437,7 @@ function bakeStatic(root, w, h, ax, ay, shadowExtent) {
 
 // ===== Salvar =====
 // WebP: 4 a 5 vezes menor que PNG. Qualidade 1 no canvas é sem perda (máscaras de cor).
-const toBlob = (c, lossless = false) => new Promise((ok) => c.toBlob(ok, 'image/webp', lossless ? 1 : 0.9));
+const toBlob = (c, lossless = false, q = 0.9) => new Promise((ok) => c.toBlob(ok, 'image/webp', lossless ? 1 : q));
 async function save(name, body) {
   const r = await fetch('/dev/save-asset?name=' + encodeURIComponent(name), { method: 'POST', body });
   if (!r.ok) throw new Error(`${name}: ${r.status} ${await r.text()}`);
@@ -481,6 +450,63 @@ function preview(label, c, cropW, cropH) {
   const s = document.createElement('small'); s.textContent = `${label} — ${c.width}×${c.height}`;
   d.append(v, s); document.getElementById('previews').append(d);
 }
+
+// ===== Criaturas =====
+/** Acima deste tamanho a folha é ampliada pelo jogo, para não pesar na memória. */
+const MAX_BAKE = 1.6;
+/** Força da luz de frente, para o rosto não sumir na sombra. */
+const CREATURE_FILL = 1.7;
+/** Medidas do quadro: o modelo inteiro, em qualquer direção, com a sombra. */
+function creatureFrame(build, s) {
+  let R = 0, H = 0;
+  for (let f = 0; f < 8; f++) build(f / 8).traverse((o) => {
+    if (!o.isMesh || !o.castShadow) return;
+    o.updateWorldMatrix(true, false); const p = o.geometry.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y >= 0) { R = Math.max(R, Math.hypot(v.x, v.z)); H = Math.max(H, v.y); } }
+  });
+  const half = Math.ceil((Math.max(R, 50) + H * 0.62) * s) + 4, top = Math.ceil((R + H) * K * s) + 4, bottom = Math.ceil((Math.max(R, 50) + H * 0.48) * K * s) + 4;
+  return { frameW: half * 2, frameH: top + bottom, anchorX: half, anchorY: top };
+}
+/** Menos degraus de transparência: a folha cai pela metade e a borda continua macia. */
+function poucaTransparencia(c) {
+  const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height);
+  for (let i = 3; i < d.data.length; i += 4) { const v = d.data[i]; d.data[i] = v > 239 ? 255 : Math.round(v / 20) * 20; }
+  g.putImageData(d, 0, 0); return c;
+}
+async function bakeCreatures(sprites, only = Object.keys(CRIATURAS)) {
+  for (const key of only) {
+    const size = MONSTERS[key].scale ?? 1, s = Math.min(size, MAX_BAKE);
+    const build = (f) => { const g = CRIATURAS[key](f), root = new THREE.Group(); g.scale.setScalar(s); root.add(g); return root; };
+    const def = { ...creatureFrame(CRIATURAS[key], s), directions: 24, frames: 8 };
+    const r = await bakeDirectional({ ...def, build, shadowExtent: def.frameW * 0.75, fill: CREATURE_FILL });
+    await save(`${key}.webp`, await toBlob(poucaTransparencia(r.sheet), false, 0.76));
+    preview(`${key}.webp (recorte)`, r.sheet, def.frameW * 2, def.frameH * 2);
+    sprites[key] = { type: 'directional', image: `${key}.webp`, ...def, fps: 8, scale: +(size / s).toFixed(3), lazy: true };
+  }
+}
+/** Só para olhar: uma tela com cada criatura em quatro direções, sem gravar nada. */
+window.provaCriaturas = async (keys = Object.keys(CRIATURAS), s = 1.3, dirs = [0, 3, 6, 15], f = 0.15) => {
+  const cw = 300, ch = 250, cols = Math.max(1, Math.floor(1560 / (cw * dirs.length))), c = document.createElement('canvas');
+  c.width = cw * dirs.length * cols; c.height = ch * Math.ceil(keys.length / cols); const g = c.getContext('2d'); g.fillStyle = '#2c5560'; g.fillRect(0, 0, c.width, c.height);
+  keys.forEach((k, n) => {
+    const x = n % cols * cw * dirs.length, y = Math.floor(n / cols) * ch, scene = makeScene(220, CREATURE_FILL), m = CRIATURAS[k](f); m.scale.setScalar(s); scene.add(m);
+    dirs.forEach((d, i) => { m.rotation.y = -d / 24 * TAU; g.drawImage(grab(scene, makeCamera(cw, ch, cw / 2, ch * 0.62), cw, ch), x + i * cw, y); });
+    g.fillStyle = '#fff'; g.font = '15px sans-serif'; g.fillText(k, x + 8, y + 18);
+  });
+  c.id = 'prova'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:9;width:' + Math.min(1600, c.width) + 'px'; document.getElementById('prova')?.remove(); document.body.append(c); return [c.width, c.height];
+};
+document.getElementById('bichos').onclick = async (e) => {
+  e.target.disabled = true; statusEl.textContent = ''; document.getElementById('previews').innerHTML = '';
+  try {
+    const m = await (await fetch('/assets/manifest.json', { cache: 'no-store' })).json(); // as outras artes ficam como estão
+    delete m.sprites.serpent;
+    // bake.html?so=kraken,orca refaz só essas
+    await bakeCreatures(m.sprites, new URLSearchParams(location.search).get('so')?.split(',')); m.version = Date.now();
+    await save('manifest.json', new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }));
+    say('\nPronto. Recarregue o jogo para ver as criaturas.');
+  } catch (err) { say('✘ ' + err.message); console.error(err); }
+  e.target.disabled = false;
+};
 
 document.getElementById('go').onclick = async (e) => {
   e.target.disabled = true; statusEl.textContent = ''; document.getElementById('previews').innerHTML = '';
@@ -501,12 +527,7 @@ document.getElementById('go').onclick = async (e) => {
       sprites[key] = { type: 'directional', image: `${key}.webp`, mask: `${key}_mask.webp`, ...ship, fps: 6, scale: 1, ...(key === 'sloop' ? {} : { lazy: true }) };
     }
 
-    say('Renderizando serpente (32 direções × 12 quadros)…');
-    const serp = { frameW: 176, frameH: 144, anchorX: 88, anchorY: 84, directions: 32, frames: 12 };
-    const sp = await bakeDirectional({ ...serp, build: buildSerpent, shadowExtent: 120 });
-    await save('serpent.webp', await toBlob(sp.sheet));
-    preview('serpent.webp (recorte)', sp.sheet, serp.frameW * 4, serp.frameH * 6);
-    sprites.serpent = { type: 'directional', image: 'serpent.webp', ...serp, fps: 10, scale: 1 };
+    await bakeCreatures(sprites);
 
     say('Renderizando ilhas e porto…');
     for (let i = 0; i < islands.length; i++) {

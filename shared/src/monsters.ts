@@ -59,7 +59,7 @@ export interface MonsterDef {
   pearls?: [number, number];
   /** moeda regional do mar dela (veja regions.ts), para cada capitão que divide a recompensa */
   coin?: [number, number];
-  /** visual provisório: sprite da serpente (ou do modelo de navio, nos piratas) com outra cor e tamanho, até chegar arte própria */
+  /** Criaturas têm folha própria, com a chave delas (client/tools/criaturas.js). `sprite`: modelo de navio dos piratas; `hue`: cor do desenho simples enquanto a folha não chega. */
   sprite: string; hue: number; scale: number;
 }
 

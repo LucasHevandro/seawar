@@ -129,6 +129,7 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 - **Missões do dia: publicadas na 0.7.0.** O GDD só diz que elas dão pérolas e cartas náuticas; as metas e os valores são nossos e estão em `shared/src/daily.ts`.
 - **Tipos de arpão: publicados na 0.7.0.** O GDD pede o menu "Selecionar tipo de arpão", sem listar tipos nem valores; os quatro são nossos e estão em `HARPOONS` (`shared/src/hunt.ts`).
 - **Expedições salvas: publicadas na 0.7.0.** O progresso fica em `missions.runs`, sem migração.
+- **Arte das criaturas: pronta no ramo, ainda não publicada.** As 31 têm folha própria, gerada por `client/tools/criaturas.js` (veja `ASSETS.md`).
 
 ## 7. Decisões tomadas
 

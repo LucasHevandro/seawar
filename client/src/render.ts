@@ -7,7 +7,7 @@ import {
 } from './fx.ts';
 import { fillIcons, iconsReady, measureIcons } from './engrave.ts';
 import { t } from './i18n.ts';
-import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
@@ -194,7 +194,21 @@ function drawPatches(now: number) {
 
 // ---------- fallbacks procedurais das peças estáticas ----------
 let islandFallbacks: (StaticSprite & { i: number })[] = [];
+/** Baixa já os desenhos das criaturas que nascem neste mar, para não trocarem de cara na frente do capitão. */
+let beastTimer = 0;
+function preloadBeasts() {
+  clearTimeout(beastTimer); // ao entrar no jogo o mar pode mudar logo em seguida
+  beastTimer = window.setTimeout(() => {
+    const near = new Set([...state.ships.values()].map((s) => s.info.m));
+    for (const [key, def] of Object.entries(MONSTERS)) {
+      if (!isBeast(def)) continue;
+      if (def.count > 0 && (def.sea ?? 'principal') === state.mapKey) Sprites.has(key);
+      else if (!near.has(key)) Sprites.release(key); // de outro mar: sai da memória e volta quando aparecer
+    }
+  }, 600);
+}
 export function prepareWorldArt() {
+  preloadBeasts();
   const biome = MAPS[state.mapKey].biome;
   islandFallbacks = state.islands.map((is, i) => ({ i, ...makeIslandSprite(is, biome) }));
   decor = makeDecor(biome);
@@ -327,7 +341,7 @@ function drawFort(s: ShipView, pos: { x: number; y: number }, now: number) {
 /** Casco (sprite ou arte procedural) de um navio ou criatura. */
 function drawHull(info: ShipSnap, pos: { x: number; y: number; a: number }, now: number, seed: number) {
   const sc = toScreen(pos.x, pos.y), mon = monsterOf(info), size = sizeOf(info);
-  // criatura sem arte própria: usa o sprite base com outra cor e tamanho
+  // criatura: folha própria; enquanto ela baixa, um desenho simples na cor de `hue`
   const own = Sprites.has(info.m);
   const model = own ? info.m : mon ? mon.sprite : 'sloop';
   // pirata sem arte própria: casco escurecido; criatura: outra cor
@@ -501,10 +515,12 @@ function drawFrost(pos: { x: number; y: number }, size: number, now: number) {
 }
 
 /** Placa com nome, nível e vida (acima do navio, da criatura ou do forte). */
+/** Altura da placa das criaturas que se erguem mais que uma serpe, para não cobrir a cabeça. */
+const TALL: Record<string, number> = { colosso: 106, tita: 118, senhor_fenda: 118, kraken: 112, polvo_festa: 104, espirito: 132, rei_motim: 124, rainha_abismo: 124 };
 function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, now: number) {
   const info = s.info, mon = monsterOf(info), size = sizeOf(info);
   if (info.fo && info.sh) drawShield(pos, size * 1.4, now);
-  const { x, y } = toScreen(pos.x, pos.y, (info.fo ? 92 : info.k === 1 && !mon?.pirate ? 92 : 150) * size);
+  const { x, y } = toScreen(pos.x, pos.y, (info.fo ? 92 : info.k === 1 && !mon?.pirate ? TALL[info.m] ?? 92 : 150) * size);
   const ui = settings.ui;
   if (!(isMe ? ui.myBar : ui.bars) && !ui.names) return;
   ctx.save(); // a placa não encolhe nem cresce com o zoom
