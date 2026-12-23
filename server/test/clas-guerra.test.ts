@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CLAN, CLAN_XP, FORTS, MERC, MONSTERS, START_STOCK, TAX, TICK_RATE, TOWER, FORT_PERKS, fortDiscount, playerLevel, taxCap, towerFx, towerUpCost,
+  CLAN, CLAN_XP, MERC, START_STOCK, TAX, TICK_RATE, FORT_PERKS, MAPS, fortDiscount, playerLevel, taxCap, towerUpCost,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -9,7 +9,7 @@ import { SqliteRepo } from '../src/db/sqlite.ts';
 import { ClanService } from '../src/game/clans.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
-async function setup(repo = new SqliteRepo(':memory:')) {
+async function setup(repo = new SqliteRepo(':memory:'), map = MAPS.brumas) {
   const auth = new AuthService(repo);
   const notes = new Map<PlayerShip, string[]>();
   const online = new Map<number, PlayerShip>();
@@ -18,9 +18,10 @@ async function setup(repo = new SqliteRepo(':memory:')) {
   const ev: WorldEvents = {
     near: () => {}, progress: () => {}, notify: (s, t) => note(s, t), to: () => {}, broadcast: () => {},
     fortTaken: (k, c) => ref.clans!.fortTaken(k, c),
+    towerDown: (k, i, t, by) => ref.clans!.towerDown(k, i, t, by),
     clanXp: (p, n) => ref.clans!.addXp(p, n),
   };
-  const world = new World(ev, false);
+  const world = new World(ev, false, map);
   world.rng = () => 0.5;
   const clans = ref.clans = new ClanService(repo, {
     online: (id) => online.get(id),
@@ -31,7 +32,8 @@ async function setup(repo = new SqliteRepo(':memory:')) {
       shipModel: p.model, fleet: p.fleet, missions: p.missions, pvpKills: p.pvpKills, sea: 'principal',
       pearls: p.pearls, skills: p.skills, }),
     changed: () => {},
-    fortOwner: (k, c, sh, tw, lvl) => world.setFortOwner(k, c, sh, tw, lvl),
+    fortOwner: (k, c, sh, tw) => world.setFortOwner(k, c, sh, tw),
+    fortTower: (k, i, t) => world.setTower(k, i, t), fortQuiet: (k) => world.fortQuiet(k),
     mercs: (p, c, n, sec) => world.spawnMercs(p, c, n, sec),
     restat: (p) => world.clanChanged(p),
   });
@@ -92,41 +94,6 @@ test('pacto de não agressão: proposta e aceite, não se atacam, guerra exige r
   assert.ok(CLAN.maxPacts >= 3);
 });
 
-test('torre com níveis: sobe com o cofre, reforça o forte, volta ao 1 ao trocar e fica salva', async () => {
-  const repo = new SqliteRepo(':memory:');
-  const env = await setup(repo);
-  const { world, clans, captain, clanWith, raw, last } = env;
-  world.spawnFort('farol');
-  const a = await captain('Lia');
-  const ca = await clanWith('TRR', a);
-  clans.fortTaken('farol', ca);
-  raw(ca).gold = 50_000_000; raw(ca).pearls = 500_000;
-  clans.upgradeTower(a, 'farol');
-  assert.match(last(a), /Construa uma torre/);
-  clans.buildTower(a, 'farol', 'defensiva');
-  const fort = world.forts.get('farol')!, hp1 = fort.npc.maxHp;
-  const cost = towerUpCost('farol', 1)!, gold = raw(ca).gold;
-  clans.upgradeTower(a, 'farol');
-  assert.equal(raw(ca).gold, gold - cost.gold);
-  assert.equal(fort.towerLvl, 2);
-  assert.ok(fort.npc.maxHp > hp1);
-  assert.equal(fort.npc.maxHp, Math.round(MONSTERS[FORTS.farol.monster].hp * (1 + towerFx('defensiva', 2).hp)));
-  for (let i = 2; i < TOWER.maxLevel; i++) clans.upgradeTower(a, 'farol');
-  assert.equal(fort.towerLvl, TOWER.maxLevel);
-  clans.upgradeTower(a, 'farol');
-  assert.match(last(a), /nível máximo|já está no nível/);
-
-  const again = await setup(repo);
-  assert.equal(again.clans.forts.get('farol')!.towerLvl, TOWER.maxLevel);
-  again.world.spawnFort('farol');
-  await again.clans.load();
-  assert.equal(again.world.forts.get('farol')!.towerLvl, TOWER.maxLevel);
-
-  clans.buildTower(a, 'farol', 'ofensiva'); // trocar o tipo recomeça
-  assert.equal(fort.towerLvl, 1);
-  clans.fortTaken('farol', null);
-  assert.equal(clans.forts.get('farol')!.towerLvl, 1);
-});
 
 test('imposto: só o líder define, até o teto (sobe com os fortes); parte do ouro de caça vai ao cofre', async () => {
   const { world, clans, captain, clanWith, raw, last } = await setup();
@@ -136,7 +103,7 @@ test('imposto: só o líder define, até o teto (sobe com os fortes); parte do o
   assert.match(last(m), /Só o líder/);
   clans.setTax(a, TAX.base + 1);
   assert.match(last(a), /vai de 0 a 3%/);
-  clans.fortTaken('farol', ca);
+  clans.fortTaken('brumas', ca);
   assert.equal(taxCap(1), TAX.base + 1);
   clans.setTax(a, TAX.base + 1);
   assert.equal(raw(ca).tax, TAX.base + 1);
@@ -154,7 +121,7 @@ test('imposto: só o líder define, até o teto (sobe com os fortes); parte do o
 });
 
 test('frota mercenária: clã nível 3 e cofre; segue, atira pelo capitão, não afunda e vai embora', async () => {
-  const { world, clans, captain, clanWith, raw, last } = await setup();
+  const { world, clans, captain, clanWith, raw, last } = await setup(undefined, MAPS.principal); // o relógio do mundo anda no mar principal
   const a = await captain('Ivo', 30);
   const ca = await clanWith('MRC', a);
   clans.hireMercs(a);
@@ -195,16 +162,16 @@ test('fortes do clã: desconto na loja por forte, munição às vezes de graça 
   const { world, clans, captain, clanWith } = await setup();
   const a = await captain('Ivo'), b = await captain('Zed');
   const ca = await clanWith('FRT', a);
-  world.spawnFort('farol');
+  world.spawnFort('brumas');
   assert.equal(a.bonus.price, 0);
-  clans.fortTaken('farol', ca);
+  clans.fortTaken('brumas', ca);
   assert.ok(Math.abs(a.bonus.price - FORT_PERKS.pricePerFort) < 1e-9, 'um forte dá 1% de desconto');
   assert.equal(clans.bonus(ca).price, fortDiscount(1));
   assert.equal(fortDiscount(30), FORT_PERKS.priceMax);
   assert.equal(b.bonus.price, 0, 'quem não é do clã não ganha nada');
   assert.ok(world.holdsFortHere(a));
   assert.ok(!world.holdsFortHere(b));
-  clans.fortTaken('farol', null);
+  clans.fortTaken('brumas', null);
   assert.equal(a.bonus.price, 0, 'perdeu o forte, perdeu o desconto');
 });
 
@@ -216,7 +183,7 @@ test('contribuição: depósito e imposto somam para o membro, ficam salvos e ze
   clans.deposit(m, 1200, 0);
   const row = () => clans.snap(a.accountId)!.members.find((x) => x.id === m.accountId)!;
   assert.equal(row().cg, 1200);
-  clans.fortTaken('farol', ca);
+  clans.fortTaken('brumas', ca);
   clans.setTax(a, TAX.base + 1);
   const vault = raw(ca).gold;
   const prey = world.spawnMonster('colosso', { x: 2200, y: 1500 });
@@ -234,21 +201,19 @@ test('contribuição: depósito e imposto somam para o membro, ficam salvos e ze
   assert.equal(saved.rank, 'oficial');
 });
 
-test('melhorar todas as torres: sobe um nível em cada uma que o cofre pagar', async () => {
+test('melhorar todas as torres da ilha: sobe um nível em cada uma que o cofre pagar', async () => {
   const { world, clans, captain, clanWith, raw, last } = await setup();
-  const a = await captain('Duda');
-  const ca = await clanWith('MAX', a);
-  for (const k of ['farol', 'recife'] as const) { world.spawnFort(k); clans.fortTaken(k, ca); }
-  clans.upgradeAllTowers(a);
-  assert.match(last(a), /Nenhuma torre/);
-  raw(ca).gold = 5_000_000; raw(ca).pearls = 5_000;
-  clans.buildTower(a, 'farol', 'ofensiva'); clans.buildTower(a, 'recife', 'defensiva');
-  const gold = raw(ca).gold;
-  clans.upgradeAllTowers(a);
-  assert.equal(clans.forts.get('farol')!.towerLvl, 2);
-  assert.equal(clans.forts.get('recife')!.towerLvl, 2);
-  assert.equal(raw(ca).gold, gold - towerUpCost('farol', 1)!.gold - towerUpCost('recife', 1)!.gold);
-  raw(ca).gold = towerUpCost('farol', 2)!.gold; // dá para uma só
-  clans.upgradeAllTowers(a);
-  assert.equal(clans.forts.get('farol')!.towerLvl + clans.forts.get('recife')!.towerLvl, 5);
+  const a = await captain('Duda'), ca = await clanWith('MAX', a);
+  world.spawnFort('brumas'); clans.fortTaken('brumas', ca);
+  const lvls = () => clans.forts.get('brumas')!.towers.flatMap((t) => (t ? [t.l] : [])), up = (l: number) => towerUpCost('brumas', { k: 'vigia', l })!.gold;
+  raw(ca).gold = 0;
+  clans.upgradeAllTowers(a, 'brumas');
+  assert.match(last(a), /não paga nenhuma/);
+  raw(ca).gold = 5_000_000;
+  clans.upgradeAllTowers(a, 'brumas');
+  assert.deepEqual(lvls(), [2, 2]);
+  assert.equal(raw(ca).gold, 5_000_000 - 2 * up(1));
+  raw(ca).gold = up(2); // dá para uma só
+  clans.upgradeAllTowers(a, 'brumas');
+  assert.deepEqual(lvls().sort(), [2, 3]);
 });

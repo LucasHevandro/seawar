@@ -1,109 +1,126 @@
-// Fortes, frotas piratas, almirantes, chefões, mercenários e como cada um decide o que fazer.
+// Ilhas de clã, frotas piratas, almirantes, chefões, mercenários e como cada um decide o que fazer.
 import {
   withArticle,
   ADMIRAL, AMMO, BONUS_RULES, FORT, FORTS, HARPOON, LEAGUE, MERC, MONSTERS, MONSTER_KEYS, isBeast, isFriendlyRel, seaName, towerFx,
-  type FortKey, type MonsterKey, type TowerKey,
+  MAPS, TOWERS, garrison, noTowers, slotAt, starterTowers, type FortKey, type FortSlots, type FortTower, type MonsterKey,
 } from '@seawar/shared';
 import { DT, CALM, CHASE_MIN, dist, rand, type Vec, type PlayerShip, type NpcShip, type Ship, type Fort } from './comum.ts';
 import { Movimento } from './movimento.ts';
 
 export abstract class Inimigos extends Movimento {
 
-  /** Põe o forte no lugar dele (sem dono). */
+  /** Põe a ilha de clã no lugar dela, guardada pelos piratas. */
   spawnFort(key: FortKey): Fort {
-    const def = FORTS[key], npc = this.spawnMonster(def.monster, def.at);
-    npc.angle = Math.PI / 2; npc.wanderT = Infinity; npc.fortKey = key; npc.name = def.name;
-    const f: Fort = { key, npc, owner: null, ownerTag: null, ownerColor: null, shieldT: 0, quietT: 0, tower: null, towerLvl: 1 };
+    const f: Fort = { key, npcs: noTowers().map(() => null), towers: noTowers(), owner: null, ownerTag: null, ownerColor: null, shieldT: 0, quietT: Infinity, siege: new Map(), lookT: 0, warned: new Set() };
     this.forts.set(key, f);
+    this.setTowers(f, garrison());
     return f;
   }
-  /** Muda o dono (ao ligar o servidor, ou quando o clã some). shieldT: segundos de trégua. */
-  setFortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT = 0, tower: TowerKey | null = null, lvl = 1) {
+  /** Muda o dono e as torres (ao ligar o servidor, na conquista, ou quando o clã some). shieldT: segundos de trégua. */
+  setFortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT = 0, towers: FortSlots = starterTowers()) {
     const f = this.forts.get(key);
     if (!f) return;
     f.owner = clan?.id ?? null; f.ownerTag = clan?.tag ?? null; f.ownerColor = clan?.color ?? null;
-    f.shieldT = Math.max(0, shieldT);
-    this.setFortTower(key, clan ? tower : null, lvl);
+    f.shieldT = Math.max(0, shieldT); f.quietT = Infinity; f.siege.clear();
+    this.setTowers(f, clan ? towers : garrison());
   }
-  /** Torre do forte: muda o casco na hora (mantendo a fração de vida). */
-  setFortTower(key: FortKey, tower: TowerKey | null, lvl = 1) {
+  /** Todas as torres de uma vez, inteiras. */
+  private setTowers(f: Fort, towers: FortSlots) {
+    f.npcs.forEach((n, i) => { if (n) this.removeShip(n.id); f.npcs[i] = null; f.towers[i] = null; });
+    towers.forEach((t, i) => { if (t) this.setTower(f.key, i, t); });
+  }
+  /** Constrói, troca ou melhora a torre de uma posição (a melhoria mantém a fração do casco). */
+  setTower(key: FortKey, slot: number, tower: FortTower) {
     const f = this.forts.get(key);
     if (!f) return;
-    f.tower = tower; f.towerLvl = tower ? lvl : 1;
-    const n = f.npc, frac = n.maxHp > 0 ? n.hp / n.maxHp : 1;
-    n.maxHp = Math.round(n.def.hp * (1 + towerFx(tower, f.towerLvl).hp));
-    n.hp = Math.max(1, Math.round(n.maxHp * frac));
+    const old = f.npcs[slot], same = old && f.towers[slot]?.k === tower.k, frac = same ? old.hp / old.maxHp : 1;
+    if (old && !same) this.removeShip(old.id);
+    const n = same ? old : this.spawnMonster(FORTS[key].monster, slotAt(key, slot));
+    n.angle = Math.PI / 2; n.wanderT = Infinity; n.fortKey = key; n.slot = slot; n.name = TOWERS[tower.k].name;
+    n.maxHp = Math.round(n.def.hp * towerFx(tower).hp); n.hp = Math.max(1, Math.round(n.maxHp * frac));
+    f.npcs[slot] = n; f.towers[slot] = { ...tower };
   }
-  /** O clã do capitão é dono de algum forte neste mar? (benefícios de brilho e munição) */
+  /** O clã do capitão é dono da ilha deste mar? (benefícios de brilho e munição) */
   holdsFortHere(s: PlayerShip) { return s.clanId != null && [...this.forts.values()].some((f) => f.owner === s.clanId); }
+  /** Segundos desde o último tiro numa torre da ilha. */
+  fortQuiet(key: FortKey) { return this.forts.get(key)?.quietT ?? Infinity; }
   protected fortOf(s: Ship): Fort | undefined {
     return s.kind === 'npc' && s.fortKey ? this.forts.get(s.fortKey) : undefined;
   }
-  /** null se o capitão pode atacar o forte; senão, o motivo. */
+  /** null se o capitão pode atacar as torres da ilha; senão, o motivo. */
   fortWhy(att: PlayerShip, f: Fort): string | null {
-    const name = FORTS[f.key].name;
-    if (att.clanId == null) return 'Só capitães de clã atacam fortes.';
-    if (att.level < FORT.level) return `Atacar fortes pede nível ${FORT.level}.`;
+    const name = FORTS[f.key].name, level = MAPS[FORTS[f.key].sea].minLevel;
+    if (att.clanId == null) return 'Só capitães de clã atacam as torres de uma ilha.';
+    if (att.level < level) return `Atacar esta ilha pede nível ${level}.`;
     const rel = f.owner != null ? this.shared.clanRel(att.clanId, f.owner) : null;
-    if (rel === 'mesmo') return `O ${name} é do seu clã.`;
-    if (rel === 'alianca') return `O ${name} é de um clã aliado.`;
-    if (rel === 'pacto') return `O ${name} é de um clã com quem vocês têm pacto de não agressão.`;
-    if (f.shieldT > 0) return `O ${name} está em trégua por mais ${Math.ceil(f.shieldT / 60)} min.`;
+    if (rel === 'mesmo') return `A ${name} é do seu clã.`;
+    if (rel === 'alianca') return `A ${name} é de um clã aliado.`;
+    if (rel === 'pacto') return `A ${name} é de um clã com quem vocês têm pacto de não agressão.`;
+    if (f.shieldT > 0) return `A ${name} está em trégua por mais ${Math.ceil(f.shieldT / 60)} min.`;
     return null;
   }
-  /** O forte atira em quem o atacou e, se tiver dono, nos clãs em guerra com ele (só nos mares de combate livre). */
-  protected fortThink(s: NpcShip, f: Fort) {
+  /** Uma vez por passo, para cada ilha: trégua, reconstrução e fim do cerco. */
+  protected fortStep(f: Fort) {
     if (f.shieldT > 0) f.shieldT = Math.max(0, f.shieldT - DT);
     f.quietT += DT;
-    const tw = towerFx(f.tower, f.towerLvl);
-    if (f.quietT > FORT.regenDelay && s.hp < s.maxHp) {
-      s.hp = Math.min(s.maxHp, s.hp + s.maxHp * FORT.regen * (1 + tw.regen) * DT);
-      if (s.hp >= s.maxHp) s.dmgBy.clear();
+    if (f.quietT > FORT.regenDelay) for (const n of f.npcs) if (n && n.hp < n.maxHp) { n.hp = Math.min(n.maxHp, n.hp + n.maxHp * FORT.regen * DT); if (n.hp >= n.maxHp) n.dmgBy.clear(); }
+    if (f.siege.size && f.quietT > FORT.siegeEnd) { f.siege.clear(); if (f.owner == null) this.setTowers(f, garrison()); }
+    if ((f.lookT -= DT) > 0) return;
+    f.lookT = 1;
+    // quem chega perto de uma ilha que vai atirar nele fica sabendo antes
+    for (const o of this.ships.values()) {
+      if (o.kind !== 'player') continue;
+      const d = dist(o, FORTS[f.key].at);
+      if (d > 1400) f.warned.delete(o.accountId);
+      else if (d < 1050 && f.owner != null && f.shieldT <= 0 && !o.dead && !f.warned.has(o.accountId) && !isFriendlyRel(this.shared.clanRel(o.clanId, f.owner))) {
+        f.warned.add(o.accountId);
+        this.ev.notify(o, `Águas do clã [${f.ownerTag}]: as torres da ${FORTS[f.key].name} atiram em quem não é aliado.`, 'bad');
+      }
     }
+  }
+  /** A torre atira em quem chega perto e não é do clã dono, aliado ou de pacto. Sem dono, só em quem atacou a ilha. Na trégua, em ninguém. */
+  protected fortThink(s: NpcShip, f: Fort) {
     s.destX = s.destY = null;
-    const range = s.def.range * (1 + tw.range);
-    const hostile = (o: Ship | undefined): o is PlayerShip => {
-      if (!o || o.kind !== 'player' || o.dead || o.safeT > 0 || dist(s, o) > range) return false;
-      const rel = f.owner != null ? this.shared.clanRel(o.clanId, f.owner) : null;
-      if (isFriendlyRel(rel)) return false;
-      return s.dmgBy.has(o.id) || (rel === 'guerra' && this.map.pvp); // no mar inicial, só revida
-    };
-    let t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
-    if (!hostile(t)) {
-      t = undefined; let best = Infinity;
-      for (const o of this.ships.values()) if (hostile(o) && dist(s, o) < best) { best = dist(s, o); t = o; }
+    if (s.cooldown > 0) return;
+    const fx = towerFx(f.towers[s.slot!]!), range = s.def.range * fx.range;
+    let t: PlayerShip | undefined, best = range;
+    if (f.shieldT <= 0) for (const o of this.ships.values()) {
+      if (o.kind !== 'player' || o.dead || o.safeT > 0) continue;
+      const d = dist(s, o);
+      if (d > best || (f.owner == null ? !f.siege.has(o.accountId) : isFriendlyRel(this.shared.clanRel(o.clanId, f.owner)))) continue;
+      best = d; t = o;
     }
     s.targetId = t?.id ?? null;
-    if (t && s.cooldown <= 0) { this.fire(s, t, s.def.burns ? 'brasa' : 'ferro', s.def.dmg * (1 + tw.dmg)); s.cooldown = s.def.cooldown; }
+    s.cooldown = t ? s.def.cooldown : 0.5; // ninguém perto: olha de novo daqui a pouco
+    if (t) this.fire(s, t, s.def.burns ? 'brasa' : 'ferro', s.def.dmg * fx.dmg);
   }
-  /** Casco do forte chegou a zero: passa para o clã que mais bateu (sem contar o dono e aliados). */
-  protected captureFort(s: NpcShip, f: Fort) {
-    const byClan = new Map<number, number>(), helpers = new Map<number, PlayerShip[]>();
-    for (const [id, d] of s.dmgBy) {
-      const p = this.shared.players.get(id);
-      if (!p || p.clanId == null) continue;
-      const rel = f.owner != null ? this.shared.clanRel(p.clanId, f.owner) : null;
-      if (isFriendlyRel(rel)) continue;
-      byClan.set(p.clanId, (byClan.get(p.clanId) ?? 0) + d);
-      helpers.set(p.clanId, [...(helpers.get(p.clanId) ?? []), p]);
-    }
-    let winner: number | null = null, best = 0;
-    for (const [c, d] of byClan) if (d > best) { best = d; winner = c; }
-    s.hp = s.maxHp; s.dmgBy.clear(); s.targetId = null; s.burnT = s.slowT = s.poisonT = s.freezeT = 0; s.cooldown = 3;
+  /** Uma torre caiu. Sem nenhuma de pé, a ilha passa para o clã que mais bateu no cerco. */
+  protected towerDown(s: NpcShip, f: Fort, killer: PlayerShip | null) {
+    const slot = s.slot!, down = f.towers[slot]!;
+    s.dead = true; s.hp = 0;
+    f.npcs[slot] = null; f.towers[slot] = null;
     for (const o of this.ships.values()) {
       if (o.targetId !== s.id) continue;
       o.targetId = null;
       if (o.kind === 'player') o.attacking = false;
     }
     this.ev.near(s, { type: 'blast', x: s.x, y: s.y, r: 200 });
-    if (winner == null) return; // ninguém de clã derrubou: o forte só se reergue
-    const team = helpers.get(winner)!;
-    const first = team[0]!;
+    this.removeShip(s.id);
+    if (f.npcs.some(Boolean)) { this.ev.towerDown?.(f.key, slot, down, killer); return; }
+    const byClan = new Map<number, number>(), online = new Map([...this.shared.players.values()].map((p) => [p.accountId, p]));
+    for (const [id, d] of f.siege) {
+      const p = online.get(id);
+      if (!p || p.clanId == null || (f.owner != null && isFriendlyRel(this.shared.clanRel(p.clanId, f.owner)))) continue;
+      byClan.set(p.clanId, (byClan.get(p.clanId) ?? 0) + d);
+    }
+    let winner: number | null = null, best = 0;
+    for (const [c, d] of byClan) if (d > best) { best = d; winner = c; }
+    if (winner == null) { this.setTowers(f, f.owner == null ? garrison() : starterTowers()); f.siege.clear(); return; } // ninguém de clã derrubou: as torres se reerguem
+    const team = [...f.siege.keys()].map((id) => online.get(id)).filter((p): p is PlayerShip => p?.clanId === winner), first = team[0]!;
     this.setFortOwner(f.key, { id: winner, tag: first.clanTag ?? '?', color: first.color }, FORT.shield);
-    f.quietT = 0;
     for (const p of team) {
       if (this.ships.get(p.id) !== p) continue;
-      this.ev.notify(p, `Seu clã tomou o ${FORTS[f.key].name}! +${FORT.captureXp} XP.`, 'good');
+      this.ev.notify(p, `Seu clã tomou a ${FORTS[f.key].name}! +${FORT.captureXp} XP.`, 'good');
       this.gainXp(p, FORT.captureXp);
       this.ev.score?.(p, LEAGUE.fort);
       this.bumpAch(p, 'fortes');
@@ -192,7 +209,7 @@ export abstract class Inimigos extends Movimento {
     }
     return true;
   }
-  /** Segue o capitão e, quando ele ataca, atira no alvo dele (o tiro conta como dele: regras de PvP e de forte valem). */
+  /** Segue o capitão e, quando ele ataca, atira no alvo dele (o tiro conta como dele: regras de PvP e de ilha valem). */
   protected mercThink(s: NpcShip) {
     const m = s.merc!, owner = this.ships.get(m.owner);
     if (!owner || owner.kind !== 'player' || owner.dead || this.shared.time >= m.until) {

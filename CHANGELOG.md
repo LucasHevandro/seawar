@@ -11,6 +11,11 @@
 - **Talentos em pergaminhos:** a janela abre com três pergaminhos lacrados, Dano, Defensivo e Financeiro, e cada um leva à sua trilha. O talento seguinte da linha abre com 5 pontos no anterior; quem já tinha pontos não perde nada. Velocidade passou para o Defensivo.
 - **Talentos Dominantes:** três por pergaminho, de graça, com 30%, 60% e 80% dele completo.
 - **Castelos do navio (nível 10):** seis castelos com três nichos cada, na janela Navio. Os nichos abrem e sobem até o nível 10 com pérolas; os 24 módulos sobem com ouro e valem até o nível do nicho. Cada castelo só aceita os módulos dele, e a montagem fica nas predefinições.
+- **Ilhas de clã no lugar dos fortes:** cada mar, do Mar das Brumas em diante, tem uma só ilha, com uma fortaleza no meio e oito posições para torres. Sem dono, ela é guardada por piratas, que só revidam quem ataca. O clã que mais causar dano no cerco fica com a ilha quando a última torre cai, com duas torres de vigia e 30 min de trégua.
+- **Quatro torres, com níveis de 1 a 5:** torre de vigia e muralha custam ouro; bateria de canhões e bastião real custam pérolas. Quem paga é o cofre, e só líder e oficiais constroem. Torre derrubada some, e ilha sob ataque não constrói.
+- **As torres defendem a ilha:** atiram em todo navio que chegue perto, até de quem não tem clã. Passam em paz os do clã dono, aliados e clãs com pacto. Quem se aproxima recebe um aviso antes.
+- **Fortes antigos:** todas as ilhas começam sem dono, e o que cada clã gastou em torres volta ao cofre, até o limite dele, com nota no diário. A renda somada de cada mar continua igual; no Mar do Farol não há mais ilha de clã.
+- **Aba Ilhas na janela do clã:** mostra a ilha desenhada, com as torres de verdade; clique numa posição para construir ou melhorar.
 
 ## 0.11.1 — revisão de desempenho
 

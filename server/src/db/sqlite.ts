@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as sqlite from 'node:sqlite';
-import { START_MODEL, isShipKey, normalizeFleet, normalizeMissions, normalizeStock, MAPS, isMapKey, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizePresets, normalizeGear, newGear, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeCrew, normalizeDesigns, isDivisionKey, newStanding, type DivisionKey, type LeagueStanding, type StockKey } from '@seawar/shared';
+import { CLAN, START_MODEL, isShipKey, normalizeFleet, normalizeMissions, normalizeStock, MAPS, isMapKey, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizePresets, normalizeGear, newGear, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, normalizeTowers, type ClanBond, normalizeAch, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeCrew, normalizeDesigns, isDivisionKey, newStanding, type DivisionKey, type LeagueStanding, type StockKey } from '@seawar/shared';
 import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeaguePrize, type LeagueRow, type MarketFilter, type MarketRow, type Progress, type ReportRow, type Repo, type Spot } from './repo.ts';
 
 type Row = Record<string, unknown>;
@@ -184,6 +184,43 @@ const OFICIAIS33: Record<string, number> = { artilheiro: 60000, navegador: 50000
 const MASCOTES33: Record<string, number> = { papagaio: 2000, macaco: 2500, gato: 2500, tartaruga: 3000 };
 /** Pérolas por cristal guardado ou devolvido. */
 const CRISTAL33 = 50;
+/** Renda por hora (ouro, pérolas) dos fortes retirados na versão 34: a torre custava 25 e 5 vezes isso, e cada nível, o preço vezes o nível seguinte. Não muda mais. */
+const FORTES34: Record<string, [number, number]> = {
+  farol: [4000, 100],
+  recife: [4000, 100],
+  sentinela: [4000, 100],
+  correntes: [7500, 200],
+  coral: [7500, 200],
+  tormenta: [12000, 300],
+  rochedo: [12000, 300],
+  cinzas: [18000, 400],
+  basalto: [18000, 400],
+  caldeira: [18000, 400],
+  miragens: [28000, 600],
+  oasis: [28000, 600],
+  eclipse: [42000, 900],
+  penumbra: [42000, 900],
+};
+/** Migração 34: os fortes viram uma ilha por mar, todas sem dono. O que cada clã gastou em torres volta ao cofre, com nota no diário. */
+function ilhas34(db: sqlite.DatabaseSync, now = Date.now()) {
+  const back = new Map<number, { gold: number; pearls: number }>();
+  for (const r of db.prepare('SELECT key, clan_id, tower, tower_lvl FROM forts WHERE clan_id IS NOT NULL').all() as Row[]) {
+    const f = Object.hasOwn(FORTES34, String(r.key)) ? FORTES34[String(r.key)]! : null, id = Number(r.clan_id);
+    if (!f) continue;
+    const b = back.get(id) ?? { gold: 0, pearls: 0 };
+    back.set(id, b); 
+    if (!r.tower) continue;
+    const lvl = Math.max(1, Math.min(5, Math.floor(Number(r.tower_lvl) || 1)));
+    for (let l = 1; l <= lvl; l++) { b.gold += f[0] * 25 * l; b.pearls += f[1] * 5 * l; } // construir e depois subir ao 2, 3…
+  }
+  const pay = db.prepare('UPDATE clans SET gold = max(gold, min(?, gold + ?)), pearls = max(pearls, min(?, pearls + ?)) WHERE id = ?'), log = db.prepare('INSERT INTO clan_log (clan_id, at, text) VALUES (?, ?, ?)');
+  for (const [id, b] of back) {
+    pay.run(CLAN.maxGold, b.gold, CLAN.maxPearls, b.pearls, id);
+    log.run(id, now, `Os fortes viraram ilhas de clã, uma por mar e todas sem dono.${b.gold ? ` As torres antigas voltaram ao cofre: ${b.gold} de ouro e ${b.pearls} pérolas.` : ''}`);
+  }
+  db.exec(`DELETE FROM forts; ALTER TABLE forts DROP COLUMN tower; ALTER TABLE forts DROP COLUMN tower_lvl; ALTER TABLE forts ADD COLUMN towers TEXT NOT NULL DEFAULT '[]';`);
+}
+
 /**
  * Migração 33: saem as melhorias do navio, os módulos, os conveses, os oficiais e os cristais, e tudo o que se pagou volta em ouro e pérolas.
  * O mascote fica, só como companhia, e o preço dele também volta. As predefinições perdem módulos e peças de convés e ganham coluna própria.
@@ -440,6 +477,8 @@ const MIGRATIONS: (string | ((db: sqlite.DatabaseSync) => void))[] = [
   // 32: liga mensal com divisões e bônus do mês, e dobrões no cofre dos clãs
   liga32,
   limpeza33,
+  // 34: uma ilha de clã por mar, com torres por posição, no lugar dos catorze fortes
+  ilhas34,
 ];
 
 /** Ponto salvo, ou null se faltar ou estiver estragado. */
@@ -629,8 +668,7 @@ export class SqliteRepo implements Repo {
   }
   async listForts(): Promise<FortRow[]> {
     return (this.db.prepare('SELECT * FROM forts').all() as Row[]).filter((r) => isFortKey(r.key))
-      .map((r) => ({ key: r.key as FortRow['key'], clanId: r.clan_id == null ? null : Number(r.clan_id), since: Number(r.since), paidAt: Number(r.paid_at), tower: isTowerKey(r.tower) ? r.tower : null,
-        towerLvl: Math.max(1, Math.min(TOWER.maxLevel, Math.floor(Number(r.tower_lvl) || 1))) }));
+      .map((r) => ({ key: r.key as FortRow['key'], clanId: r.clan_id == null ? null : Number(r.clan_id), since: Number(r.since), paidAt: Number(r.paid_at), towers: normalizeTowers(parseJson(r.towers)) }));
   }
   async clanLog(clanId: number, limit: number) {
     return (this.db.prepare('SELECT at, text FROM clan_log WHERE clan_id = ? ORDER BY id DESC LIMIT ?').all(clanId, limit) as Row[])
@@ -691,7 +729,7 @@ export class SqliteRepo implements Repo {
     this.db.prepare('DELETE FROM clan_log WHERE clan_id = ? AND id NOT IN (SELECT id FROM clan_log WHERE clan_id = ? ORDER BY id DESC LIMIT ?)').run(clanId, clanId, keep);
   }
   async setFort(f: FortRow) {
-    this.db.prepare('INSERT OR REPLACE INTO forts (key, clan_id, since, paid_at, tower, tower_lvl) VALUES (?, ?, ?, ?, ?, ?)').run(f.key, f.clanId, f.since, f.paidAt, f.tower, f.towerLvl);
+    this.db.prepare('INSERT OR REPLACE INTO forts (key, clan_id, since, paid_at, towers) VALUES (?, ?, ?, ?, ?)').run(f.key, f.clanId, f.since, f.paidAt, JSON.stringify(f.towers));
   }
 
   // ---------- liga ----------

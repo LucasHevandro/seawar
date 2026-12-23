@@ -130,7 +130,7 @@ export abstract class Itens extends Combate {
   protected useFrost(s: PlayerShip) {
     const t = s.targetId != null ? this.ships.get(s.targetId) : undefined;
     if (!t || t.dead) { this.ev.notify(s, 'Escolha um alvo para a corrente de gelo.', 'bad'); return false; }
-    if (this.fortOf(t)) { this.ev.notify(s, 'Fortes não se movem: o gelo não faz efeito.', 'bad'); return false; }
+    if (this.fortOf(t)) { this.ev.notify(s, 'Torres não se movem: o gelo não faz efeito.', 'bad'); return false; }
     const why = t.kind === 'player' ? this.pvpWhy(s, t) : null;
     if (why) { this.ev.notify(s, why, 'bad'); return false; }
     const d = dist(s, t);

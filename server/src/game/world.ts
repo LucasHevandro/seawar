@@ -32,6 +32,7 @@ export class World extends Instancias {
       this.bossT -= DT;
       if (this.bossT <= 0) { this.spawnBoss(); this.bossT = this.map.raid ? RAID.bossEvery : rand(BOSS_RESPAWN.min, BOSS_RESPAWN.max); }
     }
+    for (const f of this.forts.values()) this.fortStep(f);
     for (const s of this.ships.values()) {
       if (s.dead) {
         s.respawnT -= DT;
@@ -127,7 +128,7 @@ export class World extends Instancias {
           return;
         }
         guns = Math.min(guns, s.stock[s.ammo]); // no fim do estoque, só parte da bateria dispara
-        if (!(this.holdsFortHere(s) && Math.random() < FORT_PERKS.ammoSave)) { s.stock[s.ammo] -= guns; this.ev.progress(s); } // forte do clã aqui: às vezes a salva sai de graça
+        if (!(this.holdsFortHere(s) && Math.random() < FORT_PERKS.ammoSave)) { s.stock[s.ammo] -= guns; this.ev.progress(s); } // ilha do clã aqui: às vezes a salva sai de graça
       }
       const att = { ...this.combatOf(s), guns };
       let dmg = salvoDmg({ ...s.bat, n: guns }, a);

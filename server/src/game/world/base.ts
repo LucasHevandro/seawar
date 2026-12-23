@@ -22,7 +22,7 @@ export abstract class Base {
   bossT = Infinity;
   /** navios piratas afundados desde o último almirante (neste mar) */
   pirateSunk = 0;
-  /** fortes de clã deste mar */
+  /** ilha de clã deste mar */
   readonly forts = new Map<FortKey, Fort>();
   /** baús da Corrida das Pérolas boiando neste mar */
   readonly chests: { id: number; x: number; y: number }[] = [];
@@ -159,7 +159,7 @@ export abstract class Base {
 
   /** O clã, os benefícios dele ou a liga do capitão mudaram: recalcula os bônus. */
   clanChanged(s: PlayerShip) { this.refreshStats(s); }
-  /** Bônus de fora do navio: clã, fortes deste mar, gemas, conquistas, maestria e liga. */
+  /** Bônus de fora do navio: clã, ilha deste mar, gemas, conquistas, maestria e liga. */
   extraBonus(s: Pick<PlayerShip, 'clanId' | 'ws' | 'ach' | 'league'>) {
     return [seaFortBonus(this.shared.clanForts(s.clanId), this.map.key), gemBonus(s.ws), achBonus(s.ach.done), masteryBonus(s.ach.mae), leagueBonus(s.league, this.now())]
       .reduce(addBonus, this.shared.clanBonus(s.clanId));
@@ -215,7 +215,7 @@ export abstract class Base {
     s.attacking = s.repairing = false; s.regatta = null; // trocar de mar encerra a regata
     s.dead = false; s.respawnT = 0; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.burnBy = s.poisonBy = null;
     if (s.hp <= 0) { s.hp = Math.ceil(s.maxHp * RESPAWN_HP); s.ward = s.maxWard; s.safeT = RESPAWN_SAFE; }
-    // o bônus dos fortes é de cada mar: o casco muda de tamanho sem reparar nem ferir o navio
+    // o bônus da ilha é de cada mar: o casco muda de tamanho sem reparar nem ferir o navio
     const hp = s.hp / s.maxHp, ward = s.maxWard ? s.ward / s.maxWard : 0;
     this.refreshStats(s);
     s.hp = Math.max(1, Math.round(s.maxHp * hp)); s.ward = Math.round(s.maxWard * ward);
@@ -256,10 +256,10 @@ export abstract class Base {
   }
 
   // ---------- serialização ----------
-  /** Como o navio vai no snapshot (fortes levam dono e trégua). */
+  /** Como o navio vai no snapshot (torres levam dono e trégua). */
   pack = (s: Ship): ShipSnap => {
     const f = this.fortOf(s);
-    if (f) return { ...Base.pack(s), fo: 1, ...(f.tower ? { tw: f.tower, twl: f.towerLvl } : {}), ...(f.owner != null ? { ci: f.owner, cl: f.ownerTag ?? '', c: f.ownerColor ?? '#ccc' } : {}), ...(f.shieldT > 0 ? { sh: 1 as const } : {}) };
+    if (f) return { ...Base.pack(s), fo: 1, ...(f.towers[(s as NpcShip).slot!] ? { tw: f.towers[(s as NpcShip).slot!]!.k, twl: f.towers[(s as NpcShip).slot!]!.l } : {}), ...(f.owner != null ? { ci: f.owner, cl: f.ownerTag ?? '', c: f.ownerColor ?? '#ccc' } : {}), ...(f.shieldT > 0 ? { sh: 1 as const } : {}) };
     return Base.pack(s);
   };
   static pack(s: Ship): ShipSnap {
@@ -294,7 +294,7 @@ export abstract class Base {
   protected abstract dailyStep(s: PlayerShip, match: (g: DailyGoal) => boolean): void;
   protected abstract seasonStep(s: PlayerShip, kind: PassKind, n?: number): void;
   protected abstract testStep(s: PlayerShip, match: (g: TestGoal) => boolean): void;
-  protected abstract captureFort(s: NpcShip, f: Fort): void;
+  protected abstract towerDown(s: NpcShip, f: Fort, killer: PlayerShip | null): void;
   protected abstract admiralAlive(): boolean;
   abstract spawnAdmiral(): NpcShip | null;
 }

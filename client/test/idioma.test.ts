@@ -86,5 +86,5 @@ test('nomes de mares e mapas com artigo, em qualquer aviso, saem em inglês', ()
   assert.deepEqual(left, []);
   assert.equal(en('19:39:33 Serpe Coralina levou 40 de dano.'), '19:39:33 Coral Serpent took 40 damage.');
   assert.equal(en('A Baleia das Lanternas subiu no Mar do Farol! Siga a ☠ na carta náutica.'), 'The Lantern Whale rose in the Lighthouse Sea! Follow the ☠ on the sea chart.');
-  assert.equal(en('🏰 [VDF] Vigias do Farol tomou o Forte do Farol de [ABC]!'), '🏰 [VDF] Vigias do Farol took the Lighthouse Fort from [ABC]!');
+  assert.equal(en('🏰 [VDF] Vigias do Farol tomou a Fortaleza da Névoa de [ABC]!'), '🏰 [VDF] Vigias do Farol took the Fortress of the Mist from [ABC]!');
 });

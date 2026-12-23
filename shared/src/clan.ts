@@ -1,4 +1,4 @@
-// Clãs: fundação, cargos, cofre, diplomacia e fortes conquistáveis.
+// Clãs: fundação, cargos, cofre, diplomacia e ilhas conquistáveis.
 // O servidor aplica as regras; o cliente usa as mesmas para mostrar botões e preços.
 import type { MapKey } from './maps.ts';
 import type { MonsterKey } from './monsters.ts';
@@ -35,7 +35,7 @@ export type ClanRelation = 'mesmo' | 'alianca' | 'pacto' | 'guerra';
 /** Relação guardada entre dois clãs diferentes. */
 export type ClanBond = 'alianca' | 'pacto' | 'guerra';
 export const isClanBond = (v: unknown): v is ClanBond => v === 'alianca' || v === 'pacto' || v === 'guerra';
-/** Pacto de não agressão: não se atacam (navios nem fortes), mas não dividem nada. */
+/** Pacto de não agressão: não se atacam (navios nem ilhas), mas não dividem nada. */
 export type ProposalKind = 'alianca' | 'paz' | 'pacto';
 export const PROPOSAL_NAME: Record<ProposalKind, string> = { alianca: 'aliança', paz: 'paz', pacto: 'pacto de não agressão' };
 /** Clãs que não podem se atacar. */
@@ -55,91 +55,100 @@ export function clanTagError(tag: string): string | null {
 export const normalizeTag = (t: unknown) => String(t ?? '').trim().toUpperCase();
 export const normalizeClanName = (n: unknown) => String(n ?? '').replace(/\s+/g, ' ').trim();
 
-// ---------- fortes ----------
-export type FortKey = 'farol' | 'recife' | 'sentinela' | 'correntes' | 'coral' | 'tormenta' | 'rochedo' | 'cinzas' | 'basalto' | 'caldeira'
-  | 'miragens' | 'oasis' | 'eclipse' | 'penumbra';
+// ---------- ilhas de clã ----------
+// Uma por mar, a partir do Mar das Brumas: uma fortaleza no meio de um anel com posições para torres.
+export type FortKey = 'brumas' | 'correntes' | 'tormenta' | 'sargaco' | 'degelo' | 'cinzas' | 'miragens' | 'eclipse';
 export interface FortDef {
   name: string;
   sea: MapKey;
-  /** criatura que representa o forte (casco, canhões) */
+  /** criatura que representa cada torre (casco, canhões) */
   monster: MonsterKey;
-  /** onde fica, na borda de uma ilha */
+  /** centro da ilha */
   at: { x: number; y: number };
   /** pago ao cofre do clã dono a cada FORT.incomeEvery */
   income: { gold: number; pearls: number; dobrao?: number };
 }
 export const FORTS: Record<FortKey, FortDef> = {
-  farol: { name: 'Forte do Farol', sea: 'principal', monster: 'forte_farol', at: { x: 7315, y: 4315 }, income: { gold: 4000, pearls: 100 } },
-  recife: { name: 'Forte do Recife', sea: 'principal', monster: 'forte_farol', at: { x: 2130, y: 5610 }, income: { gold: 4000, pearls: 100 } },
-  sentinela: { name: 'Forte da Sentinela', sea: 'principal', monster: 'forte_farol', at: { x: 6515, y: 6300 }, income: { gold: 4000, pearls: 100 } },
-  correntes: { name: 'Forte das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 5546, y: 1602 }, income: { gold: 7500, pearls: 200, dobrao: 6 } },
-  coral: { name: 'Forte do Coral', sea: 'correntes', monster: 'forte_correntes', at: { x: 1838, y: 5588 }, income: { gold: 7500, pearls: 200, dobrao: 6 } },
-  tormenta: { name: 'Forte da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 5357, y: 5357 }, income: { gold: 12000, pearls: 300, dobrao: 6 } },
-  rochedo: { name: 'Forte do Rochedo Negro', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 1490, y: 2166 }, income: { gold: 12000, pearls: 300, dobrao: 6 } },
-  cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5583, y: 5471 }, income: { gold: 18000, pearls: 400, dobrao: 6 } },
-  basalto: { name: 'Forte de Basalto', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 1716, y: 1940 }, income: { gold: 18000, pearls: 400, dobrao: 6 } },
-  caldeira: { name: 'Forte da Caldeira', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5496, y: 1706 }, income: { gold: 18000, pearls: 400, dobrao: 6 } },
-  miragens: { name: 'Forte das Miragens', sea: 'miragens', monster: 'forte_miragens', at: { x: 5471, y: 5357 }, income: { gold: 28000, pearls: 600, dobrao: 8 } },
-  oasis: { name: 'Forte do Oásis', sea: 'miragens', monster: 'forte_miragens', at: { x: 1612, y: 1838 }, income: { gold: 28000, pearls: 600, dobrao: 8 } },
-  eclipse: { name: 'Forte do Eclipse', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 5372, y: 1858 }, income: { gold: 42000, pearls: 900, dobrao: 8 } },
-  penumbra: { name: 'Forte da Penumbra', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 1736, y: 5362 }, income: { gold: 42000, pearls: 900, dobrao: 8 } },
+  brumas: { name: 'Fortaleza da Névoa', sea: 'brumas', monster: 'forte_brumas', at: { x: 4650, y: 850 }, income: { gold: 8000, pearls: 200 } },
+  correntes: { name: 'Fortaleza das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 4750, y: 850 }, income: { gold: 15000, pearls: 400, dobrao: 12 } },
+  tormenta: { name: 'Fortaleza da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 4750, y: 1400 }, income: { gold: 24000, pearls: 600, dobrao: 12 } },
+  cinzas: { name: 'Fortaleza das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 2750, y: 1900 }, income: { gold: 54000, pearls: 1200, dobrao: 18 } },
+  sargaco: { name: 'Fortaleza do Sargaço', sea: 'sargaco', monster: 'forte_sargaco', at: { x: 850, y: 2450 }, income: { gold: 56000, pearls: 1200, dobrao: 16 } },
+  degelo: { name: 'Fortaleza do Degelo', sea: 'degelo', monster: 'forte_degelo', at: { x: 4700, y: 5900 }, income: { gold: 56000, pearls: 1200, dobrao: 16 } },
+  miragens: { name: 'Fortaleza das Miragens', sea: 'miragens', monster: 'forte_miragens', at: { x: 4500, y: 2150 }, income: { gold: 56000, pearls: 1200, dobrao: 16 } },
+  eclipse: { name: 'Fortaleza do Eclipse', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 850, y: 2450 }, income: { gold: 84000, pearls: 1800, dobrao: 16 } },
 };
 export const FORT_KEYS = Object.keys(FORTS) as FortKey[];
 export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && Object.hasOwn(FORTS, v);
 
 export const FORT = {
-  /** nível do capitão para atacar um forte (Teste de Ascensão) */
-  level: 15,
-  /** segundos de trégua depois de trocar de dono (não leva dano) */
+  /** posições de torre em volta da ilha, a distância delas ao centro e o raio da ilha */
+  slots: 8, ring: 225, radius: 300,
+  /** segundos de trégua depois de trocar de dono (ninguém ataca nem é atacado) */
   shield: 1800,
-  /** de quanto em quanto tempo (segundos, relógio real) o forte paga o dono */
+  /** de quanto em quanto tempo (segundos, relógio real) a ilha paga o dono */
   incomeEvery: 3600,
-  /** sem levar dano por este tempo, o forte se reconstrói aos poucos (fração do casco por segundo) */
+  /** sem levar dano por este tempo, as torres se reconstroem aos poucos (fração do casco por segundo) */
   regenDelay: 20, regen: 0.01,
+  /** segundos sem ataque para poder construir ou melhorar */
+  calm: 60,
+  /** segundos sem ataque para o cerco acabar: a conta do dano zera e, sem dono, os piratas reerguem as torres */
+  siegeEnd: 600,
   /** XP para cada capitão do clã vencedor que ajudou a derrubar */
   captureXp: 20_000,
 } as const;
+/** Lugar de cada posição, em volta do centro (nenhuma bem atrás da fortaleza, para não ficar escondida). */
+export const slotAt = (k: FortKey, i: number) => { const a = (i + 0.5) / FORT.slots * Math.PI * 2 - Math.PI / 2; return { x: Math.round(FORTS[k].at.x + Math.cos(a) * FORT.ring), y: Math.round(FORTS[k].at.y + Math.sin(a) * FORT.ring) }; };
 
 // ---------- torres ----------
-/** O clã dono constrói uma torre no forte (com o cofre). Trocar custa de novo; perder o forte derruba a torre. */
-export type TowerKey = 'ofensiva' | 'defensiva' | 'neutra';
-export interface TowerDef { name: string; icon: string; desc: string; dmg?: number; range?: number; hp?: number; regen?: number; income?: number }
+/** O clã dono constrói com o cofre: as simples custam ouro e as mais fortes, pérolas. Torre derrubada some da posição. */
+export type TowerKey = 'vigia' | 'defensiva' | 'ofensiva' | 'bastiao';
+export interface TowerDef { name: string; icon: string; desc: string; /** parte do casco e do dano da torre padrão do mar */ hp: number; dmg: number; range: number; /** preço, em horas de renda da ilha */ cost: { gold?: number; pearls?: number } }
 export const TOWERS: Record<TowerKey, TowerDef> = {
-  ofensiva: { name: 'Torre de canhões', icon: '🎯', desc: 'O forte bate 60% mais forte e alcança 20% mais longe.', dmg: 0.6, range: 0.2 },
-  defensiva: { name: 'Muralha', icon: '🧱', desc: 'O forte tem 60% mais casco e se reconstrói duas vezes mais rápido.', hp: 0.6, regen: 1 },
-  neutra: { name: 'Feitoria', icon: '⚖', desc: 'O forte rende 60% mais ouro e pérolas ao cofre.', income: 0.6 },
+  vigia: { name: 'Torre de vigia', icon: '🏯', desc: 'De madeira, barata: casco e canhões leves.', hp: 0.2, dmg: 0.35, range: 0, cost: { gold: 4 } },
+  defensiva: { name: 'Muralha', icon: '🧱', desc: 'De pedra: segura muito dano, mas atira pouco.', hp: 0.5, dmg: 0.3, range: 0, cost: { gold: 10 } },
+  ofensiva: { name: 'Bateria de canhões', icon: '💥', desc: 'Bate forte e alcança 10% mais longe.', hp: 0.35, dmg: 0.75, range: 0.1, cost: { pearls: 6 } },
+  bastiao: { name: 'Bastião real', icon: '🏰', desc: 'O melhor casco, com canhões pesados.', hp: 0.75, dmg: 0.6, range: 0.05, cost: { pearls: 9 } },
 };
 export const TOWER_KEYS = Object.keys(TOWERS) as TowerKey[];
 export const isTowerKey = (v: unknown): v is TowerKey => typeof v === 'string' && Object.hasOwn(TOWERS, v);
-/** Níveis das torres: cada nível acima do 1 soma metade do efeito base. */
-export const TOWER = { maxLevel: 5, step: 0.5 } as const;
-export const towerMul = (lvl: number) => 1 + TOWER.step * (Math.max(1, Math.min(TOWER.maxLevel, lvl)) - 1);
-/** Efeito da torre no nível. */
-export function towerFx(k: TowerKey | null, lvl = 1): { dmg: number; range: number; hp: number; regen: number; income: number } {
-  if (!k) return { dmg: 0, range: 0, hp: 0, regen: 0, income: 0 };
-  const d = TOWERS[k], m = towerMul(lvl);
-  return { dmg: (d.dmg ?? 0) * m, range: (d.range ?? 0) * m, hp: (d.hp ?? 0) * m, regen: (d.regen ?? 0) * m, income: (d.income ?? 0) * m };
+/** Cada nível acima do 1 soma `step` do casco e do dano do nível 1. */
+export const TOWER = { maxLevel: 5, step: 0.25 } as const;
+/** Torre numa posição da ilha: tipo e nível. */
+export interface FortTower { k: TowerKey; l: number }
+export type FortSlots = (FortTower | null)[];
+export const noTowers = (): FortSlots => Array.from({ length: FORT.slots }, () => null);
+/** Torres dos piratas que guardam a ilha sem dono, e as que o clã ganha ao tomá-la. */
+export const garrison = (): FortSlots => noTowers().map((_, i) => (i === 3 ? { k: 'defensiva', l: 1 } : i % 2 ? null : { k: 'vigia', l: 1 }));
+export const starterTowers = (): FortSlots => noTowers().map((_, i) => (i === 0 || i === 4 ? { k: 'vigia', l: 1 } : null));
+export function normalizeTowers(raw: unknown): FortSlots {
+  const list = Array.isArray(raw) ? raw as unknown[] : [];
+  return noTowers().map((_, i) => { const t = list[i] as Partial<FortTower> | null | undefined; return t && isTowerKey(t.k) ? { k: t.k, l: Math.max(1, Math.min(TOWER.maxLevel, Math.floor(Number(t.l)) || 1)) } : null; });
 }
-/** Preço para subir a torre do nível `lvl` ao seguinte (null no máximo). */
-export const towerUpCost = (k: FortKey, lvl: number) => lvl >= TOWER.maxLevel ? null : { gold: towerCost(k).gold * (lvl + 1), pearls: towerCost(k).pearls * (lvl + 1) };
+/** O que multiplica o casco, o dano e o alcance da torre padrão do mar. */
+export const towerFx = ({ k, l }: FortTower) => { const d = TOWERS[k], m = 1 + TOWER.step * (l - 1); return { hp: d.hp * m, dmg: d.dmg * m, range: 1 + d.range }; };
+/** Preço de uma torre nova, pago do cofre. */
+export const towerCost = (f: FortKey, k: TowerKey) => ({ gold: FORTS[f].income.gold * (TOWERS[k].cost.gold ?? 0), pearls: FORTS[f].income.pearls * (TOWERS[k].cost.pearls ?? 0) });
+/** Preço para subir a torre um nível (null no máximo). */
+export const towerUpCost = (f: FortKey, t: FortTower) => { if (t.l >= TOWER.maxLevel) return null; const c = towerCost(f, t.k); return { gold: c.gold * t.l, pearls: c.pearls * t.l }; };
 
-// ---------- benefícios de quem tem fortes ----------
-/** Para os membros do clã dono: brilhos rendem mais e às vezes em dobro no mar do forte,
- *  munição especial às vezes não se gasta lá, e cada forte dá desconto na loja. */
+// ---------- benefícios de quem tem ilhas ----------
+/** Para os membros do clã dono: brilhos rendem mais e às vezes em dobro no mar da ilha,
+ *  munição especial às vezes não se gasta lá, e cada ilha dá desconto na loja. */
 export const FORT_PERKS = { glintGold: 0.1, glintExtra: 0.1, ammoSave: 0.1, pricePerFort: 0.01, priceMax: 0.1,
-  /** casco e dano a mais no mar em que o clã tem forte (um ou vários) */
+  /** casco e dano a mais no mar em que o clã tem a ilha */
   sea: 0.05,
-  /** parte do ouro e dos dobrões da caça do mar que os fortes dele rendem aos donos, dividida entre os fortes; não sai de quem caçou */
+  /** parte do ouro e dos dobrões da caça do mar que a ilha dele rende ao dono; não sai de quem caçou */
   toll: 0.05 } as const;
-/** Quantos fortes há em cada mar. */
+/** Ilhas de clã de cada mar (uma, ou nenhuma). */
 export const fortsIn = (sea: MapKey) => FORT_KEYS.filter((k) => FORTS[k].sea === sea);
 export const fortDiscount = (forts: number) => Math.min(FORT_PERKS.priceMax, FORT_PERKS.pricePerFort * forts);
 
-/** Bônus dos fortes do clã no mar em que o capitão está. */
+/** Bônus da ilha do clã no mar em que o capitão está. */
 export const seaFortBonus = (forts: readonly FortKey[], sea: MapKey): Partial<Bonus> => (forts.some((k) => FORTS[k].sea === sea) ? { hp: FORT_PERKS.sea, dmg: FORT_PERKS.sea } : {});
 
 // ---------- imposto ----------
-/** Parte do ouro de caça dos membros que vai ao cofre. O teto sobe 1 ponto por forte do clã. */
+/** Parte do ouro de caça dos membros que vai ao cofre. O teto sobe 1 ponto por ilha do clã. */
 export const TAX = { base: 3, perFort: 1, max: 10 } as const;
 export const taxCap = (forts: number) => Math.min(TAX.max, TAX.base + TAX.perFort * forts);
 
@@ -147,11 +156,8 @@ export const taxCap = (forts: number) => Math.min(TAX.max, TAX.base + TAX.perFor
 /** Contratada com o cofre: navios que escoltam quem contratou e atiram no alvo dele. */
 export const MERC = { ships: 3, minutes: 10, gold: 600000, pearls: 2000, clanLevel: 3, follow: 160, cooldown: 120 } as const;
 
-/** Preço de uma torre, pago do cofre: cresce com a renda do forte. */
-export const towerCost = (k: FortKey) => ({ gold: FORTS[k].income.gold * 25, pearls: FORTS[k].income.pearls * 5 });
-
-/** Dono de cada forte, como o cliente recebe (null = sem dono). */
-export interface FortOwner { clan: number; tag: string; name: string; color: string; shield: number; tower?: TowerKey; lvl?: number }
+/** Dono de cada ilha, como o cliente recebe (null = sem dono). */
+export interface FortOwner { clan: number; tag: string; name: string; color: string; shield: number; towers: FortSlots }
 
 // ---------- nível e benefícios do clã ----------
 export const CLAN_XP = {
@@ -206,7 +212,7 @@ export function perkBonus(perks: ClanPerks): Partial<Bonus> {
   return b;
 }
 
-/** Tudo o que o clã dá a cada membro: benefícios comprados e o desconto dos fortes. */
+/** Tudo o que o clã dá a cada membro: benefícios comprados e o desconto das ilhas. */
 export function clanBonusOf(perks: ClanPerks, forts: number): Partial<Bonus> {
   const b = perkBonus(perks);
   if (forts > 0) b.price = (b.price ?? 0) + fortDiscount(forts);
@@ -217,7 +223,7 @@ export function clanBonusOf(perks: ClanPerks, forts: number): Partial<Bonus> {
 export interface ClanMemberSnap { id: number; name: string; rank: ClanRank; online: boolean; lvl?: number; /** o que deu ao cofre */ cg: number; cp: number }
 export interface ClanSnap {
   id: number; name: string; tag: string; color: string;
-  gold: number; pearls: number; /** dobrões no cofre: vêm dos fortes */ dobrao: number; motd: string;
+  gold: number; pearls: number; /** dobrões no cofre: vêm das ilhas */ dobrao: number; motd: string;
   /** experiência e benefícios do clã */
   xp: number; perks: ClanPerks;
   /** cargo de quem recebe */

@@ -105,7 +105,7 @@ export class GameServer {
   /** de que mar cada capitão saiu para entrar numa instância (volta para lá) */
   private origin = new Map<PlayerShip, World>();
 
-  /** clãs, cofres, diplomacia e fortes */
+  /** clãs, cofres, diplomacia e ilhas */
   readonly clans: ClanService;
   /** liga mensal e regata da semana */
   readonly league: LeagueService;
@@ -132,7 +132,9 @@ export class GameServer {
       broadcast: (msg) => this.broadcast(msg),
       progress: (p) => this.progressOf(p),
       changed: (p) => this.mark(p), order,
-      fortOwner: (key, clan, shieldT, tower, lvl) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT, tower, lvl),
+      fortOwner: (key, clan, shieldT, towers) => this.seas.get(FORTS[key].sea)?.setFortOwner(key, clan, shieldT, towers),
+      fortTower: (key, slot, tower) => this.seas.get(FORTS[key].sea)?.setTower(key, slot, tower),
+      fortQuiet: (key) => this.seas.get(FORTS[key].sea)?.fortQuiet(key) ?? Infinity,
       mercs: (p, clan, n, sec) => this.sea(p).spawnMercs(p, clan, n, sec),
       restat: (p) => this.sea(p).clanChanged(p),
     });
@@ -161,7 +163,7 @@ export class GameServer {
       convertLeftovers: () => { for (const s of this.online.values()) this.sea(s).convertSeasonCoins(s); } });
   }
 
-  /** Lê clãs e donos dos fortes do banco (antes de abrir as conexões). */
+  /** Lê clãs e donos das ilhas do banco (antes de abrir as conexões). */
   async load() { await this.clans.load(); await this.league.load(); }
 
   private shipOf(accountId: number) { return this.online.get(accountId); }
@@ -179,6 +181,7 @@ export class GameServer {
       enterBonus: (leader, crew, key) => this.openBonus(leader, crew, key),
       travel: (ship, to, at) => { const w = this.seas.get(to); if (w) this.moveTo(ship, w, at); },
       fortTaken: (key, clanId) => this.clans.fortTaken(key, clanId),
+      towerDown: (key, slot, tower, by) => this.clans.towerDown(key, slot, tower, by),
       score: (ship, points) => this.league.add(ship, points),
       regatta: (ship, ms, len) => { this.league.regatta(ship, ms, len).catch((e) => console.error('[regata]', e)); },
       clanXp: (ship, xp) => this.clans.addXp(ship, xp),
@@ -612,9 +615,9 @@ export class GameServer {
       case 'answer': if (Number.isInteger(msg.clan)) cl.answerProposal(me, msg.clan, msg.accept === true); break;
       case 'list': this.sendTo(me, cl.listMsg()); break;
       case 'perk': cl.buyPerk(me, msg.perk); break;
-      case 'tower': cl.buildTower(me, msg.fort, msg.tower); break;
-      case 'towerUp': cl.upgradeTower(me, msg.fort); break;
-      case 'towerUpAll': cl.upgradeAllTowers(me); break;
+      case 'tower': cl.buildTower(me, msg.fort, msg.slot, msg.tower); break;
+      case 'towerUp': cl.upgradeTower(me, msg.fort, msg.slot); break;
+      case 'towerUpAll': cl.upgradeAllTowers(me, msg.fort); break;
       case 'tax': cl.setTax(me, msg.rate); break;
       case 'mercs': cl.hireMercs(me); break;
     }

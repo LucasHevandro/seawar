@@ -180,7 +180,7 @@ function drawChart(paper: HTMLCanvasElement, size: number) {
   for (const [, x, y] of state.wrecks) mark(x, y, () => { g.fillStyle = '#5e3a1a'; g.fillRect(-1.7, -1.7, 3.4, 3.4); }); // destroços por perto
   for (const [, x, y] of state.glints) dot(x, y, 1.9, '#d08a1c', INK); // brilhos por perto
   for (const [, x, y] of leagueState.chests) dot(x, y, 2.2, '#fffaf0', INK); // baús por perto
-  for (const fk of FORT_KEYS) { // fortes deste mar: torre na cor do dono
+  for (const fk of FORT_KEYS) { // ilha de clã deste mar: torre na cor do dono
     const f = FORTS[fk];
     if (f.sea === state.mapKey) mark(f.at.x, f.at.y, () => tower(clanState.forts[fk]?.color ?? '#e6dcc0'));
   }
@@ -230,7 +230,7 @@ export function drawBigChart(c: HTMLCanvasElement) {
   bigSheet ??= drawSheet(passageOpen(), BIG);
   g = ctx2d(c); u = 0.72;
   drawChart(bigSheet, W * BIG);
-  // nomes escritos na carta: saídas, fortes, chefão e o lugar da história
+  // nomes escritos na carta: saídas, ilha de clã, chefão e o lugar da história
   g.setTransform(BIG, 0, 0, BIG, 0, 0);
   g.font = '5.6px "Alegreya SC", Georgia, serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   const taken: [number, number, number][] = []; // [x, y, meia largura] do que já foi escrito
@@ -261,7 +261,7 @@ function chartMarks(): Named[] {
   for (const p of visitSpots()) out.push({ x: p.x, y: p.y, name: 'Lugar da história', label: 'Lugar da história' });
   for (const fk of FORT_KEYS) {
     const f = FORTS[fk], o = clanState.forts[fk];
-    if (f.sea === state.mapKey) out.push({ x: f.at.x, y: f.at.y, name: o ? `${f.name}, do clã [${o.tag}]` : `${f.name}, sem dono`, label: f.name });
+    if (f.sea === state.mapKey) out.push({ x: f.at.x, y: f.at.y, name: o ? `${f.name}, do clã [${o.tag}]` : `${f.name}, dos piratas`, label: f.name });
   }
   for (const [, x, y] of leagueState.chests) out.push({ x, y, name: 'Baú: chegue perto para abrir' });
   for (const [, x, y] of state.glints) out.push({ x, y, name: 'Brilho dourado: chegue perto para recolher' });

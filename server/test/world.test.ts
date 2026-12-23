@@ -1124,7 +1124,7 @@ test('cada mar tem suas criaturas, longe das passagens', () => {
     const sea = new World(ev, true, MAPS[key], world.shared);
     const m = MAPS[key], npcs = [...sea.ships.values()].filter((o): o is NpcShip => o.kind === 'npc' && !o.def.fort);
     assert.equal(sea.forts.size, FORT_KEYS.filter((f) => FORTS[f].sea === key).length); // e os fortes de clã
-    assert.ok(sea.forts.size >= 2);
+    assert.equal(sea.forts.size, 1);
     const kinds = MONSTER_KEYS.filter((k) => MONSTERS[k].sea === key && !MONSTERS[k].fort);
     assert.ok(kinds.length >= 3);
     const solo = kinds.filter((k) => !MONSTERS[k].pirate), pirates = npcs.filter((n) => n.def.pirate);

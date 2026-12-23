@@ -44,7 +44,7 @@ export interface AmmoDef {
   poison?: number; poisonPart?: number;
   /** sangria: fração do dano causado que volta como casco para quem atirou */
   drain?: number;
-  /** presa: multiplica o dano contra criaturas (não vale em navios nem fortes) */
+  /** presa: multiplica o dano contra criaturas (não vale em navios nem torres) */
   beast?: number;
   /** elemento da bala: fere mais as criaturas do elemento oposto (veja factions.ts) */
   element?: ElementKey;

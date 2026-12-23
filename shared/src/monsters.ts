@@ -1,4 +1,4 @@
-// Criaturas marinhas, navios piratas e fortes. Cada tipo vive num mar e aparece em qualquer parte dele.
+// Criaturas marinhas, navios piratas e torres das ilhas de clã. Cada tipo vive num mar e aparece em qualquer parte dele.
 import type { ElementKey } from './factions.ts';
 import type { StockKey } from './constants.ts';
 import type { MapKey } from './maps.ts';
@@ -9,7 +9,7 @@ export type MonsterKey = 'serpe' | 'abissal' | 'neblina' | 'brasa' | 'leviata' |
   | 'enguia' | 'recifal' | 'hidra' | 'trovao' | 'devoradora' | 'colosso'
   | 'corsario' | 'saqueador' | 'bucaneiro' | 'cacador' | 'naufrago'
   | 'alm_farol' | 'alm_correntes' | 'alm_tormenta'
-  | 'forte_farol' | 'forte_correntes' | 'forte_tormenta'
+  | 'forte_brumas' | 'forte_sargaco' | 'forte_degelo' | 'forte_correntes' | 'forte_tormenta'
   | 'kraken'
   | 'cinzenta' | 'vulcanica' | 'tita' | 'incendiario' | 'alm_cinzas' | 'forte_cinzas'
   | 'afogado' | 'senhor_fenda'
@@ -51,7 +51,7 @@ export interface MonsterDef {
   event?: boolean;
   /** elemento da criatura (Mar das Cinzas em diante): veja factions.ts */
   element?: ElementKey;
-  /** forte de clã: não navega nem dá recompensa; afundar troca o dono (veja clan.ts) */
+  /** torre de ilha de clã: não navega nem dá recompensa (veja clan.ts) */
   fort?: FortKey;
   /** criatura de temporada (veja seasons.ts): paga a moeda da temporada a quem divide */
   season?: true;
@@ -625,36 +625,46 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
     ],
     sprite: 'serpent', hue: 230, scale: 2.4,
   },
-  // ---------- fortes de clã (um por mar; ficam parados na borda de uma ilha) ----------
-  forte_farol: {
-    name: 'Forte do Farol', power: 12, count: 0, fort: 'farol',
-    hp: 230000, speed: 0, dmg: 2100, cooldown: 2.4, range: 430, aggro: 430, burns: false, dodge: 0, dr: 0.2, respawn: 0,
-    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.6,
+  // ---------- torres das ilhas de clã: a torre padrão de cada mar (o tipo e o nível multiplicam) ----------
+  forte_brumas: {
+    name: 'Torre da Névoa', power: 12, sea: 'brumas', count: 0, fort: 'brumas',
+    hp: 400000, speed: 0, dmg: 2100, cooldown: 2.4, range: 430, aggro: 430, burns: false, dodge: 0, dr: 0.22, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.15,
   },
   forte_correntes: {
-    name: 'Forte das Correntes', power: 20, sea: 'correntes', count: 0, fort: 'correntes',
+    name: 'Torre das Correntes', power: 20, sea: 'correntes', count: 0, fort: 'correntes',
     hp: 1800000, speed: 0, dmg: 3400, cooldown: 2.4, range: 450, aggro: 450, burns: false, dodge: 0, dr: 0.22, respawn: 0,
-    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.75,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.15,
   },
   forte_tormenta: {
-    name: 'Forte da Tormenta', power: 30, sea: 'tormenta', count: 0, fort: 'tormenta',
-    hp: 1800000, speed: 0, dmg: 4900, cooldown: 2.4, range: 470, aggro: 470, burns: true, dodge: 0, dr: 0.25, respawn: 0,
-    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.9,
+    name: 'Torre da Tormenta', power: 30, sea: 'tormenta', count: 0, fort: 'tormenta',
+    hp: 1800000, speed: 0, dmg: 4900, cooldown: 2.4, range: 470, aggro: 470, burns: true, dodge: 0, dr: 0.22, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.15,
   },
   forte_cinzas: {
-    name: 'Forte das Cinzas', power: 40, sea: 'cinzas', count: 0, fort: 'cinzas',
-    hp: 1800000, speed: 0, dmg: 7000, cooldown: 2.4, range: 490, aggro: 490, burns: true, dodge: 0, dr: 0.27, respawn: 0,
-    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 2,
+    name: 'Torre das Cinzas', power: 40, sea: 'cinzas', count: 0, fort: 'cinzas',
+    hp: 1800000, speed: 0, dmg: 7000, cooldown: 2.4, range: 490, aggro: 490, burns: true, dodge: 0, dr: 0.22, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.15,
+  },
+  forte_sargaco: {
+    name: 'Torre do Sargaço', power: 50, sea: 'sargaco', count: 0, fort: 'sargaco',
+    hp: 4700000, speed: 0, dmg: 12000, cooldown: 2.4, range: 500, aggro: 500, burns: false, dodge: 0, dr: 0.22, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.15,
+  },
+  forte_degelo: {
+    name: 'Torre do Degelo', power: 50, sea: 'degelo', count: 0, fort: 'degelo',
+    hp: 4700000, speed: 0, dmg: 12000, cooldown: 2.4, range: 500, aggro: 500, burns: false, dodge: 0, dr: 0.22, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.15,
   },
   forte_miragens: {
-    name: 'Forte das Miragens', power: 50, sea: 'miragens', count: 0, fort: 'miragens',
-    hp: 4700000, speed: 0, dmg: 12000, cooldown: 2.4, range: 500, aggro: 500, burns: true, dodge: 0, dr: 0.28, respawn: 0,
-    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 2.1,
+    name: 'Torre das Miragens', power: 50, sea: 'miragens', count: 0, fort: 'miragens',
+    hp: 4700000, speed: 0, dmg: 12000, cooldown: 2.4, range: 500, aggro: 500, burns: true, dodge: 0, dr: 0.22, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.15,
   },
   forte_eclipse: {
-    name: 'Forte do Eclipse', power: 60, sea: 'eclipse', count: 0, fort: 'eclipse',
-    hp: 7800000, speed: 0, dmg: 18000, cooldown: 2.4, range: 510, aggro: 510, burns: true, dodge: 0, dr: 0.3, respawn: 0,
-    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 2.2,
+    name: 'Torre do Eclipse', power: 60, sea: 'eclipse', count: 0, fort: 'eclipse',
+    hp: 7800000, speed: 0, dmg: 18000, cooldown: 2.4, range: 510, aggro: 510, burns: true, dodge: 0, dr: 0.22, respawn: 0,
+    gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.15,
   },
 };
 export const MONSTER_KEYS = Object.keys(MONSTERS) as MonsterKey[];
@@ -677,7 +687,7 @@ export const BOSS_RESPAWN = { min: 6 * 60, max: 10 * 60, firstMin: 90, firstMax:
 export const BOSS_SHARE_MIN = 0.05;
 
 // ---------- comportamento ----------
-/** Monstro do mar: fica parado, não revida e só o arpão o fere. Os outros são navios (canhão) ou fortes. */
+/** Monstro do mar: fica parado, não revida e só o arpão o fere. Os outros são navios (canhão) ou torres. */
 export const isBeast = (def: MonsterDef) => !def.pirate && !def.fort;
 /** Recompensa dividida pelo dano de cada capitão (chefão e almirantes). */
 export const splitReward = (def: MonsterDef) => !!(def.boss || def.admiral || def.event);

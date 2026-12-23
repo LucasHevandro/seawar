@@ -5,15 +5,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { playerLevel, xpAt } from '@seawar/shared';
+import { CLAN, playerLevel, xpAt } from '@seawar/shared';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 
 const oldXp = (lvl: number) => Math.round(100 * Math.pow(lvl - 1, 1.5));
 const P = ['prova_travessia', 'prova_tormenta', 'prova_cinzas', 'prova_miragens', 'prova_eclipse'];
 
 /** Banco novo de volta ao formato da versão 32 (a 33 tira melhorias, oficiais e cristais, e dá nome novo à coluna das predefinições). */
-const undo33 = (db: DatabaseSync, crystals = 0) => db.exec(`ALTER TABLE progress RENAME COLUMN presets TO modules; ALTER TABLE progress ADD COLUMN upgrades TEXT NOT NULL DEFAULT '{}';
-  ALTER TABLE progress ADD COLUMN hires TEXT NOT NULL DEFAULT '{}'; ALTER TABLE progress ADD COLUMN crystals INTEGER NOT NULL DEFAULT 0; UPDATE progress SET crystals = ${crystals};`);
+/** Banco novo de volta ao formato da versão 33. */
+const undo34 = (db: DatabaseSync) => db.exec('ALTER TABLE forts DROP COLUMN towers; ALTER TABLE forts ADD COLUMN tower TEXT; ALTER TABLE forts ADD COLUMN tower_lvl INTEGER NOT NULL DEFAULT 1;');
+const undo33 = (db: DatabaseSync, crystals = 0) => { undo34(db); db.exec(`ALTER TABLE progress RENAME COLUMN presets TO modules; ALTER TABLE progress ADD COLUMN upgrades TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE progress ADD COLUMN hires TEXT NOT NULL DEFAULT '{}'; ALTER TABLE progress ADD COLUMN crystals INTEGER NOT NULL DEFAULT 0; UPDATE progress SET crystals = ${crystals};`); };
 /** Banco novo de volta ao formato da versão 31 (a 32 cria tabela e colunas). */
 const undo32 = (db: DatabaseSync, crystals = 0) => { undo33(db, crystals); db.exec(`DROP TABLE league_standing; ALTER TABLE league_points DROP COLUMN days; ALTER TABLE league_points DROP COLUMN last_day;
   ALTER TABLE league_rewards DROP COLUMN dobrao; ALTER TABLE league_rewards DROP COLUMN insignia; ALTER TABLE clans DROP COLUMN dobrao;`); };
@@ -170,6 +172,28 @@ test('migração 33: o que saiu do jogo volta em ouro e pérolas, com recado, e 
   assert.deepEqual(told.map((r) => [r.pearls, r.dobrao, r.insignia]), [[0, 0, 0]], 'o recado não paga de novo');
   assert.match(told[0]!.text, new RegExp(`voltou em moeda: ${a!.gold - 100} de ouro e ${a!.pearls - 50} pérolas`));
   assert.deepEqual(await repo.takeLeagueRewards(ids[1]!), []);
+  await repo.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('migração 34: os fortes viram ilhas sem dono, e o que o clã gastou em torres volta ao cofre com nota no diário', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seawar-m34-')), file = path.join(dir, 'velho.db');
+  await new SqliteRepo(file).close();
+  const db = new DatabaseSync(file);
+  undo34(db);
+  const clan = db.prepare('INSERT INTO clans (id, name, tag, color, created_at, gold, pearls) VALUES (?, ?, ?, ?, 0, ?, ?)'), fort = db.prepare('INSERT INTO forts (key, clan_id, since, paid_at, tower, tower_lvl) VALUES (?, ?, 0, 0, ?, ?)');
+  clan.run(1, 'Donos', 'DDD', '#fff', 500, 50); clan.run(2, 'Sem torre', 'SST', '#fff', 7, 7); clan.run(3, 'Cheio', 'CCC', '#fff', 99_999_999, 7);
+  fort.run('farol', 1, 'ofensiva', 3); fort.run('eclipse', 1, 'neutra', 1); fort.run('recife', 2, null, 1); fort.run('oasis', 3, 'defensiva', 5); fort.run('coral', null, null, 1);
+  db.prepare('UPDATE schema_version SET version = 33').run();
+  db.close();
+  const repo = new SqliteRepo(file), clans = new Map((await repo.listClans()).map((c) => [c.id, c]));
+  // farol: construir (100 mil e 500), nível 2 (o dobro) e 3 (o triplo); eclipse: só construir
+  assert.deepEqual([clans.get(1)!.gold, clans.get(1)!.pearls], [500 + 100_000 * 6 + 42_000 * 25, 50 + 500 * 6 + 900 * 5]);
+  assert.deepEqual([clans.get(2)!.gold, clans.get(2)!.pearls], [7, 7]);
+  assert.equal(clans.get(3)!.gold, CLAN.maxGold);
+  assert.match((await repo.clanLog(1, 5))[0]!.text, /torres antigas voltaram ao cofre: 1650000 de ouro e 7500 pérolas/);
+  assert.match((await repo.clanLog(2, 5))[0]!.text, /todas sem dono\.$/);
+  assert.deepEqual(await repo.listForts(), []);
   await repo.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });

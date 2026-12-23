@@ -2,9 +2,9 @@
 import type { Spot } from '../../db/repo.ts';
 import {
   IRON, TICK_RATE, type HarpoonKey, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
-  type DesignState, type FortKey, type GearState, type ItemCooldowns, type LeagueStanding, type MapKey, type MissionState, type PresetState,
+  type DesignState, type FortKey, type FortSlots, type FortTower, type GearState, type ItemCooldowns, type LeagueStanding, type MapKey, type MissionState, type PresetState,
   type MonsterDef, type MonsterKey, type PassiveKey, type Pieces, type Rep, type SeasonKey, type ServerMsg, type ShipModelDef, type ShipModelKey,
-  type SkillState, type Stock, type StockKey, type TowerKey, type UseKey, type Battery, type Workshop,
+  type SkillState, type Stock, type StockKey, type UseKey, type Battery, type Workshop,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -155,8 +155,8 @@ export interface NpcShip extends ShipBase {
   fleet: number | null;
   /** escolta de almirante: não renasce */
   temp: boolean;
-  /** forte de clã que este navio representa (vários fortes usam a mesma criatura) */
-  fortKey?: FortKey;
+  /** torre de uma ilha de clã: a ilha e a posição */
+  fortKey?: FortKey; slot?: number;
   /** segundos preso por ganchos de abordagem (não navega) */
   heldT: number;
   /** frota mercenária de clã: segue e atira pelo capitão que contratou */
@@ -218,11 +218,13 @@ export interface WorldEvents {
   enterBonus?(leader: PlayerShip, crew: PlayerShip[], key: BonusMapKey): void;
   /** O capitão entrou numa passagem: leva para o mar `to`, no ponto `at`. */
   travel?(ship: PlayerShip, to: MapKey, at: Vec): void;
-  /** Um forte trocou de dono (null = ficou sem dono). */
+  /** Uma torre caiu, mas a ilha ainda tem outras. */
+  towerDown?(key: FortKey, slot: number, tower: FortTower, killer: PlayerShip | null): void;
+  /** Uma ilha trocou de dono (null = ficou sem dono). */
   fortTaken?(key: FortKey, clanId: number | null, helpers: PlayerShip[]): void;
   /** O capitão de clã ganhou experiência (parte vai para o clã). */
   clanXp?(ship: PlayerShip, xp: number): void;
-  /** Pontos de elite para o capitão (munição de elite, almirantes, PvP, fortes, expedições). */
+  /** Pontos de elite para o capitão (munição de elite, almirantes, PvP, ilhas, expedições). */
   score?(ship: PlayerShip, points: number): void;
   /** O capitão terminou a Regata das Boias (tempo em ms, comprimento do percurso). */
   regatta?(ship: PlayerShip, ms: number, len: number): void;
@@ -264,14 +266,20 @@ export interface SharedState {
   goldMul: number;
   /** bônus dos benefícios do clã (o GameServer liga ao serviço de clãs) */
   clanBonus: (clanId: number | null) => Partial<Bonus>;
-  /** fortes do clã */
+  /** ilhas do clã */
   clanForts: (clanId: number | null) => readonly FortKey[];
-  /** caça paga neste mar: os donos dos fortes dele recebem o pedágio */
+  /** caça paga neste mar: o dono da ilha dele recebe o pedágio */
   fortToll?: (sea: MapKey, gold: number, dobrao: number) => void;
 }
 /** Sem serviço de clãs: só o próprio clã conta. */
 export const sameClanOnly = (a: number | null, b: number | null): ClanRelation | null => (a != null && a === b ? 'mesmo' : null);
 export const newShared = (): SharedState => ({ nextId: 1, time: 0, players: new Map(), parties: new Map(), nextPartyId: 1, invites: new Map(), clanRel: sameClanOnly, goldMul: 1, clanBonus: () => ({}), clanForts: () => [] });
 
-/** Forte de clã neste mar. */
-export interface Fort { key: FortKey; npc: NpcShip; owner: number | null; ownerTag: string | null; ownerColor: string | null; shieldT: number; quietT: number; tower: TowerKey | null; towerLvl: number }
+/** Ilha de clã neste mar. */
+export interface Fort { key: FortKey; owner: number | null; ownerTag: string | null; ownerColor: string | null; shieldT: number; quietT: number;
+  /** por posição: a torre e o navio parado que a representa (null = vazia) */
+  towers: FortSlots; npcs: (NpcShip | null)[];
+  /** dano de cada conta neste cerco */
+  siege: Map<number, number>;
+  /** de quanto em quanto olha quem chega, e as contas já avisadas */
+  lookT: number; warned: Set<number> }

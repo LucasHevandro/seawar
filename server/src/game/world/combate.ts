@@ -193,8 +193,9 @@ export abstract class Combate extends Grupo {
     const fort = this.fortOf(target);
     if (fort) {
       const att = shooterId != null ? this.ships.get(shooterId) : undefined;
-      if (att?.kind !== 'player' || this.fortWhy(att, fort)) return; // só capitão de clã, fora da trégua, fere o forte
+      if (att?.kind !== 'player' || this.fortWhy(att, fort)) return; // só capitão de clã, fora da trégua, fere a torre
       fort.quietT = 0;
+      fort.siege.set(att.accountId, (fort.siege.get(att.accountId) ?? 0) + Math.min(amount, target.hp));
     }
     { // maestria: neste mar, o capitão fere mais quem vive nele e sofre menos
       const by = shooterId != null ? this.ships.get(shooterId) : undefined;
@@ -255,7 +256,7 @@ export abstract class Combate extends Grupo {
 
   protected sink(s: Ship, killerId: number | null, boarded = false) {
     const fort = this.fortOf(s);
-    if (fort && s.kind === 'npc') { this.captureFort(s, fort); return; }
+    if (fort && s.kind === 'npc') { const by = killerId != null ? this.ships.get(killerId) : undefined; this.towerDown(s, fort, by?.kind === 'player' ? by : null); return; }
     s.dead = true; s.hp = 0; s.targetId = null; s.destX = s.destY = null;
     const killer = killerId != null ? this.ships.get(killerId) : undefined;
     if (killer?.kind === 'player') killer.kills++;

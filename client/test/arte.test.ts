@@ -27,9 +27,9 @@ test('cada ilha tem desenho próprio, perto do tamanho em que aparece', () => {
     assert.ok(scale > 0.78 && scale < 1.25, `${sea} ${i}: ${key} ficaria ampliada ${scale.toFixed(2)}×`);
   });
 });
-test('cada torre de forte tem desenho em todos os níveis, com a bandeira pintável', () => {
+test('cada torre de ilha de clã, e a fortaleza, tem desenho em todos os níveis, com a bandeira pintável', () => {
   for (const k of FORT_ART_KEYS) assert.ok(sprites[k]?.lazy && sprites[k].mask, `falta a arte de ${k}`);
-  assert.equal(FORT_ART_KEYS.length, 16);
+  assert.equal(FORT_ART_KEYS.length, 21);
 });
 test('cada design tem desenho próprio nos cinco cascos, e cada figura de proa também', () => {
   assert.equal(CAPTAIN_ART.length, 5 * (DESIGN_KEYS.length + 3 * 2));

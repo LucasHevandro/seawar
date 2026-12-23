@@ -20,7 +20,7 @@ A inclinação aparece no manifesto como `"projection": { "elevation": 45 }`. Se
 
 1. Rode o projeto com `npm run dev` e abra `http://localhost:5173/tools/bake.html`.
 2. Clique em **Gerar e salvar sprites**. Isso renderiza modelos 3D provisórios (navios, criaturas, ilhas) com a câmera e a luz descritas acima e grava os PNGs e o `manifest.json` em `client/public/assets/`. Use os arquivos gerados como **gabarito** de tamanho, âncora e ordem das direções.
-   Para refazer só uma parte: **Gerar só criaturas e piratas** ou **Gerar só ilhas e fortes**. Com `?so=chave1,chave2` no endereço, só essas.
+   Para refazer só uma parte: **Gerar só criaturas e piratas** ou **Gerar só ilhas e torres**. Com `?so=chave1,chave2` no endereço, só essas.
 3. Substitua cada PNG pela arte final com o mesmo nome, ou crie um nome novo e aponte o manifesto para ele.
 4. Aumente o campo `"version"` do manifesto. Isso força o navegador a baixar as imagens novas.
 
@@ -110,8 +110,9 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `<navio>_icon.webp` | miniatura do estaleiro: só um WebP, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
 | `serpe`, `abissal`, `kraken`, `colosso`… | as 31 criaturas, uma folha por chave de `MONSTERS` (`shared/src/monsters.ts`), sempre com `lazy: true`. O tamanho (`scale` de `MONSTERS`) já vem na folha: 24 direções × 8 quadros | ~110 unidades de comprimento × `scale` |
 | `corsario`, `saqueador`, `alm_farol`… | os 21 navios piratas e almirantes, uma folha por chave de `MONSTERS`, com `lazy: true`: 24 direções × 6 quadros, sem máscara de cor | comprimento da chalupa × `scale` |
-| `forte` | forte de clã sem torre construída: um torreão velho sobre um rochedo, parado. Uma direção, 6 quadros (a bandeira tremula), com `mask` na bandeira para a cor do clã dono | base de ~90 px de diâmetro no tamanho 1 (o jogo amplia de 1,6 a 2,2) |
-| `forte_ofensiva_1` … `_5`, `forte_defensiva_1` … `_5`, `forte_neutra_1` … `_5` | o forte com cada torre, nos cinco níveis: bateria de canhões, muralha com cantoneiras e feitoria. Cresce e ganha ferro (3) e ouro (5). O jogo muda a cor da pedra em cada mar (`FORT_STONE` em `client/src/ilhas.ts`) | igual ao `forte` |
+| `fortaleza_<mar>` | o chão da ilha de clã de cada mar: anel de terra com muralha baixa, oito terreiros e a lagoa. Uma imagem só, sem máscara, `lazy: true` | raio 300 (`FORT.radius`); os terreiros ficam onde `slotAt` diz, em `shared/src/clan.ts` |
+| `fortaleza` | a fortaleza do meio da ilha. Uma direção, 6 quadros (a bandeira tremula), com `mask` na bandeira e nos estandartes para a cor do clã dono | base de ~120 px |
+| `forte_vigia_1` … `_5`, `forte_defensiva_…`, `forte_ofensiva_…`, `forte_bastiao_…` | as quatro torres das ilhas de clã, nos cinco níveis, no mesmo formato da fortaleza. O jogo muda a cor da pedra em cada mar (`FORT_STONE` em `client/src/ilhas.ts`) | base de ~90 px no tamanho 1 |
 | `dz_<design>_<navio>` e `dz_<design>_<navio>_icon.webp` | os 15 designs de navio, um desenho para cada um dos cinco cascos, com a miniatura. 24 direções × 4 quadros, sem máscara, `lazy: true`. Modelos em `client/tools/designs.js` | igual ao navio |
 | `proa_<figura>_<navio>` e `proa_<figura>_<navio>_d` | a figura de proa sozinha (leão, serpente ou dama), já recortada pelo casco que a esconde; o jogo a desenha por cima do navio. 32 direções no casco comum; 24 (`_d`) nos navios com design | igual ao navio |
 | `pet_<mascote>` e `pet_<mascote>_icon.webp` | os mascotes, uma folha por chave de `PETS` (`shared/src/workshop.ts`), com a miniatura quadrada das janelas. 24 direções × 8 quadros, `lazy: true`. O papagaio vem sem sombra, porque voa: quem a desenha é o jogo. Modelos em `client/tools/mascotes.js`; para refazer, **Gerar só mascotes** | ~55 px de comprimento (a folha sai em 1,5×) |

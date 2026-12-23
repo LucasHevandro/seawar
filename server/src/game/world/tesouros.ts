@@ -84,8 +84,8 @@ export abstract class Tesouros extends Base {
     this.testStep(s, (g) => g.kind === 'glint');
     this.dailyStep(s, (g) => g.kind === 'glint');
     this.seasonStep(s, 'glint');
-    // forte do clã neste mar: às vezes o brilho rende duas vezes
-    if (fort && Math.random() < FORT_PERKS.glintExtra) { this.ev.notify(s, '🏰 O forte do seu clã guarda este mar: o brilho rendeu em dobro.', 'good'); this.glintReward(s, fort); }
+    // ilha do clã neste mar: às vezes o brilho rende duas vezes
+    if (fort && Math.random() < FORT_PERKS.glintExtra) { this.ev.notify(s, '🏰 Seu clã é dono da ilha deste mar: o brilho rendeu em dobro.', 'good'); this.glintReward(s, fort); }
     this.ev.progress(s);
   }
   protected glintReward(s: PlayerShip, fort: boolean) {

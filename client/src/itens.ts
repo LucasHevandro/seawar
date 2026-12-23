@@ -119,7 +119,7 @@ const target = () => { const me = state.me; return me?.target != null ? state.sh
 const monster = () => { const m = target()?.info.m; return m && m in MONSTERS ? MONSTERS[m as MonsterKey] : undefined; };
 /** O alvo é um monstro do mar? (só o arpão o fere) */
 export const hunting = () => { const m = monster(); return !!m && isBeast(m); };
-/** Casco máximo (fração) para abordar este navio, ou 0 se ele não se aborda: monstro, forte, companheiro ou mar sem combate entre capitães. */
+/** Casco máximo (fração) para abordar este navio, ou 0 se ele não se aborda: monstro, torre, companheiro ou mar sem combate entre capitães. */
 export function boardable(info: { id: number; k: number; m: string; ci?: number; fo?: unknown }) {
   if (info.k === 1) { const m = info.m in MONSTERS ? MONSTERS[info.m as MonsterKey] : undefined; return m?.pirate && !info.fo ? boardFrac(m.admiral ? 'almirante' : 'pirata') : 0; }
   const rel = clanRel(info.ci);

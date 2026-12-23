@@ -1,4 +1,4 @@
-// Modelos 3D das ilhas de cada mar e dos fortes de clã (arte própria do jogo). Usado por bake.js.
+// Modelos 3D das ilhas de cada mar e das ilhas de clã, com as torres (arte própria do jogo). Usado por bake.js.
 // Convenções: Y para cima, água em y = 0, centro na origem, 1 unidade = 1 pixel no jogo.
 // Tudo sai de um sorteio fixo (semente): gerar de novo dá o mesmo desenho.
 import * as THREE from 'three';
@@ -304,7 +304,7 @@ function vulcao(R, sem, { alto, boca, rios, colunas, obsidiana }) {
   recife(T, Math.round(R / 7), negra); beira(T, '#7a5a48', 0.5, 0.35); return T.root;
 }
 
-// ----- fortes de clã -----
+// ----- torres das ilhas de clã -----
 // Medidas no tamanho 1 (base de ~90 de diâmetro). `pano`: material que recebe a cor do clã.
 const PEDRA = { 1: ['#7d776a', '#676155'], 2: ['#8a8475', '#6e6859'], 3: ['#918b7c', '#736d60'], 4: ['#96907f', '#77705f'], 5: ['#a29b88', '#7c7564'] };
 /** Alvenaria: fiadas de blocos marcadas na textura. */
@@ -337,21 +337,28 @@ function bandeira(x, y, z, s, f, pano, topo) {
 /** Estandarte comprido pendurado na parede (cor do clã). */
 const estandarte = (w, h, pano) => { const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, -h); s.lineTo(0, -h * 0.82); s.lineTo(-w / 2, -h); g.add(peca(new THREE.ShapeGeometry(s), pano)); const b = cil(0.5, 0.5, w + 2, liso('#3b2a1c', 0.9), 6); b.rotation.z = PI / 2; g.add(b); return g; };
 
-/** Forte: `tipo` null (torreão velho), 'ofensiva', 'defensiva' ou 'neutra'; `nv` de 1 a 5; `f`: fase da bandeira. */
+/** Torre de uma ilha de clã: `tipo` 'vigia', 'defensiva', 'ofensiva' ou 'bastiao'; `nv` de 1 a 5; `f`: fase da bandeira. */
 export function forte(tipo, nv, f, pano) {
-  const root = new THREE.Group(), r = sorteio(tipo ? 40 + tipo.length : 9), [c1, c2] = PEDRA[tipo ? nv : 1], muro = alvenaria(c1), muroB = alvenaria(c1, 7, 1), topo = alvenaria(c2, 6, 1), laje = alvenaria(c2, 1.5, 1.5), rch = lasca('#5b564c'), pau = liso('#533c27', 0.95), ferro = FERRO(), nobre = nv >= 5 ? OURO() : ferro, preto = liso('#15110d', 1), cinta = tipo && nv >= 3 ? (nv >= 5 ? nobre : ferro) : null;
-  // rochedo e cais
-  for (let i = 0; i < 17; i++) { const a = i / 17 * TAU + r() * 0.2, m = rocha(9 + r() * 4, r, rch, 0.62); m.position.set(cos(a) * 37, 1, sin(a) * 37); root.add(m); }
+  const root = new THREE.Group(), r = sorteio(40 + tipo.length), [c1, c2] = PEDRA[nv], muro = alvenaria(c1), muroB = alvenaria(c1, 7, 1), topo = alvenaria(c2, 6, 1), laje = alvenaria(c2, 1.5, 1.5), rch = lasca('#5b564c'), pau = liso('#533c27', 0.95), ferro = FERRO(), nobre = nv >= 5 ? OURO() : ferro, preto = liso('#15110d', 1), cinta = nv >= 3 ? (nv >= 5 ? nobre : ferro) : null;
+  // embasamento: a torre fica em terra firme, no anel da ilha
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + r() * 0.4, m = rocha(5 + r() * 3, r, rch, 0.6); m.position.set(cos(a) * 41, 0.5, sin(a) * 41); root.add(m); }
   root.add(em(cil(37, 41, 10, muroB, 28), 0, 4, 0), em(cil(37.6, 37.6, 1.4, [topo, laje, laje], 28), 0, 9.4, 0));
-  const y0 = 10, espuma = new THREE.Mesh(new THREE.RingGeometry(44, 48, 48), new THREE.MeshBasicMaterial({ color: '#d6d6cc', transparent: true, opacity: 0.32 })); espuma.rotation.x = -PI / 2; espuma.position.y = 0.3; root.add(espuma);
+  const y0 = 10;
   const portao = (x, z) => root.add(em(cubo(8, 11, 1.4, preto), x, y0 + 5, z), em(cubo(10.4, 1.8, 2, topo), x, y0 + 11.4, z));
-  if (!tipo) { // torreão velho: um lado desabou, só a bandeira está nova
-    root.add(em(torre(19, 34, muro, topo, null, 0), 0, y0, 0));
-    for (let i = 0; i < 9; i++) if (i !== 1 && i !== 2) { const a = i / 9 * TAU; root.add(em(cubo(6, 3 + r() * 5, 7, topo), cos(a) * 19, y0 + 37, sin(a) * 19, -a)); }
-    for (let i = 0; i < 6; i++) { const m = rocha(3 + r() * 3, r, rch); m.position.set(14 + r() * 14, y0 + 1, 12 + r() * 14); root.add(m); }
-    for (const a of [0.7, 1.9, 2.7]) root.add(seteira(preto, cos(a) * 20.5, y0 + 20, sin(a) * 20.5, -a)); portao(0, 21.4);
-    for (const a of [0.25, 1.5, 2.9]) { const c = canhao(1, ferro, pau); c.position.set(cos(a) * 29, y0 + 4, sin(a) * 29); c.rotation.y = -a; root.add(c); }
-    root.add(bandeira(0, y0 + 34, 0, 1, f, pano, ferro)); return root;
+  if (tipo === 'vigia') { // paliçada redonda e guarita de madeira sobre pernas, que sobe com o nível
+    const tabua = liso('#6b4d30', 1), escuro = liso('#46331f', 1), palha = lasca(nv >= 4 ? '#5d4a3a' : '#7a6640'), H = 30 + nv * 5, n = 30;
+    for (let i = 0; i < n; i++) { const a = i / n * TAU; if (abs(a - PI / 2) < 0.2) continue; const h = 13 + nv * 1.6 + r() * 3; root.add(em(cil(2.6, 3, h, i % 3 ? pau : escuro, 6), cos(a) * 31, y0 + h / 2 - 1, sin(a) * 31), em(peca(new THREE.ConeGeometry(2.7, 5, 6), i % 3 ? pau : escuro), cos(a) * 31, y0 + h + 1.4, sin(a) * 31)); }
+    const p = [[-1, -1], [1, -1], [-1, 1], [1, 1]], K = 15 + nv * 0.5;
+    for (const [x, z] of p) root.add(viga(V(x * K, y0, z * K), V(x * K * 0.72, y0 + H, z * K * 0.72), 1.9, escuro));
+    for (const [a, b] of [[0, 1], [1, 3], [3, 2], [2, 0]]) for (const [u, v] of [[0.05, 0.5], [0.5, 0.95]]) { const q = (i, t) => V(p[i][0] * K * (1 - 0.28 * t), y0 + H * t, p[i][1] * K * (1 - 0.28 * t)); root.add(viga(q(a, u), q(b, v), 0.9, tabua), viga(q(b, u), q(a, v), 0.9, tabua)); }
+    const W = K * 1.95; root.add(em(cubo(W, 2.2, W, tabua), 0, y0 + H, 0));
+    for (const [x, z, w, d] of [[0, W / 2, W, 1.6], [0, -W / 2, W, 1.6], [W / 2, 0, 1.6, W], [-W / 2, 0, 1.6, W]]) root.add(em(cubo(w, 7, d, nv >= 3 ? escuro : tabua), x, y0 + H + 4, z));
+    for (const [x, z] of p) root.add(em(cil(1.1, 1.1, 17, escuro, 6), x * W * 0.45, y0 + H + 8, z * W * 0.45));
+    const t = peca(new THREE.ConeGeometry(W * 0.86, 13 + nv, 4), palha, 0, y0 + H + 22, 0); t.rotation.y = PI / 4; root.add(t);
+    for (let i = 0; i < 2 + (nv >= 3); i++) { const c = canhao(1.25, ferro, pau), a = [1.1, 2.4, 0][i]; c.position.set(cos(a) * W * 0.42, y0 + H + 5.4, sin(a) * W * 0.42); c.rotation.y = -a; root.add(c); }
+    if (nv >= 3) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, m = peca(new THREE.ConeGeometry(1.2, 11, 5), escuro, cos(a) * 38, 8, sin(a) * 38); m.rotation.set(sin(a) * 0.9, 0, -cos(a) * 0.9); root.add(m); }
+    if (nv >= 5) for (const x of [-1, 1]) root.add(em(peca(new THREE.SphereGeometry(2, 8, 6), lampiao('#ffb04a')), x * W * 0.5, y0 + H + 13, W * 0.52));
+    root.add(bandeira(0, y0 + H + 27 + nv, 0, 0.95, f, pano, nobre)); return root;
   }
   if (tipo === 'ofensiva') { // bateria: anéis de canhões que se empilham com o nível
     const andares = nv >= 4 ? 3 : nv >= 2 ? 2 : 1, raios = [28, 20.5, 13.5], altos = [15, 15, 14]; let y = y0;
@@ -373,14 +380,80 @@ export function forte(tipo, nv, f, pano) {
     if (nv >= 4) for (let i = 0; i < 20; i++) { const a = i / 20 * TAU, m = peca(new THREE.ConeGeometry(1.3, 9, 5), ferro, cos(a) * 39, 8, sin(a) * 39); m.rotation.set(sin(a) * 0.9, 0, -cos(a) * 0.9); root.add(m); }
     root.add(bandeira(0, y0 + hk, -2, 1.05 + nv * 0.03, f, pano, nobre)); return root;
   }
-  // feitoria: armazéns, guindaste e casa do tesouro
-  const telha = lasca(nv >= 4 ? '#7c3f30' : '#6d4a34'), cal = alvenaria(nv >= 3 ? '#a89a7c' : '#8f7f62', 3, 2);
-  const armazem = (x, z, w, d, h, ry) => { const g = new THREE.Group(); g.add(em(cubo(w, h, d, cal), 0, h / 2, 0)); const s = new THREE.Shape(); s.moveTo(-d / 2 - 2, 0); s.lineTo(d / 2 + 2, 0); s.lineTo(0, d * 0.46); const t = peca(new THREE.ExtrudeGeometry(s, { depth: w + 3, bevelEnabled: false }), telha, -w / 2 - 1.5, h, 0); t.rotation.y = PI / 2; g.add(t, em(cubo(w * 0.26, h * 0.62, 0.8, preto), 0, h * 0.31, d / 2 + 0.2)); for (const k of [-0.36, 0.36]) g.add(em(cubo(2.6, 3, 0.8, lampiao('#ffcf7a')), w * k, h * 0.62, d / 2 + 0.2)); g.position.set(x, y0, z); g.rotation.y = ry; root.add(g); return g; };
-  armazem(-11, -6, 26, 17, 13 + nv, 0.12); if (nv >= 2) armazem(17, 8, 17, 14, 11 + nv, -0.35); if (nv >= 4) armazem(-15, 17, 17, 12, 10 + nv, 0.4);
-  const ht = 20 + nv * 5; root.add(em(torre(8.5 + nv * 0.4, ht, muro, topo, cinta, nv >= 3 ? 0 : 7), 13, y0, -15)); if (nv >= 3) root.add(em(peca(nv >= 5 ? new THREE.SphereGeometry(11.5, 20, 12, 0, TAU, 0, PI / 2) : new THREE.ConeGeometry(12.5, 14, 14), nv >= 5 ? nobre : telha), 13, y0 + ht + (nv >= 5 ? 2 : 8), -15));
-  const g = new THREE.Group(); g.add(em(cil(1.3, 1.6, 23, pau, 6), 0, 11, 0), viga(V(0, 17, 0), V(17, 27, 0), 1, pau), viga(V(0, 8, 0), V(9, 22, 0), 0.7, pau), viga(V(17, 27, 0), V(17, 13, 0), 0.25, liso('#2b2118', 1)), em(cubo(5, 5, 5, liso('#6b4c2e', 0.95)), 17, 11, 0)); g.position.set(22, y0, 22); g.rotation.y = -0.4; root.add(g);
-  for (let i = 0; i < 5 + nv * 2; i++) { const a = 0.75 + (i * 0.17) % 1.9, d = 27 + (i % 3) * 3.6, m = i % 3 ? barril(0.95) : caixote(0.95); const w = new THREE.Group(); w.add(m); w.position.set(cos(a) * d, y0, sin(a) * d); root.add(w); }
-  for (let i = 0; i < min(4, nv); i++) { const a = 1.25 + i * 0.4, b = new THREE.Group(), t = peca(new THREE.PlaneGeometry(9, 7), i % 2 ? dupla('#c7b88f') : pano, 0, 8, 0); t.rotation.x = -PI / 2 + 0.35; b.add(t); for (const x of [-4, 4]) for (const z of [-2.6, 2.6]) b.add(em(cil(0.35, 0.35, 8, pau, 4), x, 4, z)); b.add(em(cubo(7, 2.6, 3.4, pau), 0, 1.6, 0)); b.position.set(cos(a) * 25, y0, sin(a) * 25 + 2); root.add(b); }
-  for (let i = 0; i < 5; i++) root.add(em(cubo(5.2, 1.4, 13, liso('#7d6143', 0.95)), -9, 8.2 - i * 0.5, 36 + i * 5.3, PI / 2)); for (const x of [-15, -3]) for (const z of [48, 58]) root.add(em(cil(1, 1, 13, pau, 6), x, 4, z));
-  root.add(bandeira(13, y0 + ht + (nv >= 5 ? 12 : nv >= 3 ? 14 : 0), -15, 1 + nv * 0.02, f, pano, nobre)); return root;
+  // bastião real: baluarte de oito lados, torreão alto e quatro torrinhas de telhado
+  const telha = lasca(['#5a4038', '#64403a', '#703c36', '#7c3a30', '#3f5a6a'][nv - 1]), h1 = 17 + nv * 1.5, hk = 40 + nv * 6, Rk = 13 + nv * 0.6;
+  const base = peca(new THREE.CylinderGeometry(31, 35, h1, 8), muroB, 0, y0 + h1 / 2, 0); base.rotation.y = PI / 8; root.add(base);
+  const aba = peca(new THREE.CylinderGeometry(33, 31.5, 3, 8), [topo, laje, laje], 0, y0 + h1, 0); aba.rotation.y = PI / 8; root.add(aba);
+  for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; root.add(em(cubo(3.4, 4.4, 4.6, topo), cos(a) * 31, y0 + h1 + 3.4, sin(a) * 31, -a)); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, c = canhao(1.25 + nv * 0.05, nv >= 5 ? nobre : ferro); c.position.set(cos(a) * 29, y0 + h1 * 0.55, sin(a) * 29); c.rotation.y = -a; root.add(c); }
+  for (let i = 0; i < 4; i++) { const a = PI / 4 + i / 4 * TAU, t = torre(6.4, h1 + 13 + nv, muro, topo, cinta, 0); t.position.set(cos(a) * 27, y0, sin(a) * 27); root.add(t, em(peca(new THREE.ConeGeometry(8.6, 13, 12), telha), cos(a) * 27, y0 + h1 + 20 + nv, sin(a) * 27), em(peca(new THREE.SphereGeometry(1.2, 8, 6), nobre), cos(a) * 27, y0 + h1 + 27 + nv, sin(a) * 27)); }
+  root.add(em(torre(Rk, hk, muro, topo, cinta ?? ferro, 9), 0, y0, 0)); for (const a of [0.9, 1.57, 2.3]) for (const u of [0.62, 0.84]) root.add(seteira(preto, cos(a) * Rk * 1.05, y0 + hk * u, sin(a) * Rk * 1.05, -a));
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.3, c = canhao(1.2, ferro); c.position.set(cos(a) * Rk * 0.9, y0 + hk + 3, sin(a) * Rk * 0.9); c.rotation.y = -a; root.add(c); }
+  portao(0, 31.5); for (const x of [-9.5, 9.5]) { const e = estandarte(5.6, 12 + nv, pano); e.position.set(x, y0 + h1 - 1, 31.6); root.add(e); }
+  if (nv >= 3) root.add(em(peca(new THREE.ConeGeometry(Rk * 0.72, 13, 14), telha), 0, y0 + hk + 9, 0));
+  root.add(bandeira(0, y0 + hk + (nv >= 3 ? 14 : 2), 0, 1.1 + nv * 0.03, f, pano, nobre)); return root;
+}
+
+// ----- ilhas de clã -----
+/** Chão de cada mar na ilha de clã: cores [baixo, beira, plano, plano 2, íngreme], água da lagoa, espuma e o que cresce nela. */
+const CHAO = {
+  brumas: { c: ['#4a463c', '#6b6654', '#5b6148', '#74785f', '#55524a'], agua: '#5b6c69', beira: '#6c7c78', pedra: '#4d4b46', flora: (r) => (r() < 0.4 ? seca(r, 0.8, liso('#4a4138', 1)) : arbusto(r, 0.9, lasca('#4c5638'))) },
+  correntes: { c: ['#76674e', '#b5a383', '#66723f', '#4c5a32', '#6d695f'], agua: '#5f9188', beira: '#7fa595', pedra: '#66625a', flora: (r) => (r() < 0.6 ? palmeira(r, 0.95, liso('#5b4a35', 0.95), dupla(r() < 0.5 ? '#4d6034' : '#5b6a37')) : arbusto(r, 1.1, lasca('#46552f'))) },
+  tormenta: { c: ['#2c2f34', '#44474d', '#5a5e64', '#c4ccd0', '#33353a'], agua: '#50636b', beira: '#8a979c', pedra: '#3b3e44', flora: (r) => (r() < 0.6 ? pinheiro(r, 0.85, lasca('#2f3d33'), lasca('#c4ccd0')) : agulha(6, 22, r, lasca('#3b3e44'))) },
+  cinzas: { c: ['#1f1b19', '#38322e', '#4a433d', '#5c544c', '#2b2725'], agua: '#d8571c', lava: true, beira: '#7a5a48', pedra: '#2b2725', flora: (r) => (r() < 0.4 ? seca(r, 0.8, liso('#1e1a18', 1)) : agulha(5, 18, r, lasca('#2b2725'))) },
+  sargaco: { c: ['#6a6146', '#a39a70', '#5b6638', '#4a5930', '#66614e'], agua: '#5b7a5e', beira: '#7a9270', pedra: '#5d5a48', flora: (r) => (r() < 0.45 ? palmeira(r, 0.85, liso('#55462f', 0.95), dupla(r() < 0.5 ? '#56662f' : '#68713a')) : arbusto(r, 1.3, lasca('#48552b'))) },
+  degelo: { c: ['#6f98a8', '#a9c2cc', '#ccd3d6', '#b7cbd3', '#86aab8'], agua: '#6d9db0', beira: '#94b6c0', pedra: '#ccd6da', flora: (r) => (r() < 0.45 ? pinheiro(r, 0.85, lasca('#38483f'), lasca('#ccd6da', 0.6)) : agulha(7, 26, r, lasca(r() < 0.5 ? '#a5c1cc' : '#7ba3b4', 0.35), 5)) },
+  miragens: { c: ['#80683f', '#a8854f', '#bd9a63', '#a98650', '#94733f'], agua: '#4f8a86', beira: '#a09a70', pedra: '#8a6d42', flora: (r) => (r() < 0.55 ? palmeira(r, 0.95, liso('#6b5334', 0.95), dupla('#5d6b38')) : coluna(r, 0.8, liso('#a3834f', 0.95), r() < 0.4)) },
+  eclipse: { c: ['#2c2836', '#3d384a', '#544e61', '#6d6a68', '#332f3e'], agua: '#4a4168', beira: '#6d6880', pedra: '#3e3a49', flora: (r) => (r() < 0.55 ? coluna(r, 0.85, liso(r() < 0.5 ? '#8d8599' : '#625b70', 0.92), r() < 0.45) : seca(r, 0.8, liso('#2f2a38', 1))) },
+};
+/** Lava com placas de crosta escura boiando. */
+function crosta() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), n = ruido(5), d = g.createImageData(512, 512);
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const v = abs(n(x / 22, y / 22) - 0.5) * 2, w = suave((v - 0.05) / 0.2), i = (y * 512 + x) * 4; d.data[i] = 235 - w * 185; d.data[i + 1] = 104 - w * 76; d.data[i + 2] = 26 - w * 2; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/**
+ * Ilha de clã: um anel de terra com muralha baixa e oito terreiros para as torres, uma lagoa e, no meio, o ilhéu da fortaleza, ligado por duas pontes.
+ * Raio, anel e posições vêm das regras do jogo (FORT). As torres e a fortaleza são folhas à parte.
+ */
+export function ilhaDeCla(sea, { radius: R, ring, slots }) {
+  const D = CHAO[sea], [baixo, borda, plano, plano2, forte1] = D.c.map(cor), aro = ring / R;
+  const T = terreno(R, 31 + sea.length * 7, { recorte: 0.3, praia: 0.07, flat: true, escala: 0.03, perfil: (t, a, n) => (t < 0.3 ? 9 + n * 2 : t < 0.36 ? 9 - (t - 0.3) / 0.06 * 15 : t < 0.52 ? -6 : t < 0.58 ? -6 + (t - 0.52) / 0.06 * 15 : 8.5 + n * 3),
+    pinta: ({ h, ny, n, t }) => (h < 2 ? baixo : t > 0.93 || h < 5 ? borda : ny < 0.72 ? forte1 : mistura(plano, plano2, n * 1.6 - 0.3)) });
+  const lagoa = new THREE.Mesh(new THREE.RingGeometry(R * 0.28, R * 0.6, 72), D.lava ? new THREE.MeshBasicMaterial({ map: crosta() }) : new THREE.MeshStandardMaterial({ color: D.agua, transparent: true, opacity: 0.82, roughness: 0.25 })); lagoa.rotation.x = -PI / 2; lagoa.position.y = 1.6; T.root.add(lagoa);
+  const muro = alvenaria('#857e6e', 5, 1), topo = alvenaria('#6b6457', 6, 1), laje = alvenaria('#7d7667', 3, 3), rch = lasca(D.pedra), tabua = liso('#6d5638', 1), pau = liso('#4a3827', 1);
+  const vaga = (i) => (i + 0.5) / slots * TAU - PI / 2, terreiro = 46;
+  for (let i = 0; i < slots; i++) {
+    const a = vaga(i), b = a + TAU / slots, x = cos(a) * ring, z = sin(a) * ring;
+    T.root.add(em(cil(terreiro, terreiro + 4, 9, muro, 30), x, 8, z), em(cil(terreiro + 1, terreiro + 1, 1.6, [topo, laje, laje], 30), x, 12.4, z)); // terreiro da torre
+    const m = (a + b) / 2, portao = i === 3 || i === 7, L = 2 * ring * sin(PI / slots) - terreiro * 1.75, q = ring * cos(PI / slots), g = new THREE.Group();
+    for (const [w, x0] of portao ? [[L * 0.36, -L * 0.32], [L * 0.36, L * 0.32]] : [[L, 0]]) { // muralha entre os terreiros
+      g.add(em(cubo(w, 15, 9, muro), x0, 14, 0), em(cubo(w, 1.8, 11, topo), x0, 22, 0)); for (let k = 0; k * 8 < w - 3; k++) g.add(em(cubo(4.4, 4, 3, topo), x0 - w / 2 + 4 + k * 8, 24.8, 4));
+    }
+    g.position.set(cos(m) * q, 0, sin(m) * q); g.rotation.y = PI / 2 - m; T.root.add(g);
+  }
+  for (const s of [-1, 1]) { // pontes da lagoa, na frente e atrás
+    for (let i = 0; i < 13; i++) T.root.add(em(cubo(24, 1.6, 6.6, tabua), 0, 11 + sin(i / 12 * PI) * 5, s * (R * 0.29 + i * 7.4)));
+    for (const x of [-12, 12]) for (let i = 0; i < 5; i++) T.root.add(em(cil(1.2, 1.2, 20, pau, 5), x, 9 + sin(i / 4 * PI) * 5, s * (R * 0.3 + i * 21)));
+  }
+  T.root.add(em(cil(76, 80, 8, muro, 40), 0, 8, 0), em(cil(77, 77, 1.6, [topo, laje, laje], 40), 0, 12, 0)); // praça da fortaleza
+  // o que cresce e o que se guarda no anel, longe dos terreiros
+  const livre = (a, t) => { const x = cos(a) * R * t, z = sin(a) * R * t; for (let i = 0; i < slots; i++) if (hypot(x - cos(vaga(i)) * ring, z - sin(vaga(i)) * ring) < terreiro + 9) return false; return abs(t - aro * cos(PI / slots)) > 0.05; };
+  for (let i = 0, k = 0; i < 400 && k < 46; i++) { const a = T.r() * TAU, t = 0.6 + T.r() * 0.34; if (!livre(a, t)) continue; const alto = D.flora(T.r); if (t < 0.72 && sin(a) > 0.3) alto.scale.multiplyScalar(0.8); T.poe(alto, a, t, 1.5); k++; }
+  for (let i = 0, k = 0; i < 200 && k < 16; i++) { const a = T.r() * TAU, t = 0.6 + T.r() * 0.12; if (!livre(a, t)) continue; T.poe(k % 3 ? barril(1.2) : caixote(1.3), a, t); k++; }
+  // cais de madeira, na frente
+  for (let i = 0; i < 9; i++) T.root.add(em(cubo(26, 1.6, 8, tabua), 0, 6, R * 0.95 + i * 8.4)); for (const x of [-14, 14]) for (let i = 0; i < 4; i++) T.root.add(em(cil(1.6, 1.6, 17, pau, 6), x, 4, R * 0.97 + i * 21));
+  recife(T, 34, rch, 5, 12, 0.98, 1.1); beira(T, D.beira, 0.6, 0.5); return T.root;
+}
+/** Fortaleza do meio da ilha: três andares de muralha, quatro torres e a bandeira do dono. `f`: fase da bandeira. */
+export function fortaleza(f, pano) {
+  const root = new THREE.Group(), muro = alvenaria('#958e7d'), muroB = alvenaria('#8b8474', 9, 1), topo = alvenaria('#716a5d', 6, 1), laje = alvenaria('#7d7667', 1.5, 1.5), ferro = FERRO(), ouro = OURO(), preto = liso('#15110d', 1), telha = lasca('#5a3d36'), y0 = 12;
+  const bloco = (w, h, y) => { root.add(em(cubo(w, h, w, muroB), 0, y + h / 2, 0), em(cubo(w + 5, 2.6, w + 5, [topo, topo, laje, laje, topo, topo]), 0, y + h, 0)); const n = floor(w / 10); for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 0; i <= n; i++) { const u = (i / n - 0.5) * w, k = w / 2 + 1; root.add(em(cubo(5, 5, 5, topo), sx ? sx * k : u, y + h + 3.6, sx ? u : sz * k)); } };
+  bloco(96, 24, y0); bloco(62, 26, y0 + 24); bloco(36, 34, y0 + 50);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { const t = torre(13, 46, muro, topo, ferro, 9); t.position.set(x * 48, y0, z * 48); root.add(t, em(peca(new THREE.ConeGeometry(15, 21, 16), telha), x * 48, y0 + 60, z * 48), em(peca(new THREE.SphereGeometry(2, 8, 6), ouro), x * 48, y0 + 71, z * 48)); for (const a of [0.5, 1.4]) root.add(seteira(preto, x * 48 + cos(a) * 14, y0 + 28, z * 48 + sin(a) * 14, -a)); }
+  root.add(em(cubo(20, 18, 2, preto), 0, y0 + 9, 48.4), em(cubo(25, 3, 4, topo), 0, y0 + 19, 48.6)); for (let i = -2; i <= 2; i++) root.add(em(cil(0.6, 0.6, 18, ferro, 5), i * 4, y0 + 9, 49.8));
+  for (const x of [-24, 24]) { const e = estandarte(10, 19, pano); e.position.set(x, y0 + 22, 49.6); root.add(e); } const e = estandarte(13, 24, pano); e.position.set(0, y0 + 46, 32.8); root.add(e);
+  for (const x of [-9, 9]) for (const y of [62, 74]) root.add(em(cubo(3.4, 6, 1, lampiao('#ffcf7a')), x, y0 + y, 18.4));
+  for (const x of [-34, -18, 18, 34]) { const c = canhao(1.7, ferro); c.position.set(x, y0 + 29, 46); c.rotation.y = -PI / 2; root.add(c); }
+  root.add(em(torre(12, 26, muro, topo, ferro, 8), 0, y0 + 84, 0)); root.add(bandeira(0, y0 + 112, 0, 1.9, f, pano, ouro)); return root;
 }

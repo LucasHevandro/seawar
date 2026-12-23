@@ -7,18 +7,19 @@ import {
 } from './fx.ts';
 import { fillIcons, iconsReady, measureIcons } from './engrave.ts';
 import { t } from './i18n.ts';
-import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, VISIT_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, DESIGNS, SEASONS, TOWERS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, VISIT_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, DESIGNS, SEASONS, TOWERS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef, FORT, FORTS, type FortKey,
+} from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
 import { drawSeaChart } from './worldmap.ts';
 import { CAPTAIN_ART, artOf, drawCaptainShip, petArt } from './navios.ts';
 import { moveTutorArrow } from './tutor.ts';
 import { visitSpots } from './missions.ts';
-import { FORT_STONE, ISLAND_KEYS, fortArt, islandArt, type IslandArt } from './ilhas.ts';
+import { FORT_STONE, ISLAND_KEYS, KEEP_ART, fortArt, islandArt, seaFort, type IslandArt } from './ilhas.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { boardable } from './itens.ts';
 import { isMate } from './party.ts';
-import { clanRel } from './clan.ts';
+import { clanRel, clanState } from './clan.ts';
 import { leagueState } from './league.ts';
 import { settings } from './settings.ts';
 import type { Circle, ShipSnap } from '@seawar/shared';
@@ -321,11 +322,20 @@ function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: nu
   ctx.restore();
 }
 
-/** Desenho do forte: muda com a torre construída e o nível dela. */
+/** Desenho da torre: tipo e nível. */
 const fortKey = (info: ShipSnap) => fortArt(info.tw, info.twl);
-/** Altura da placa de um forte: acima do mastro. */
+/** A fortaleza do meio da ilha de clã, com a bandeira e a placa do dono. */
+function drawKeep(fk: FortKey, at: { x: number; y: number }, now: number) {
+  const o = clanState.forts[fk], b = toScreen(at.x, at.y), filter = FORT_STONE[state.mapKey];
+  if (!Sprites.has(KEEP_ART) || !Sprites.draw(ctx, KEEP_ART, b.x, b.y, { time: now, tint: o?.color ?? null, ...(filter ? { filter, pureTint: true } : {}) })) return;
+  const rel = clanRel(o?.clan), x = b.x, y = b.y - Sprites.top(KEEP_ART) - 8, cx = canvas.width / 2, cy = canvas.height / 2;
+  const { c, w } = nameBoard([[`🏰 ${FORTS[fk].name}`, '#ece4d0'], [o ? ` · [${o.tag}]` : ' · piratas', rel === 'mesmo' || rel === 'alianca' ? '#8fb07a' : rel === 'guerra' ? '#ff5a4a' : '#d8c08c']], false);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, Math.round((x - cx) * cam.zoom + cx), Math.round((y - cy) * cam.zoom + cy));
+  ctx.drawImage(c, Math.round(-w / 2), -20); ctx.restore();
+}
+/** Altura da placa de uma torre: acima do mastro. */
 const fortTop = (info: ShipSnap) => { const px = Sprites.top(fortKey(info)); return px ? px / proj.H - 6 : 92; };
-/** Forte de clã, com a bandeira na cor do dono (branca sem dono). A torre simples só aparece enquanto a folha baixa. */
+/** Torre de uma ilha de clã, com a bandeira na cor do dono (branca sem dono). A torre simples só aparece enquanto a folha baixa. */
 function drawFort(s: ShipView, pos: { x: number; y: number }, now: number) {
   const info = s.info, size = sizeOf(info);
   const b = toScreen(pos.x, pos.y);
@@ -408,7 +418,7 @@ function drawAura(pos: { x: number; y: number }, size: number, now: number, admi
 
 function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: boolean, now: number) {
   const info = s.info;
-  if (info.fo) { drawFort(s, pos, now); drawPlate(s, pos, isMe, now); return; }
+  if (info.fo) { drawFort(s, pos, now); if (info.hp < info.mhp || info.sh || info.id === state.me?.target || info.id === state.hoverId) drawPlate(s, pos, isMe, now); return; } // oito placas inteiras cobririam a ilha
   const mon = monsterOf(info), size = sizeOf(info);
   if (info.b) drawAura(pos, size, now, !!mon?.admiral);
   const pet = info.pe && settings.gfx.pets ? movePet(s, pos, now) : null, over = !!pet && (info.pe === 'papagaio' || pet.y > pos.y);
@@ -524,7 +534,7 @@ function drawFrost(pos: { x: number; y: number }, size: number, now: number) {
   ctx.restore();
 }
 
-/** Placa com nome, nível e vida (acima do navio, da criatura ou do forte). */
+/** Placa com nome, nível e vida (acima do navio, da criatura ou da torre). */
 /** Altura da placa das criaturas que se erguem mais que uma serpe, para não cobrir a cabeça. */
 const TALL: Record<string, number> = { colosso: 106, tita: 118, senhor_fenda: 118, kraken: 112, polvo_festa: 104, espirito: 132, rei_motim: 124, rainha_abismo: 124 };
 function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, now: number) {
@@ -584,19 +594,19 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
   const hostile = !isMe && !mate && info.k === 0 && canAttack(s, pos);
   // com pouco casco dá para abordar
   const canBoard = !isMe && info.hp > 0 && info.hp < info.mhp * boardable(info);
-  const owner = info.fo ? (info.cl ? ` · [${info.cl}]${info.tw ? ` ${TOWERS[info.tw].icon}` : ''}` : ' · sem dono') : '';
+  const owner = info.fo ? (info.cl ? ` · [${info.cl}]` : '') : '';
   const main = isMe ? '#d8c08c' : mate ? '#a3b98a' : enemy ? '#ff5a4a' : info.b ? '#c9a866' : hostile ? '#b8806e' : info.k === 0 ? '#ece4d0' : info.lv ? levelColor(info.lv) : '#ece4d0';
   // tag do clã na cor da diplomacia: verde (seu clã e aliados), vermelha (guerra), branca (neutros)
   const tagColor = rel === 'mesmo' || rel === 'alianca' ? '#8fb07a' : rel === 'guerra' ? '#ff5a4a' : '#ece4d0';
   const parts: [string, string][] = [];
   if (ui.names || info.k === 1) {
     if (info.lv) {
-      parts.push([`${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}`, main]);
+      parts.push([`${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? `${TOWERS[info.tw ?? 'vigia'].icon} ` : ''}`, main]);
       if (info.cl && !info.fo && ui.tags) parts.push([`[${info.cl}] `, tagColor]);
       if (info.dv && ui.titles) parts.push([`${DIVISIONS[info.dv].icon} `, DIVISIONS[info.dv].color]);
       parts.push([info.n, main]);
       if (info.ti && ui.titles) parts.push([` «${info.ti}»`, '#f3cf7a']);
-      parts.push([` · Nv ${info.lv}${owner}${canBoard ? ' · abordar (B)' : ''}`, main]);
+      parts.push([` · Nv ${info.fo ? info.twl ?? 1 : info.lv}${owner}${canBoard ? ' · abordar (B)' : ''}`, main]);
     } else parts.push([info.n, main]);
   }
   const { c: board, w } = nameBoard(parts, !!info.b);
@@ -908,9 +918,11 @@ export function frame() {
     for (const g of state.passages) if (near(g.x, g.y)) list.push({ y: g.y, draw: () => drawPassage(g, now) });
     for (const f of islandArts) {
       const is = state.islands[f.i]!;
-      if (near(is.x, is.y)) list.push({ y: is.y, draw: () => drawIsland(f, is) });
+      const keep = is.r === FORT.radius ? seaFort(state.mapKey) : null; // ilha de clã: o chão vai atrás das torres de trás, e a fortaleza fica no meio
+      if (near(is.x, is.y)) list.push({ y: keep ? is.y - is.r : is.y, draw: () => drawIsland(f, is) });
+      if (keep && near(is.x, is.y)) list.push({ y: is.y, draw: () => drawKeep(keep, is, now) });
       // vulcão ativo: fumaça subindo da cratera
-      if (near(is.x, is.y) && MAPS[state.mapKey]?.biome === 'vulcanico' && settings.gfx.particles && Math.random() < 0.08) emit({ type: 'smoke', x: is.x + rnd(-6, 6), y: is.y + rnd(-6, 6), z: is.r * 0.5, vz: rnd(35, 60), vx: rnd(4, 14), vy: rnd(-4, 4), life: rnd(3, 4.5), size: is.r * 0.07, grow: is.r * 0.28 });
+      if (!keep && near(is.x, is.y) && MAPS[state.mapKey]?.biome === 'vulcanico' && settings.gfx.particles && Math.random() < 0.08) emit({ type: 'smoke', x: is.x + rnd(-6, 6), y: is.y + rnd(-6, 6), z: is.r * 0.5, vz: rnd(35, 60), vx: rnd(4, 14), vy: rnd(-4, 4), life: rnd(3, 4.5), size: is.r * 0.07, grow: is.r * 0.28 });
     }
     for (const [id, s] of ships) {
       if (s.info.d) continue;

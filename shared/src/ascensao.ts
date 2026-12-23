@@ -34,7 +34,7 @@ export const TESTS: readonly AscensionTest[] = [
     goals: [{ kind: 'sink', monster: 'alm_farol', count: 1 }], reward: { gold: 40_000, pearls: 1500 } },
   { level: 15, name: 'Cartógrafo das Correntes', desc: 'Recolha brilhos dourados no mar e quebre a frota dos Bucaneiros.',
     goals: [{ kind: 'glint', count: 15 }, { kind: 'sink', monster: 'bucaneiro', count: 20 }], reward: { gold: 80_000, pearls: 3000 },
-    extra: 'ataque aos fortes de clã e fusão de gemas de nível 4 em diante' },
+    extra: 'ataque às ilhas de clã e fusão de gemas de nível 4 em diante' },
   { level: 20, name: 'O dono das marés', desc: 'Ajude a derrubar o Almirante das Marés, no Mar das Correntes.',
     goals: [{ kind: 'sink', monster: 'alm_correntes', count: 1 }], reward: { gold: 150_000, pearls: 5000 } },
   { level: 25, name: 'Vigília no Cemitério', desc: 'Vença uma expedição ao Cemitério de Naufrágios.',

@@ -65,6 +65,7 @@ export abstract class Movimento extends Itens {
   }
 
   protected move(s: Ship) {
+    if (s.kind === 'npc' && s.fortKey) return; // torre: fica na ilha
     if (s.freezeT > 0) { s.vx = s.vy = 0; return; } // preso no gelo
     if (s.kind === 'player' && s.hookT > 0) { s.vx = s.vy = 0; return; } // preso pelos ganchos
     if (s.destX == null || s.destY == null) { s.vx *= 0.9; s.vy *= 0.9; }

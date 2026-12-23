@@ -1,7 +1,7 @@
 // Mapa-múndi: carta das rotas em cima (clique num mar para escolher) e a ficha do mar escolhido embaixo.
 import { esc } from './dom.ts';
 import {
-  TESTS, admiralQuota, BONUS_KEYS, BONUS_MAPS, BONUS_RULES, COINS, FORTS, FORT_KEYS, MAPS, MONSTERS, MONSTER_KEYS, PATCH, SEA_KEYS, TOWERS,
+  TESTS, admiralQuota, BONUS_KEYS, BONUS_MAPS, BONUS_RULES, COINS, FORTS, FORT_KEYS, MAPS, MONSTERS, MONSTER_KEYS, PATCH, SEA_KEYS,
   passageSide, pieceOf, piecesNeeded, seaBlock, seaRoute, type MapKey, type MeSnap,
 } from '@seawar/shared';
 import { clanState } from './clan.ts';
@@ -46,7 +46,7 @@ function render() {
 /** [cor, forma, nome] de cada marca da carta. */
 const LEGEND: [string, string, string][] = [
   ['#6fa3c9', 'tx', 'Seu navio'], ['#1d6670', '', 'Criatura à vista'], ['#1a1310', 'lo', 'Pirata à vista'], ['#a02818', '', 'Outro capitão'], ['#3f6a34', '', 'Aliado ou grupo'],
-  ['#d06a50', 'tx', 'Chefão'], ['#e6dcc0', 'sq', 'Forte de clã'], ['#d08a1c', '', 'Brilho dourado'], ['#5e3a1a', 'sq', 'Destroços'], ['#d06a50', 'tx', 'Lugar da história'],
+  ['#d06a50', 'tx', 'Chefão'], ['#e6dcc0', 'sq', 'Ilha de clã'], ['#d08a1c', '', 'Brilho dourado'], ['#5e3a1a', 'sq', 'Destroços'], ['#d06a50', 'tx', 'Lugar da história'],
 ];
 const GLYPH: Record<string, string> = { 'Seu navio': '➤', 'Chefão': '☠', 'Lugar da história': '✕' };
 function here() {
@@ -105,7 +105,7 @@ function sheet(me: MeSnap, k: MapKey) {
     .concat(live.filter((t) => MONSTERS[t].admiral).map((t) => row(`⚑ ${MONSTERS[t].name}`, `🛡️ ${fmt(MONSTERS[t].hp)}`, `surge após ${admiralQuota(k)} piratas afundados`, 'adm'))).join('');
   const forts = FORT_KEYS.filter((f) => FORTS[f].sea === k).map((f) => {
     const o = clanState.forts[f];
-    return row(FORTS[f].name, o ? `<span class="flag sm" style="background:${esc(o.color)}"></span> [${esc(o.tag)}]${o.tower ? ` ${TOWERS[o.tower].icon}` : ''}` : '<span class="wm-none">sem dono</span>');
+    return row(FORTS[f].name, o ? `<span class="flag sm" style="background:${esc(o.color)}"></span> [${esc(o.tag)}] · 🏯 ${o.towers.filter(Boolean).length}` : '<span class="wm-none">sem dono</span>');
   }).join('');
   const test = m.raid ? undefined : TESTS.find((t) => t.level === m.minLevel);
   const patch = m.patches?.[0]?.kind, extra = [
@@ -116,7 +116,7 @@ function sheet(me: MeSnap, k: MapKey) {
   ].filter(Boolean);
   const col = (title: string, hint: string, list: string) => `<section><h4>${title}<small>${hint}</small></h4><ul>${list || '<li class="wm-none">Nenhum neste mar</li>'}</ul></section>`;
   return `<div class="wm-sheet"><div class="wm-top"><h3>${m.name}</h3>${status}</div>
-    <div class="wm-cols">${col('Criaturas', 'só arpão', beasts)}${col('Navios piratas', 'só canhão', ships)}${col('Fortes', 'dono', forts)}</div>
+    <div class="wm-cols">${col('Criaturas', 'só arpão', beasts)}${col('Navios piratas', 'só canhão', ships)}${col('Ilha de clã', 'dono', forts)}</div>
     ${extra.length ? `<p class="wm-extra">${extra.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}</div>
     <p class="wm-note">Para mudar de mar, encoste na borda com a seta na carta náutica e aperte Viajar. Não dá para viajar em combate.</p>`;
 }

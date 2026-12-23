@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MarketSort, MarketTrade, MissionState, ShipModelKey, Stock, MapKey, PresetState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Workshop, Rep, StockKey, LeagueStanding, DivisionKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
+import type { MarketSort, MarketTrade, MissionState, ShipModelKey, Stock, MapKey, PresetState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, FortSlots, AchState, Workshop, Rep, StockKey, LeagueStanding, DivisionKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -65,12 +65,12 @@ export interface ClanRow { id: number; name: string; tag: string; color: string;
   xp: number; perks: ClanPerks;
   /** imposto (%) sobre o ouro de caça dos membros */
   tax: number;
-  /** dobrões no cofre (renda e pedágio dos fortes) */
+  /** dobrões no cofre (renda e pedágio das ilhas) */
   dobrao: number }
 export interface ClanMemberRow { accountId: number; clanId: number; rank: ClanRank; joinedAt: number; name: string; contribGold?: number; contribPearls?: number }
 export interface ClanRelationRow { a: number; b: number; kind: ClanBond; since: number }
-/** dono de um forte; since = quando trocou de dono, paidAt = último pagamento ao cofre (ms) */
-export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number; tower: TowerKey | null; towerLvl: number }
+/** dono de uma ilha; since = quando trocou de dono, paidAt = último pagamento ao cofre (ms) */
+export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number; towers: FortSlots }
 
 /** `days`: dias do mês em que fez pontos */
 export interface LeagueRow { accountId: number; name: string; points: number; days: number; div: DivisionKey }

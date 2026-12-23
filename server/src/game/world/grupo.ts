@@ -200,7 +200,7 @@ export abstract class Grupo extends Equipar {
     const mul = full ? BOARD.bonus : boarded ? BOARD.admiral.bonus : 1; // navio tomado: o porão inteiro (o do almirante se divide)
     const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1) * mul * this.shared.goldMul);
     const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1) * mul);
-    const made = { gold: 0, dobrao: 0 }; // o que esta caça rendeu, para o pedágio dos fortes
+    const made = { gold: 0, dobrao: 0 }; // o que esta caça rendeu, para o pedágio da ilha
     for (const [p, share] of shares) {
       const g = Math.max(1, Math.round(gold * share * (1 + p.bonus.gold))), x = Math.max(1, Math.round(xp * share * (1 + p.bonus.xp + p.bat.xp)));
       const tax = this.shared.clanTax?.(p.accountId, g) ?? 0;

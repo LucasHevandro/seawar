@@ -113,7 +113,7 @@ export function updateHud() {
     const nameHtml = (target.cl && !target.fo ? `<span class="t-tag ${tagCls}">[${esc(target.cl)}]</span> ` : '') + esc(target.n) + (target.ti ? ` <span class="t-title">«${esc(target.ti)}»</span>` : '');
     $live('tName').innerHTML = nameHtml;
     $live('tKind').textContent = target.fo
-      ? `Forte de clã · Nível ${target.lv ?? 1} · ${target.cl ? `dono [${target.cl}]${rel === 'mesmo' ? ' (seu clã)' : rel === 'alianca' ? ' (aliado)' : rel === 'guerra' ? ' (em guerra)' : ''}` : 'sem dono'}${target.sh ? ' · em trégua' : ''}`
+      ? `Torre de ilha de clã · Nível ${target.twl ?? 1} · ${target.cl ? `dono [${target.cl}]${rel === 'mesmo' ? ' (seu clã)' : rel === 'alianca' ? ' (aliado)' : rel === 'guerra' ? ' (em guerra)' : ''}` : 'dos piratas'}${target.sh ? ' · em trégua' : ''}`
       : target.k === 1
       ? `${monsterOf(target)?.admiral ? 'Almirante pirata' : monsterOf(target)?.pirate ? 'Navio pirata' : target.b ? 'Chefão' : 'Monstro marinho'} · Nível ${target.lv ?? 1} · ${MAPS[state.mapKey].name}${monsterOf(target) ? isBeast(monsterOf(target)!) ? ' · só arpão, não revida' : ' · só canhão, revida' : ''}`
       : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : rel === 'mesmo' ? ' · do seu clã' : rel === 'alianca' ? ' · clã aliado' : `${rel === 'guerra' ? ' · clã em guerra' : ''}${pvpLabel(target)}`}`;
@@ -436,9 +436,9 @@ function renderRanking() {
   const tabs = `<div class="rank-tabs"><button data-rank="caca"${rankMode === 'caca' ? ' class="on"' : ''}>Afundados</button><button data-rank="pvp"${pvp ? ' class="on"' : ''}>⚔ PvP</button><button data-rank="clas"${rankMode === 'clas' ? ' class="on"' : ''}>🏴 Clãs</button></div>`;
   if (rankMode === 'clas') {
     const mine = clanState.clan?.id;
-    $live('rankBody').innerHTML = `${tabs}<table><tr><th>#</th><th>Clã</th><th>Nível</th><th>Fortes</th><th>Membros</th></tr>${
+    $live('rankBody').innerHTML = `${tabs}<table><tr><th>#</th><th>Clã</th><th>Nível</th><th>Ilhas</th><th>Membros</th></tr>${
       clanState.list.map((c, i) => `<tr${c.id === mine ? ' class="on"' : ''}><td>${i + 1}</td><td><span class="flag sm" style="background:${esc(c.color)}"></span> <b>[${esc(c.tag)}]</b> ${esc(c.name)}</td><td>${c.lvl}</td><td>${c.forts}</td><td>${c.members}</td></tr>`).join('')}</table>
-      <p class="shop-note">Todos os clãs do servidor: primeiro quem tem mais fortes, depois a experiência do clã.</p>`;
+      <p class="shop-note">Todos os clãs do servidor: primeiro quem tem mais ilhas, depois a experiência do clã.</p>`;
     if (Date.now() - clanListAt > 15000) { clanListAt = Date.now(); send({ type: 'clan', action: 'list' }); }
   } else {
   const list = [...state.rank].sort((a, b) => (pvp ? b.pk - a.pk || b.k - a.k : b.k - a.k));

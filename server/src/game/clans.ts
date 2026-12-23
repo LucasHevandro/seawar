@@ -1,9 +1,9 @@
 // Serviço de clãs: guarda tudo em memória (poucos clãs) e grava cada mudança no banco.
-// O combate (fogo amigo, guerra, fortes) fica no World, que pergunta a relação por `relation`.
+// O combate (fogo amigo, guerra, ilhas) fica no World, que pergunta a relação por `relation`.
 import {
   CLAN, CLAN_COLORS, FORT, FORTS, FORT_KEYS, FORT_PERKS, MAX_COINS, MAX_PEARLS, fortsIn, RANK_NAME, clanNameError, clanTagError, isOfficer,
-  CLAN_XP, PERKS, PERK_MAX, TOWERS, clanLevel, isPerkKey, isTowerKey, isFortKey, towerCost, type Bonus, type TowerKey,
-  MERC, clanBonusOf, PROPOSAL_NAME, TAX, TOWER, taxCap, towerFx, towerUpCost, type ClanBond,
+  CLAN_XP, PERKS, PERK_MAX, TOWERS, clanLevel, isPerkKey, isTowerKey, isFortKey, towerCost, type Bonus, type FortSlots, type FortTower, normalizeTowers, noTowers, starterTowers,
+  MERC, clanBonusOf, PROPOSAL_NAME, TAX, TOWER, taxCap, towerUpCost, type ClanBond,
   type ClanListEntry, type ClanRank, type ClanRelation, type ClanSnap, type FortKey, type FortOwner, type MapKey, type ProposalKind, type ServerMsg,
 } from '@seawar/shared';
 import { ClanTakenError, type ClanRow, type Progress, type Repo } from '../db/repo.ts';
@@ -26,8 +26,12 @@ export interface ClanHooks {
   changed(p: PlayerShip): void;
   /** fila da conta: uma gravação por vez */
   order?(accountId: number, fn: () => Promise<void>): Promise<void>;
-  /** dono (ou torre) de um forte mudou: avisa o mar dele */
-  fortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT: number, tower: TowerKey | null, lvl: number): void;
+  /** dono de uma ilha mudou: avisa o mar dele */
+  fortOwner(key: FortKey, clan: { id: number; tag: string; color: string } | null, shieldT: number, towers: FortSlots): void;
+  /** uma posição da ilha ganhou torre nova ou mais um nível */
+  fortTower(key: FortKey, slot: number, tower: FortTower): void;
+  /** segundos desde o último ataque à ilha */
+  fortQuiet?(key: FortKey): number;
   /** põe a frota mercenária ao lado do capitão (false se não deu: mapa bônus) */
   mercs?(p: PlayerShip, clan: { tag: string; color: string }, ships: number, seconds: number): boolean;
   /** o clã do capitão ou os benefícios dele mudaram: recalcular os bônus do navio */
@@ -35,13 +39,14 @@ export interface ClanHooks {
 }
 
 const fmt = (n: number) => n.toLocaleString('pt-BR');
+const isSlot = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < FORT.slots;
 const pair = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 
 export class ClanService {
   private clans = new Map<number, Clan>();
   private byAccount = new Map<number, number>();
   private rels = new Map<string, { kind: ClanBond; since: number }>();
-  readonly forts = new Map<FortKey, { clanId: number | null; since: number; paidAt: number; tower: TowerKey | null; towerLvl: number }>();
+  readonly forts = new Map<FortKey, { clanId: number | null; since: number; paidAt: number; towers: FortSlots }>();
   /** quando cada clã pode contratar mercenários de novo (ms) */
   private mercAt = new Map<number, number>();
   /** convite pendente de cada conta */
@@ -66,10 +71,10 @@ export class ClanService {
     const now = this.now();
     for (const k of FORT_KEYS) {
       const f = saved.get(k), clanId = f?.clanId != null && this.clans.has(f.clanId) ? f.clanId : null;
-      const tower = clanId != null ? f?.tower ?? null : null, towerLvl = tower ? f?.towerLvl ?? 1 : 1;
-      this.forts.set(k, { clanId, since: f?.since ?? now, paidAt: f?.paidAt ?? now, tower, towerLvl });
+      const old = normalizeTowers(f?.towers), towers = clanId == null ? noTowers() : old.some(Boolean) ? old : starterTowers(); // ilha com dono tem sempre uma torre a derrubar
+      this.forts.set(k, { clanId, since: f?.since ?? now, paidAt: f?.paidAt ?? now, towers });
       const c = clanId != null ? this.clans.get(clanId)! : null;
-      this.hooks.fortOwner(k, c ? { id: c.id, tag: c.tag, color: c.color } : null, c ? FORT.shield - (now - f!.since) / 1000 : 0, tower, towerLvl);
+      this.hooks.fortOwner(k, c ? { id: c.id, tag: c.tag, color: c.color } : null, c ? FORT.shield - (now - f!.since) / 1000 : 0, towers);
     }
   }
 
@@ -85,11 +90,11 @@ export class ClanService {
     const c = clanId != null ? this.clans.get(clanId) : undefined;
     return c ? clanBonusOf(c.perks, this.fortCount(c)) : {};
   };
-  /** Fortes do clã (o bônus do mar de cada um vale só lá). */
+  /** Ilhas do clã (o bônus do mar de cada uma vale só lá). */
   fortsOf = (clanId: number | null): FortKey[] => (clanId == null ? [] : FORT_KEYS.filter((k) => this.forts.get(k)?.clanId === clanId));
   /** Pedágio esperando ir ao cofre (com as frações) e o já pago desde a última renda, para o diário. */
   private tollQ = new Map<FortKey, { gold: number; dobrao: number; paidGold: number; paidDobrao: number }>();
-  /** Uma caça foi paga neste mar: cada forte com dono rende a parte dele. */
+  /** Uma caça foi paga neste mar: a ilha com dono rende a parte dela. */
   toll = (sea: MapKey, gold: number, dobrao: number) => {
     const forts = fortsIn(sea);
     for (const k of forts) {
@@ -161,7 +166,7 @@ export class ClanService {
     const now = this.now();
     const forts = Object.fromEntries(FORT_KEYS.map((k) => {
       const f = this.forts.get(k), c = f?.clanId != null ? this.clans.get(f.clanId) : undefined;
-      const owner: FortOwner | null = c ? { clan: c.id, tag: c.tag, name: c.name, color: c.color, shield: f!.since + FORT.shield * 1000 > now ? f!.since + FORT.shield * 1000 : 0, ...(f!.tower ? { tower: f!.tower, lvl: f!.towerLvl } : {}) } : null;
+      const owner: FortOwner | null = c ? { clan: c.id, tag: c.tag, name: c.name, color: c.color, shield: f!.since + FORT.shield * 1000 > now ? f!.since + FORT.shield * 1000 : 0, towers: f!.towers } : null;
       return [k, owner];
     })) as Record<FortKey, FortOwner | null>;
     return { type: 'clans', list, forts };
@@ -271,7 +276,7 @@ export class ClanService {
     }
     for (const k of [...this.rels.keys()]) if (k.split(':').map(Number).includes(c.id)) this.rels.delete(k);
     for (const k of [...this.proposals.keys()]) if (k.split(':').map(Number).includes(c.id)) this.proposals.delete(k);
-    for (const [k, f] of this.forts) if (f.clanId === c.id) { f.clanId = null; f.tower = null; this.hooks.fortOwner(k, null, 0, null, 1); }
+    for (const [k, f] of this.forts) if (f.clanId === c.id) { f.clanId = null; f.towers = noTowers(); this.save(this.repo.setFort({ key: k, ...f })); this.hooks.fortOwner(k, null, 0, f.towers); }
     this.clans.delete(c.id);
     this.save(this.repo.deleteClan(c.id));
     for (const other of this.clans.values()) this.refresh(other);
@@ -420,23 +425,23 @@ export class ClanService {
   private pacts(c: Clan) { return this.bonds(c, 'pacto'); }
   private bonds(c: Clan, kind: ClanBond) { return [...this.rels].filter(([k, r]) => r.kind === kind && k.split(':').map(Number).includes(c.id)).length; }
 
-  // ---------- fortes ----------
-  /** Um forte trocou de dono no mar. */
+  // ---------- ilhas ----------
+  /** Uma ilha trocou de dono no mar. */
   fortTaken(key: FortKey, clanId: number | null) {
     const f = this.forts.get(key)!, before = f.clanId != null ? this.clans.get(f.clanId) : undefined;
     const c = clanId != null ? this.clans.get(clanId) : undefined, now = this.now();
-    f.clanId = c?.id ?? null; f.since = now; f.paidAt = now; f.tower = null; f.towerLvl = 1; // a torre cai junto
+    f.clanId = c?.id ?? null; f.since = now; f.paidAt = now; f.towers = c ? starterTowers() : noTowers(); // quem toma a ilha começa com duas torres simples
     this.tollQ.delete(key);
     this.save(this.repo.setFort({ key, ...f }));
-    this.hooks.fortOwner(key, c ? { id: c.id, tag: c.tag, color: c.color } : null, c ? FORT.shield : 0, null, 1);
+    this.hooks.fortOwner(key, c ? { id: c.id, tag: c.tag, color: c.color } : null, c ? FORT.shield : 0, f.towers);
     const name = FORTS[key].name;
     if (c) {
-      this.hooks.broadcast({ type: 'announce', text: `🏰 [${c.tag}] ${c.name} tomou o ${name}${before && before !== c ? ` de [${before.tag}]` : ''}!`, kind: 'good' });
-      this.log(c, `Tomamos o ${name}.`);
+      this.hooks.broadcast({ type: 'announce', text: `🏰 [${c.tag}] ${c.name} tomou a ${name}${before && before !== c ? ` de [${before.tag}]` : ''}!`, kind: 'good' });
+      this.log(c, `Tomamos a ${name}.`);
       this.refresh(c);
     }
-    if (before && before !== c) { this.log(before, `Perdemos o ${name}.`); this.tell(before, `Vocês perderam o ${name}!`, 'bad'); this.refresh(before); }
-    // o desconto de loja e o bônus de mar dos fortes mudam para quem ganhou e para quem perdeu
+    if (before && before !== c) { this.log(before, `Perdemos a ${name}.`); this.tell(before, `Vocês perderam a ${name}!`, 'bad'); this.refresh(before); }
+    // o desconto de loja e o bônus de mar das ilhas mudam para quem ganhou e para quem perdeu
     for (const k of [c, before]) if (k) for (const id of k.members.keys()) { const s = this.hooks.online(id); if (s) this.hooks.restat?.(s); }
     this.hooks.broadcast(this.listMsg());
   }
@@ -471,67 +476,87 @@ export class ClanService {
     for (const id of c.members.keys()) { const s = this.hooks.online(id); if (s) this.hooks.restat?.(s); }
     this.refresh(c);
   }
-  /** Constrói (ou troca) a torre de um forte do clã, com o cofre (líder e oficiais). */
-  buildTower(p: PlayerShip, key: unknown, tower: unknown) {
-    if (!isFortKey(key) || !isTowerKey(tower)) return;
-    const c = this.officerClan(p, 'Só líder e oficiais constroem torres.');
-    if (!c) return;
-    const f = this.forts.get(key)!, name = FORTS[key].name;
-    if (f.clanId !== c.id) return this.bad(p, `O ${name} não é do seu clã.`);
-    if (f.tower === tower) return this.bad(p, `O ${name} já tem ${TOWERS[tower].name}.`);
-    const cost = towerCost(key);
-    if (c.gold < cost.gold || c.pearls < cost.pearls) return this.bad(p, `O cofre não tem ${money(cost.gold, cost.pearls)}.`);
-    c.gold -= cost.gold; c.pearls -= cost.pearls; f.tower = tower; f.towerLvl = 1; // torre nova começa no nível 1
-    this.saveClan(c);
+  /** Uma torre da ilha caiu, mas ainda há outras de pé. */
+  towerDown(key: FortKey, slot: number, tower: FortTower, by: PlayerShip | null) {
+    const f = this.forts.get(key)!, c = f.clanId != null ? this.clans.get(f.clanId) : undefined;
+    if (!c) return; // piratas: eles mesmos reerguem as torres
+    f.towers[slot] = null;
     this.save(this.repo.setFort({ key, ...f }));
-    const shield = Math.max(0, FORT.shield - (this.now() - f.since) / 1000);
-    this.hooks.fortOwner(key, { id: c.id, tag: c.tag, color: c.color }, shield, tower, 1);
-    this.log(c, `${p.name} construiu ${TOWERS[tower].name} no ${name} por ${money(cost.gold, cost.pearls)}.`);
+    const left = f.towers.filter(Boolean).length, who = by ? `${by.clanTag ? `[${by.clanTag}] ` : ''}${by.name}` : 'Um navio';
+    this.log(c, `${who} derrubou uma torre da ${FORTS[key].name} (${TOWERS[tower.k].name}, nível ${tower.l}).`);
+    this.tell(c, `${who} derrubou uma torre da ${FORTS[key].name}! Torres de pé: ${left}.`, 'bad');
+    this.refresh(c);
+    this.hooks.broadcast(this.listMsg());
+  }
+  /** A ilha é do clã do oficial e está calma? Devolve o clã e a ilha, ou avisa por que não dá. */
+  private island(p: PlayerShip, key: FortKey, why: string) {
+    const c = this.officerClan(p, why), f = this.forts.get(key)!;
+    if (!c) return null;
+    if (f.clanId !== c.id) { this.bad(p, `A ${FORTS[key].name} não é do seu clã.`); return null; }
+    if ((this.hooks.fortQuiet?.(key) ?? Infinity) < FORT.calm) { this.bad(p, `A ${FORTS[key].name} está sob ataque: espere ${FORT.calm} segundos de calma para construir ou melhorar.`); return null; }
+    return { c, f };
+  }
+  /** Desconta do cofre, se der. */
+  private pay(p: PlayerShip, c: Clan, cost: { gold: number; pearls: number }) {
+    if (c.gold < cost.gold || c.pearls < cost.pearls) { this.bad(p, `O cofre não tem ${money(cost.gold, cost.pearls)}.`); return false; }
+    c.gold -= cost.gold; c.pearls -= cost.pearls;
+    this.saveClan(c);
+    return true;
+  }
+  /** Constrói (ou troca) a torre de uma posição da ilha do clã, com o cofre (líder e oficiais). */
+  buildTower(p: PlayerShip, key: unknown, slot: unknown, tower: unknown) {
+    if (!isFortKey(key) || !isTowerKey(tower) || !isSlot(slot)) return;
+    const at = this.island(p, key, 'Só líder e oficiais constroem torres.');
+    if (!at) return;
+    const { c, f } = at, d = TOWERS[tower], cost = towerCost(key, tower);
+    if (f.towers[slot]?.k === tower) return this.bad(p, `Esta posição já tem: ${d.name}.`);
+    if (!this.pay(p, c, cost)) return;
+    this.setTower(key, slot, { k: tower, l: 1 });
+    this.log(c, `${p.name} construiu na ${FORTS[key].name}, posição ${slot + 1}: ${d.name}, por ${money(cost.gold, cost.pearls)}.`);
+    this.refresh(c);
+    this.hooks.broadcast(this.listMsg());
+  }
+  private setTower(key: FortKey, slot: number, t: FortTower) {
+    const f = this.forts.get(key)!;
+    f.towers[slot] = t;
+    this.save(this.repo.setFort({ key, ...f }));
+    this.hooks.fortTower(key, slot, t);
+  }
+
+  /** Sobe uma torre da ilha do clã um nível, com o cofre (líder e oficiais). */
+  upgradeTower(p: PlayerShip, key: unknown, slot: unknown) {
+    if (!isFortKey(key) || !isSlot(slot)) return;
+    const at = this.island(p, key, 'Só líder e oficiais melhoram torres.');
+    if (!at) return;
+    const { c, f } = at, t = f.towers[slot];
+    if (!t) return this.bad(p, 'Construa uma torre nesta posição antes.');
+    const cost = towerUpCost(key, t);
+    if (!cost) return this.bad(p, `Esta torre já está no nível ${TOWER.maxLevel}.`);
+    if (!this.pay(p, c, cost)) return;
+    this.setTower(key, slot, { k: t.k, l: t.l + 1 });
+    this.log(c, `${p.name} melhorou uma torre da ${FORTS[key].name}, posição ${slot + 1}: ${TOWERS[t.k].name}, nível ${t.l + 1}, por ${money(cost.gold, cost.pearls)}.`);
     this.refresh(c);
     this.hooks.broadcast(this.listMsg());
   }
 
-  /** Sobe a torre de um forte do clã um nível, com o cofre (líder e oficiais). */
-  upgradeTower(p: PlayerShip, key: unknown) {
+  /** Melhorar todas: sobe um nível em cada torre da ilha, das mais baratas às mais caras, enquanto o cofre pagar. */
+  upgradeAllTowers(p: PlayerShip, key: unknown) {
     if (!isFortKey(key)) return;
-    const c = this.officerClan(p, 'Só líder e oficiais melhoram torres.');
-    if (!c) return;
-    const f = this.forts.get(key)!, name = FORTS[key].name;
-    if (f.clanId !== c.id) return this.bad(p, `O ${name} não é do seu clã.`);
-    if (!f.tower) return this.bad(p, `Construa uma torre no ${name} antes.`);
-    const cost = towerUpCost(key, f.towerLvl);
-    if (!cost) return this.bad(p, `A torre do ${name} já está no nível ${TOWER.maxLevel}.`);
-    if (c.gold < cost.gold || c.pearls < cost.pearls) return this.bad(p, `O cofre não tem ${money(cost.gold, cost.pearls)}.`);
-    c.gold -= cost.gold; c.pearls -= cost.pearls; f.towerLvl++;
-    this.saveClan(c);
-    this.save(this.repo.setFort({ key, ...f }));
-    const shield = Math.max(0, FORT.shield - (this.now() - f.since) / 1000);
-    this.hooks.fortOwner(key, { id: c.id, tag: c.tag, color: c.color }, shield, f.tower, f.towerLvl);
-    this.log(c, `${p.name} subiu ${TOWERS[f.tower].name} do ${name} para o nível ${f.towerLvl} por ${money(cost.gold, cost.pearls)}.`);
-    this.refresh(c);
-    this.hooks.broadcast(this.listMsg());
-  }
-
-  /** Melhorar todas: sobe um nível em cada torre do clã, das mais baratas às mais caras, enquanto o cofre pagar. */
-  upgradeAllTowers(p: PlayerShip) {
-    const c = this.officerClan(p, 'Só líder e oficiais melhoram torres.');
-    if (!c) return;
-    const list = FORT_KEYS.flatMap((k) => { const f = this.forts.get(k)!, cost = f.clanId === c.id && f.tower ? towerUpCost(k, f.towerLvl) : null; return cost ? [{ k, f, cost }] : []; })
-      .sort((a, b) => a.cost.gold - b.cost.gold);
-    if (!list.length) return this.bad(p, 'Nenhuma torre do clã para melhorar (sem torres ou todas no nível máximo).');
-    const done: string[] = [];
-    let gold = 0, pearls = 0;
-    for (const { k, f, cost } of list) {
+    const at = this.island(p, key, 'Só líder e oficiais melhoram torres.');
+    if (!at) return;
+    const { c, f } = at;
+    const list = f.towers.flatMap((t, slot) => { const cost = t && towerUpCost(key, t); return t && cost ? [{ slot, t, cost }] : []; })
+      .sort((a, b) => a.cost.pearls - b.cost.pearls || a.cost.gold - b.cost.gold);
+    if (!list.length) return this.bad(p, 'Nenhuma torre para melhorar nesta ilha (sem torres ou todas no nível máximo).');
+    let gold = 0, pearls = 0, n = 0;
+    for (const { slot, t, cost } of list) {
       if (c.gold < cost.gold || c.pearls < cost.pearls) continue;
-      c.gold -= cost.gold; c.pearls -= cost.pearls; gold += cost.gold; pearls += cost.pearls; f.towerLvl++;
-      this.save(this.repo.setFort({ key: k, ...f }));
-      const shield = Math.max(0, FORT.shield - (this.now() - f.since) / 1000);
-      this.hooks.fortOwner(k, { id: c.id, tag: c.tag, color: c.color }, shield, f.tower, f.towerLvl);
-      done.push(`${FORTS[k].name} (nv ${f.towerLvl})`);
+      c.gold -= cost.gold; c.pearls -= cost.pearls; gold += cost.gold; pearls += cost.pearls; n++;
+      this.setTower(key, slot, { k: t.k, l: t.l + 1 });
     }
-    if (!done.length) return this.bad(p, `O cofre não paga nenhuma melhoria: a mais barata custa ${money(list[0]!.cost.gold, list[0]!.cost.pearls)}.`);
+    if (!n) return this.bad(p, `O cofre não paga nenhuma melhoria: a mais barata custa ${money(list[0]!.cost.gold, list[0]!.cost.pearls)}.`);
     this.saveClan(c);
-    this.log(c, `${p.name} melhorou ${done.length} torre${done.length === 1 ? '' : 's'} por ${money(gold, pearls)}: ${done.join(', ')}.`);
+    this.log(c, `${p.name} melhorou ${n} torre${n === 1 ? '' : 's'} da ${FORTS[key].name} por ${money(gold, pearls)}.`);
     this.refresh(c);
     this.hooks.broadcast(this.listMsg());
   }
@@ -544,7 +569,7 @@ export class ClanService {
     if (!c) return;
     if (c.members.get(p.accountId)!.rank !== 'lider') return this.bad(p, 'Só o líder define o imposto.');
     const max = this.taxMax(c), r = Math.floor(Number(rate));
-    if (!Number.isFinite(r) || r < 0 || r > max) return this.bad(p, `O imposto vai de 0 a ${max}% (${TAX.base}% mais 1 por forte do clã).`);
+    if (!Number.isFinite(r) || r < 0 || r > max) return this.bad(p, `O imposto vai de 0 a ${max}% (${TAX.base}% mais 1 por ilha do clã).`);
     if (r === c.tax) return;
     c.tax = r;
     this.saveClan(c);
@@ -582,7 +607,7 @@ export class ClanService {
     this.refresh(c);
   }
 
-  /** Chamado uma vez por segundo: renda dos fortes, XP do clã e convites vencidos. */
+  /** Chamado uma vez por segundo: renda das ilhas, XP do clã e convites vencidos. */
   tick() {
     const now = this.now(), every = FORT.incomeEvery * 1000;
     this.payTolls();
@@ -594,14 +619,14 @@ export class ClanService {
     for (const [key, f] of this.forts) {
       const c = f.clanId != null ? this.clans.get(f.clanId) : undefined;
       if (!c || now - f.paidAt < every) continue;
-      const n = Math.floor((now - f.paidAt) / every), inc = FORTS[key].income, mul = 1 + towerFx(f.tower, f.towerLvl).income;
-      const g = Math.min(Math.round(inc.gold * mul) * n, CLAN.maxGold - c.gold), pr = Math.min(Math.round(inc.pearls * mul) * n, CLAN.maxPearls - c.pearls);
-      const d = Math.min(Math.round((inc.dobrao ?? 0) * mul) * n, CLAN.maxDobrao - c.dobrao), q = this.tollQ.get(key);
+      const n = Math.floor((now - f.paidAt) / every), inc = FORTS[key].income;
+      const g = Math.min(inc.gold * n, CLAN.maxGold - c.gold), pr = Math.min(inc.pearls * n, CLAN.maxPearls - c.pearls);
+      const d = Math.min((inc.dobrao ?? 0) * n, CLAN.maxDobrao - c.dobrao), q = this.tollQ.get(key);
       c.gold += g; c.pearls += pr; c.dobrao += d; f.paidAt += n * every;
       this.saveClan(c);
       this.save(this.repo.setFort({ key, ...f }));
-      this.log(c, `O ${FORTS[key].name} rendeu ${money(g, pr, d)} ao cofre.`);
-      if (q && (q.paidGold || q.paidDobrao)) { this.log(c, `Pedágio do ${FORTS[key].name}: ${money(q.paidGold, 0, q.paidDobrao)}.`); q.paidGold = q.paidDobrao = 0; }
+      this.log(c, `A ${FORTS[key].name} rendeu ${money(g, pr, d)} ao cofre.`);
+      if (q && (q.paidGold || q.paidDobrao)) { this.log(c, `Pedágio da ${FORTS[key].name}: ${money(q.paidGold, 0, q.paidDobrao)}.`); q.paidGold = q.paidDobrao = 0; }
       this.refresh(c);
     }
   }

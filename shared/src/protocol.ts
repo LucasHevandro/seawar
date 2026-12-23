@@ -99,9 +99,9 @@ export type ClientMsg =
   | { type: 'clan'; action: 'answer'; clan: number; accept: boolean }          // proposta de aliança ou paz
   | { type: 'clan'; action: 'list' }                                           // pede a lista de clãs
   | { type: 'clan'; action: 'perk'; perk: PerkKey }                            // compra o próximo grau do benefício (cofre)
-  | { type: 'clan'; action: 'tower'; fort: FortKey; tower: TowerKey }          // constrói a torre no forte do clã (cofre)
-  | { type: 'clan'; action: 'towerUp'; fort: FortKey }                         // sobe a torre um nível (cofre)
-  | { type: 'clan'; action: 'towerUpAll' }                                     // sobe um nível em todas as torres que o cofre pagar
+  | { type: 'clan'; action: 'tower'; fort: FortKey; slot: number; tower: TowerKey } // constrói uma torre na ilha do clã (cofre)
+  | { type: 'clan'; action: 'towerUp'; fort: FortKey; slot: number }                       // sobe a torre um nível (cofre)
+  | { type: 'clan'; action: 'towerUpAll'; fort: FortKey }                                     // sobe um nível em todas as torres que o cofre pagar
   | { type: 'clan'; action: 'tax'; rate: number }                              // imposto do clã (líder)
   | { type: 'clan'; action: 'mercs' }                                          // contrata a frota mercenária (cofre)
   | { type: 'league' }                                                        // pede a tabela da liga
@@ -126,7 +126,7 @@ export interface ShipSnap {
   dz?: DesignKey;  // design do navio
   pr?: RigKey;     // figura de proa no navio
   mc?: 1;          // navio mercenário de clã
-  twl?: number;    // nível da torre do forte
+  twl?: number;    // nível da torre
   lv?: number;     // nível (criatura ou capitão)
   ti?: string;     // título do capitão
   pe?: PetKey;     // mascote a bordo
@@ -138,9 +138,9 @@ export interface ShipSnap {
   sm?: 1;          // coberto de fumaça
   pz?: 1;          // envenenado
   wd?: number; mwd?: number; // Couraça (só capitães)
-  ci?: number; cl?: string;   // clã do capitão (ou dono do forte): id e sigla
-  fo?: 1;                     // forte de clã
-  tw?: TowerKey;              // torre construída no forte
+  ci?: number; cl?: string;   // clã do capitão (ou dono da ilha): id e sigla
+  fo?: 1;                     // torre de ilha de clã
+  tw?: TowerKey;              // tipo da torre, numa ilha de clã
   rp?: 1;                     // reparando em alto-mar
 }
 
@@ -286,7 +286,7 @@ export type ServerMsg =
   /** seu clã mudou (null = você não tem clã) */
   | { type: 'clan'; clan: ClanSnap | null }
   | { type: 'clanInvite'; clan: string; tag: string; from: string }
-  /** lista pública de clãs e donos dos fortes (ao entrar e quando muda) */
+  /** lista pública de clãs e donos das ilhas (ao entrar e quando muda) */
   | { type: 'clans'; list: ClanListEntry[]; forts: Record<FortKey, FortOwner | null> }
   | { type: 'league'; league: LeagueSnap }
   | { type: 'market'; market: MarketSnap }

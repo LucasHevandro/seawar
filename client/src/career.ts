@@ -13,7 +13,7 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const fmt = (n: number) => n.toLocaleString('pt-BR');
 const pearl = (n: number) => `<span class="pearl"></span> ${fmt(n)}`;
 
-/** Bônus de fora do navio, para as contas mostradas: clã, fortes deste mar, gemas, conquistas e liga. */
+/** Bônus de fora do navio, para as contas mostradas: clã, ilha deste mar, gemas, conquistas e liga. */
 export function extraBonus(): Partial<Bonus> {
   const me = state.me;
   const clan = clanBonusOf(clanState.clan?.perks ?? {}, clanState.clan?.forts.length ?? 0);

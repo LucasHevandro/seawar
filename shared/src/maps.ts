@@ -2,6 +2,7 @@
 // instância (como o Coração das Brumas). A viagem é um pedido do capitão encostado na borda. Os cinco mares da campanha
 // abrem nos níveis 1, 5, 10, 20 e 30; os outros quatro, no 40.
 import { CENTER, ISLANDS, WORLD, type Circle } from './constants.ts';
+import { FORT, FORTS, FORT_KEYS } from './clan.ts';
 import type { CoinKey } from './regions.ts';
 
 export type MapKey = 'principal' | 'correntes' | 'tormenta' | 'sargaco' | 'degelo' | 'cinzas' | 'miragens' | 'eclipse' | 'motim' | 'brumas' | 'coracao' | 'naufragios' | 'fenda' | 'abismo';
@@ -248,6 +249,8 @@ export const MAPS: Record<MapKey, MapDef> = {
     water: ['#1a2228', '#141b20', '#0d1216'], chart: ['#3e5260', '#141c22'],
   },
 };
+// as ilhas de clã são terra como as outras; vão no fim da lista para nenhuma ilha mudar de desenho
+for (const k of FORT_KEYS) { const f = FORTS[k]; MAPS[f.sea].islands = [...MAPS[f.sea].islands, { ...f.at, r: FORT.radius }]; }
 // ---------- borda e viagem ----------
 /** distância da borda em que o botão de viajar aparece */
 export const EDGE = 150;
