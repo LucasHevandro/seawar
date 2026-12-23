@@ -125,9 +125,10 @@ function overviewHtml() {
     ${btn('wide', 'data-act="rename"', 'Guardar', !!wait)}
     <label class="nv-check"><input type="checkbox" id="nvSlots" ${prefs.slots ? 'checked' : ''}> <span title="Mostra os encaixes de gema em cada design">Slots</span></label>
     <div class="nv-pills"><button data-career="conquistas">Títulos</button></div></section>`;
-  const design = designList ? designsHtml() : `<section class="nv-design"><h4>Design</h4><canvas id="nvDesign" aria-hidden="true"></canvas>
-    <b class="nv-dname">${dsn.on ? DESIGNS[dsn.on].name : 'Original'}</b>${prefs.slots ? gemRow(dsn.on) : ''}${btn('go wide', 'data-act="designs"', 'Alterar design')}</section>`;
+  const design = designList ? designsHtml() : `<section class="nv-design"><h4>Navio e design</h4><canvas id="nvDesign" aria-hidden="true"></canvas>
+    <b class="nv-dname">${SHIP_MODELS[me.model].name}</b><b class="nv-dname sub">${dsn.on ? DESIGNS[dsn.on].name : 'Original'}</b>${prefs.slots ? gemRow(dsn.on) : ''}${btn('go wide', 'data-act="designs"', 'Trocar navio ou design')}</section>`;
   const row = (n: string, v: string, raw = false) => `<div class="stat"><span>${n}</span><b ${raw ? 'data-raw' : ''}>${v}</b></div>`;
+  if (designList) return `<div class="nv-cols">${profile}${fleetHtml()}${design}</div>`;
   return `<div class="nv-cols">${profile}${design}<section><h4>Informação</h4><div class="nv-info">
     ${row('Número do capitão', acc ? String(acc.id) : '—', true)}${row('Capitão desde', acc ? new Date(acc.since).toLocaleDateString('pt-BR') : '—', true)}
     ${row('Nível', String(me.lvl))}${row('Testes de Ascensão', `${me.ms.tests ?? 0}/${TESTS.length}`)}${row('Experiência', fmt(me.xp))}${row('Liga', div.name)}${row('Pontos de elite no mês', fmt(me.lp))}${row('Nível de Elite', String(eliteLevel(me.lg.elite)))}
@@ -136,6 +137,14 @@ function overviewHtml() {
 }
 const gemsOf = (k: DesignKey | null) => { const me = state.me!; return k === me.dsn.on ? me.ws.ship : me.dsn.gems?.[k ?? PLAIN] ?? []; };
 const gemRow = (k: DesignKey | null) => `<span class="nv-gems">${GEM.slots.map((slot, i) => { const id = gemsOf(k)[i]; return id ? `<i style="--g:${GEMS[parseGem(id)!.k].color}" title="${gemName(id)}: ${gemInfo(id)}"></i>` : `<i title="Encaixe vazio: ${GEM_SLOTS[slot]}"></i>`; }).join('')}</span>`;
+/** Os navios que o capitão já tem, com o design em uso: clicar troca o navio no comando. */
+function fleetHtml() {
+  const me = state.me!, combat = me.combat > 0, mine = SHIP_KEYS.filter((k) => me.fleet.includes(k));
+  return `<section class="nv-design"><h4>Seus navios</h4>
+    <div class="nv-cards" data-keep="mine">${mine.map((k) => `<div class="nv-card${k === me.model ? ' on' : ''}"><button class="nv-pickd row" data-ship="${k}" title="${k === me.model ? 'No comando' : combat ? 'Só fora de combate' : 'Comandar este navio'}" ${combat || k === me.model ? 'disabled' : ''}>
+      <canvas width="120" height="96" data-dz="${me.dsn.on ?? ''}" data-model="${k}"></canvas><span><b>${SHIP_MODELS[k].name}</b><small>${k === me.model ? 'No comando' : 'Comandar'}</small></span></button></div>`).join('')}</div>
+    <small class="nv-note">${combat ? 'Trocar de navio, só fora de combate.' : `${mine.length} de ${SHIP_KEYS.length} navios`}</small>${btn('blue wide', 'data-go="loja"', 'Loja')}</section>`;
+}
 function designsHtml() {
   const me = state.me!, d = me.dsn, fav = d.fav ?? [], name = (k: DesignKey | null) => (k ? DESIGNS[k].name : 'Original');
   let list: (DesignKey | null)[] = [...[...d.owned].reverse(), null];
@@ -146,7 +155,7 @@ function designsHtml() {
     <div class="nv-cards" data-keep="dsn">${list.map((k) => `<div class="nv-card${k === d.on ? ' on' : ''}" data-find="${esc(plain(`${name(k)} ${t(name(k))}`))}">
       ${k ? `<button class="nv-fav${fav.includes(k) ? ' on' : ''}" data-fav="${k}" title="${fav.includes(k) ? 'Tirar dos favoritos' : 'Marcar como favorito'}">${fav.includes(k) ? '★' : '☆'}</button>` : ''}
       <button class="nv-pickd" data-design="${k ?? ''}" title="${k === d.on ? 'Em uso' : 'Usar este design'}" ${me.combat > 0 ? 'disabled' : ''}><canvas width="120" height="96" data-dz="${k ?? ''}"></canvas><b>${name(k)}</b>${prefs.slots ? gemRow(k) : ''}</button></div>`).join('')}</div>
-    <small class="nv-note">${d.owned.length} de ${DESIGN_KEYS.length} na coleção</small>${btn('red wide', 'data-act="designs"', 'Cancelar')}</section>`;
+    <small class="nv-note">${d.owned.length} de ${DESIGN_KEYS.length} na coleção</small>${btn('red wide', 'data-act="designs"', 'Voltar')}</section>`;
 }
 
 // ---------- equipamento naval ----------
@@ -254,7 +263,7 @@ function speedHtml(combat: boolean) {
 /** Busca: esconde o que não bate, sem redesenhar (o campo não perde o foco). */
 function applyFind() {
   const hide = (sel: string, text: string) => { const q = plain(text.trim()); let n = 0; document.querySelectorAll<HTMLElement>(sel).forEach((el) => { el.hidden = !!q && !el.dataset.find!.includes(q); if (!el.hidden) n++; }); return n; };
-  hide('.nv-card', designFind);
+  hide('.nv-card[data-find]', designFind);
   const none = document.getElementById('nvNone');
   if (none) none.hidden = hide('.nv-thing', depFind) > 0;
 }
@@ -327,7 +336,7 @@ function click(b: HTMLElement) {
   else if (d.presetdel) { const i = Number(d.presetdel); if (confirm(`${t('Excluir esta predefinição?')} ${presetsOf(me.ps)[i]?.n ?? ''}`)) send({ type: 'preset', action: 'delete', slot: i }); }
   else if (d.avatar) { send({ type: 'profile', avatar: d.avatar as AvatarKey }); avatarMenu = false; }
   else if (d.fav) send({ type: 'profile', fav: d.fav as DesignKey });
-  else if (d.design != null) { send({ type: 'design', key: (d.design || null) as DesignKey | null }); designList = false; }
+  else if (d.design != null) { send({ type: 'design', key: (d.design || null) as DesignKey | null }); }
   else if (d.pickcat) selected = d.pickcat as EquipCat;
   else if (d.vtab) valueTab = d.vtab as typeof valueTab;
   else if (d.put) { if (!locked) send({ type: 'equip', action: 'add', cat: selected, id: d.put, n: gunStep }); }

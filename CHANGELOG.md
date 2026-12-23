@@ -1,5 +1,9 @@
 # Mudanças
 
+## Em preparação — trocar de navio na tela de design
+
+- **Navio › Trocar navio ou design:** a tela mostra lado a lado todos os navios que você já tem e os seus designs. Clicar num navio assume o comando dele, fora de combate. A tela continua aberta depois da escolha, para acertar navio e design de uma vez.
+
 ## 0.11.1 — revisão de desempenho
 
 - **Gravação do progresso cerca de vinte vezes mais rápida:** o mar não espera mais o disco a cada capitão gravado. Só uma queda da máquina inteira pode levar os últimos segundos; o banco continua íntegro.
