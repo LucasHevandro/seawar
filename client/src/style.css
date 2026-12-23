@@ -1427,3 +1427,24 @@ body.pop-open #buffs, body.pop-open #edgeGo { visibility: hidden; }
 #resBar .obsidian.coin-planta, .obsidian.coin-planta { background: repeating-linear-gradient(0deg, #2f5f86 0 2px, #7fb2d8 2px 3px); border-color: #cfe6f7; border-radius: 1px; transform: none; }
 #resBar .obsidian.coin-sucata { background: linear-gradient(135deg, #d8b48a, #8a5a34 50%, #35200f); border-color: #b98a5c; }
 .nv-values .stat > b { white-space: normal; text-align: right; }
+
+/* ===================== Primeiros passos ===================== */
+#tutor { position: fixed; top: var(--tu-top, 230px); right: 10px; width: 216px; padding: 8px 10px; font-size: 13px; line-height: 1.35; }
+#tutor .tu-head { display: flex; justify-content: space-between; color: #ffd980; }
+#tutor .tu-head b { font-weight: normal; }
+#tutor .tu-dots { display: flex; gap: 4px; margin: 5px 0; }
+#tutor .tu-dots i { flex: 1; height: 5px; background: #0d0a07; box-shadow: 0 0 0 1px #5a4128; }
+#tutor .tu-dots i.ok { background: #86a35c; } #tutor .tu-dots i.on { background: #d8b25c; }
+#tutor h5 { margin: 6px 0 2px; font-size: 15px; font-weight: normal; color: #f0dfb4; }
+#tutor p { margin: 0 0 7px; color: #ecdfc4; } #tutor ul { margin: 6px 0 8px; padding-left: 16px; color: #ecdfc4; } #tutor li { margin-bottom: 5px; }
+#tutor button[data-tu] { display: block; margin-left: auto; padding: 3px 12px; font: inherit; font-size: 12px; color: #ecdfc4; background: #241a11; border: 1px solid #6b5334; border-radius: 2px; cursor: pointer; }
+#tutor button[data-tu]:hover { border-color: var(--gold); color: #fff; }
+body.in-run #tutor, body:not(.playing) #tutorArrow { display: none; }
+#tutorArrow { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
+#tutorArrow[hidden] { display: none; }
+#tutorArrow i { position: absolute; left: -15px; top: -34px; width: 30px; height: 30px; background: #ffd980; clip-path: polygon(35% 0, 65% 0, 65% 50%, 100% 50%, 50% 100%, 0 50%, 35% 50%); filter: drop-shadow(0 0 1px #000); animation: tutBob .7s ease-in-out infinite alternate; }
+@keyframes tutBob { to { transform: translateY(-9px); } }
+/* contorno, e não sombra: a sombra dos botões é fixa e venceria a animação */
+.tut-glow { outline: 3px solid #ffd980 !important; outline-offset: 1px; animation: tutGlow .7s ease-in-out infinite alternate !important; }
+@keyframes tutGlow { from { outline-offset: 0; } to { outline-offset: 4px; filter: brightness(1.25); } }
+@media (prefers-reduced-motion: reduce) { #tutorArrow i, .tut-glow { animation: none !important; } }

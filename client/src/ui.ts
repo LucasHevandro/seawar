@@ -21,6 +21,7 @@ import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { OVERLOAD, TOWERS } from '@seawar/shared';
 import { MAPS, PVP, isBeast, SHIP_MODELS, type AmmoKey } from '@seawar/shared';
 import { brief, toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
+import { initTutor, updateTutor } from './tutor.ts';
 import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state, renderPos } from './state.ts';
@@ -85,6 +86,7 @@ export function updateHud() {
   updateSea();
   updateEdge();
   updateMissionTracker();
+  updateTutor();
   updateRun();
   updateBonusCountdown();
   renderMissions();
@@ -436,6 +438,7 @@ function renderRanking() {
 
 export function initUi(onLogout: () => void) {
   followChat();
+  initTutor();
   $('missionTracker').onclick = () => openWindow('missoes');
   $('tAttack').onclick = () => send({ type: 'attack', on: !state.me?.att });
   $('tBoard').onclick = () => send({ type: 'board' });

@@ -27,6 +27,7 @@ export abstract class Combate extends Grupo {
     if (why) { this.ev.notify(s, why, 'bad'); return; }
     s.attacking = true;
     this.stopRepair(s);
+    this.tutorStep(s, 'atacar');
   }
   /** Alcance contra este alvo: o do arpão nos monstros, o da munição no resto. */
   protected reach(s: PlayerShip, t: Ship) { return t.kind === 'npc' && isBeast(t.def) ? HARPOONS[s.harpoon].range : AMMO[s.ammo].range + extraReach(s.bat, s.bonus); }

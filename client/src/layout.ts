@@ -14,6 +14,7 @@ const PANELS: { id: string; name: string; fold?: boolean }[] = [
   { id: 'targetFrame', name: 'Alvo' },
   { id: 'party', name: 'Grupo', fold: true },
   { id: 'eventBar', name: 'Evento' },
+  { id: 'tutor', name: 'Primeiros passos' },
   { id: 'missionPanel', name: 'Missões', fold: true },
 ];
 const STORE = 'seawar-hud';
@@ -72,6 +73,7 @@ function stackRight() {
     document.documentElement.style.setProperty(prop, `${Math.round(y)}px`);
   };
   if (narrow) put('resBar', '--rb-top');
+  put('tutor', '--tu-top');
   put('eventBar', '--ev-top');
   put('missionPanel', '--mp-top');
 }

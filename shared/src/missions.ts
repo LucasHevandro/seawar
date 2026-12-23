@@ -4,6 +4,7 @@ import type { MapKey } from './maps.ts';
 import { goldPart, round2, type MonsterKey } from './monsters.ts';
 import { normalizeRuns, type SavedRuns } from './bonus.ts';
 import { normalizeDaily, type DailyState } from './daily.ts';
+import { normalizeTutor, tutorNext, type TutorState } from './tutor.ts';
 import { ELEMENTS, FACTIONS, type ElementKey, type FactionKey } from './factions.ts';
 
 export type MissionGoal =
@@ -363,17 +364,19 @@ export interface MissionState {
   prog?: number[];
   /** missões do dia (veja daily.ts) */
   day?: DailyState;
+  /** primeiros passos (veja tutor.ts) */
+  tut?: TutorState;
   /** expedições paradas no meio (veja SavedRun em bonus.ts) */
   runs?: SavedRuns;
 }
-export const cloneMissions = (m: MissionState): MissionState => ({ active: { ...m.active }, done: [...m.done], tests: m.tests ?? 0, prog: [...(m.prog ?? [])], ...(m.day ? { day: { ...m.day, p: [...m.day.p] } } : {}), ...(m.runs ? { runs: structuredClone(m.runs) } : {}) });
+export const cloneMissions = (m: MissionState): MissionState => ({ active: { ...m.active }, done: [...m.done], tests: m.tests ?? 0, prog: [...(m.prog ?? [])], ...(m.day ? { day: { ...m.day, p: [...m.day.p] } } : {}), ...(m.tut ? { tut: { ...m.tut, d: [...m.tut.d] } } : {}), ...(m.runs ? { runs: structuredClone(m.runs) } : {}) });
 export const NO_MISSIONS: MissionState = { active: {}, done: [] };
 
 /** Limpa o que vem do banco: chaves conhecidas, progresso dentro do objetivo, sem passar do limite. */
 export function normalizeMissions(raw: unknown): MissionState {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { active?: unknown; done?: unknown; tests?: unknown; prog?: unknown; day?: unknown; runs?: unknown };
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { active?: unknown; done?: unknown; tests?: unknown; prog?: unknown; day?: unknown; tut?: unknown; runs?: unknown };
   const runs = normalizeRuns(o.runs);
-  const day = normalizeDaily(o.day);
+  const day = normalizeDaily(o.day), tut = normalizeTutor(o.tut);
   const int = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
   const done = Array.isArray(o.done) ? [...new Set(o.done.filter(isMissionKey))].filter((k) => !missionDef(k).repeat) : [];
   const active: MissionState['active'] = {};
@@ -382,7 +385,7 @@ export function normalizeMissions(raw: unknown): MissionState {
     if (!(k in a) || done.includes(k) || Object.keys(active).length >= MAX_ACTIVE_MISSIONS) continue;
     active[k] = Math.max(0, Math.min(missionDef(k).goal.count, Math.floor(Number(a[k]) || 0)));
   }
-  return { active, done, tests: int(o.tests, 8), prog: Array.isArray(o.prog) ? o.prog.slice(0, 2).map((v) => int(v, 99)) : [], ...(day ? { day } : {}), ...(Object.keys(runs).length ? { runs } : {}) };
+  return { active, done, tests: int(o.tests, 8), prog: Array.isArray(o.prog) ? o.prog.slice(0, 2).map((v) => int(v, 99)) : [], ...(day ? { day } : {}), ...(tut ? { tut } : {}), ...(Object.keys(runs).length ? { runs } : {}) };
 }
 
 /** Por que o capitão não pode aceitar a missão pelo nível dele (null = pode). */
@@ -400,3 +403,15 @@ export function goalText(g: MissionGoal, names: Record<MonsterKey, string>, seaN
 
 /** Nome curto da facção de um contrato (para a janela de missões). */
 export const contractFaction = (k: MissionKey): string | null => { const f = missionDef(k).faction; return f ? FACTIONS[f].name : null; };
+
+/** O que o roteiro de primeiros passos manda caçar agora: a serpe, ou a criatura da missão em andamento. */
+export function tutorPrey(m: MissionState): MonsterKey | null {
+  const step = m.tut && !m.tut.off ? tutorNext(m.tut) : null;
+  if (!step || step === 'navegar' || step === 'missao') return null;
+  if (step !== 'receber') return 'serpe';
+  for (const [k, n] of Object.entries(m.active) as [MissionKey, number][]) {
+    const g = missionDef(k).goal;
+    if (g.kind === 'kill' && g.monster && n < g.count) return g.monster;
+  }
+  return null;
+}

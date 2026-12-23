@@ -1,5 +1,6 @@
 // Grupos de caça, regras de combate entre capitães e a divisão das recompensas.
 import {
+  isBeast,
   withArticle,
   BOARD, BOSS_SHARE_MIN, CARTAS, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_PIECES, MAX_STOCK, SALVAGE, PARTY, PVP, RAID,
   REP, SEASON, SEASONS, factionHunting, openTest, piecesNeeded, partyShare, playerLevel, pvpBlock, pvpReward, rankFor, repTier, 
@@ -249,6 +250,7 @@ export abstract class Grupo extends Equipar {
       if (def.admiral && p === killer) parts.push(`último disparo: +${Math.round(ADMIRAL.lastShot * 100)}% do prêmio`);
       this.ev.notify(p, `${p === looter || !looter ? (boarded && p === looter ? 'Porão tomado' : 'Saque') : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
       this.missionProgress(p, s);
+      if (isBeast(def)) this.tutorStep(p, 'afundar');
       this.dailyStep(p, (g) => (g.kind === 'beast' ? g.monster === s.type : g.kind === 'pirate' ? !!def.pirate && !s.merc && g.sea === this.map.key : g.kind === 'board' && boarded && p === looter));
       p.ach.by[s.type] = (p.ach.by[s.type] ?? 0) + 1;
       if (!def.fort) this.bumpAch(p, def.admiral ? 'almirantes' : def.boss || def.event ? 'chefoes' : def.pirate ? 'piratas' : 'criaturas');

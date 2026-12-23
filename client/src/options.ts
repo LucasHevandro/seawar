@@ -7,6 +7,7 @@ import { CHAT_SHOW_NAME, type ChatShowKey } from './settings.ts';
 import { applyVolumes } from './audio.ts';
 import { refilterChat } from './ui.ts';
 import { applyLang, t } from './i18n.ts';
+import { resumeTutor, tutorPaused } from './tutor.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 type Tab = 'conta' | 'jogo' | 'tela' | 'graficos' | 'audio' | 'chat' | 'atalhos';
@@ -52,6 +53,7 @@ export function renderOptions() {
   if (tab === 'jogo') body = `
     <div class="opt-quality">${t('Idioma')} <button class="shop-btn${settings.lang === 'pt' ? ' on' : ''}" data-lang="pt">Português</button><button class="shop-btn${settings.lang === 'en' ? ' on' : ''}" data-lang="en">English</button>
       <small>${settings.lang === 'en' ? 'the whole game; what captains write stays as written' : 'o jogo todo; o que os capitães escrevem fica como veio'}</small></div>
+    ${tutorPaused() ? `<div class="opt-quality">Primeiros passos <button class="shop-btn" data-act="tutor">Retomar</button><small>o roteiro de capitão novo, de onde parou</small></div>` : ''}
     ${check('prefs', 'confirmPearls', 'Confirmar gastos de pérolas', 'pergunta antes de gastar pérolas na loja e na oficina')}
     ${check('prefs', 'alertAttack', 'Aviso de ataque', 'borda vermelha e aviso quando o navio começa a levar tiros')}
     <h4>Câmera</h4>
@@ -115,6 +117,7 @@ export function initOptions() {
     if (b.dataset.cam) { applyCamPreset(b.dataset.cam as keyof typeof CAM_PRESETS); renderOptions(); }
     if (b.dataset.quality) { Object.assign(settings.gfx, QUALITY[b.dataset.quality as Quality]); saveSettings(); }
     if (b.dataset.act === 'resetLayout') resetLayout();
+    if (b.dataset.act === 'tutor') { resumeTutor(); $('win-opcoes').hidden = true; }
     if (b.dataset.lang) { settings.lang = b.dataset.lang === 'en' ? 'en' : 'pt'; saveSettings(); applyLang(); renderOptions(); }
     if (b.dataset.unignore != null) { settings.chat.ignore = settings.chat.ignore.filter((n) => n !== b.dataset.unignore); saveSettings(); renderOptions(); }
   });

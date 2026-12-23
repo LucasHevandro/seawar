@@ -12,6 +12,7 @@ export abstract class Movimento extends Itens {
     if (s.dead || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const p = this.shore({ x: clamp(x, 0, this.map.w), y: clamp(y, 0, this.map.h) }, s);
     s.destX = p.x; s.destY = p.y;
+    this.tutorStep(s, 'navegar');
     if (s.boarding) { s.boarding = null; this.ev.notify(s, 'Abordagem cancelada: você soltou os ganchos.', 'bad'); }
     this.stopRepair(s);
   }

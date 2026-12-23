@@ -10,6 +10,7 @@ import { t } from './i18n.ts';
 import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
+import { moveTutorArrow } from './tutor.ts';
 import { FORT_STONE, ISLAND_KEYS, fortArt, islandArt, type IslandArt } from './ilhas.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
@@ -839,6 +840,7 @@ export function frame() {
   cam.shake *= 0.88;
   if (!settings.gfx.shake) cam.shake = 0;
   cam.sx = Math.round(rnd(-cam.shake, cam.shake)); cam.sy = Math.round(rnd(-cam.shake, cam.shake));
+  moveTutorArrow(now);
   updateParticles(dt);
   drawWaterBase();
   if (world) drawClouds(mine && renderPos(mine, now), now);

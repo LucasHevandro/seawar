@@ -52,6 +52,7 @@ export type ClientMsg =
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
   | { type: 'switchShip'; model: ShipModelKey }       // estaleiro: troca por um navio já comprado
   | { type: 'mission'; action: 'accept' | 'claim' | 'abandon'; id: MissionKey } // quadro de missões
+  | { type: 'tutor'; on: boolean }                     // primeiros passos: pular ou retomar
   | { type: 'chat'; text: string; ch?: ChatChannel; to?: string }        // to: nome do capitão (privado)
   | { type: 'party'; action: 'invite' | 'kick'; id: number }
   | { type: 'party'; action: 'accept' | 'decline'; from: number }
@@ -180,6 +181,7 @@ export interface MeSnap {
   fleet: ShipModelKey[]; // navios comprados
   model: ShipModelKey;   // navio em uso
   ms: MissionState;      // missões em andamento e as de jornada já feitas
+  tu?: [number, number]; // primeiros passos: onde está a caça mais próxima
   pt?: PartyMember[];    // grupo de caça (ausente fora de grupo)
   run?: RunSnap;         // expedição num mapa bônus
   bc?: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number }; // contagem para entrar ou sair de um mapa bônus

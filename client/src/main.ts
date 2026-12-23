@@ -29,6 +29,7 @@ import { actionOf, CAM_KEYS, keyLabel, onSettings, saveSettings, type CamKey, ty
 import { nameChanged } from './navio.ts';
 import { chatLine, chatTarget, clearChat, closeTopWindow, initUi, openWindow, sys, updateHud } from './ui.ts';
 import { initParty, showInvite } from './party.ts';
+import { resetTutor } from './tutor.ts';
 import { initClan, setClan, setClanList, showClanInvite } from './clan.ts';
 import { leagueState, setEvents, setLeague } from './league.ts';
 import './style.css';
@@ -50,7 +51,7 @@ function handle(m: ServerMsg) {
   switch (m.type) {
     case 'welcome':
       Object.assign(state, { myId: m.id, myName: m.name, acc: m.acc, world: m.world, islands: m.islands, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
-      state.ships.clear(); state.me = null; cam.look = null; resetClock();
+      state.ships.clear(); state.me = null; cam.look = null; resetClock(); resetTutor();
       prepareWorldArt();
       initDock();
       document.body.classList.add('playing');

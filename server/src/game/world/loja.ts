@@ -3,11 +3,11 @@ import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_EXT,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, RIGS, RIG_STEPS, isRigKey, rigNext, priceText, skillCost, skillSlots, skillText,
-  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, isRegionOfferKey, isCannonKey, missionBlock, missionDef, priceWith, repTier, seasonOfCoin, shipStats,
+  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, priceWith, repTier, seasonOfCoin, shipStats,
   type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
   type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
 } from '@seawar/shared';
-import { STOCK_NAME, type PlayerShip, type NpcShip } from './comum.ts';
+import { STOCK_NAME, dist, type PlayerShip, type NpcShip, type Vec } from './comum.ts';
 import { Oficina } from './oficina.ts';
 
 export abstract class Loja extends Oficina {
@@ -25,6 +25,7 @@ export abstract class Loja extends Oficina {
       if (!this.pay(s, cost)) return;
       s.stock[key] += qty;
       this.ev.notify(s, `Comprou ${qty}× ${item.name} por ${priceText(cost)}.`, 'good');
+      this.tutorStep(s, 'loja');
       this.ev.progress(s);
       return;
     }
@@ -33,6 +34,7 @@ export abstract class Loja extends Oficina {
     s.gold -= price;
     s.stock[key] += qty;
     this.ev.notify(s, `Comprou ${qty}× ${item.name} por ${price} de ouro.`, 'good');
+    this.tutorStep(s, 'loja');
     this.ev.progress(s);
   }
 
@@ -160,6 +162,7 @@ export abstract class Loja extends Oficina {
       }
       ms.active[id] = 0;
       this.ev.notify(s, `Missão aceita: ${def.name}.`, 'good');
+      this.tutorStep(s, 'missao');
       this.ev.progress(s);
       return;
     }
@@ -180,6 +183,35 @@ export abstract class Loja extends Oficina {
     if (def.reward.rep && def.faction) parts.push(this.addRep(s, def.faction, def.reward.rep));
     this.ev.notify(s, `Recompensa de "${def.name}": ${parts.join(', ')}.`, 'good');
     this.gainXp(s, def.reward.xp);
+    this.tutorStep(s, 'receber');
+    this.ev.progress(s);
+  }
+
+  // ---------- primeiros passos ----------
+  /** Marca um passo do roteiro de capitão novo. Vale em qualquer ordem, mesmo pulado; o último paga o prêmio. */
+  tutorStep(s: PlayerShip, step: TutorStep) {
+    const t = s.missions.tut;
+    if (!t || t.d.includes(step)) return;
+    t.d.push(step);
+    if (t.d.length >= TUTOR_STEPS.length) {
+      delete t.off;
+      s.gold += TUTOR_REWARD.gold;
+      this.ev.notify(s, `Primeiros passos concluídos: ${TUTOR_REWARD.gold} de ouro e ${this.addPearls(s, TUTOR_REWARD.pearls)}.`, 'good');
+    }
+    this.ev.progress(s);
+  }
+  /** Onde está a caça mais próxima que o roteiro pede, mesmo fora da vista (null = fora do roteiro ou nenhuma viva). */
+  tutorGuide(s: PlayerShip): [number, number] | null {
+    const prey = tutorPrey(s.missions);
+    let best: Vec | null = null, d = Infinity;
+    if (prey) for (const o of this.ships.values()) if (o.kind === 'npc' && o.type === prey && !o.dead && dist(s, o) < d) { best = o; d = dist(s, o); }
+    return best && [Math.round(best.x), Math.round(best.y)];
+  }
+  /** Pula o roteiro ou o retoma de onde parou. */
+  commandTutor(s: PlayerShip, on: boolean) {
+    const t = s.missions.tut;
+    if (!t || !tutorNext(t) || on === !t.off) return;
+    if (on) delete t.off; else t.off = true;
     this.ev.progress(s);
   }
 

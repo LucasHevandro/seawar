@@ -521,6 +521,7 @@ export class GameServer {
       case 'passive': if (isPassiveKey(msg.item)) world.commandPassive(me, msg.item, !!msg.on); break;
         case 'buyShip': if (isShipKey(msg.model)) world.commandBuyShip(me, msg.model); break;
         case 'mission': if (isMissionKey(msg.id)) world.commandMission(me, msg.action, msg.id); break;
+        case 'tutor': world.commandTutor(me, msg.on === true); break;
         case 'cannon': if (isCannonKey(msg.key)) world.commandBuyCannon(me, msg.key, msg.n); break;
         case 'switchShip': if (isShipKey(msg.model)) world.commandSwitchShip(me, msg.model); break;
       case 'chat': {
@@ -654,6 +655,7 @@ export class GameServer {
       for (const id of c.seen.keys()) if (!now.has(id)) c.seen.delete(id); // sumiu da vista: o cliente também o esquece
       const run = world.runSnap();
       if (c.ws.readyState !== WebSocket.OPEN) continue;
+      const prey = world.tutorGuide(me);
       const rest: Omit<Extract<ServerMsg, { type: 'snap' }>, 'ships'> = {
         type: 'snap', t: this.tickCount * TICK_MS,
         mines: world.mines.filter((m) => World.distance(me, m) < VIEW_RADIUS)
@@ -662,7 +664,7 @@ export class GameServer {
               cd: Math.max(0, me.cooldown), respawn: me.dead ? Math.ceil(me.respawnT) : 0,
               xp: me.xp, lvl: me.level, rk: me.rank, att: me.attacking ? 1 : 0, rep: me.repairing ? 1 : 0,
               combat: +me.combatT.toFixed(1), stock: me.stock,
-              icd: cds(me.itemCd), fleet: me.fleet, model: me.model, ms: me.missions,
+              icd: cds(me.itemCd), fleet: me.fleet, model: me.model, ms: me.missions, ...(prey ? { tu: prey } : {}),
               pt: world.partySnap(me), ...(run ? { run } : {}),
               pearls: me.pearls, rx: extraReach(me.bat, me.bonus), ...(me.bat.over > 0 ? { ov: me.heat } : {}), sk: me.skills, ps: me.presets, lp: this.league.points(me.accountId), lg: me.league, pv: [...me.passives], gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, fr: me.rep, spd: Math.round(me.speed), cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }),
         ...(captains ? { online, ...(boss ? { boss } : {}), mini: captains.filter((p) => p !== me && this.onChart(me, p)).map((p): ChartMark => (mates(me, p) ? [p.id, Math.round(p.x), Math.round(p.y), 1] : [p.id, Math.round(p.x), Math.round(p.y)])) } : {}),

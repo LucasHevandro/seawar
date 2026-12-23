@@ -1,6 +1,11 @@
 # Mudanças
 
-## Em preparação — aparelho do navio, ilhas e fortes com desenho próprio
+## Em preparação — primeiros passos, aparelho do navio, ilhas e fortes com desenho próprio
+
+### Primeiros passos
+- Conta nova ganha um roteiro de seis passos ao lado da carta náutica: navegar, arpoar uma criatura, afundá-la, comprar arpões, aceitar uma missão e receber o prêmio dela. A dica muda conforme o que o capitão está fazendo, uma seta aponta a criatura mais próxima e o botão certo ganha um contorno que pulsa.
+- Os passos valem em qualquer ordem. No fim, 2.000 de ouro e 300 pérolas, uma vez por conta.
+- Dá para pular e retomar em Opções › Jogo. Contas que já existiam não recebem o roteiro.
 
 ### Figura de proa, velas e núcleo
 - Três encaixes novos em cada navio, com três peças à escolha para cada um: Leão de bronze (dano), Serpente talhada (arpão) ou Dama da Fortuna (ouro e pérolas); Pano de corso (velocidade), Pano de tempestade (esquiva) ou Gávea de vigia (acerto); Núcleo de brasa (dano crítico), de maré (Couraça) ou de ferro (casco).
