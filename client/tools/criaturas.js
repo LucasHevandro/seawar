@@ -385,5 +385,5 @@ export const CRIATURAS = {
   rainha_abismo: soberano({ manto: '#2a3f86', manto2: '#5f8fc6', ventre: '#c6e0ec', gola: '#dff2f6', pele: '#a8cede', coroa: '#e6f6ff', brilho: '#9ae6ff', cabo: '#7fa8c0' }),
 };
 
-// peças usadas também nos navios piratas (piratas.js)
-export { V, curvo, liso, luz, peca, pedra, ponta, rnd };
+// peças usadas também nos navios piratas (piratas.js) e nos mascotes (mascotes.js)
+export { V, bola, corpo, curvo, eixos, lamina, liso, luz, olho, peca, pedra, pele, ponta, rnd, suave, tubo };

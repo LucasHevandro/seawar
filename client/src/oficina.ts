@@ -8,7 +8,7 @@ import {
 import { canPay, lackText, payOk, priceHtml } from './carteira.ts';
 import { send } from './net.ts';
 import { state } from './state.ts';
-import { designIcon } from './navios.ts';
+import { designIcon, petPic } from './navios.ts';
 import { pearlOk } from './settings.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -84,7 +84,7 @@ function petsHtml(w: Workshop) {
     const d = PETS[k], has = w.pets.includes(k), on = w.on === k;
     const btn = !has ? `<button class="shop-btn" data-petbuy="${k}" ${me.lvl >= d.level && me.pearls >= d.pearls ? '' : 'disabled'}>Comprar<span>${pearl(d.pearls)}</span></button>${me.lvl < d.level ? `<small class="cl-need">nível ${d.level}</small>` : ''}`
       : on ? `<button class="shop-btn on" data-petoff="1">A bordo · desembarcar</button>` : `<button class="shop-btn" data-petuse="${k}">Levar a bordo</button>`;
-    return `<div class="shop-row${on ? ' done' : ''}"><div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
+    return `<div class="shop-row${on ? ' done' : ''}"><div class="shop-ico">${petPic(k)}</div>
       <div class="shop-info"><b>${d.name}</b><small>${d.desc}</small></div><div class="shop-buy">${btn}</div></div>`;
   }).join('')}`;
 }

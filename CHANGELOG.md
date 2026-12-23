@@ -1,5 +1,11 @@
 # Mudanças
 
+## Em preparação — mascotes com desenho próprio
+
+- Os quatro mascotes ganharam desenho próprio e animado, em vez de ícones: o papagaio bate asas sobre o navio, o macaco vai de chapéu num botezinho, o gato viaja numa tina e a tartaruga nada com musgo e lampião no casco.
+- Macaco e gato vão presos por uma corda, e todos viram junto com o navio. A miniatura nova aparece na oficina, no navio, no alvo e nos efeitos ativos.
+- O ícone do mascote saiu da placa de nome, porque agora ele aparece no mar.
+
 ## 0.10.1 — saída do jogo e atualizações
 
 - Sair do jogo encerra o login: para voltar, é preciso entrar de novo com a conta. Fechar a aba também encerra; recarregar a página no meio do jogo, não.

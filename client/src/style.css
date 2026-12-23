@@ -1458,3 +1458,6 @@ body.in-run #tutor, body:not(.playing) #tutorArrow { display: none; }
 
 /* miniatura do design */
 .design-pic { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* miniatura dos mascotes */
+.pet-pic { display: block; width: 36px; height: 36px; object-fit: contain; } .nv-item .pet-pic, .nv-th .pet-pic { width: 42px; height: 42px; } .shop-ico:has(.pet-pic) { width: 58px; height: 58px; filter: none; } .shop-ico .pet-pic { width: 54px; height: 54px; }
+.buff .pet-pic { width: 22px; height: 22px; } #tInfo .pet-pic { display: inline-block; width: 22px; height: 22px; margin: -5px 0; vertical-align: middle; }

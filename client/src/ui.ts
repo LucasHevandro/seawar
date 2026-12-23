@@ -18,6 +18,7 @@ import { t } from './i18n.ts';
 import { DIVISIONS, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { PETS as PET_DEFS } from '@seawar/shared';
+import { petPic } from './navios.ts';
 import { OVERLOAD, TOWERS } from '@seawar/shared';
 import { MAPS, PVP, isBeast, SHIP_MODELS, type AmmoKey } from '@seawar/shared';
 import { brief, toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
@@ -161,7 +162,7 @@ function renderInspect(t: NonNullable<ReturnType<typeof state.ships.get>>['info'
     rows.push(['Navio', model?.name ?? t.m]);
     if (t.cl) rows.push(['Clã', `[${esc(t.cl)}]`]);
     if (t.ti) rows.push(['Título', esc(t.ti)]);
-    if (t.pe) rows.push(['Mascote', `${PET_DEFS[t.pe].icon} ${PET_DEFS[t.pe].name}`]);
+    if (t.pe) rows.push(['Mascote', `${petPic(t.pe)} ${PET_DEFS[t.pe].name}`]);
   }
   if (dist != null) rows.push(['Distância', String(dist)]);
   const html = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
@@ -174,7 +175,7 @@ const leftTxt = (ms: number) => { const m = Math.max(0, Math.ceil(ms / 60000)); 
 /** Fileira acima do painel do navio: mascote, passivos, clã, evento, escudo e males. */
 function updateBuffs(mine: { sh?: 1; sm?: 1; sl: 0 | 1; br: 0 | 1; pz?: 1; fz?: 1 }) {
   const me = state.me!, now = Date.now(), out: { i: string; t: string; c?: string; bad?: boolean }[] = [];
-  if (me.ws.on) out.push({ i: PETS[me.ws.on].icon, t: `${PETS[me.ws.on].name} a bordo` });
+  if (me.ws.on) out.push({ i: petPic(me.ws.on), t: `${PETS[me.ws.on].name} a bordo` });
   for (const k of me.pv) out.push({ i: k === 'polvora' ? '⚫' : '🔩', t: k === 'polvora' ? 'Pólvora fina ligada' : 'Placas de blindagem ligadas', c: String(me.stock[k]) });
   if (me.ov != null) out.push(me.ov >= OVERLOAD.every ? { i: '👑', t: 'Sobrecarga pronta: a próxima salva de elite sai mais forte', c: '⚡' } : { i: '👑', t: 'Sobrecarga: salvas de elite até a próxima salva mais forte', c: `${me.ov}/${OVERLOAD.every}` });
   const perks = clanState.clan ? (Object.entries(clanState.clan.perks) as [PerkKey, number][]).filter(([, n]) => n > 0) : [];

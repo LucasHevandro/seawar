@@ -1,5 +1,5 @@
 {
-  "version": 1798043820365,
+  "version": 1798046074080,
   "projection": {
     "elevation": 45
   },
@@ -3137,6 +3137,58 @@
       "frames": 4,
       "fps": 3,
       "scale": 1,
+      "lazy": true
+    },
+    "pet_papagaio": {
+      "type": "directional",
+      "image": "pet_papagaio.webp",
+      "frameW": 196,
+      "frameH": 154,
+      "anchorX": 98,
+      "anchorY": 90,
+      "directions": 24,
+      "frames": 8,
+      "fps": 14,
+      "scale": 0.667,
+      "lazy": true
+    },
+    "pet_macaco": {
+      "type": "directional",
+      "image": "pet_macaco.webp",
+      "frameW": 160,
+      "frameH": 124,
+      "anchorX": 80,
+      "anchorY": 72,
+      "directions": 24,
+      "frames": 8,
+      "fps": 7,
+      "scale": 0.667,
+      "lazy": true
+    },
+    "pet_gato": {
+      "type": "directional",
+      "image": "pet_gato.webp",
+      "frameW": 138,
+      "frameH": 110,
+      "anchorX": 69,
+      "anchorY": 65,
+      "directions": 24,
+      "frames": 8,
+      "fps": 7,
+      "scale": 0.667,
+      "lazy": true
+    },
+    "pet_tartaruga": {
+      "type": "directional",
+      "image": "pet_tartaruga.webp",
+      "frameW": 162,
+      "frameH": 124,
+      "anchorX": 81,
+      "anchorY": 70,
+      "directions": 24,
+      "frames": 8,
+      "fps": 7,
+      "scale": 0.667,
       "lazy": true
     }
   }

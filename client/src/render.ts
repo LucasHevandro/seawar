@@ -7,10 +7,10 @@ import {
 } from './fx.ts';
 import { fillIcons, iconsReady, measureIcons } from './engrave.ts';
 import { t } from './i18n.ts';
-import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, VISIT_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, VISIT_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, DESIGNS, SEASONS, TOWERS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
-import { CAPTAIN_ART, artOf, drawCaptainShip } from './navios.ts';
+import { CAPTAIN_ART, artOf, drawCaptainShip, petArt } from './navios.ts';
 import { moveTutorArrow } from './tutor.ts';
 import { visitSpots } from './missions.ts';
 import { FORT_STONE, ISLAND_KEYS, fortArt, islandArt, type IslandArt } from './ilhas.ts';
@@ -410,9 +410,10 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   if (info.fo) { drawFort(s, pos, now); drawPlate(s, pos, isMe, now); return; }
   const mon = monsterOf(info), size = sizeOf(info);
   if (info.b) drawAura(pos, size, now, !!mon?.admiral);
-  if (info.pe && settings.gfx.pets) drawPet(s, pos, now, true);
+  const pet = info.pe && settings.gfx.pets ? movePet(s, pos, now) : null, over = !!pet && (info.pe === 'papagaio' || pet.y > pos.y);
+  if (pet && !over) drawPet(s, pos, pet, now); // mais ao fundo que o navio
   drawHull(info, pos, now, s.seed);
-  if (info.pe && settings.gfx.pets) drawPet(s, pos, now, false);
+  if (pet && over) drawPet(s, pos, pet, now);
   // casco avariado: fumaça escura abaixo da metade, fogo abaixo de um quarto (navios)
   const frac = info.hp / info.mhp;
   if (settings.gfx.particles && (info.k === 0 || mon?.pirate) && frac < 0.5) {
@@ -432,51 +433,37 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
 }
 
 /** Mascote: segue o navio com atraso suave. O papagaio voa por cima; a tartaruga nada atrás;
- *  macaco e gato vão num botezinho rebocado. `under`: a parte que fica embaixo do casco (água e bote). */
-const PET_R = 20, petIcons = new Map<string, HTMLCanvasElement>();
-/** Desenho do mascote no mesmo tom gasto do resto, filtrado uma vez só. */
-function petIcon(e: string, px: number) {
-  let c = petIcons.get(e);
-  if (c) return c;
-  c = offscreen(PET_R * 2, PET_R * 2);
-  const g = ctx2d(c);
-  g.font = `${px}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.filter = 'saturate(0.45) brightness(0.72) sepia(0.3)'; g.fillText(e, PET_R, PET_R);
-  petIcons.set(e, c);
-  return c;
-}
-const petPos = new Map<number, { x: number; y: number; t: number }>();
-function drawPet(s: ShipView, pos: { x: number; y: number; a: number }, now: number, under: boolean) {
-  const kind = s.info.pe!, fly = kind === 'papagaio', id = s.info.id;
-  const size = sizeOf(s.info), back = fly ? 30 * size : 95 + 110 * size, side = fly ? 40 * size : 24;
+ *  macaco e gato vão a reboque, cada um na sua embarcação. */
+interface PetView { x: number; y: number; a: number; t: number }
+const petPos = new Map<number, PetView>();
+function movePet(s: ShipView, pos: { x: number; y: number; a: number }, now: number): PetView {
+  const kind = s.info.pe!, fly = kind === 'papagaio', id = s.info.id, size = sizeOf(s.info);
+  const back = fly ? 30 * size : 48 + 72 * size, side = fly ? 40 * size : kind === 'tartaruga' ? 36 : 0;
   const tx = pos.x - Math.cos(pos.a) * back - Math.sin(pos.a) * side, ty = pos.y - Math.sin(pos.a) * back + Math.cos(pos.a) * side;
   let p = petPos.get(id);
-  if (!p || Math.hypot(p.x - tx, p.y - ty) > 600) p = { x: tx, y: ty, t: now };
-  if (under) { // anda uma vez por quadro (na passada de baixo)
-    const k = Math.min(1, (now - p.t) / 1000 * (fly ? 4 : 2.5));
-    p.x += (tx - p.x) * k; p.y += (ty - p.y) * k; p.t = now;
-    petPos.set(id, p);
-    if (petPos.size > 200) for (const k2 of petPos.keys()) { if (!state.ships.has(k2)) petPos.delete(k2); }
-  }
-  if (fly ? under : !under) return; // o papagaio só aparece na passada de cima; os outros na de baixo
-  const bob = Math.sin(now / (fly ? 160 : 500) + id) * (fly ? 6 : 2);
-  const sc = toScreen(p.x, p.y, fly ? 95 + bob : 4 + bob);
+  if (!p || Math.hypot(p.x - tx, p.y - ty) > 600) p = { x: tx, y: ty, a: pos.a, t: now };
+  const k = Math.min(1, (now - p.t) / 1000 * (fly ? 4 : 9)); // o reboque acompanha de perto; o papagaio se atrasa
+  p.x += (tx - p.x) * k; p.y += (ty - p.y) * k; p.t = now;
+  p.a += Math.atan2(Math.sin(pos.a - p.a), Math.cos(pos.a - p.a)) * k; // vira pelo lado mais curto
+  petPos.set(id, p);
+  if (petPos.size > 200) for (const k2 of petPos.keys()) { if (!state.ships.has(k2)) petPos.delete(k2); }
+  return p;
+}
+function drawPet(s: ShipView, pos: { x: number; y: number; a: number }, p: PetView, now: number) {
+  const kind = s.info.pe!, fly = kind === 'papagaio', id = s.info.id, art = petArt(kind);
+  if (!Sprites.has(art)) return; // ainda baixando
+  const w = toScreen(p.x, p.y), sc = toScreen(p.x, p.y, fly ? 72 + Math.sin(now / 420 + id) * 5 : Math.sin(now / 600 + id) * 1.5);
   ctx.save();
-  if (!fly) {
-    const w = toScreen(p.x, p.y);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(w.x, w.y + 2, 16, 6, 0, 0, TAU); ctx.fill();
-    if (kind === 'macaco' || kind === 'gato') { // botezinho
-      ctx.fillStyle = '#6a4424'; ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.ellipse(w.x, w.y - 2, 15, 6, 0, 0, TAU); ctx.fill(); ctx.stroke();
-    }
-  } else { // sombra do papagaio na água
-    const w = toScreen(p.x, p.y);
-    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(w.x, w.y, 8, 3, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = fly ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.13)'; // sombra do voo, ou espuma em volta do casco
+  ctx.beginPath(); ctx.ellipse(w.x, w.y, fly ? 13 : 33, fly ? 6 : 19, 0, 0, TAU); ctx.fill();
+  if (kind === 'macaco' || kind === 'gato') { // a corda do reboque
+    const stern = 56 * sizeOf(s.info), bow = kind === 'gato' ? 17 : 24;
+    const a = toScreen(pos.x - Math.cos(pos.a) * stern, pos.y - Math.sin(pos.a) * stern, 14), b = toScreen(p.x + Math.cos(p.a) * bow, p.y + Math.sin(p.a) * bow, 12);
+    ctx.strokeStyle = '#8a7048'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + 12, b.x, b.y); ctx.stroke();
   }
-  const icon = petIcon(PETS[kind].icon, fly ? 20 : 18);
-  if (fly && Math.sin(now / 90) > 0) { ctx.translate(sc.x, sc.y); ctx.scale(1, 0.85); ctx.drawImage(icon, -PET_R, -PET_R); }
-  else ctx.drawImage(icon, sc.x - PET_R, sc.y - (kind === 'tartaruga' ? 0 : 6) - PET_R);
-  ctx.restore(); ctx.textBaseline = 'alphabetic';
+  Sprites.draw(ctx, art, sc.x, sc.y, { angle: p.a, time: now, phase: id * 0.37 % 1 });
+  ctx.restore();
 }
 
 /** Reparo em alto-mar: faíscas de carpintaria no convés e um martelo batendo acima do navio. */
@@ -602,7 +589,7 @@ function drawPlateAt(s: ShipView, pos: { x: number; y: number }, isMe: boolean, 
   const parts: [string, string][] = [];
   if (ui.names || info.k === 1) {
     if (info.lv) {
-      parts.push([`${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}${info.pe ? `${PETS[info.pe].icon} ` : ''}`, main]);
+      parts.push([`${hostile ? '⚔ ' : ''}${mate && info.k === 0 ? '⚓ ' : ''}${mon?.pirate ? '☠ ' : ''}${info.fo ? '🏰 ' : ''}`, main]);
       if (info.cl && !info.fo && ui.tags) parts.push([`[${info.cl}] `, tagColor]);
       if (info.dv && ui.titles) parts.push([`${DIVISIONS[info.dv].icon} `, DIVISIONS[info.dv].color]);
       parts.push([info.n, main]);

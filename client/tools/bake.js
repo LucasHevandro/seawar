@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ISLANDS as islands, MONSTERS } from '@seawar/shared';
 import { CRIATURAS } from './criaturas.js';
+import { MASCOTES, PET_SIZE } from './mascotes.js';
 import { PIRATAS, enfeites, velaPirata } from './piratas.js';
 import { ILHAS, forte } from './lugares.js';
 import { DESIGN_LOOKS, FIGURA_KEYS, enfeitesDesign, figuraDeProa, velaDesign } from './designs.js';
@@ -481,14 +482,14 @@ const MAX_BAKE = 1.6;
 /** Força da luz de frente, para o rosto não sumir na sombra. */
 const CREATURE_FILL = 1.7;
 /** Medidas do quadro: o modelo inteiro, em qualquer direção, com a sombra. */
-function creatureFrame(build, s) {
+function creatureFrame(build, s, minR = 50) {
   let R = 0, H = 0;
   for (let f = 0; f < 8; f++) build(f / 8).traverse((o) => {
     if (!o.isMesh || !o.castShadow) return;
     o.updateWorldMatrix(true, false); const p = o.geometry.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y >= 0) { R = Math.max(R, Math.hypot(v.x, v.z)); H = Math.max(H, v.y); } }
   });
-  const half = Math.ceil((Math.max(R, 50) + H * 0.62) * s) + 4, top = Math.ceil((R + H) * K * s) + 4, bottom = Math.ceil((Math.max(R, 50) + H * 0.48) * K * s) + 4;
+  const half = Math.ceil((Math.max(R, minR) + H * 0.62) * s) + 4, top = Math.ceil((R + H) * K * s) + 4, bottom = Math.ceil((Math.max(R, minR) + H * 0.48) * K * s) + 4;
   return { frameW: half * 2, frameH: top + bottom, anchorX: half, anchorY: top };
 }
 /** Menos degraus de transparência: a folha cai pela metade e a borda continua macia. */
@@ -525,6 +526,41 @@ window.provaCriaturas = async (keys = ENEMIES, s = 1.3, dirs = [0, 3, 6, 15], f 
     g.fillStyle = '#fff'; g.font = '15px sans-serif'; g.fillText(k, x + 8, y + 18);
   });
   c.id = 'prova'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:9;width:' + Math.min(1600, c.width) + 'px'; document.getElementById('prova')?.remove(); document.body.append(c); return [c.width, c.height];
+};
+// ===== Mascotes =====
+/** A folha sai maior que no jogo, para a câmera de perto não borrar. */
+const PET_BAKE = 1.5;
+async function bakePets(sprites, only = Object.keys(MASCOTES)) {
+  for (const key of only) {
+    const s = PET_SIZE * PET_BAKE, nome = `pet_${key}`, voa = key === 'papagaio'; // a sombra de quem voa é do jogo
+    const build = (f) => { const g = MASCOTES[key](f), root = new THREE.Group(); g.scale.setScalar(s); root.add(g); return root; };
+    const def = { ...creatureFrame(MASCOTES[key], s, 20), directions: 24, frames: 8 };
+    const r = await bakeDirectional({ ...def, build, shadowExtent: def.frameW, fill: CREATURE_FILL, semSombra: voa });
+    await save(`${nome}.webp`, await toBlob(poucaTransparencia(r.sheet), false, 0.82));
+    const icon = await bakeDirectional({ ...creatureFrame(MASCOTES[key], 1.1, 20), build: (f) => { const g = MASCOTES[key](voa ? 0.2 : f), root = new THREE.Group(); g.scale.setScalar(1.1); root.add(g); return root; }, directions: 24, frames: 1, shadowExtent: 160, fill: CREATURE_FILL, semSombra: true });
+    const fr = creatureFrame(MASCOTES[key], 1.1, 20), c = cropToContent(icon.sheet, 0, 3 * fr.frameH, fr.frameW, fr.frameH, 2), m = document.createElement('canvas'), e = Math.min(1, 112 / Math.max(c.width, c.height)); // miniatura quadrada
+    m.width = m.height = 112; m.getContext('2d').drawImage(c, (112 - c.width * e) / 2, (112 - c.height * e) / 2, c.width * e, c.height * e);
+    await save(`${nome}_icon.webp`, await toBlob(m, false, 0.88));
+    preview(`${nome}.webp (recorte)`, r.sheet, def.frameW * 4, def.frameH * 3); preview(`${nome}_icon.webp`, m);
+    sprites[nome] = { type: 'directional', image: `${nome}.webp`, ...def, fps: voa ? 14 : 7, scale: +(1 / PET_BAKE).toFixed(3), lazy: true };
+  }
+}
+/** Só para olhar: cada mascote em algumas direções, sem gravar nada. */
+window.provaMascotes = (s = 1.9, dirs = [0, 3, 6, 10, 17], f = 0.2, keys = Object.keys(MASCOTES)) => {
+  const cw = 270, ch = 235, c = document.createElement('canvas'); c.width = cw * dirs.length; c.height = ch * keys.length;
+  const g = c.getContext('2d'); g.fillStyle = '#2c5560'; g.fillRect(0, 0, c.width, c.height);
+  keys.forEach((k, n) => { const scene = makeScene(260, CREATURE_FILL), m = MASCOTES[k](f); m.scale.setScalar(s); scene.add(m); dirs.forEach((d, i) => { turn(m, d / 24 * TAU); g.drawImage(grab(scene, makeCamera(cw, ch, cw / 2, ch * 0.7), cw, ch), i * cw, n * ch); }); });
+  c.id = 'prova'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:9'; document.getElementById('prova')?.remove(); document.body.append(c); return [c.width, c.height];
+};
+document.getElementById('mascotes').onclick = async (e) => {
+  e.target.disabled = true; statusEl.textContent = '';
+  try {
+    const m = await (await fetch('/assets/manifest.json', { cache: 'no-store' })).json();
+    await bakePets(m.sprites, new URLSearchParams(location.search).get('so')?.split(',')); m.version = Date.now();
+    await save('manifest.json', new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }));
+    say('\nPronto. Recarregue o jogo para ver os mascotes.');
+  } catch (err) { say('✘ ' + err.message); console.error(err); }
+  e.target.disabled = false;
 };
 // ===== Designs e figuras de proa =====
 const DESIGN_KEYS = Object.keys(DESIGN_LOOKS), HULLS = Object.keys(SHIP_SPECS);

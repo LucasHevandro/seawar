@@ -16,7 +16,7 @@ import { send } from './net.ts';
 import { showOptions } from './options.ts';
 import { portrait } from './retratos.ts';
 import { canPay, lackText, payOk, priceHtml } from './carteira.ts';
-import { designIcon, drawCaptainShip } from './navios.ts';
+import { designIcon, drawCaptainShip, petPic } from './navios.ts';
 import type { RigKey } from '@seawar/shared';
 import { state } from './state.ts';
 import { openWindow } from './ui.ts';
@@ -69,7 +69,7 @@ function pieces(cat: EquipCat): Piece[] {
     case 'extensoes': return EXT_IDS.filter((id) => me.gear.ext.owned[id]).map((id) => { const p = parseExt(id)!, s = extStats(p.k, p.lvl); return { id, name: extName(id), desc: `${[bonuses(s.flat), `na média: ${bonuses(s.pct)}`].filter(Boolean).join(' · ')}`, icon: `${EXTENSIONS[p.k].icon}<sup>${p.lvl}</sup>`, worn: me.gear.ext.fit[me.model]?.[id] ?? 0, stored: spareExt(me.gear, me.model, id) }; });
     case 'proa': case 'velas': case 'nucleo': return RIG_KEYS.filter((k) => RIGS[k].slot === cat && me.gear.rig.own[k]).map((k) => { const lvl = me.gear.rig.own[k]!, on = me.gear.rig.fit[me.model]?.[cat] === k; return { id: k, name: `${RIGS[k].name} nível ${lvl}`, desc: bonuses(rigStats(k, lvl)), icon: `${RIGS[k].icon}<sup>${lvl}</sup>`, worn: on ? 1 : 0, stored: on ? 0 : 1 }; });
     case 'gemas': return [...new Set([...Object.keys(w.bag), ...w.ship.filter(Boolean)])].filter((id) => parseGem(id)).sort((a, b) => { const x = parseGem(a)!, y = parseGem(b)!; return x.k.localeCompare(y.k) || x.lvl - y.lvl; }).map((id) => ({ id: id!, name: gemName(id as GemId), desc: gemInfo(id as GemId), icon: gemDot(id as GemId), worn: count(w.ship, id!), stored: w.bag[id as GemId] ?? 0 }));
-    case 'mascote': return w.pets.map((k) => ({ id: k, name: PETS[k].name, desc: PETS[k].desc, icon: PETS[k].icon, worn: w.on === k ? 1 : 0, stored: w.on === k ? 0 : 1 }));
+    case 'mascote': return w.pets.map((k) => ({ id: k, name: PETS[k].name, desc: PETS[k].desc, icon: petPic(k), worn: w.on === k ? 1 : 0, stored: w.on === k ? 0 : 1 }));
   }
 }
 /** Usados e máximo da categoria neste navio. */
