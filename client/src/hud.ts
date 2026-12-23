@@ -143,7 +143,7 @@ const cmdPages = (): Cmd[][] => [
   [act('act:attack', 'attack'), { ...act('act:stop'), tag: 'Parar' }, act('act:board', 'board'), menu('municao', `ammo:${state.me?.ammo ?? 'ferro'}`), menu('arpao', `arp:${state.me?.harp ?? 'arpao'}`), menu('outros'), menu('voce'), menu('diversos'),
     win('caldeirao', 'Caldeirão', 'frasco'), act('act:repair', 'repair')],
   [win('equipamento', 'Canhões', 'canhao'), ...ROMAN.map((r, i): Cmd => ({ label: `Conjunto ${r}`, icon: `<b class="roman">${r}</b>`, tag: `Conj. ${r}`, title: setTitle(i), key: `set${i + 1}` as KeyAction, set: i })),
-    win('loja', 'Loja', 'balanca', 'shop'), win('missoes', 'Missões', 'pergaminho', 'missions'), win('oficina', 'Oficina', 'martelo', 'workshop'), { ...win('mundo', 'Mapa', 'globo', 'world') }, win('progresso', 'Talentos', 'estrela', 'skills')],
+    win('loja', 'Loja', 'balanca', 'shop'), win('missoes', 'Missões', 'pergaminho', 'missions'), win('taverna', 'Taverna', 'barril', 'tavern'), win('oficina', 'Oficina', 'martelo', 'workshop'), { ...win('mundo', 'Mapa', 'globo', 'world') }, win('progresso', 'Talentos', 'estrela', 'skills')],
 ];
 let cmdPage = 0;
 function renderMainbar() {

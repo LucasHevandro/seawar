@@ -1,6 +1,7 @@
 // Interface HTML: painel do capitão, alvo, chat e janelas. A barra inferior fica em hud.ts.
 import { ELEMENTS, elementMul, BONUS_MAPS, COINS, COIN_KEYS } from '@seawar/shared';
-import { openProgress, renderProgress } from './progress.ts';
+import { initProgress, openProgress, renderProgress } from './progress.ts';
+import { initTaverna, openTaverna, renderTaverna } from './taverna.ts';
 import { renderCareer } from './career.ts';
 import { openMarket, renderMarket } from './market.ts';
 import { openCauldron, renderCauldron } from './cauldron.ts';
@@ -11,7 +12,7 @@ import { clanRel, clanState, renderClan, updateClanInviteButton, updateClanWindo
 import { send } from './net.ts';
 import type { Focus, MissionKey } from '@seawar/shared';
 import { leagueState, openLeague, renderLeague, updateEventBar } from './league.ts';
-import { fmtRace, EVENTS, PERKS, PETS, bonusText, type PerkKey } from '@seawar/shared';
+import { DAILY, PASS, fmtRace, EVENTS, PERKS, PETS, bonusText, type PerkKey } from '@seawar/shared';
 import { keyLabel, onSettings, settings, saveSettings, type ChatShowKey, type KeyAction } from './settings.ts';
 import { renderOptions } from './options.ts';
 import { $live, live, esc } from './dom.ts';
@@ -24,7 +25,7 @@ import { OVERLOAD, TOWERS } from '@seawar/shared';
 import { MAPS, PVP, isBeast, SHIP_MODELS, type AmmoKey } from '@seawar/shared';
 import { brief, toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
 import { initTutor, updateTutor } from './tutor.ts';
-import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
+import { initMissions, openMissions, renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, refreshShop } from './shop.ts';
 import { cam, state, renderPos } from './state.ts';
 import { boardable } from './itens.ts';
@@ -72,6 +73,7 @@ export function updateHud() {
   $live('resPieces').innerHTML = pcs ? `🗺️ <b>${pcs}</b>` : '';
   updateBuffs(mine);
   renderProgress();
+  renderTaverna();
   $live('portrait').innerHTML = portrait(me.dsn.av);
   const div = DIVISIONS[me.lg.div];
   $live('lgPts').innerHTML = me.lp ? `${div.icon} <b>${fmt(me.lp)}</b>` : '';
@@ -338,12 +340,17 @@ export function closeTopWindow() {
 /** Assuntos do menu: cada um junta as janelas parentes, que aparecem como abas no cabeçalho. */
 const GROUPS: Record<string, [name: string, label: string][]> = {
   navio: [['navio', 'Vista geral'], ['equipamento', 'Equipamento naval'], ['deposito', 'Depósito'], ['propulsor', 'Propulsor']],
-  oficio: [['navio', '‹ Navio'], ['progresso', 'Talentos'], ['oficina', 'Oficina']],
+  oficio: [['navio', '‹ Navio'], ['oficina', 'Oficina']],
+  missoes: [['missoes', 'Missões'], ['diarias', 'Do dia'], ['temporada', 'Temporada'], ['historico', 'Histórico']],
+  taverna: [['taverna', 'Tripulação'], ['mascotes', 'Mascotes'], ['oficiais', 'Oficiais']],
+  progresso: [['progresso', 'Artilharia'], ['manobra', 'Casco e manobra'], ['corsario', 'Corsário']],
   loja: [['loja', 'Comprar'], ['mercado', 'Mercado dos capitães'], ['caldeirao', 'Caldeirão das Marés']],
   carreira: [['carreira', 'Minha carreira'], ['liga', 'Liga e eventos'], ['ranking', 'Ranking']],
 };
 /** Abas que dividem a mesma janela. */
-const SHARED: Record<string, string> = { equipamento: 'navio', deposito: 'navio', propulsor: 'navio' };
+const SHARED: Record<string, string> = { equipamento: 'navio', deposito: 'navio', propulsor: 'navio', diarias: 'missoes', temporada: 'missoes', historico: 'missoes', mascotes: 'taverna', oficiais: 'taverna', manobra: 'progresso', corsario: 'progresso' };
+/** Abas que só aparecem a partir de um nível: antes disso, nem se fala nelas. */
+const TAB_LEVEL: Record<string, number> = { diarias: DAILY.minLevel, temporada: PASS.minLevel };
 const groupOf = (name: string) => Object.keys(GROUPS).find((g) => GROUPS[g]!.some(([n]) => n === name)) ?? name;
 /** Marca no menu o assunto aberto. */
 function markMenu() {
@@ -352,7 +359,7 @@ function markMenu() {
 }
 /** Abas do assunto, no cabeçalho da janela. */
 function renderWinTabs(w: HTMLElement, name: string) {
-  const tabs = GROUPS[groupOf(name)];
+  const tabs = GROUPS[groupOf(name)]?.filter(([n]) => (state.me?.lvl ?? 1) >= (TAB_LEVEL[n] ?? 1));
   if (!tabs) return;
   const head = w.querySelector('header')!;
   let nav = head.querySelector<HTMLElement>('.win-tabs');
@@ -374,9 +381,10 @@ export function openWindow(name: string) {
   if (name === 'loja') renderShop();
   if (name === 'mercado') openMarket();
   if (name === 'caldeirao') openCauldron();
-  if (name === 'missoes') openMissions();
+  if (w.id === 'win-missoes') openMissions();
+  if (w.id === 'win-taverna') openTaverna();
   if (name === 'mundo') openWorldMap();
-  if (name === 'progresso') openProgress();
+  if (w.id === 'win-progresso') openProgress();
   if (name === 'liga') openLeague();
   if (name === 'cla') { renderClan(); send({ type: 'clan', action: 'list' }); }
   if (name === 'carreira') renderCareer(true);
@@ -477,6 +485,7 @@ export function initUi(onLogout: () => void) {
   });
   $('logoutBtn').onclick = onLogout;
   initNavio();
+  initMissions(); initTaverna(); initProgress();
 }
 
 /** O mercado redesenha no máximo a cada segundo (os campos de venda não perdem o que foi digitado). */

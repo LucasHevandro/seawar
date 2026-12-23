@@ -106,7 +106,7 @@ export const icon = (name: keyof typeof P) => svg(P[name] ?? P.circulo!);
 
 /** Emoji → ícone desenhado (sem os seletores de variação). */
 const BY_EMOJI: Record<string, string> = {
-  '🦁': 'leao', '🧜': 'dama', '🌪': 'redemoinho', '🗿': 'proa', '🪂': 'velas', '⚛': 'nucleo',
+  '🦁': 'leao', '🎨': 'flamula', '⚜': 'estrela', '🧜': 'dama', '🌪': 'redemoinho', '🗿': 'proa', '🪂': 'velas', '⚛': 'nucleo',
   '🚪': 'sair', '⚓': 'ancora', '⛵': 'veleiro', '🚢': 'veleiro', '☠': 'caveira', '💀': 'caveira', '🏴‍☠': 'bandeira', '🏴': 'bandeira', '🏳': 'bandeira',
   '🔒': 'cadeado', '🔓': 'aberto', '⚔': 'espadas', '🗡': 'espadas', '📜': 'pergaminho', '🛡': 'escudo', '🏅': 'medalha', '🎖': 'medalha',
   '⚖': 'balanca', '❄': 'floco', '🏰': 'forte', '🏯': 'torre', '💥': 'canhao', '⚙': 'engrenagem', '📖': 'livro', '🔥': 'chama', '🔩': 'parafuso',

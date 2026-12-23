@@ -105,6 +105,7 @@ export abstract class Equipar extends Loja {
   commandEquip(s: PlayerShip, msg: { action?: unknown; cat?: unknown; id?: unknown; n?: unknown; gun?: unknown; ext?: unknown; }) {
     if (s.dead) return;
     if (msg.action === 'slots') return this.buySlots(s, msg.gun, msg.ext);
+    if (msg.action === 'crew') return this.embark(s, msg.id, msg.n);
     const cat = msg.cat, hp = s.hp / s.maxHp, ward = s.maxWard ? s.ward / s.maxWard : 0;
     if (msg.action === 'clearAll') {
       if (this.fighting(s)) return;
@@ -125,6 +126,15 @@ export abstract class Equipar extends Loja {
     this.refit(s, hp, ward);
   }
 
+  /** Quantos marujos ou sabres embarcam neste navio; null = todos os que couberem. */
+  private embark(s: PlayerShip, id: unknown, count: unknown) {
+    if ((id !== 'marujo' && id !== 'sabre') || (count !== null && !(typeof count === 'number' && count >= 0)) || this.fighting(s)) return;
+    const key = id === 'marujo' ? 'm' : 's', all = (s.gear.crew ??= {}), want = { ...all[s.model] };
+    if (count === null) delete want[key]; else want[key] = Math.min(s.def.crew, Math.floor(count as number));
+    if (Object.keys(want).length) all[s.model] = want; else delete all[s.model];
+    this.ev.progress(s);
+  }
+
   /** Compra encaixes extras: tudo ou nada. */
   private buySlots(s: PlayerShip, gun: unknown, ext: unknown) {
     const c = s.gear.cn, g = s.gear.ext, n = (v: unknown, have: number, max: number) => { const x = Math.floor(Number(v)); return x > 0 ? Math.min(x, max - have) : 0; };
@@ -140,7 +150,7 @@ export abstract class Equipar extends Loja {
   // ---------- predefinições ----------
   /** O navio como está agora: modelo, canhões, peças, mascote e design (as gemas acompanham o design). */
   private capture(s: PlayerShip, n: string): EquipPreset {
-    return { n, ship: s.model, cn: { ...s.gear.cn.fit[s.model] }, ext: { ...s.gear.ext.fit[s.model] }, rig: { ...s.gear.rig.fit[s.model] }, pet: s.ws.on, dsn: s.designs.on };
+    return { n, ship: s.model, cn: { ...s.gear.cn.fit[s.model] }, ext: { ...s.gear.ext.fit[s.model] }, rig: { ...s.gear.rig.fit[s.model] }, pet: s.ws.on, dsn: s.designs.on, cr: s.gear.crew?.[s.model] ?? null };
   }
   /** Veste uma predefinição. O que ela não diz fica como está; devolve o que faltou. */
   private wear(s: PlayerShip, p: EquipPreset) {
@@ -153,6 +163,7 @@ export abstract class Equipar extends Loja {
     if (p.rig) { const fit = s.gear.rig.fit[s.model] = fitRig(s.gear.rig, p.rig); for (const slot of RIG_SLOT_KEYS) if (p.rig[slot] && !fit[slot]) miss.push(RIGS[p.rig[slot]!].name); }
     if (p.pet !== undefined) { if (!p.pet || s.ws.pets.includes(p.pet)) s.ws.on = p.pet; else miss.push(PETS[p.pet].name); }
     if (p.dsn !== undefined) { if (!p.dsn || s.designs.owned.includes(p.dsn)) swapDesign(s.designs, s.ws, p.dsn); else miss.push(DESIGNS[p.dsn].name); }
+    if (p.cr) (s.gear.crew ??= {})[s.model] = { ...p.cr }; else if (p.cr === null && s.gear.crew) delete s.gear.crew[s.model];
     this.refit(s, hp, ward);
     return miss;
   }

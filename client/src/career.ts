@@ -1,9 +1,8 @@
-// Janela Carreira: diário de conquistas (metas da carreira e de cada mar, bônus, títulos), Liga de Capitães e a reputação com as facções elementais.
+// Janela Carreira: diário de conquistas (metas da carreira e de cada mar, bônus, títulos) e a reputação com as facções elementais.
 import {
   ELEMENTS, FACTIONS, FACTION_KEYS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, REP, missionDef, repTier,
   ACH_KEYS, ACH_SEAS, MAPS, achBonus, masteryBonus, achDef, achGain, achSlots, achValue, eliteLevel, leagueBonus, seaFortBonus, addBonus, clanBonusOf, gemBonus,
-  CAPTAINS, CAPTAIN_KEYS, EXPEDITIONS, EXPEDITION_KEYS, CREW, tripHours,
-  type MapKey, type CaptainKey, type ExpeditionKey,
+  type MapKey,
   type AchKey, type Bonus,
 } from '@seawar/shared';
 import { clanState } from './clan.ts';
@@ -12,7 +11,6 @@ import { state } from './state.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const fmt = (n: number) => n.toLocaleString('pt-BR');
-const coin = (n: number) => `<span class="coin"></span> ${fmt(n)}`;
 const pearl = (n: number) => `<span class="pearl"></span> ${fmt(n)}`;
 
 /** Bônus de fora do navio, para as contas mostradas: clã, fortes deste mar, gemas, conquistas e liga. */
@@ -23,23 +21,21 @@ export function extraBonus(): Partial<Bonus> {
   return [seaFortBonus(clanState.clan?.forts ?? [], state.mapKey), gemBonus(me.ws), achBonus(me.ach.done), masteryBonus(me.ach.mae), leagueBonus(me.lg, Date.now())].reduce(addBonus, clan);
 }
 
-type Tab = 'conquistas' | 'liga' | 'faccoes';
+type Tab = 'conquistas' | 'faccoes';
 let tab: Tab = 'conquistas';
 /** Escolhe a aba antes de abrir a janela. */
 export const showCareer = (t: string) => { tab = t as Tab; };
 let lastKey = '';
 
-const left = (t: number) => { const min = Math.max(0, Math.ceil((t - Date.now()) / 60000)); return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`; };
-
 export function renderCareer(force = false) {
   const me = state.me;
   if (!me || $('win-carreira').hidden) return;
-  const key = JSON.stringify([tab, me.ach, me.fr, eliteLevel(me.lg.elite), me.pk, me.cw, me.gold, me.pearls, me.lvl, Math.floor(Date.now() / 30000)]);
+  const key = JSON.stringify([tab, me.ach, me.fr, eliteLevel(me.lg.elite), me.pk, me.lvl]);
   if (!force && key === lastKey) return;
   lastKey = key;
-  const names: [Tab, string][] = [['conquistas', 'Conquistas'], ['liga', 'Liga de Capitães'], ['faccoes', 'Facções']];
+  const names: [Tab, string][] = [['conquistas', 'Conquistas'], ['faccoes', 'Facções']];
   const tabs = `<div class="cl-tabs">${names.map(([k, n]) => `<button data-ctab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-  $('careerBody').innerHTML = tabs + (tab === 'conquistas' ? achHtml() : tab === 'liga' ? crewHtml() : factionsHtml());
+  $('careerBody').innerHTML = tabs + (tab === 'conquistas' ? achHtml() : factionsHtml());
 }
 
 /** Grupo do diário aberto: a carreira ou um mar. */
@@ -62,32 +58,6 @@ function achHtml() {
   return `<p class="shop-note">${me.ach.done.length} de ${ACH_KEYS.length} conquistas. Título: <b>${title ? `«${title}»` : 'nenhum'}</b>${title ? ' <button class="shop-btn" data-title="">Tirar</button>' : ''}</p>
     <p class="shop-note"><b>Bônus permanentes:</b> ${sum || 'nenhum ainda'}</p>
     <div class="ach-seas">${groups}</div>${rows}`;
-}
-
-function crewHtml() {
-  const me = state.me!, cw = me.cw ?? {};
-  const rows = CAPTAIN_KEYS.map((k: CaptainKey) => {
-    const d = CAPTAINS[k], m = cw[k];
-    if (!m) {
-      const can = me.lvl >= d.level && (d.gold ? me.gold >= d.gold : me.pearls >= (d.pearls ?? 0));
-      return `<div class="shop-row locked"><div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
-        <div class="shop-info"><b>${d.name}</b><small>${d.desc} Nível ${d.level}.</small></div>
-        <div class="shop-buy"><button class="shop-btn" data-crew="recruit" data-cap="${k}" ${can ? '' : 'disabled'}>Recrutar<span>${d.gold ? coin(d.gold) : pearl(d.pearls ?? 0)}</span></button></div></div>`;
-    }
-    const t = m.trip, back = t && t.end <= Date.now();
-    const xp = m.lvl >= CREW.maxLevel ? 'nível máximo' : `${m.xp} / ${CREW.xpPerLevel} exp`;
-    const action = t ? (back ? `<button class="shop-btn on" data-crew="collect" data-cap="${k}" >Receber</button>`
-        : `<small class="have">${EXPEDITIONS[t.exp].icon} ${EXPEDITIONS[t.exp].name}: volta em <b>${left(t.end)}</b></small>`)
-      : `<select data-crewexp="${k}">${EXPEDITION_KEYS.filter((e) => me.lvl >= EXPEDITIONS[e].level && m.lvl >= EXPEDITIONS[e].capLevel)
-          .map((e: ExpeditionKey) => `<option value="${e}">${EXPEDITIONS[e].icon} ${EXPEDITIONS[e].name} (${tripHours(k, e)} h)</option>`).join('')}</select>
-        <button class="shop-btn" data-crew="send" data-cap="${k}" >Enviar</button>`;
-    return `<div class="shop-row${t ? ' done' : ''}"><div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
-      <div class="shop-info"><b>${d.name} <em class="rep-tier t${Math.min(4, Math.floor(m.lvl / 2))}">Nv ${m.lvl}</em></b><small>${d.desc} ${xp}.</small></div>
-      <div class="shop-buy crew-act">${action}</div></div>`;
-  }).join('');
-  const exps = EXPEDITION_KEYS.map((e) => { const x = EXPEDITIONS[e]; return `${x.icon} <b>${x.name}</b> ${x.hours} h · nível ${x.level} · capitão Nv ${x.capLevel}`; }).join('<br>');
-  return `<p class="shop-note">Capitães da sua Liga viajam sozinhos, mesmo com você fora do jogo, e voltam com ouro, pérolas, moedas e peças. Cada viagem dá experiência ao capitão (+${Math.round(CREW.perLevel * 100)}% de recompensa por nível).</p>
-    ${rows}<p class="shop-note">${exps}</p>`;
 }
 
 function factionsHtml() {
@@ -123,12 +93,5 @@ export function initCareer() {
     if (ti) { send({ type: 'title', key: (ti.dataset.title || null) as AchKey | null }); return; }
     const di = el.closest<HTMLButtonElement>('[data-diary]');
     if (di) { diary = di.dataset.diary as typeof diary; renderCareer(true); return; }
-    const cr = el.closest<HTMLButtonElement>('[data-crew]');
-    if (cr && !cr.disabled) {
-      const key = cr.dataset.cap as CaptainKey;
-      if (cr.dataset.crew === 'send') { const exp = ($('careerBody').querySelector<HTMLSelectElement>(`[data-crewexp="${key}"]`))?.value as ExpeditionKey | undefined; if (exp) send({ type: 'crew', action: 'send', key, exp }); }
-      else send({ type: 'crew', action: cr.dataset.crew as 'recruit' | 'collect', key });
-      return;
-    }
   });
 }

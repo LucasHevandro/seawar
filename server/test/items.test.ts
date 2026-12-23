@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   AMMO, HARPOONS, MAPS, type HarpoonKey, AMULET, BOARD, MEND, FROST, CENTER, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
   boardChance, boardCrew, boardDefense, boardPower, type ServerMsg,
-} from '@seawar/shared';
+  normalizeGear } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
@@ -190,6 +190,32 @@ test('abordagem: marujos e sabres somam valor; o navio limita os marujos; caem h
   assert.ok(c!.dead);
   assert.equal(p.stock.marujo, 10 - Math.ceil(10 * BOARD.winLoss));
   assert.match(notices.join('|'), /Caíram 1 marujo e 1 sabre/);
+});
+
+test('taverna: o capitão escolhe quantos piratas embarcam, por navio e por predefinição', () => {
+  const { world } = setup();
+  const p = player(world, 'Taverneiro'), cap = SHIP_MODELS.sloop.crew;
+  p.stock.marujo = 50; p.stock.sabre = 20;
+  assert.deepEqual(world.crewOf(p), { crew: cap, sabres: cap }, 'sem escolha, embarcam todos os que cabem');
+  world.commandEquip(p, { action: 'crew', id: 'marujo', n: 4 });
+  assert.deepEqual(world.crewOf(p), { crew: 4, sabres: 4 });
+  world.commandEquip(p, { action: 'crew', id: 'sabre', n: 1 });
+  assert.equal(world.boardPowerOf(p), boardPower(p.rank, 4, 1));
+  for (const n of [-1, NaN, 'x', undefined]) world.commandEquip(p, { action: 'crew', id: 'marujo', n });
+  world.commandEquip(p, { action: 'crew', id: 'kit', n: 3 });
+  assert.deepEqual(world.crewOf(p), { crew: 4, sabres: 1 }, 'pedido torto não muda nada');
+  p.stock.marujo = 2;
+  assert.equal(world.crewOf(p).crew, 2, 'não embarca quem não existe');
+  p.stock.marujo = 50;
+  assert.deepEqual(normalizeGear(JSON.parse(JSON.stringify(p.gear))).crew, { sloop: { m: 4, s: 1 } });
+  // cada predefinição guarda a própria tripulação
+  world.commandPreset(p, 'new');
+  world.commandEquip(p, { action: 'crew', id: 'marujo', n: null }); world.commandEquip(p, { action: 'crew', id: 'sabre', n: null });
+  assert.deepEqual(world.crewOf(p), { crew: cap, sabres: cap });
+  world.commandPreset(p, 'use', 0);
+  assert.deepEqual(world.crewOf(p), { crew: 4, sabres: 1 });
+  world.commandPreset(p, 'use', 1);
+  assert.deepEqual(world.crewOf(p), { crew: cap, sabres: cap });
 });
 
 test('esquiva: salva perdida contra alvo na fumaça pode vir marcada como esquivada; sem esquiva, nunca', () => {

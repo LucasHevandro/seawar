@@ -1,8 +1,8 @@
-// Quadro de missões (janela) e acompanhamento na tela, abaixo da carta náutica.
+// Janela Missões (quadro com lista e detalhes, missões do dia, temporada e histórico) e acompanhamento na tela.
 // O servidor confere tudo; aqui só mostramos e enviamos aceitar, receber e abandonar.
 import {
   DAILY, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, FACTIONS, REP, repTier, MAX_ACTIVE_MISSIONS, MAX_LEVEL, MISSION_KEYS, MONSTERS, MONSTER_KEYS, SEA_NAMES, TESTS, goalText, levelCap, missionBlock, missionDef, openTest,
-  COINS, DESIGNS, MASTERIES, MASTERY, MASTERY_SEAS, achGain, isMasterySea, masteryState, PASS, PASS_BATCHES, PASS_GOALS, PASS_MAX, PASS_STEPS, SEASONS, passOpen, passOpensAt, passPrize, passStep, passText, STORY_KEYS, storyNext, focusOf, suggestMission, tutorNext, visitSpot, testGoalText, testProgress, unlocksAt, xpAt,
+  COINS, DESIGNS, MASTERIES, MASTERY, MASTERY_SEAS, achGain, isMasterySea, masteryState, PASS, PASS_BATCHES, PASS_GOALS, PASS_MAX, PASS_STEPS, SEASONS, passOpen, passOpensAt, passPrize, passStep, passText, STORY_KEYS, focusOf, suggestMission, tutorNext, visitSpot, testGoalText, testProgress, unlocksAt, xpAt,
   type MeSnap, type PassPrize, type SeasonKey, type MissionDef, type MissionKey, type MonsterKey, type StockKey,
 } from '@seawar/shared';
 import { leagueState } from './league.ts';
@@ -10,6 +10,10 @@ import { $live } from './dom.ts';
 import { heading } from './rumo.ts';
 import { send } from './net.ts';
 import { state } from './state.ts';
+import { cena } from './cenas.ts';
+import { itemIcon } from './figuras.ts';
+import { t } from './i18n.ts';
+import { openWindow } from './ui.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const NAMES = Object.fromEntries(MONSTER_KEYS.map((k) => [k, MONSTERS[k].name])) as Record<MonsterKey, string>;
@@ -17,11 +21,14 @@ const STOCK_LABEL: Record<StockKey, string> = { ferro: 'balas de ferro', corrent
   amuleto: 'amuleto', fumaca: 'fumaça', sino: 'sino das marés', gelo: 'gelo', polvora: 'pólvora', placa: 'placas', marujo: 'marujos', sabre: 'sabres', bilhete: 'bilhete', arpao: 'arpões', arpao_longo: 'arpões de corda longa', arpao_farpado: 'arpões farpados', arpao_obsidiana: 'arpões de obsidiana', remendo: 'remendos', medalhao: 'medalhão' };
 const coin = (n: number) => `<span class="coin"></span> ${n}`;
 
+/** Prêmios em quadrinhos: figura, quantidade e o nome ao passar o mouse. */
 function rewardHtml(d: MissionDef) {
-  const extra = Object.entries(d.reward.stock ?? {}).map(([k, n]) => `${n} ${STOCK_LABEL[k as StockKey]}`);
-  if (d.reward.pearls) extra.push(`${d.reward.pearls} pérolas`);
-  if (d.reward.rep && d.faction) extra.push(`${d.reward.rep} de reputação`);
-  return `<span class="m-reward">${coin(d.reward.gold)} · ${d.reward.xp} XP${extra.length ? ' · ' + extra.join(' · ') : ''}</span>`;
+  const tile = (icon: string, n: number, name: string) => `<div class="ms-prize" title="${name}"><span>${icon}</span><b>${n.toLocaleString('pt-BR')}</b><small>${name}</small></div>`;
+  const r = d.reward, out = [tile('<span class="coin"></span>', r.gold, 'ouro'), tile('⭐', r.xp, 'experiência')];
+  if (r.pearls) out.push(tile('<span class="pearl"></span>', r.pearls, 'pérolas'));
+  for (const [k, n] of Object.entries(r.stock ?? {}) as [StockKey, number][]) out.push(tile(itemIcon(k), n, STOCK_LABEL[k]));
+  if (r.rep && d.faction) out.push(tile('🤝', r.rep, 'reputação'));
+  return `<div class="ms-prizes">${out.join('')}</div>`;
 }
 const bar = (cur: number, max: number) =>
   `<div class="m-bar"><i style="width:${Math.min(100, Math.round(cur / max * 100))}%"></i><span>${cur}/${max}</span></div>`;
@@ -120,89 +127,121 @@ function seasonHtml(me: MeSnap) {
 /** Lugares que as missões ativas mandam visitar neste mar. */
 export const visitSpots = () => (Object.entries(state.me?.ms.active ?? {}) as [MissionKey, number][]).flatMap(([k, n]) => visitSpot(k, n, state.mapKey) ?? []);
 
-/** Diário: os capítulos já vividos, com o que se descobriu, e o capítulo aberto por cima. */
-function storyHtml(me: MeSnap, row: (k: MissionKey) => string) {
-  const next = storyNext(me.ms.done), past = STORY_KEYS.filter((k) => me.ms.done.includes(k));
-  return `<div class="m-path open"><b>A luz roubada</b><small>${past.length} de ${STORY_KEYS.length} capítulos</small></div>
-    ${next ? `<p class="m-tale">${missionDef(next).desc}</p>${row(next)}` : '<p class="m-tale">Fim da história. Obrigado por trazer a luz de volta, capitão.</p>'}
-    ${past.length ? `<h4>Diário</h4>${past.reverse().map((k) => `<div class="m-tale"><b>${STORY_KEYS.indexOf(k) + 1}. <span>${missionDef(k).name}</span></b><br>${missionDef(k).fim}</div>`).join('')}` : ''}`;
+/** Diário: os capítulos já vividos, com o que se descobriu. */
+function storyHtml(me: MeSnap) {
+  const past = STORY_KEYS.filter((k) => me.ms.done.includes(k));
+  return `<p class="nv-lead"><b>A luz roubada</b> · ${past.length} de ${STORY_KEYS.length} capítulos</p>
+    ${past.length === STORY_KEYS.length ? '<p class="m-tale">Fim da história. Obrigado por trazer a luz de volta, capitão.</p>' : ''}
+    ${past.length ? past.reverse().map((k) => `<div class="m-tale"><b>${STORY_KEYS.indexOf(k) + 1}. <span>${missionDef(k).name}</span></b><br>${missionDef(k).fim}</div>`).join('') : '<p class="nv-note">O diário começa quando você cumprir o primeiro capítulo da história.</p>'}`;
 }
 
+// ---------- o que a janela lembra ----------
 /** Assinatura do que a janela mostra: só redesenha quando algo muda. */
 let lastSig = '';
-type MTab = 'historia' | 'dia' | 'temporada' | 'ativas' | 'livres' | 'presas' | 'cumpridas';
-let mTab: MTab = 'livres';
+type Kind = 'historia' | 'campanha' | 'desafio' | 'contrato';
+const KINDS: [Kind, string, string][] = [['historia', '📖', 'História'], ['campanha', '🧭', 'Campanha'], ['desafio', '☠', 'Desafios'], ['contrato', '📜', 'Contratos']];
+const kindOf = (k: MissionKey): Kind => { const d = missionDef(k); return d.fim ? 'historia' : d.desafio ? 'desafio' : d.repeat ? 'contrato' : 'campanha'; };
+const KIND_NAME: Record<Kind, string> = { historia: 'Capítulo da história', campanha: 'Missão de campanha', desafio: 'Desafio', contrato: 'Contrato: pode ser refeito' };
+const hiddenKinds = new Set<Kind>();
+let onlyOpen = true;
+/** O que está aberto na coluna da direita: uma missão ou o caminho para o próximo nível. */
+let pick: MissionKey | 'caminho' | null = null;
+type HTab = 'ativas' | 'concluidas' | 'canceladas' | 'diario';
+let hTab: HTab = 'ativas';
+
 /** Missão de facção só para quem já tem o respeito dela. */
 const trusted = (me: MeSnap) => (k: MissionKey) => { const f = missionDef(k).faction; return !f || repTier(me.fr?.[f] ?? 0) >= REP.contracts; };
 const suggestion = (me: MeSnap) => suggestMission(me.ms, me.lvl, trusted(me));
-/** Ao abrir: mostra as ativas, se houver; senão, as do dia ou o que dá para aceitar. */
-export function openMissions() { mTab = Object.keys(state.me?.ms.active ?? {}).length ? 'ativas' : state.me?.ms.day && dailyDone(state.me.ms.day) < DAILY.slots ? 'dia' : 'livres'; renderMissions(true); }
+/** Por que ainda não dá para aceitar (vazio = dá). */
+const shutBy = (me: MeSnap, k: MissionKey) => missionBlock(k, me.lvl, me.ms.done) ?? (trusted(me)(k) ? '' : `Pede ser ${REP.names[REP.contracts]} da ${FACTIONS[missionDef(k).faction!].name}.`);
+/** O que faz mais sentido mostrar: pronta para receber, em destaque, ativa, sugerida. */
+function bestPick(me: MeSnap): MissionKey | 'caminho' {
+  const on = Object.keys(me.ms.active) as MissionKey[], focus = focusOf(me.ms, me.xp);
+  return on.find((k) => me.ms.active[k]! >= missionDef(k).goal.count) ?? (focus === 'teste' ? 'caminho' : focus) ?? on[0] ?? suggestion(me) ?? 'caminho';
+}
+/** Ao abrir a janela, em qualquer aba. */
+export function openMissions() { if (state.me) pick = bestPick(state.me); renderMissions(true); }
+
+// ---------- quadro: lista e detalhes ----------
+function boardHtml(me: MeSnap) {
+  const active = me.ms.active, on = Object.keys(active) as MissionKey[], focus = focusOf(me.ms, me.xp);
+  if (!pick || (pick !== 'caminho' && active[pick] == null && me.ms.done.includes(pick))) pick = bestPick(me);
+  const rest = MISSION_KEYS.filter((k) => active[k] == null && !me.ms.done.includes(k) && !hiddenKinds.has(kindOf(k)));
+  const free = rest.filter((k) => !shutBy(me, k)), shut = rest.filter((k) => shutBy(me, k)).sort((a, b) => missionDef(a).level - missionDef(b).level);
+  const order = KINDS.map(([k]) => k), list = [...free.sort((a, b) => order.indexOf(kindOf(a)) - order.indexOf(kindOf(b)) || missionDef(a).level - missionDef(b).level), ...(onlyOpen ? [] : shut)];
+  const row = (k: MissionKey) => {
+    const d = missionDef(k), prog = active[k], ready = prog != null && prog >= d.goal.count, locked = prog == null && !!shutBy(me, k);
+    return `<button class="ms-row${pick === k ? ' on' : ''}${ready ? ' ready' : ''}${locked ? ' locked' : ' free'}" data-mpick="${k}"><span class="ms-ico">${KINDS.find(([x]) => x === kindOf(k))![1]}</span>
+      <span class="ms-txt"><b>${d.name}</b><small>${ready ? '✔ pronta: receba' : prog != null ? `${prog}/${d.goal.count}` : `Nível ${d.level}`}</small></span>${focus === k && !ready ? '<i title="A seta segue este objetivo">➤</i>' : locked ? '<i>🔒</i>' : ''}</button>`;
+  };
+  const test = openTest(me.xp, me.ms.tests), end = me.lvl >= MAX_LEVEL;
+  const later = shut.length ? missionDef(shut[0]!).level : 0;
+  return `<section class="ms-list"><h4>Missões ativas <small>${on.length}/${MAX_ACTIVE_MISSIONS}</small></h4><div class="ms-active">
+      <button class="ms-row${pick === 'caminho' ? ' on' : ''}${test ? ' ready' : ''}" data-mpick="caminho"><span class="ms-ico">🎖</span><span class="ms-txt"><b>${end ? 'Maestria dos mares' : test ? 'Teste de Ascensão' : `Caminho para o nível ${me.lvl + 1}`}</b><small>${end ? 'nível máximo' : test ? `nível ${test.level}` : `XP ${Math.floor(xpPart(me) * 100)}%`}</small></span></button>
+      ${on.map(row).join('')}</div>
+    <h4>Quadro de avisos</h4><div class="ms-kinds">${KINDS.map(([k, ic, n]) => `<button data-mkind="${k}" class="${hiddenKinds.has(k) ? '' : 'on'}" aria-pressed="${!hiddenKinds.has(k)}" title="${n}">${ic}</button>`).join('')}</div>
+    <label class="ms-only"><input type="checkbox" id="msOnly" ${onlyOpen ? 'checked' : ''}> <span>Só as que posso aceitar</span></label>
+    <div class="ms-rows" data-keep="mlist">${list.map(row).join('') || '<p class="nv-note">Nada aqui agora: suba de nível, cumpra as ativas ou ligue outros tipos.</p>'}${onlyOpen && later > me.lvl ? `<p class="nv-note">Novas missões no nível ${later}.</p>` : ''}</div></section>
+    <section class="ms-info">${pick === 'caminho' ? `<div class="ms-scroll" data-keep="mdet">${pathHtml(me)}</div>${test && focus !== 'teste' ? '<button class="shop-btn nv-btn wide" data-m="focus" data-id="teste">Pôr em destaque</button>' : ''}` : detailHtml(me, pick, on.length, focus === pick)}</section>`;
+}
+function detailHtml(me: MeSnap, k: MissionKey, nActive: number, focused: boolean) {
+  const d = missionDef(k), prog = me.ms.active[k], on = prog != null, ready = on && prog >= d.goal.count, shut = on ? '' : shutBy(me, k), full = !on && nActive >= MAX_ACTIVE_MISSIONS;
+  const big = (act: string, label: string, off = false) => `<button class="shop-btn nv-btn go wide ms-go" data-m="${act}" data-id="${k}" ${off ? 'disabled' : ''}>${label}</button>`;
+  return `<h3>${d.name}</h3><p class="ms-kind">${KIND_NAME[kindOf(k)]}${d.faction ? ` · <span>${FACTIONS[d.faction].name}</span>` : ''}</p>
+    <div class="ms-scroll" data-keep="mdet"><p class="ms-desc">${d.desc}</p>
+      <h5>Objetivo</h5><p class="ms-goal">🎯 <span>${goalText(d.goal, NAMES, SEA_NAMES)}</span></p>${bar(prog ?? 0, d.goal.count)}
+      <h5>Recompensa garantida</h5>${rewardHtml(d)}</div>
+    ${shut ? `<p class="ms-shut">🔒 <span>${shut}</span></p>` : full ? `<p class="ms-shut">No máximo ${MAX_ACTIVE_MISSIONS} missões ao mesmo tempo.</p>` : ''}
+    ${on ? `${ready ? big('claim', 'Receber') : focused ? '<p class="ms-shut">➤ <span>Em destaque: a seta segue este objetivo.</span></p>' : `<button class="shop-btn nv-btn wide" data-m="focus" data-id="${k}">Pôr em destaque</button>`}
+      ${ready ? '' : `<button class="shop-btn nv-btn red wide" data-m="abandon" data-id="${k}">Abandonar missão</button>`}` : big('accept', 'Aceitar missão', !!shut || full)}`;
+}
+
+// ---------- histórico ----------
+function historyHtml(me: MeSnap) {
+  const log = me.ms.log ?? [], when = (t?: number) => (t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+  const ended = log.filter((x) => !x.x), known = new Set(ended.map((x) => x.k));
+  const rows: Record<Exclude<HTab, 'diario'>, [MissionKey, number | undefined][]> = {
+    ativas: (Object.keys(me.ms.active) as MissionKey[]).map((k) => [k, me.ms.at?.[k]]),
+    // as cumpridas antes de o histórico existir ficam no fim, sem data
+    concluidas: [...ended.map((x): [MissionKey, number] => [x.k, x.t]), ...me.ms.done.filter((k) => !known.has(k)).reverse().map((k): [MissionKey, undefined] => [k, undefined])],
+    canceladas: log.filter((x) => x.x).map((x) => [x.k, x.t]),
+  };
+  const tabs: [HTab, string][] = [['ativas', 'Ativas'], ['concluidas', 'Concluídas'], ['canceladas', 'Canceladas'], ['diario', 'Diário da história']];
+  const table = (list: [MissionKey, number | undefined][]) => list.length ? `<table class="ms-table"><thead><tr><th>Nome da missão</th><th>Tipo</th><th>${hTab === 'ativas' ? 'Aceita em' : hTab === 'concluidas' ? 'Concluída em' : 'Cancelada em'}</th></tr></thead><tbody>${list.map(([k, t]) => `<tr><td>${missionDef(k).name}</td><td>${KINDS.find(([x]) => x === kindOf(k))![2]}</td><td>${when(t)}</td></tr>`).join('')}</tbody></table>`
+    : `<p class="nv-note">${hTab === 'ativas' ? 'Nenhuma missão ativa.' : hTab === 'concluidas' ? 'Nenhuma missão cumprida ainda.' : 'Nenhuma missão cancelada.'}</p>`;
+  return `<section class="ms-wide"><div class="nv-sub four">${tabs.map(([k, n]) => `<button data-mhist="${k}" class="${k === hTab ? 'on' : ''}">${n}</button>`).join('')}</div><div class="ms-scroll" data-keep="mhist">${hTab === 'diario' ? storyHtml(me) : table(rows[hTab])}</div></section>`;
+}
 
 export function renderMissions(force = false) {
-  const me = state.me;
-  if (!me || $('win-missoes').hidden) return;
-  const ss = season(me), sig = JSON.stringify([me.ms, me.lvl, me.xp, me.fr, ss?.key, me.lvl >= MAX_LEVEL && me.ach.by]);
+  const me = state.me, win = $('win-missoes');
+  if (!me || win.hidden) return;
+  const tab = win.dataset.tab, ss = season(me), sig = JSON.stringify([tab, me.ms, me.lvl, me.xp, me.fr, ss?.key, me.lvl >= MAX_LEVEL && me.ach.by]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
-  const active = me.ms.active, nActive = Object.keys(active).length;
-  const focus = focusOf(me.ms, me.xp), next = nActive ? null : suggestion(me);
-  const row = (k: MissionKey) => {
-    const d = missionDef(k), prog = active[k], done = me.ms.done.includes(k);
-    const repLock = !!d.faction && repTier(me.fr?.[d.faction] ?? 0) < REP.contracts;
-    const shut = missionBlock(k, me.lvl, me.ms.done), locked = !!shut || repLock;
-    let btns = '';
-    if (prog != null) {
-      const ready = prog >= d.goal.count;
-      btns = `<button class="shop-btn" data-m="claim" data-id="${k}" ${ready ? '' : 'disabled'}
-                title="${ready ? '' : 'Ainda não cumprida'}">Receber</button>
-              ${ready ? '' : focus === k ? '<span class="m-focus" title="A seta segue este objetivo">➤ Em destaque</span>' : `<button class="m-abandon m-follow" data-m="focus" data-id="${k}" title="Pôr em destaque: a seta passa a seguir esta missão">➤</button>`}
-              <button class="m-abandon" data-m="abandon" data-id="${k}" title="Abandonar (perde o progresso)">✕</button>`;
-    } else if (done) btns = '<span class="m-done">✔ Cumprida</span>';
-    else if (locked) btns = `<span class="m-lock"${shut ? ` title="${shut}"` : ''}>🔒 ${shut ? `Nível ${d.level}` : REP.names[REP.contracts]}</span>`;
-    else btns = `<button class="shop-btn" data-m="accept" data-id="${k}" ${nActive < MAX_ACTIVE_MISSIONS ? '' : 'disabled'}
-                  title="${nActive >= MAX_ACTIVE_MISSIONS ? `No máximo ${MAX_ACTIVE_MISSIONS} ao mesmo tempo` : ''}">Aceitar</button>`;
-    return `<div title="${d.desc.replace(/"/g, '&quot;')}" class="m-row${prog != null ? ' on' : ''}${locked && prog == null ? ' locked' : ''}${done ? ' done' : ''}">
-      <div class="m-info"><b>${d.name}</b>${d.faction ? `<em class="faccao" title="Pede ser ${REP.names[REP.contracts]} da ${FACTIONS[d.faction].name}">${FACTIONS[d.faction].name}</em>` : d.repeat ? '<em>contrato</em>' : ''}
-        <small class="m-goal">🎯 ${goalText(d.goal, NAMES, SEA_NAMES)}</small>
-        ${prog != null ? bar(prog, d.goal.count) : ''}${rewardHtml(d)}</div>
-      <div class="m-btns">${btns}</div></div>`;
-  };
-  const kind = (k: MissionKey): MTab => {
-    const d = missionDef(k);
-    if (active[k] != null) return 'ativas';
-    if (me.ms.done.includes(k)) return 'cumpridas';
-    return missionBlock(k, me.lvl) || (d.faction && repTier(me.fr?.[d.faction] ?? 0) < REP.contracts) ? 'presas' : 'livres';
-  };
-  const day = me.lvl >= DAILY.minLevel, pass = me.lvl >= PASS.minLevel; // antes disso, nem se fala nelas
-  const TABS: [MTab, string, string][] = [
-    ['historia', 'História', ''],
-    ...(day ? [['dia', 'Do dia', '']] as [MTab, string, string][] : []),
-    ...(pass ? [['temporada', 'Temporada', '']] as [MTab, string, string][] : []),
-    ['ativas', 'Ativas', next ? 'Você está sem missão. Que tal esta?' : 'Nenhuma missão ativa. Aceite uma na aba Disponíveis.'],
-    ['livres', 'Disponíveis', 'Nada disponível agora: suba de nível ou cumpra as ativas.'],
-    ['cumpridas', 'Cumpridas', 'Nenhuma missão cumprida ainda.'],
-  ];
-  const of = (m: MTab) => MISSION_KEYS.filter((k) => (m === 'ativas' || !missionDef(k).fim) && kind(k) === m), list = mTab === 'historia' ? [] : of(mTab), later = MISSION_KEYS.map((k) => missionDef(k).level).filter((l) => l > me.lvl);
-  const tale = list.filter((k) => missionDef(k).fim), story = list.filter((k) => !missionDef(k).fim && !missionDef(k).repeat && !missionDef(k).desafio), dares = list.filter((k) => missionDef(k).desafio), contracts = list.filter((k) => missionDef(k).repeat);
-  $('missionsBody').innerHTML = `
-    <div class="shop-status ok">Aceite, cumpra e receba em qualquer mar.
-      <span class="gold">${nActive}/${MAX_ACTIVE_MISSIONS} ativas</span></div>
-    ${pathHtml(me)}
-    <div class="cl-tabs">${TABS.map(([m, n]) => `<button data-mtab="${m}" class="${m === mTab ? 'on' : ''}">${n}${m === 'temporada' ? (ss ? ` (${passStep(ss.pass?.pts ?? 0)}/${PASS_STEPS})` : '') : ` (${m === 'historia' ? `${STORY_KEYS.filter((k) => me.ms.done.includes(k)).length}/${STORY_KEYS.length}` : m === 'dia' ? `${me.ms.day ? dailyDone(me.ms.day) : 0}/${DAILY.slots}` : of(m).length})`}</button>`).join('')}</div>
-    ${mTab === 'historia' ? storyHtml(me, row) : mTab === 'dia' ? dailyHtml(me) : mTab === 'temporada' ? seasonHtml(me) : list.length ? '' : `<p class="shop-note">${TABS.find(([m]) => m === mTab)![2]}</p>`}
-    ${mTab === 'ativas' && next ? row(next) : ''}
-    ${tale.length ? `<h4>História</h4>${tale.map(row).join('')}` : ''}
-    ${story.length ? `<h4>Campanha</h4>${story.map(row).join('')}` : ''}
-    ${dares.length ? `<h4>Desafios</h4>${dares.map(row).join('')}` : ''}
-    ${contracts.length ? `<h4>Contratos (repetíveis)</h4>${contracts.map(row).join('')}` : ''}
-    ${mTab === 'livres' && later.length ? `<p class="shop-note">Novas missões no nível ${Math.min(...later)}.</p>` : ''}`;
-  $('missionsBody').querySelectorAll<HTMLButtonElement>('[data-mtab]').forEach((b) => { b.onclick = () => { mTab = b.dataset.mtab as MTab; renderMissions(true); }; });
-  $('missionsBody').querySelectorAll<HTMLButtonElement>('[data-m]').forEach((b) => {
-    b.onclick = () => {
-      if (b.dataset.m === 'claim' && missionDef(b.dataset.id as MissionKey).fim) mTab = 'historia'; // o desfecho fica no diário
-      if (b.dataset.m === 'focus') { send({ type: 'focus', id: b.dataset.id as MissionKey }); return; }
-      send({ type: 'mission', action: b.dataset.m as 'accept' | 'claim' | 'abandon', id: b.dataset.id as MissionKey });
-    };
+  const body = $('missionsBody'), keep = [...body.querySelectorAll<HTMLElement>('[data-keep]')].map((el) => [el.dataset.keep!, el.scrollTop] as const);
+  const wide = (html: string) => `<section class="ms-wide"><div class="ms-scroll" data-keep="mwide">${html}</div></section>`;
+  body.innerHTML = `<div class="nv ms"><aside class="nv-pre">${cena('quadro')}</aside><div class="nv-main"><div class="ms-cols">${tab === 'diarias' ? wide(dailyHtml(me)) : tab === 'temporada' ? wide(seasonHtml(me)) : tab === 'historico' ? historyHtml(me) : boardHtml(me)}</div></div></div>`;
+  for (const [k, y] of keep) { const el = body.querySelector<HTMLElement>(`[data-keep="${k}"]`); if (el) el.scrollTop = y; }
+}
+
+export function initMissions() {
+  const body = $('missionsBody');
+  body.addEventListener('change', (e) => { const el = e.target as HTMLInputElement; if (el.id === 'msOnly') { onlyOpen = el.checked; renderMissions(true); } });
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button'), d = b?.dataset;
+    if (!b || !d || b.disabled) return;
+    if (d.mpick) { pick = d.mpick as MissionKey | 'caminho'; body.querySelector('[data-keep="mdet"]')?.scrollTo(0, 0); }
+    else if (d.mhist) hTab = d.mhist as HTab;
+    else if (d.mkind) { const k = d.mkind as Kind; if (!hiddenKinds.delete(k)) hiddenKinds.add(k); }
+    else if (d.m) {
+      const id = d.id as MissionKey;
+      if (d.m === 'focus') { send({ type: 'focus', id: d.id as MissionKey | 'teste' }); return; }
+      if (d.m === 'abandon' && (state.me!.ms.active[id] ?? 0) > 0 && !confirm(`${t('Abandonar esta missão? O progresso dela se perde.')} ${t(missionDef(id).name)}`)) return;
+      send({ type: 'mission', action: d.m as 'accept' | 'claim' | 'abandon', id });
+      if (d.m === 'claim' && missionDef(id).fim) { hTab = 'diario'; openWindow('historico'); } // o desfecho fica no diário
+      return;
+    } else return;
+    renderMissions(true);
   });
 }
 

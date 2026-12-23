@@ -1,6 +1,6 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
-  admiralQuota, AMMO, BOARD, BURN, HARPOON, HARPOONS, type HarpoonKey, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardFrac, boardCrew, boardDefense, boardPower,
+  admiralQuota, AMMO, BOARD, BURN, HARPOON, HARPOONS, type HarpoonKey, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardFrac, crewAboard, boardDefense, boardPower,
   elementMul, extraReach, factionHunting, masteryEdge, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
@@ -58,11 +58,13 @@ export abstract class Combate extends Grupo {
     if (t.kind === 'player') return boardChance(this.boardPowerOf(s), this.boardPowerOf(t), s.bonus.board - t.bonus.board);
     return boardChance(this.boardPowerOf(s), boardDefense(t.def.power) * (t.def.admiral ? BOARD.admiral.def : 1), s.bonus.board);
   }
-  /** Valor de abordagem agora: força do nível + marujos que cabem no navio + sabres. */
-  boardPowerOf(s: PlayerShip) { const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew); return boardPower(s.rank, c.crew, c.sabres); }
+  /** Piratas a bordo: os que o capitão escolheu na Taverna. */
+  crewOf(s: PlayerShip) { return crewAboard(s.gear.crew?.[s.model], s.stock, s.def.crew); }
+  /** Valor de abordagem agora: força do nível + marujos a bordo + sabres. */
+  boardPowerOf(s: PlayerShip) { const c = this.crewOf(s); return boardPower(s.rank, c.crew, c.sabres); }
   /** Marujos (e sabres junto) que caem na luta. */
   protected boardLoss(s: PlayerShip, frac: number) {
-    const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew);
+    const c = this.crewOf(s);
     const men = Math.ceil(c.crew * frac), blades = Math.ceil(c.sabres * frac);
     s.stock.marujo -= men; s.stock.sabre -= blades;
     this.ev.progress(s);

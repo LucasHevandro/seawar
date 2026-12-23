@@ -46,6 +46,7 @@ export type ClientMsg =
   | { type: 'equip'; action: 'add' | 'remove'; cat: EquipCat; id: string; n?: number }  // equipar ou guardar uma peça (fora de combate)
   | { type: 'equip'; action: 'fill' | 'clear'; cat: EquipCat }              // enche ou esvazia a categoria
   | { type: 'equip'; action: 'clearAll' }
+  | { type: 'equip'; action: 'crew'; id: 'marujo' | 'sabre'; n: number | null } // quantos piratas embarcam (null = todos os que couberem)
   | { type: 'equip'; action: 'slots'; gun: number; ext: number } // compra encaixes extras
   | { type: 'profile'; avatar?: AvatarKey; fav?: DesignKey }                // retrato, ou marca/desmarca um design favorito
   | { type: 'rename'; name: string }                                        // troca o nome do capitão (também o de entrada)

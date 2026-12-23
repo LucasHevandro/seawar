@@ -5,7 +5,7 @@ import {
   HARPOON, STORY_KEYS, storyNext, missionDef, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, GEM, parseGem, priceWith, skillCost, spentPoints,
   FORTS, FORT_KEYS, PARTY, partyShare, CANNONS, plainSalvo, salvoDmg, dmgMul, MAPS, BONUS, BONUS_MAPS, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, missionBlock, rankFor, respawnWait, MAX_LEVEL, TESTS, testsFor, xpAt, xpStep, xpCap, admiralQuota, isBeast, MISSION_KEYS,
   RESPAWN_HP, RESPAWN_SAFE, DIVISIONS,
-} from '@seawar/shared';
+  MISSION_LOG_MAX } from '@seawar/shared';
 import { xpFor } from './niveis.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
@@ -570,7 +570,9 @@ test('missões: aceitar em qualquer lugar, contar abates do tipo certo e receber
   assert.equal(p.gold, gold + MISSIONS.primeira_cacada.reward.gold);
   assert.equal(p.xp, xp + MISSIONS.primeira_cacada.reward.xp);
   assert.equal(p.stock.corrente, chain + 400);
-  assert.deepEqual(p.missions, { active: {}, done: ['primeira_cacada'], tests: 0, prog: [] });
+  const { log, ...rest } = p.missions;
+  assert.deepEqual(rest, { active: {}, done: ['primeira_cacada'], tests: 0, prog: [] });
+  assert.deepEqual(log!.map((x) => [x.k, x.x]), [['primeira_cacada', undefined]]);
   world.commandMission(p, 'accept', 'primeira_cacada'); // jornada não repete
   assert.deepEqual(p.missions.active, {});
 
@@ -581,8 +583,15 @@ test('missões: aceitar em qualquer lugar, contar abates do tipo certo e receber
   assert.equal((p.missions.active as Record<string, number>).contrato_coralinas, 0);
   assert.deepEqual(p.missions.done, ['primeira_cacada']);
 
+  assert.ok(p.missions.at!.contrato_coralinas! > 0, 'guarda quando foi aceita');
   world.commandMission(p, 'abandon', 'contrato_coralinas');
   assert.deepEqual(p.missions.active, {});
+  assert.equal(p.missions.at, undefined);
+  assert.deepEqual(p.missions.log!.map((x) => [x.k, x.x]), [['contrato_coralinas', 1], ['contrato_coralinas', undefined], ['primeira_cacada', undefined]]);
+  assert.deepEqual(normalizeMissions(JSON.parse(JSON.stringify(p.missions))).log, p.missions.log);
+  assert.equal(normalizeMissions({ active: {}, done: [], log: [{ k: 'nada', t: 1 }, { k: 'primeira_cacada', t: 'x' }, 3] }).log, undefined);
+  for (let i = 0; i < 50; i++) { world.commandMission(p, 'accept', 'contrato_coralinas'); world.commandMission(p, 'abandon', 'contrato_coralinas'); }
+  assert.equal(p.missions.log!.length, MISSION_LOG_MAX);
 });
 
 test('missões: no máximo três ativas; dados do banco são corrigidos', () => {

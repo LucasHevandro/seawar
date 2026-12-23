@@ -1,8 +1,14 @@
 # Mudanças
 
-## Em preparação — trocar de navio na tela de design
+## Em preparação — loja, missões, taverna e talentos redesenhados
 
 - **Navio › Trocar navio ou design:** a tela mostra lado a lado todos os navios que você já tem e os seus designs. Clicar num navio assume o comando dele, fora de combate. A tela continua aberta depois da escolha, para acertar navio e design de uma vez.
+- **Loja:** virou uma barraca do cais. As prateleiras mostram os itens em quadros, com preço e quantos você já tem; o item escolhido aparece grande no balcão, com os detalhes e os botões de compra. Tripulação, itens de bordo e navios ganharam prateleiras próprias, e a busca procura em todas.
+- **Missões:** a lista fica no meio e os detalhes da missão escolhida à direita, com objetivo, prêmios em quadros e um botão grande. Dá para filtrar por tipo e mostrar só as que você pode aceitar.
+- **Histórico de missões:** ativas, concluídas e canceladas, com data e hora, mais o diário da história. Guarda as 40 últimas; o que foi concluído antes desta versão aparece sem data.
+- **Taverna (nova, tecla Y):** escolha quantos marujos e sabres embarcam em cada navio, veja na hora o valor de abordagem, a chance e as baixas. A escolha também fica guardada nas predefinições. Quem não escolher continua levando todos os que cabem.
+- **Mascotes e oficiais** agora ficam na Taverna, cada um na sua aba. Os quatro oficiais ganharam retrato, e de lá eles saem em expedição.
+- **Talentos** têm janela própria no menu, com uma aba por ramo. O talento escolhido mostra o efeito agora, no próximo ponto e no ponto 20.
 
 ## 0.11.1 — revisão de desempenho
 

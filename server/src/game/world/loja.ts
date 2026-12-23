@@ -3,7 +3,7 @@ import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_EXT,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, RIGS, RIG_STEPS, isRigKey, rigNext, priceText, skillCost, skillSlots, skillText,
-  DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, MASTERY, MASTERY_SEAS, masteryPoints, masteryRank, PASS, PASS_GOALS, PASS_MAX, PASS_STEPS, newPass, passId, passOpen, passPrize, passStep, passText, type PassKind, type SeasonKey, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
+  DAILY, logMission, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, MASTERY, MASTERY_SEAS, masteryPoints, masteryRank, PASS, PASS_GOALS, PASS_MAX, PASS_STEPS, newPass, passId, passOpen, passPrize, passStep, passText, type PassKind, type SeasonKey, TUTOR_REWARD, TUTOR_STEPS, tutorNext, tutorPrey, type TutorStep, isRegionOfferKey, isCannonKey, missionBlock, missionDef, visitSpot, VISIT_RADIUS, priceWith, repTier, seasonOfCoin, shipStats,
   GUIDE_LEVEL, openTest, seekOf, suggestMission, type Focus, type MonsterKey,
   type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
   type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
@@ -146,6 +146,7 @@ export abstract class Loja extends Oficina {
     if (action === 'abandon') {
       if (prog == null) return;
       delete ms.active[id];
+      logMission(ms, id, this.now(), true);
       if (ms.foc === id) delete ms.foc;
       this.ev.notify(s, `Missão abandonada: ${def.name}.`);
       this.ev.progress(s);
@@ -162,7 +163,7 @@ export abstract class Loja extends Oficina {
       if (Object.keys(ms.active).length >= MAX_ACTIVE_MISSIONS) {
         this.ev.notify(s, `No máximo ${MAX_ACTIVE_MISSIONS} missões ao mesmo tempo.`, 'bad'); return;
       }
-      ms.active[id] = 0; ms.foc = id;
+      ms.active[id] = 0; ms.foc = id; (ms.at ??= {})[id] = this.now();
       this.ev.notify(s, `Missão aceita: ${def.name}.`, 'good');
       this.tutorStep(s, 'missao');
       this.ev.progress(s);
@@ -172,6 +173,7 @@ export abstract class Loja extends Oficina {
     if (prog == null) return;
     if (prog < def.goal.count) { this.ev.notify(s, `Ainda falta: ${prog}/${def.goal.count}.`, 'bad'); return; }
     delete ms.active[id];
+    logMission(ms, id, this.now());
     if (ms.foc === id) delete ms.foc;
     if (!def.repeat) ms.done.push(id);
     if (def.fim) this.ev.notify(s, def.fim, 'good');
@@ -201,7 +203,7 @@ export abstract class Loja extends Oficina {
       delete t.off;
       s.gold += TUTOR_REWARD.gold;
       const story = suggestMission(s.missions, s.level); // a história começa onde o roteiro acaba
-      if (story && missionDef(story).fim && Object.keys(s.missions.active).length < MAX_ACTIVE_MISSIONS) { s.missions.active[story] = 0; s.missions.foc = story; }
+      if (story && missionDef(story).fim && Object.keys(s.missions.active).length < MAX_ACTIVE_MISSIONS) { s.missions.active[story] = 0; s.missions.foc = story; (s.missions.at ??= {})[story] = this.now(); }
       this.ev.notify(s, `Primeiros passos concluídos: ${TUTOR_REWARD.gold} de ouro e ${this.addPearls(s, TUTOR_REWARD.pearls)}.`, 'good');
     }
     this.ev.progress(s);

@@ -18,7 +18,7 @@ export const KEY_ACTIONS = {
   skills: 'Talentos',
   league: 'Liga e eventos',
   career: 'Carreira',
-  workshop: 'Oficina',
+  workshop: 'Oficina', tavern: 'Taverna',
   hud: 'Travar / soltar o HUD',
   mute: 'Silenciar o som',
   slot1: 'Atalho 1', slot2: 'Atalho 2', slot3: 'Atalho 3', slot4: 'Atalho 4', slot5: 'Atalho 5',
@@ -33,7 +33,7 @@ export type KeyAction = keyof typeof KEY_ACTIONS;
 export const KEY_ACTION_KEYS = Object.keys(KEY_ACTIONS) as KeyAction[];
 const DEFAULT_KEYS: Record<KeyAction, string> = {
   attack: ' ', repair: 'r', kit: 'k', cross: 'f', board: 'b', target: 'Tab', center: 'c', camUp: 'ArrowUp', camLeft: 'ArrowLeft', camDown: 'ArrowDown', camRight: 'ArrowRight', camFree: 'y', zoomIn: '=', zoomOut: '-',
-  shop: 'l', world: 'm', skills: 't', league: 'g', career: 'j', workshop: 'o', hud: 'u', mute: 'n',
+  shop: 'l', world: 'm', skills: 't', league: 'g', career: 'j', workshop: 'o', tavern: 'y', hud: 'u', mute: 'n',
   slot1: '1', slot2: '2', slot3: '3', slot4: '4', slot5: '5', slot6: '6', slot7: '7', slot8: '8', slot9: '9', slot10: '0',
   slot11: '', slot12: '', slot13: '', slot14: '', slot15: '', slot16: '', slot17: '', slot18: '', slot19: '', slot20: '',
   ship: 'v', missions: 'q', clan: 'x', equip: 'e',

@@ -382,16 +382,28 @@ export interface MissionState {
   runs?: SavedRuns;
   /** objetivo que o capitão pôs em destaque (veja rumo.ts) */
   foc?: Focus;
+  /** quando cada missão ativa foi aceita (ms) */
+  at?: Partial<Record<MissionKey, number>>;
+  /** histórico: as últimas recebidas e abandonadas, da mais nova para a mais antiga */
+  log?: MissionLog[];
+}
+/** Linha do histórico. `x`: abandonada (sem ele, cumprida). */
+export interface MissionLog { k: MissionKey; t: number; x?: 1 }
+export const MISSION_LOG_MAX = 40;
+/** Anota no histórico o fim de uma missão e esquece quando ela foi aceita. */
+export function logMission(m: MissionState, k: MissionKey, t: number, dropped = false) {
+  if (m.at) { delete m.at[k]; if (!Object.keys(m.at).length) delete m.at; }
+  m.log = [{ k, t, ...(dropped ? { x: 1 as const } : {}) }, ...(m.log ?? [])].slice(0, MISSION_LOG_MAX);
 }
 /** Missão ativa ou o Teste de Ascensão. */
 export type Focus = MissionKey | 'teste';
 export const isFocus = (k: unknown): k is Focus => k === 'teste' || isMissionKey(k);
-export const cloneMissions = (m: MissionState): MissionState => ({ active: { ...m.active }, done: [...m.done], ...(m.foc ? { foc: m.foc } : {}), tests: m.tests ?? 0, prog: [...(m.prog ?? [])], ...(m.day ? { day: { ...m.day, p: [...m.day.p] } } : {}), ...(m.pass ? { pass: clonePass(m.pass) } : {}), ...(m.tut ? { tut: { ...m.tut, d: [...m.tut.d] } } : {}), ...(m.runs ? { runs: structuredClone(m.runs) } : {}) });
+export const cloneMissions = (m: MissionState): MissionState => ({ active: { ...m.active }, done: [...m.done], ...(m.foc ? { foc: m.foc } : {}), ...(m.at ? { at: { ...m.at } } : {}), ...(m.log ? { log: m.log.map((x) => ({ ...x })) } : {}), tests: m.tests ?? 0, prog: [...(m.prog ?? [])], ...(m.day ? { day: { ...m.day, p: [...m.day.p] } } : {}), ...(m.pass ? { pass: clonePass(m.pass) } : {}), ...(m.tut ? { tut: { ...m.tut, d: [...m.tut.d] } } : {}), ...(m.runs ? { runs: structuredClone(m.runs) } : {}) });
 export const NO_MISSIONS: MissionState = { active: {}, done: [] };
 
 /** Limpa o que vem do banco: chaves conhecidas, progresso dentro do objetivo, sem passar do limite. */
 export function normalizeMissions(raw: unknown): MissionState {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { active?: unknown; done?: unknown; tests?: unknown; prog?: unknown; day?: unknown; tut?: unknown; runs?: unknown; pass?: unknown; foc?: unknown };
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { active?: unknown; done?: unknown; tests?: unknown; prog?: unknown; day?: unknown; tut?: unknown; runs?: unknown; pass?: unknown; foc?: unknown; at?: unknown; log?: unknown };
   const runs = normalizeRuns(o.runs);
   const pass = normalizePass(o.pass), day = normalizeDaily(o.day), tut = normalizeTutor(o.tut);
   const int = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
@@ -402,7 +414,12 @@ export function normalizeMissions(raw: unknown): MissionState {
     if (!(k in a) || done.includes(k) || Object.keys(active).length >= MAX_ACTIVE_MISSIONS) continue;
     active[k] = Math.max(0, Math.min(missionDef(k).goal.count, Math.floor(Number(a[k]) || 0)));
   }
-  return { active, done, ...(isFocus(o.foc) ? { foc: o.foc } : {}), tests: int(o.tests, 8), prog: Array.isArray(o.prog) ? o.prog.slice(0, 2).map((v) => int(v, 99)) : [], ...(day ? { day } : {}), ...(pass ? { pass } : {}), ...(tut ? { tut } : {}), ...(Object.keys(runs).length ? { runs } : {}) };
+  const when = (v: unknown) => { const n = Math.floor(Number(v)); return n > 0 && Number.isSafeInteger(n) ? n : 0; };
+  const srcAt = (o.at && typeof o.at === 'object' ? o.at : {}) as Record<string, unknown>;
+  const at = Object.fromEntries((Object.keys(active) as MissionKey[]).map((k) => [k, when(srcAt[k])] as const).filter(([, t]) => t)) as MissionState['at'];
+  const log = (Array.isArray(o.log) ? o.log : []).filter((x): x is MissionLog => !!x && typeof x === 'object' && isMissionKey((x as MissionLog).k) && !!when((x as MissionLog).t))
+    .slice(0, MISSION_LOG_MAX).map((x): MissionLog => ({ k: x.k, t: when(x.t), ...(x.x ? { x: 1 } : {}) }));
+  return { active, done, ...(Object.keys(at!).length ? { at } : {}), ...(log.length ? { log } : {}), ...(isFocus(o.foc) ? { foc: o.foc } : {}), tests: int(o.tests, 8), prog: Array.isArray(o.prog) ? o.prog.slice(0, 2).map((v) => int(v, 99)) : [], ...(day ? { day } : {}), ...(pass ? { pass } : {}), ...(tut ? { tut } : {}), ...(Object.keys(runs).length ? { runs } : {}) };
 }
 
 /** Capítulos da história, na ordem. */

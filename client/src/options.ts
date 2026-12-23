@@ -17,7 +17,7 @@ export const showOptions = (t: Tab) => { tab = t; };
 /** Teclas agrupadas por assunto. */
 const KEY_GROUPS: [string, (a: KeyAction) => boolean][] = [
   ['Combate', (a) => ['attack', 'target', 'untarget', 'repair', 'kit', 'board', 'cross'].includes(a)],
-  ['Janelas', (a) => ['ship', 'skills', 'equip', 'workshop', 'shop', 'missions', 'world', 'career', 'league', 'clan'].includes(a)],
+  ['Janelas', (a) => ['ship', 'skills', 'equip', 'workshop', 'tavern', 'shop', 'missions', 'world', 'career', 'league', 'clan'].includes(a)],
   ['Câmera', (a) => ['camUp', 'camLeft', 'camDown', 'camRight', 'camFree', 'center', 'zoomIn', 'zoomOut'].includes(a)],
   ['Tela e som', (a) => ['hud', 'mute'].includes(a)],
   ['Barra de atalhos', (a) => /^slot\d$|^slot10$/.test(a)],

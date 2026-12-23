@@ -63,6 +63,16 @@ export function boardCrew(marujos: number, sabres: number, crewCap: number) {
   const crew = Math.max(0, Math.min(marujos, crewCap));
   return { crew, sabres: Math.max(0, Math.min(sabres, crew)) };
 }
+/** Quantos marujos e sabres o capitão quer a bordo; o que falta aqui sobe até o limite do navio. */
+export interface CrewWant { m?: number; s?: number }
+/** Quem está a bordo agora: o que o capitão pediu, até onde há gente na armazenagem e lugar no navio. */
+export const crewAboard = (want: CrewWant | undefined, stock: { marujo: number; sabre: number }, crewCap: number) =>
+  boardCrew(Math.min(stock.marujo, want?.m ?? Infinity), Math.min(stock.sabre, want?.s ?? Infinity), crewCap);
+export function normalizeCrewWant(raw: unknown): CrewWant | null {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { m?: unknown; s?: unknown }, n = (v: unknown) => (typeof v === 'number' && v >= 0 && v < 1000 ? Math.floor(v) : null);
+  const men = n(o.m), blades = n(o.s);
+  return men == null && blades == null ? null : { ...(men != null ? { m: men } : {}), ...(blades != null ? { s: blades } : {}) };
+}
 /** Valor de abordagem: força do nível do capitão + marujos + sabres (marujo armado luta por dois). */
 export const boardPower = (captainRank: number, crew: number, sabres: number) => captainRank + crew + sabres;
 /** Defesa do convés pirata. */

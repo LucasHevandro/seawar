@@ -190,7 +190,7 @@ export abstract class Oficina extends Tesouros {
       if (d.pearls && s.pearls < d.pearls) { no(`Faltam ${d.pearls - s.pearls} pérolas.`); return; }
       s.gold -= d.gold ?? 0; s.pearls -= d.pearls ?? 0;
       s.crew[key] = { lvl: 1, xp: 0 };
-      this.ev.notify(s, `${d.icon} ${d.name} entrou para a sua Liga de Capitães.`, 'good');
+      this.ev.notify(s, `${d.icon} ${d.name} agora é seu oficial. Envie em expedição pela Taverna, aba Oficiais.`, 'good');
     } else if (action === 'send') {
       if (!m || !isExpeditionKey(exp)) return;
       const e = EXPEDITIONS[exp];

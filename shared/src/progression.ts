@@ -4,6 +4,7 @@ import { isShipKey, type ShipModelKey } from './constants.ts';
 import { CANNON_KEYS, MAX_CANNONS, type CannonCount } from './canhoes.ts';
 import { EXT_IDS, MAX_EXT, extBonus, type ExtCount, type GearState } from './gear.ts';
 import { RIGS, isRigKey, isRigSlot, rigBonus, type RigFit } from './aparelho.ts';
+import { normalizeCrewWant, type CrewWant } from './hunt.ts';
 import { addPrice, type Price } from './precos.ts';
 import { isPetKey, type PetKey } from './workshop.ts';
 import { isDesignKey, type DesignKey } from './trophies.ts';
@@ -107,7 +108,7 @@ export function normalizeSkills(raw: unknown): SkillState {
 
 // ---------- predefinições ----------
 /** Predefinição: o navio inteiro, de uma vez. O que falta (guardada por versões antigas) fica como está ao trocar. */
-export interface EquipPreset { n: string; ship?: ShipModelKey; /** canhões de cada tipo */ cn?: CannonCount; ext: ExtCount; /** figura de proa, velas e núcleo */ rig?: RigFit; pet?: PetKey | null; dsn?: DesignKey | null }
+export interface EquipPreset { n: string; ship?: ShipModelKey; /** canhões de cada tipo */ cn?: CannonCount; ext: ExtCount; /** figura de proa, velas e núcleo */ rig?: RigFit; pet?: PetKey | null; dsn?: DesignKey | null; /** piratas a bordo (null = todos os que couberem) */ cr?: CrewWant | null }
 export interface PresetState {
   /** a ativa vale pelo que está no navio agora e só é guardada ao trocar para outra */
   pre?: EquipPreset[];
@@ -130,6 +131,7 @@ export function normalizePresets(raw: unknown): PresetState {
     ext: counts(p.ext, EXT_IDS, MAX_EXT),
     ...(p.rig && typeof p.rig === 'object' ? { rig: Object.fromEntries(Object.entries(p.rig).filter(([slot, k]) => isRigSlot(slot) && isRigKey(k) && RIGS[k].slot === slot)) } : {}),
     ...(p.pet === null || isPetKey(p.pet) ? { pet: p.pet } : {}), ...(p.dsn === null || isDesignKey(p.dsn) ? { dsn: p.dsn } : {}),
+    ...(p.cr !== undefined ? { cr: normalizeCrewWant(p.cr) } : {}),
   }));
   if (!pre.length) return {};
   // as três de antes não tinham uma ativa: o navio como está vira a primeira

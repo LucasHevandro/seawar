@@ -1,14 +1,14 @@
-// Janela Oficina: gemas (encaixes por tipo e fusão), mascotes e designs.
+// Janela Oficina: gemas (encaixes por tipo e fusão) e designs.
 // O servidor confere tudo (ouro, pérolas, dobrões); aqui só mostramos e pedimos.
 import {
-  GEM, GEMS, GEM_KEYS, GEM_SLOTS, gemFreeSlot, gemFusePrice, gemStat, mulPrice, PETS, PET_KEYS, bonusText, gemName, parseGem,
+  GEM, GEMS, GEM_KEYS, GEM_SLOTS, gemFreeSlot, gemFusePrice, gemStat, mulPrice, bonusText, gemName, parseGem,
   DESIGNS, DESIGN_KEYS, type DesignKey,
-  type GemId, type GemKey, type PetKey, type Workshop,
+  type GemId, type GemKey, type Workshop,
 } from '@seawar/shared';
 import { canPay, lackText, payOk, priceHtml } from './carteira.ts';
 import { send } from './net.ts';
 import { state } from './state.ts';
-import { designIcon, petPic } from './navios.ts';
+import { designIcon } from './navios.ts';
 import { pearlOk } from './settings.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -18,7 +18,7 @@ const pearl = (n: number) => `<span class="pearl"></span> ${fmt(n)}`;
 const gemDot = (id: GemId) => { const g = parseGem(id)!; return `<span class="gem" style="background:${GEMS[g.k].color}"><i>${g.lvl}</i></span>`; };
 const gemText = (id: GemId) => { const b = gemStat(id); return bonusText(b.stat, b.v); };
 
-type Tab = 'gemas' | 'mascotes' | 'designs';
+type Tab = 'gemas' | 'designs';
 let tab: Tab = 'gemas';
 let lastKey = '';
 
@@ -28,10 +28,10 @@ export function renderOficina(force = false) {
   const key = JSON.stringify([tab, me.ws, me.gold, me.pearls, me.lvl, me.dsn, me.co.dobrao, me.model]);
   if (!force && key === lastKey) return;
   lastKey = key;
-  const tabs: [Tab, string][] = [['gemas', 'Gemas'], ['mascotes', 'Mascotes'], ['designs', 'Designs']];
+  const tabs: [Tab, string][] = [['gemas', 'Gemas'], ['designs', 'Designs']];
   $('oficinaBody').innerHTML = `<div class="cl-tabs">${tabs.map(([k, n]) => `<button data-otab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="of-wallet">${coin(me.gold)} · ${pearl(me.pearls)}${me.co.dobrao ? ` · ${priceHtml({ dobrao: me.co.dobrao })}` : ''}</div>
-    ${tab === 'gemas' ? gemsHtml(me.ws) : tab === 'designs' ? designsHtml() : petsHtml(me.ws)}`;
+    ${tab === 'gemas' ? gemsHtml(me.ws) : designsHtml()}`;
 }
 
 function gemsHtml(w: Workshop) {
@@ -77,18 +77,6 @@ function designsHtml() {
   }).join('')}`;
 }
 
-function petsHtml(w: Workshop) {
-  const me = state.me!;
-  return `<p class="shop-note">Um mascote segue o seu navio no mar. É só companhia: não muda os atributos. Troque quando quiser.</p>
-  ${PET_KEYS.map((k: PetKey) => {
-    const d = PETS[k], has = w.pets.includes(k), on = w.on === k;
-    const btn = !has ? `<button class="shop-btn" data-petbuy="${k}" ${me.lvl >= d.level && me.pearls >= d.pearls ? '' : 'disabled'}>Comprar<span>${pearl(d.pearls)}</span></button>${me.lvl < d.level ? `<small class="cl-need">nível ${d.level}</small>` : ''}`
-      : on ? `<button class="shop-btn on" data-petoff="1">A bordo · desembarcar</button>` : `<button class="shop-btn" data-petuse="${k}">Levar a bordo</button>`;
-    return `<div class="shop-row${on ? ' done' : ''}"><div class="shop-ico">${petPic(k)}</div>
-      <div class="shop-info"><b>${d.name}</b><small>${d.desc}</small></div><div class="shop-buy">${btn}</div></div>`;
-  }).join('')}`;
-}
-
 export function initOficina() {
   const body = $('oficinaBody');
   body.addEventListener('click', (e) => {
@@ -104,8 +92,5 @@ export function initOficina() {
       const id = d.gemfit as GemId, i = gemFreeSlot(state.me!.ws.ship, id);
       if (i >= 0) send({ type: 'oficina', action: 'gemFit', slot: i, id });
     }
-    else if (d.petbuy) { if (pearlOk(PETS[d.petbuy as PetKey].pearls, PETS[d.petbuy as PetKey].name)) send({ type: 'oficina', action: 'petBuy', pet: d.petbuy as PetKey }); }
-    else if (d.petuse) send({ type: 'oficina', action: 'petUse', pet: d.petuse as PetKey });
-    else if (d.petoff) send({ type: 'oficina', action: 'petOff' });
   });
 }

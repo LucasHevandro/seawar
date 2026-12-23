@@ -63,13 +63,13 @@ function hint(step: TutorStep, me: MeSnap): Hint {
     case 'atacar': case 'afundar': return hunt(me);
     case 'loja':
       if (me.gold < ARROW_PRICE) return { ...hunt(me), text: `Só o arpão fere criaturas, e ele gasta. Junte ${ARROW_PRICE} de ouro caçando para comprar mais.` };
-      return { text: `Só o arpão fere criaturas, e ele gasta. Abra a Loja (${key('shop')}) e compre mais em Suprimentos.`, glow: open('win-loja') ? ['#shopBody [data-stock="arpao"] [data-buy="1"]'] : ['#shopBtn'] };
-    case 'missao': return { text: `Missões dão ouro e experiência. Abra Missões (${key('missions')}) e aceite Primeira caçada.`, glow: open('win-missoes') ? [`#missionsBody [data-m="accept"][data-id="${FIRST}"]`, '#missionsBody [data-mtab="livres"]'] : ['#menu [data-open="missoes"]'] };
+      return { text: `Só o arpão fere criaturas, e ele gasta. Abra a Loja (${key('shop')}) e compre mais em Munição e arpões.`, glow: open('win-loja') ? ['#shopBody [data-stock="arpao"].pick [data-buy="1"]', '#shopBody [data-scat]:not([hidden]) [data-tile="stock:arpao"]', '#shopBody [data-cat="municao"]'] : ['#shopBtn'] };
+    case 'missao': return { text: `Missões dão ouro e experiência. Abra Missões (${key('missions')}) e aceite Primeira caçada.`, glow: open('win-missoes') ? [`#missionsBody [data-m="accept"][data-id="${FIRST}"]`, `#missionsBody [data-mpick="${FIRST}"]`, '#win-missoes [data-wtab="missoes"]'] : ['#menu [data-open="missoes"]'] };
     case 'receber': {
       const list = Object.entries(me.ms.active) as [MissionKey, number][], ready = list.find(([k, n]) => n >= missionDef(k).goal.count);
-      if (ready) return { text: `Missão cumprida! Abra Missões (${key('missions')}) e aperte Receber.`, glow: open('win-missoes') ? ['#missionsBody [data-m="claim"]:not(:disabled)', '#missionsBody [data-mtab="ativas"]'] : ['#menu [data-open="missoes"]'] };
+      if (ready) return { text: `Missão cumprida! Abra Missões (${key('missions')}) e aperte Receber.`, glow: open('win-missoes') ? ['#missionsBody [data-m="claim"]:not(:disabled)', '#missionsBody [data-mpick].ready', '#win-missoes [data-wtab="missoes"]'] : ['#menu [data-open="missoes"]'] };
       const [k, n] = list[0] ?? [];
-      if (!k) return { text: `Você está sem missão: abra Missões (${key('missions')}) e aceite uma.`, glow: open('win-missoes') ? [`#missionsBody [data-m="accept"]`] : ['#menu [data-open="missoes"]'] };
+      if (!k) return { text: `Você está sem missão: abra Missões (${key('missions')}) e aceite uma.`, glow: open('win-missoes') ? ['#missionsBody [data-m="accept"]:not(:disabled)', '#missionsBody .ms-rows .free', '#win-missoes [data-wtab="missoes"]'] : ['#menu [data-open="missoes"]'] };
       const g = missionDef(k).goal;
       return g.kind === 'kill' ? { ...hunt(me), text: `Continue a missão: ${n} de ${g.count}. A seta aponta a próxima criatura.` } : { text: `Continue a missão: ${n} de ${g.count}. A janela Missões diz o que falta.` };
     }
