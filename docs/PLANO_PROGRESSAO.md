@@ -131,6 +131,7 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 - **Expedições salvas: publicadas na 0.7.0.** O progresso fica em `missions.runs`, sem migração.
 - **Arte das criaturas: publicada na 0.8.0.** As 31 têm folha própria, gerada por `client/tools/criaturas.js` (veja `ASSETS.md`).
 - **Arte dos piratas e almirantes: publicada na 0.9.0.** Os 21 têm folha própria, gerada por `client/tools/piratas.js`.
+- **Arte das ilhas e dos fortes: feita, ainda não publicada.** Modelos em `client/tools/lugares.js`; a escolha do desenho está em `client/src/ilhas.ts`.
 
 ## 7. Decisões tomadas
 

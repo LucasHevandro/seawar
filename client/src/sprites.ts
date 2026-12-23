@@ -32,6 +32,8 @@ export interface DrawOpts {
   scale?: number;
   /** filtro de canvas (ex.: 'hue-rotate(150deg)') para variar a cor de um sprite provisório */
   filter?: string;
+  /** o filtro não muda a parte da máscara (bandeira de clã: a cor precisa sair certa) */
+  pureTint?: boolean;
 }
 
 /** Teto da memória dos quadros já pintados, em pixels (4 bytes cada: uns 100 MB). */
@@ -132,6 +134,8 @@ class SpriteStore {
     this.slices.delete(key); this.defs.delete(key); this.images.delete(key); this.masks.delete(key); this.loading.delete(key);
     this.pending.set(key, def);
   }
+  /** Altura do desenho acima da âncora, em pixels no tamanho 1 (0 se ainda não baixou). */
+  top(key: string) { const d = this.defs.get(key); return d ? d.anchorY * d.scale : 0; }
   get count() { return this.defs.size; }
 
   private pick(def: SpriteDef, angle: number, timeMs: number, phase: number) {
@@ -145,7 +149,7 @@ class SpriteStore {
   }
 
   /** Um quadro pronto: recortado, com a cor da vela e o filtro. Pintar uma vez e guardar sai muito mais barato que filtrar a cada quadro da tela. */
-  private paint(key: string, def: SpriteDef, dir: number, frame: number, tint: string | null, filter: string) {
+  private paint(key: string, def: SpriteDef, dir: number, frame: number, tint: string | null, filter: string, pure = false) {
     const ck = `${key}|${tint}|${filter}|${dir}|${frame}`, old = this.painted.get(ck);
     if (old) { this.painted.delete(ck); this.painted.set(ck, old); return old; } // volta para o fim da fila
     const cut = this.slices.get(key), i = dir * def.frames + frame, img = cut?.frames[i] ?? this.images.get(key)!, mask = cut ? cut.masks?.[i] : this.masks.get(key);
@@ -154,6 +158,13 @@ class SpriteStore {
     const c = canvasOf(), g = c.getContext('2d')!;
     if (filter) g.filter = filter;
     g.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+    if (pure && filter && mask) { // devolve a parte da máscara como era antes do filtro
+      const m = canvasOf(), q = m.getContext('2d')!;
+      q.drawImage(mask, sx, sy, w, h, 0, 0, w, h);
+      q.globalCompositeOperation = 'source-in'; q.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+      g.filter = 'none'; g.drawImage(m, 0, 0);
+      m.width = 0;
+    }
     if (tint && mask) { // multiplica: a cor herda luz e sombra do render
       const m = canvasOf(), q = m.getContext('2d')!;
       q.drawImage(mask, sx, sy, w, h, 0, 0, w, h);
@@ -170,11 +181,11 @@ class SpriteStore {
   }
 
   /** Desenha e devolve true; false se não houver sprite (use o fallback procedural). */
-  draw(g: CanvasRenderingContext2D, key: string, x: number, y: number, { angle = 0, time = 0, tint = null, phase = 0, scale = 1, filter }: DrawOpts = {}) {
+  draw(g: CanvasRenderingContext2D, key: string, x: number, y: number, { angle = 0, time = 0, tint = null, phase = 0, scale = 1, filter, pureTint }: DrawOpts = {}) {
     const def = this.defs.get(key), img = this.images.get(key), cut = this.slices.get(key);
     if (!def || !(img || cut)) return false;
     if (def.type === 'static' && img) {
-      const s = def.scale;
+      const s = def.scale * scale;
       g.drawImage(img, Math.round(x - def.anchorX * s), Math.round(y - def.anchorY * s), img.width * s, img.height * s);
       return true;
     }
@@ -186,7 +197,7 @@ class SpriteStore {
     g.scale(s, s);
     const at = cut?.crops[dir] ?? { x: 0, y: 0 }, dx = at.x - def.anchorX, dy = at.y - def.anchorY;
     const dye = tint && (cut ? cut.masks : this.masks.has(key)) ? tint : null;
-    if (dye || filter) g.drawImage(this.paint(key, def, dir, frame, dye, filter ?? ''), dx, dy);
+    if (dye || filter) g.drawImage(this.paint(key, def, dir, frame, dye, filter ?? '', pureTint), dx, dy);
     else if (cut) g.drawImage(cut.frames[dir * def.frames + frame]!, dx, dy);
     else g.drawImage(img!, frame * fw, dir * fh, fw, fh, dx, dy, fw, fh);
     g.restore();

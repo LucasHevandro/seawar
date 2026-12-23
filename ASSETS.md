@@ -20,6 +20,7 @@ A inclinação aparece no manifesto como `"projection": { "elevation": 45 }`. Se
 
 1. Rode o projeto com `npm run dev` e abra `http://localhost:5173/tools/bake.html`.
 2. Clique em **Gerar e salvar sprites**. Isso renderiza modelos 3D provisórios (navios, criaturas, ilhas) com a câmera e a luz descritas acima e grava os PNGs e o `manifest.json` em `client/public/assets/`. Use os arquivos gerados como **gabarito** de tamanho, âncora e ordem das direções.
+   Para refazer só uma parte: **Gerar só criaturas e piratas** ou **Gerar só ilhas e fortes**. Com `?so=chave1,chave2` no endereço, só essas.
 3. Substitua cada PNG pela arte final com o mesmo nome, ou crie um nome novo e aponte o manifesto para ele.
 4. Aumente o campo `"version"` do manifesto. Isso força o navegador a baixar as imagens novas.
 
@@ -109,15 +110,10 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `<navio>_icon.webp` | miniatura do estaleiro: só um WebP, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
 | `serpe`, `abissal`, `kraken`, `colosso`… | as 31 criaturas, uma folha por chave de `MONSTERS` (`shared/src/monsters.ts`), sempre com `lazy: true`. O tamanho (`scale` de `MONSTERS`) já vem na folha: 24 direções × 8 quadros | ~110 unidades de comprimento × `scale` |
 | `corsario`, `saqueador`, `alm_farol`… | os 21 navios piratas e almirantes, uma folha por chave de `MONSTERS`, com `lazy: true`: 24 direções × 6 quadros, sem máscara de cor | comprimento da chalupa × `scale` |
-| `forte` | forte de clã (torre de pedra numa ilha, parada). Um sprite serve a todos os mares; a bandeira deve aceitar a cor do clã dono (`tint`). Sem arte, o jogo desenha uma torre procedural | base de ~70 px de diâmetro, ~140 px com a bandeira |
-| `island_0` … `island_7` | as 8 ilhas, na ordem de `ISLANDS` em `server.js` | raio do campo `r` de cada ilha |
-| `brumas_island_0` … `brumas_island_7` | rochedos do Mar das Brumas, na ordem de `MAPS.brumas.islands` em `shared/src/maps.ts` (sem arte, usa o desenho procedural) | raio do campo `r` de cada rochedo |
-| `coracao_island_0` … `coracao_island_7` | rochedos do Coração das Brumas (mapa bônus), na ordem de `MAPS.coracao.islands` | raio do campo `r` de cada rochedo |
-| `correntes_island_0` … `correntes_island_7` | ilhas do Mar das Correntes (nível 10+), na ordem de `MAPS.correntes.islands` | raio do campo `r` de cada ilha |
-| `tormenta_island_0` … `tormenta_island_7` | ilhas do Mar da Tormenta (nível 20+), na ordem de `MAPS.tormenta.islands` | raio do campo `r` de cada ilha |
-| `cinzas_island_0` … `cinzas_island_7` | ilhas de basalto do Mar das Cinzas (nível 30+), na ordem de `MAPS.cinzas.islands` | raio do campo `r` de cada ilha |
-| `naufragios_island_0` … `naufragios_island_7` | cascos encalhados do Cemitério de Naufrágios (mapa bônus), na ordem de `MAPS.naufragios.islands` | raio do campo `r` de cada casco |
-| `fenda_island_0` … `fenda_island_7` | cones de lava esfriada da Fenda Vulcânica (mapa bônus), na ordem de `MAPS.fenda.islands` | raio do campo `r` de cada cone |
+| `forte` | forte de clã sem torre construída: um torreão velho sobre um rochedo, parado. Uma direção, 6 quadros (a bandeira tremula), com `mask` na bandeira para a cor do clã dono | base de ~90 px de diâmetro no tamanho 1 (o jogo amplia de 1,6 a 2,2) |
+| `forte_ofensiva_1` … `_5`, `forte_defensiva_1` … `_5`, `forte_neutra_1` … `_5` | o forte com cada torre, nos cinco níveis: bateria de canhões, muralha com cantoneiras e feitoria. Cresce e ganha ferro (3) e ouro (5). O jogo muda a cor da pedra em cada mar (`FORT_STONE` em `client/src/ilhas.ts`) | igual ao `forte` |
+| `island_0` … `island_7` | as 8 ilhas, na ordem de `ISLANDS` em `shared/src/constants.ts` (Mar do Farol) | raio do campo `r` de cada ilha |
+| `ilha_<mar>_<tamanho><n>` | ilhas dos outros mares e das expedições. Tamanho `p`, `m` ou `g` (raio 60, 88 ou 114) e `n` de 1 a 3 nos mares, 1 a 2 nas expedições. Quem escolhe o desenho de cada ilha é `islandArt`, em `client/src/ilhas.ts`; os modelos estão em `client/tools/lugares.js` | o raio do tamanho; o jogo ajusta até ±25% para o raio `r` da ilha |
 
 O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servidor. Uma ilha desenhada muito maior ou menor que `r` fica estranha, porque o navio para "no meio da areia" ou "longe da praia".
 

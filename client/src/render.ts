@@ -10,12 +10,13 @@ import { t } from './i18n.ts';
 import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
+import { FORT_STONE, ISLAND_KEYS, fortArt, islandArt, type IslandArt } from './ilhas.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
 import { isMate } from './party.ts';
 import { clanRel } from './clan.ts';
 import { leagueState } from './league.ts';
 import { settings } from './settings.ts';
-import type { ShipSnap } from '@seawar/shared';
+import type { Circle, ShipSnap } from '@seawar/shared';
 
 /** Navios afundando: o casco inclina e desce sob a linha d'água. */
 export const sinking: { info: ShipSnap; x: number; y: number; a: number; t0: number; seed: number }[] = [];
@@ -193,7 +194,7 @@ function drawPatches(now: number) {
 }
 
 // ---------- fallbacks procedurais das peças estáticas ----------
-let islandFallbacks: (StaticSprite & { i: number })[] = [];
+let islandArts: { i: number; art: IslandArt; plain: StaticSprite | null }[] = [];
 /** Baixa já os desenhos das criaturas e dos piratas que nascem neste mar, para não trocarem de cara na frente do capitão. */
 let foeTimer = 0;
 function preloadFoes() {
@@ -207,14 +208,26 @@ function preloadFoes() {
     }
   }, 600);
 }
+/** Baixa as ilhas deste mar e tira da memória as dos outros. */
+function preloadIslands() {
+  const here = new Set(islandArts.map((f) => f.art.key));
+  for (const k of ISLAND_KEYS) if (!here.has(k)) Sprites.release(k);
+  for (const k of here) Sprites.has(k);
+}
 export function prepareWorldArt() {
   preloadFoes();
   const biome = MAPS[state.mapKey].biome;
-  islandFallbacks = state.islands.map((is, i) => ({ i, ...makeIslandSprite(is, biome) }));
+  islandArts = state.islands.map((_, i) => ({ i, art: islandArt(state.mapKey, i), plain: null }));
+  preloadIslands();
   decor = makeDecor(biome);
 }
-/** Chave do sprite da ilha: os mares de instância têm arte própria (ou o desenho procedural). */
-const islandKey = (i: number) => state.mapKey === 'principal' ? `island_${i % 8}` : `${state.mapKey}_island_${i}`;
+/** Uma ilha: a folha própria ou, enquanto ela baixa, o desenho simples. */
+function drawIsland(f: (typeof islandArts)[number], is: Circle) {
+  const sc = toScreen(is.x, is.y);
+  if (Sprites.draw(ctx, f.art.key, sc.x, sc.y, { scale: f.art.scale })) { f.plain = null; return; }
+  const p = f.plain ??= makeIslandSprite(is, MAPS[state.mapKey].biome);
+  groundBegin(); ctx.drawImage(p.canvas, is.x - p.ox, is.y - p.oy); ctx.restore();
+}
 
 // ---------- mar ----------
 /** Fundo do mar em degradê (na tela inteira, antes do zoom). */
@@ -302,11 +315,16 @@ function drawSelection(pos: { x: number; y: number }, isTarget: boolean, now: nu
   ctx.restore();
 }
 
-/** Forte de clã: torre de pedra com a bandeira do dono (arte procedural até chegar o sprite 'forte'). */
+/** Desenho do forte: muda com a torre construída e o nível dela. */
+const fortKey = (info: ShipSnap) => fortArt(info.tw, info.twl);
+/** Altura da placa de um forte: acima do mastro. */
+const fortTop = (info: ShipSnap) => { const px = Sprites.top(fortKey(info)); return px ? px / proj.H - 6 : 92; };
+/** Forte de clã, com a bandeira na cor do dono (branca sem dono). A torre simples só aparece enquanto a folha baixa. */
 function drawFort(s: ShipView, pos: { x: number; y: number }, now: number) {
   const info = s.info, size = sizeOf(info);
   const b = toScreen(pos.x, pos.y);
-  if (!Sprites.draw(ctx, 'forte', b.x, b.y, { angle: 0, time: now, tint: info.c, phase: 0, scale: 1 })) {
+  const key = fortKey(info), filter = FORT_STONE[state.mapKey];
+  if (!Sprites.has(key) || !Sprites.draw(ctx, key, b.x, b.y, { time: now, tint: info.c ?? null, phase: (info.id % 7) / 7, scale: size, ...(filter ? { filter, pureTint: true } : {}) })) {
     const r = 36 * size, h = 42 * size;
     ctx.save();
     // base de pedra (elipse no chão) e muralha
@@ -518,7 +536,7 @@ const TALL: Record<string, number> = { colosso: 106, tita: 118, senhor_fenda: 11
 function drawPlate(s: ShipView, pos: { x: number; y: number }, isMe: boolean, now: number) {
   const info = s.info, mon = monsterOf(info), size = sizeOf(info);
   if (info.fo && info.sh) drawShield(pos, size * 1.4, now);
-  const { x, y } = toScreen(pos.x, pos.y, (info.fo ? 92 : info.k === 1 && !mon?.pirate ? TALL[info.m] ?? 92 : mon ? 122 : 150) * size);
+  const { x, y } = toScreen(pos.x, pos.y, (info.fo ? fortTop(info) : info.k === 1 && !mon?.pirate ? TALL[info.m] ?? 92 : mon ? 122 : 150) * size);
   const ui = settings.ui;
   if (!(isMe ? ui.myBar : ui.bars) && !ui.names) return;
   ctx.save(); // a placa não encolhe nem cresce com o zoom
@@ -809,12 +827,6 @@ function drawSeason(kind: 'neve' | 'sol' | 'fogos' | 'nevoa', now: number) {
   }
 }
 
-function drawStatic(key: string, x: number, y: number, fallback: StaticSprite | null) {
-  const sc = toScreen(x, y);
-  if (Sprites.draw(ctx, key, sc.x, sc.y) || !fallback) return;
-  groundBegin(); ctx.drawImage(fallback.canvas, x - fallback.ox, y - fallback.oy); ctx.restore();
-}
-
 // ---------- quadro ----------
 let lastFrame = performance.now(), lastMini = 0;
 export function frame() {
@@ -861,11 +873,11 @@ export function frame() {
     drawPatches(now);
     const list: { y: number; draw: () => void }[] = [];
     for (const g of state.passages) if (near(g.x, g.y)) list.push({ y: g.y, draw: () => drawPassage(g, now) });
-    for (const f of islandFallbacks) {
+    for (const f of islandArts) {
       const is = state.islands[f.i]!;
-      if (near(is.x, is.y)) list.push({ y: is.y, draw: () => drawStatic(islandKey(f.i), is.x, is.y, f) });
+      if (near(is.x, is.y)) list.push({ y: is.y, draw: () => drawIsland(f, is) });
       // vulcão ativo: fumaça subindo da cratera
-      if (near(is.x, is.y) && MAPS[state.mapKey]?.biome === 'vulcanico' && settings.gfx.particles && Math.random() < 0.08) emit({ type: 'smoke', x: is.x + rnd(-6, 6), y: is.y + rnd(-6, 6), z: 20, vz: rnd(35, 60), vx: rnd(4, 14), vy: rnd(-4, 4), life: rnd(3, 4.5), size: is.r * 0.14, grow: is.r * 0.4 });
+      if (near(is.x, is.y) && MAPS[state.mapKey]?.biome === 'vulcanico' && settings.gfx.particles && Math.random() < 0.08) emit({ type: 'smoke', x: is.x + rnd(-6, 6), y: is.y + rnd(-6, 6), z: is.r * 0.5, vz: rnd(35, 60), vx: rnd(4, 14), vy: rnd(-4, 4), life: rnd(3, 4.5), size: is.r * 0.07, grow: is.r * 0.28 });
     }
     for (const [id, s] of ships) {
       if (s.info.d) continue;

@@ -1,5 +1,5 @@
 {
-  "version": 1798000187355,
+  "version": 1798041910656,
   "projection": {
     "elevation": 45
   },
@@ -804,6 +804,974 @@
       "frames": 6,
       "fps": 5,
       "scale": 1.313,
+      "lazy": true
+    },
+    "ilha_brumas_g1": {
+      "type": "static",
+      "image": "ilha_brumas_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 159,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_brumas_m1": {
+      "type": "static",
+      "image": "ilha_brumas_m1.webp",
+      "anchorX": 140,
+      "anchorY": 126,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_brumas_g2": {
+      "type": "static",
+      "image": "ilha_brumas_g2.webp",
+      "anchorX": 177.5,
+      "anchorY": 163,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_brumas_m2": {
+      "type": "static",
+      "image": "ilha_brumas_m2.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_brumas_p1": {
+      "type": "static",
+      "image": "ilha_brumas_p1.webp",
+      "anchorX": 99,
+      "anchorY": 89,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_brumas_p2": {
+      "type": "static",
+      "image": "ilha_brumas_p2.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_brumas_p3": {
+      "type": "static",
+      "image": "ilha_brumas_p3.webp",
+      "anchorX": 99,
+      "anchorY": 84,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_brumas_m3": {
+      "type": "static",
+      "image": "ilha_brumas_m3.webp",
+      "anchorX": 140,
+      "anchorY": 118,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_brumas_g3": {
+      "type": "static",
+      "image": "ilha_brumas_g3.webp",
+      "anchorX": 177.5,
+      "anchorY": 149,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_correntes_m1": {
+      "type": "static",
+      "image": "ilha_correntes_m1.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_correntes_g1": {
+      "type": "static",
+      "image": "ilha_correntes_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_correntes_m2": {
+      "type": "static",
+      "image": "ilha_correntes_m2.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_correntes_g2": {
+      "type": "static",
+      "image": "ilha_correntes_g2.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_correntes_p1": {
+      "type": "static",
+      "image": "ilha_correntes_p1.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_correntes_p2": {
+      "type": "static",
+      "image": "ilha_correntes_p2.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_correntes_p3": {
+      "type": "static",
+      "image": "ilha_correntes_p3.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_correntes_m3": {
+      "type": "static",
+      "image": "ilha_correntes_m3.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_correntes_g3": {
+      "type": "static",
+      "image": "ilha_correntes_g3.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_tormenta_m1": {
+      "type": "static",
+      "image": "ilha_tormenta_m1.webp",
+      "anchorX": 140,
+      "anchorY": 121,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_tormenta_m2": {
+      "type": "static",
+      "image": "ilha_tormenta_m2.webp",
+      "anchorX": 140,
+      "anchorY": 133,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_tormenta_g1": {
+      "type": "static",
+      "image": "ilha_tormenta_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 157,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_tormenta_m3": {
+      "type": "static",
+      "image": "ilha_tormenta_m3.webp",
+      "anchorX": 140,
+      "anchorY": 123,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_tormenta_p1": {
+      "type": "static",
+      "image": "ilha_tormenta_p1.webp",
+      "anchorX": 99,
+      "anchorY": 89,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_tormenta_p2": {
+      "type": "static",
+      "image": "ilha_tormenta_p2.webp",
+      "anchorX": 99,
+      "anchorY": 85,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_tormenta_p3": {
+      "type": "static",
+      "image": "ilha_tormenta_p3.webp",
+      "anchorX": 99,
+      "anchorY": 88,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_tormenta_g2": {
+      "type": "static",
+      "image": "ilha_tormenta_g2.webp",
+      "anchorX": 177.5,
+      "anchorY": 178,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_tormenta_g3": {
+      "type": "static",
+      "image": "ilha_tormenta_g3.webp",
+      "anchorX": 177.5,
+      "anchorY": 157,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_sargaco_m1": {
+      "type": "static",
+      "image": "ilha_sargaco_m1.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_sargaco_m2": {
+      "type": "static",
+      "image": "ilha_sargaco_m2.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_sargaco_g1": {
+      "type": "static",
+      "image": "ilha_sargaco_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_sargaco_m3": {
+      "type": "static",
+      "image": "ilha_sargaco_m3.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_sargaco_p1": {
+      "type": "static",
+      "image": "ilha_sargaco_p1.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_sargaco_p2": {
+      "type": "static",
+      "image": "ilha_sargaco_p2.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_sargaco_p3": {
+      "type": "static",
+      "image": "ilha_sargaco_p3.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_sargaco_g2": {
+      "type": "static",
+      "image": "ilha_sargaco_g2.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_sargaco_g3": {
+      "type": "static",
+      "image": "ilha_sargaco_g3.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_degelo_g1": {
+      "type": "static",
+      "image": "ilha_degelo_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 143,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_degelo_m1": {
+      "type": "static",
+      "image": "ilha_degelo_m1.webp",
+      "anchorX": 140,
+      "anchorY": 124,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_degelo_g2": {
+      "type": "static",
+      "image": "ilha_degelo_g2.webp",
+      "anchorX": 177.5,
+      "anchorY": 157,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_degelo_m2": {
+      "type": "static",
+      "image": "ilha_degelo_m2.webp",
+      "anchorX": 140,
+      "anchorY": 111,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_degelo_p1": {
+      "type": "static",
+      "image": "ilha_degelo_p1.webp",
+      "anchorX": 99,
+      "anchorY": 86,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_degelo_p2": {
+      "type": "static",
+      "image": "ilha_degelo_p2.webp",
+      "anchorX": 99,
+      "anchorY": 89,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_degelo_p3": {
+      "type": "static",
+      "image": "ilha_degelo_p3.webp",
+      "anchorX": 99,
+      "anchorY": 77,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_degelo_m3": {
+      "type": "static",
+      "image": "ilha_degelo_m3.webp",
+      "anchorX": 140,
+      "anchorY": 120,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_degelo_g3": {
+      "type": "static",
+      "image": "ilha_degelo_g3.webp",
+      "anchorX": 177.5,
+      "anchorY": 151,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_cinzas_g1": {
+      "type": "static",
+      "image": "ilha_cinzas_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_cinzas_m1": {
+      "type": "static",
+      "image": "ilha_cinzas_m1.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_cinzas_m2": {
+      "type": "static",
+      "image": "ilha_cinzas_m2.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_cinzas_g2": {
+      "type": "static",
+      "image": "ilha_cinzas_g2.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_cinzas_p1": {
+      "type": "static",
+      "image": "ilha_cinzas_p1.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_cinzas_p2": {
+      "type": "static",
+      "image": "ilha_cinzas_p2.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_cinzas_p3": {
+      "type": "static",
+      "image": "ilha_cinzas_p3.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_cinzas_m3": {
+      "type": "static",
+      "image": "ilha_cinzas_m3.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_cinzas_g3": {
+      "type": "static",
+      "image": "ilha_cinzas_g3.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_miragens_g1": {
+      "type": "static",
+      "image": "ilha_miragens_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_miragens_m1": {
+      "type": "static",
+      "image": "ilha_miragens_m1.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_miragens_g2": {
+      "type": "static",
+      "image": "ilha_miragens_g2.webp",
+      "anchorX": 177.5,
+      "anchorY": 131,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_miragens_m2": {
+      "type": "static",
+      "image": "ilha_miragens_m2.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_miragens_p1": {
+      "type": "static",
+      "image": "ilha_miragens_p1.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_miragens_p2": {
+      "type": "static",
+      "image": "ilha_miragens_p2.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_miragens_p3": {
+      "type": "static",
+      "image": "ilha_miragens_p3.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_miragens_m3": {
+      "type": "static",
+      "image": "ilha_miragens_m3.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_miragens_g3": {
+      "type": "static",
+      "image": "ilha_miragens_g3.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_eclipse_g1": {
+      "type": "static",
+      "image": "ilha_eclipse_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_eclipse_g2": {
+      "type": "static",
+      "image": "ilha_eclipse_g2.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_eclipse_m1": {
+      "type": "static",
+      "image": "ilha_eclipse_m1.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_eclipse_g3": {
+      "type": "static",
+      "image": "ilha_eclipse_g3.webp",
+      "anchorX": 177.5,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_eclipse_p1": {
+      "type": "static",
+      "image": "ilha_eclipse_p1.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_eclipse_p2": {
+      "type": "static",
+      "image": "ilha_eclipse_p2.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_eclipse_p3": {
+      "type": "static",
+      "image": "ilha_eclipse_p3.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_eclipse_m2": {
+      "type": "static",
+      "image": "ilha_eclipse_m2.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_eclipse_m3": {
+      "type": "static",
+      "image": "ilha_eclipse_m3.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_motim_g1": {
+      "type": "static",
+      "image": "ilha_motim_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 131,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_motim_g2": {
+      "type": "static",
+      "image": "ilha_motim_g2.webp",
+      "anchorX": 177.5,
+      "anchorY": 135,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_motim_m1": {
+      "type": "static",
+      "image": "ilha_motim_m1.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_motim_m2": {
+      "type": "static",
+      "image": "ilha_motim_m2.webp",
+      "anchorX": 140,
+      "anchorY": 104,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_motim_p1": {
+      "type": "static",
+      "image": "ilha_motim_p1.webp",
+      "anchorX": 99,
+      "anchorY": 81,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_motim_p2": {
+      "type": "static",
+      "image": "ilha_motim_p2.webp",
+      "anchorX": 99,
+      "anchorY": 83,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_coracao_m1": {
+      "type": "static",
+      "image": "ilha_coracao_m1.webp",
+      "anchorX": 140,
+      "anchorY": 104,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_coracao_p1": {
+      "type": "static",
+      "image": "ilha_coracao_p1.webp",
+      "anchorX": 99,
+      "anchorY": 75,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_coracao_g1": {
+      "type": "static",
+      "image": "ilha_coracao_g1.webp",
+      "anchorX": 177.5,
+      "anchorY": 130,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_coracao_m2": {
+      "type": "static",
+      "image": "ilha_coracao_m2.webp",
+      "anchorX": 140,
+      "anchorY": 110,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_coracao_p2": {
+      "type": "static",
+      "image": "ilha_coracao_p2.webp",
+      "anchorX": 99,
+      "anchorY": 78,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_naufragios_m1": {
+      "type": "static",
+      "image": "ilha_naufragios_m1.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_naufragios_m2": {
+      "type": "static",
+      "image": "ilha_naufragios_m2.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_naufragios_p1": {
+      "type": "static",
+      "image": "ilha_naufragios_p1.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_naufragios_p2": {
+      "type": "static",
+      "image": "ilha_naufragios_p2.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_fenda_m1": {
+      "type": "static",
+      "image": "ilha_fenda_m1.webp",
+      "anchorX": 140,
+      "anchorY": 111,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_fenda_m2": {
+      "type": "static",
+      "image": "ilha_fenda_m2.webp",
+      "anchorX": 140,
+      "anchorY": 103,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_fenda_p1": {
+      "type": "static",
+      "image": "ilha_fenda_p1.webp",
+      "anchorX": 99,
+      "anchorY": 81,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_fenda_p2": {
+      "type": "static",
+      "image": "ilha_fenda_p2.webp",
+      "anchorX": 99,
+      "anchorY": 74,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_abismo_m1": {
+      "type": "static",
+      "image": "ilha_abismo_m1.webp",
+      "anchorX": 140,
+      "anchorY": 129,
+      "scale": 1,
+      "lazy": true
+    },
+    "ilha_abismo_m2": {
+      "type": "static",
+      "image": "ilha_abismo_m2.webp",
+      "anchorX": 140,
+      "anchorY": 123,
+      "scale": 1,
+      "lazy": true
+    },
+    "forte": {
+      "type": "directional",
+      "image": "forte.webp",
+      "mask": "forte_mask.webp",
+      "frameW": 332,
+      "frameH": 259,
+      "anchorX": 166,
+      "anchorY": 152,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_ofensiva_1": {
+      "type": "directional",
+      "image": "forte_ofensiva_1.webp",
+      "mask": "forte_ofensiva_1_mask.webp",
+      "frameW": 296,
+      "frameH": 228,
+      "anchorX": 148,
+      "anchorY": 131,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_ofensiva_2": {
+      "type": "directional",
+      "image": "forte_ofensiva_2.webp",
+      "mask": "forte_ofensiva_2_mask.webp",
+      "frameW": 328,
+      "frameH": 256,
+      "anchorX": 164,
+      "anchorY": 150,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_ofensiva_3": {
+      "type": "directional",
+      "image": "forte_ofensiva_3.webp",
+      "mask": "forte_ofensiva_3_mask.webp",
+      "frameW": 330,
+      "frameH": 257,
+      "anchorX": 165,
+      "anchorY": 151,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_ofensiva_4": {
+      "type": "directional",
+      "image": "forte_ofensiva_4.webp",
+      "mask": "forte_ofensiva_4_mask.webp",
+      "frameW": 388,
+      "frameH": 305,
+      "anchorX": 194,
+      "anchorY": 183,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_ofensiva_5": {
+      "type": "directional",
+      "image": "forte_ofensiva_5.webp",
+      "mask": "forte_ofensiva_5_mask.webp",
+      "frameW": 390,
+      "frameH": 306,
+      "anchorX": 195,
+      "anchorY": 184,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_defensiva_1": {
+      "type": "directional",
+      "image": "forte_defensiva_1.webp",
+      "mask": "forte_defensiva_1_mask.webp",
+      "frameW": 292,
+      "frameH": 225,
+      "anchorX": 146,
+      "anchorY": 129,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_defensiva_2": {
+      "type": "directional",
+      "image": "forte_defensiva_2.webp",
+      "mask": "forte_defensiva_2_mask.webp",
+      "frameW": 348,
+      "frameH": 272,
+      "anchorX": 174,
+      "anchorY": 161,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_defensiva_3": {
+      "type": "directional",
+      "image": "forte_defensiva_3.webp",
+      "mask": "forte_defensiva_3_mask.webp",
+      "frameW": 364,
+      "frameH": 284,
+      "anchorX": 182,
+      "anchorY": 169,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_defensiva_4": {
+      "type": "directional",
+      "image": "forte_defensiva_4.webp",
+      "mask": "forte_defensiva_4_mask.webp",
+      "frameW": 378,
+      "frameH": 297,
+      "anchorX": 189,
+      "anchorY": 178,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_defensiva_5": {
+      "type": "directional",
+      "image": "forte_defensiva_5.webp",
+      "mask": "forte_defensiva_5_mask.webp",
+      "frameW": 394,
+      "frameH": 311,
+      "anchorX": 197,
+      "anchorY": 187,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_neutra_1": {
+      "type": "directional",
+      "image": "forte_neutra_1.webp",
+      "mask": "forte_neutra_1_mask.webp",
+      "frameW": 354,
+      "frameH": 272,
+      "anchorX": 177,
+      "anchorY": 156,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_neutra_2": {
+      "type": "directional",
+      "image": "forte_neutra_2.webp",
+      "mask": "forte_neutra_2_mask.webp",
+      "frameW": 366,
+      "frameH": 281,
+      "anchorX": 183,
+      "anchorY": 162,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_neutra_3": {
+      "type": "directional",
+      "image": "forte_neutra_3.webp",
+      "mask": "forte_neutra_3_mask.webp",
+      "frameW": 408,
+      "frameH": 316,
+      "anchorX": 204,
+      "anchorY": 186,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_neutra_4": {
+      "type": "directional",
+      "image": "forte_neutra_4.webp",
+      "mask": "forte_neutra_4_mask.webp",
+      "frameW": 418,
+      "frameH": 326,
+      "anchorX": 209,
+      "anchorY": 193,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
+      "lazy": true
+    },
+    "forte_neutra_5": {
+      "type": "directional",
+      "image": "forte_neutra_5.webp",
+      "mask": "forte_neutra_5_mask.webp",
+      "frameW": 426,
+      "frameH": 333,
+      "anchorX": 213,
+      "anchorY": 197,
+      "directions": 1,
+      "frames": 6,
+      "fps": 6,
+      "scale": 0.5882,
       "lazy": true
     }
   }

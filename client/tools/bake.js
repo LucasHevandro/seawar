@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { ISLANDS as islands, MONSTERS } from '@seawar/shared';
 import { CRIATURAS } from './criaturas.js';
 import { PIRATAS, enfeites, velaPirata } from './piratas.js';
+import { ILHAS, forte } from './lugares.js';
+import { FORT_ART_KEYS, ISLAND_KEYS, ISLAND_SIZES } from '../src/ilhas.ts';
 
 // ===== Convenções (as mesmas do ASSETS.md) =====
 const ELEVATION = 45;                                // inclinação da câmera, em graus
@@ -447,8 +449,8 @@ function cropToContent(sheet, sx, sy, w, h, pad) {
   c.getContext('2d').drawImage(sheet, sx + x0, sy + y0, c.width, c.height, 0, 0, c.width, c.height);
   return c;
 }
-function bakeStatic(root, w, h, ax, ay, shadowExtent) {
-  const scene = makeScene(shadowExtent); scene.add(root);
+function bakeStatic(root, w, h, ax, ay, shadowExtent, fill = 0) {
+  const scene = makeScene(shadowExtent, fill); scene.add(root);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   c.getContext('2d').drawImage(grab(scene, makeCamera(w, h, ax, ay), w, h), 0, 0);
   return c;
@@ -521,6 +523,52 @@ window.provaCriaturas = async (keys = ENEMIES, s = 1.3, dirs = [0, 3, 6, 15], f 
   });
   c.id = 'prova'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:9;width:' + Math.min(1600, c.width) + 'px'; document.getElementById('prova')?.remove(); document.body.append(c); return [c.width, c.height];
 };
+// ===== Ilhas dos outros mares e fortes =====
+/** Modelo de um lugar pela chave: ilha_<mar>_<tamanho><n>, forte ou forte_<torre>_<nível>. `f`: fase da bandeira. */
+function placeModel(key, f = 0) {
+  if (key.startsWith('forte')) { const [, tipo, nv] = key.split('_'); return forte(tipo ?? null, Number(nv ?? 1), f, paintable({ side: THREE.DoubleSide, roughness: 0.9 })); }
+  const [, sea, v] = key.split('_'), n = Number(v[1]);
+  return ILHAS[sea](ISLAND_SIZES[v[0]], [...key].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7), n);
+}
+const PLACES = [...ISLAND_KEYS, ...FORT_ART_KEYS];
+/** Forte de tamanho 1 a 2,2 no jogo: a folha sai no meio do caminho. */
+const FORT_BAKE = 1.7;
+/** Luz de frente das ilhas, para troncos, colunas e cascos não virarem silhueta. */
+const ISLAND_FILL = 1.1;
+async function bakePlaces(sprites, only = PLACES) {
+  for (const key of only) {
+    if (key.startsWith('forte')) {
+      const build = (f) => { const g = placeModel(key, f), root = new THREE.Group(); g.scale.setScalar(FORT_BAKE); root.add(g); return root; };
+      const def = { ...creatureFrame((f) => placeModel(key, f), FORT_BAKE), directions: 1, frames: 6 };
+      const r = await bakeDirectional({ ...def, build, mask: true, shadowExtent: def.frameW * 0.6, fill: 1.6 });
+      await save(`${key}.webp`, await toBlob(poucaTransparencia(r.sheet), false, 0.8)); await save(`${key}_mask.webp`, await toBlob(r.mask, true));
+      sprites[key] = { type: 'directional', image: `${key}.webp`, mask: `${key}_mask.webp`, ...def, fps: 6, scale: +(1 / FORT_BAKE).toFixed(4), lazy: true };
+      continue;
+    }
+    const root = placeModel(key), R = ISLAND_SIZES[key.split('_')[2][0]] * 1.45, H = new THREE.Box3().setFromObject(root).max.y;
+    const w = Math.ceil(R * 2 + 24), top = Math.ceil(Math.max(R, R * 0.45 + H) * K + 12), h = Math.ceil(top + R * K + 14);
+    const c = bakeStatic(root, w, h, w / 2, top, R + 60, ISLAND_FILL);
+    await save(`${key}.webp`, await toBlob(poucaTransparencia(c), false, 0.8));
+    sprites[key] = { type: 'static', image: `${key}.webp`, anchorX: w / 2, anchorY: top, scale: 1, lazy: true };
+    await new Promise((r) => setTimeout(r));
+  }
+}
+/** Só para olhar ilhas e fortes, sem gravar. */
+window.provaLugares = (keys = PLACES, s = 1, cw = 340, ch = 300) => {
+  const cols = Math.floor(1560 / cw), c = document.createElement('canvas'); c.width = cw * cols; c.height = ch * Math.ceil(keys.length / cols); const g = c.getContext('2d'); g.fillStyle = '#2a4446'; g.fillRect(0, 0, c.width, c.height);
+  keys.forEach((k, n) => { const x = n % cols * cw, y = Math.floor(n / cols) * ch, scene = makeScene(240, k.startsWith('forte') ? 1.6 : ISLAND_FILL), m = placeModel(k, 0.2), q = new THREE.Group(); q.add(m); q.scale.setScalar(s); scene.add(q); g.drawImage(grab(scene, makeCamera(cw, ch, cw / 2, ch * 0.58), cw, ch), x, y); g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText(k, x + 8, y + 18); });
+  c.id = 'prova'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:9;width:' + c.width + 'px'; document.getElementById('prova')?.remove(); document.body.append(c); return [c.width, c.height];
+};
+document.getElementById('lugares').onclick = async (e) => {
+  e.target.disabled = true; statusEl.textContent = '';
+  try {
+    const m = await (await fetch('/assets/manifest.json', { cache: 'no-store' })).json();
+    await bakePlaces(m.sprites, new URLSearchParams(location.search).get('so')?.split(',')); m.version = Date.now();
+    await save('manifest.json', new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }));
+    say('\nPronto. Recarregue o jogo para ver as ilhas e os fortes.');
+  } catch (err) { say('✘ ' + err.message); console.error(err); }
+  e.target.disabled = false;
+};
 document.getElementById('bichos').onclick = async (e) => {
   e.target.disabled = true; statusEl.textContent = ''; document.getElementById('previews').innerHTML = '';
   try {
@@ -555,7 +603,9 @@ document.getElementById('go').onclick = async (e) => {
 
     await bakeCreatures(sprites);
 
-    say('Renderizando ilhas e porto…');
+    await bakePlaces(sprites);
+
+    say('Renderizando as ilhas do Mar do Farol…');
     for (let i = 0; i < islands.length; i++) {
       const is = islands[i], { root, peak } = buildIsland(is);
       const R = is.r * 1.5, w = Math.ceil(R * 2 + 20), top = Math.ceil(R * K + (peak + 40) * Math.cos(ELEVATION * Math.PI / 180) + 20);

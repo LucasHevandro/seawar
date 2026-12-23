@@ -1,5 +1,11 @@
 # Mudanças
 
+## Em preparação — ilhas e fortes com desenho próprio
+
+- Cada mar ganhou as suas ilhas: faróis em ruína nas Brumas, coqueirais e vilas de pescadores nas Correntes, agulhas negras com neve na Tormenta, vulcões nas Cinzas, atóis no Sargaço, geleiras no Degelo, dunas e oásis nas Miragens e um império afundado no Eclipse. A Baía do Motim e as quatro expedições também.
+- Os fortes de clã mudam de desenho com a torre construída (canhões, muralha ou feitoria) e crescem a cada nível, com ferro no 3 e ouro no 5. Sem torre, são um torreão velho. A bandeira continua na cor do clã, e a pedra acompanha o mar.
+- As ilhas só são baixadas no mar em que o capitão está e saem da memória quando ele muda de mar.
+
 ## 0.9.0 — navios piratas com desenho próprio
 
 - Os 14 navios piratas e os 7 almirantes ganharam desenho próprio, em vez do navio dos jogadores escurecido: cada frota tem sua madeira, velas com emblema e enfeites do mar dela.
