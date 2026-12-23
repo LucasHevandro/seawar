@@ -19,7 +19,7 @@ import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { TOWERS } from '@seawar/shared';
-import { MAPS, MONSTERS, PVP, WEAPONS, ammoFor, isBeast, SHIP_MODELS, ZONES, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, zoneAt, type AmmoKey, type ZoneKey } from '@seawar/shared';
+import { MAPS, MONSTERS, PVP, WEAPONS, ammoFor, isBeast, SHIP_MODELS, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, type AmmoKey } from '@seawar/shared';
 import { toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
 import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
@@ -43,27 +43,12 @@ const AMMO_INFO: Record<AmmoKey, { label: string; icon: string; desc: string }> 
 
 const bar = (el: HTMLElement, frac: number) => live(el).css('width', (Math.max(0, Math.min(1, frac)) * 100).toFixed(1) + '%');
 
-let lastZone: ZoneKey | null = null;
-
-/** Zona onde o capitão está; avisa ao cruzar para outra. */
-function updateZone(x: number, y: number) {
+/** Nome do mar em cima da carta, com a regra de combate dele. */
+function updateSea() {
   const m = MAPS[state.mapKey], el = $live('zone');
-  if (state.mapKey !== 'principal') {
-    el.textContent = m.name + (m.pvp ? ' ⚔' : '');
-    el.css('color', m.persistent ? '#9ff5d6' : '#c9b8ff');
-    el.title = !m.persistent ? 'Mar de instância: só você e seu grupo.' : 'Combate livre entre capitães.';
-    lastZone = null;
-    return;
-  }
-  const z = zoneAt(x, y), def = ZONES[z];
-  el.textContent = def.name; el.css('color', def.color);
-  el.title = `Aqui vivem ${def.hint}.\nMar de paz: capitães não se enfrentam.`;
-  if (lastZone && lastZone !== z) {
-    const deeper = def.from > ZONES[lastZone].from;
-    const text = deeper ? `Você entrou no ${def.name}: ${def.hint}.` : `De volta: ${def.name}.`;
-    sys(text, deeper ? 'bad' : 'good'); toast(text, deeper ? 'bad' : 'good');
-  }
-  lastZone = z;
+  el.textContent = m.name + (m.pvp ? ' ⚔' : '');
+  el.css('color', state.mapKey === 'principal' ? '#8fd3a8' : m.persistent ? '#9ff5d6' : '#c9b8ff');
+  el.title = !m.persistent ? 'Mar de instância: só você e seu grupo.' : m.pvp ? 'Combate livre entre capitães.' : 'Mar de paz: capitães não se enfrentam.';
 }
 
 let lastLeagueDraw = 0;
@@ -99,7 +84,7 @@ export function updateHud() {
   if (performance.now() - lastLeagueDraw > 1000) { lastLeagueDraw = performance.now(); renderLeague(); }
   const at = state.ships.get(state.myId!)?.next ?? cam; // o navio, não a câmera (que para na borda)
   $live('coords').textContent = `${Math.round(at.x / 10)} : ${Math.round(at.y / 10)}`;
-  updateZone(at.x, at.y);
+  updateSea();
   updateEdge();
   updateMissionTracker();
   updateRun();
@@ -123,7 +108,7 @@ export function updateHud() {
     $live('tKind').textContent = target.fo
       ? `Forte de clã · Nível ${target.lv ?? 1} · ${target.cl ? `dono [${target.cl}]${rel === 'mesmo' ? ' (seu clã)' : rel === 'alianca' ? ' (aliado)' : rel === 'guerra' ? ' (em guerra)' : ''}` : 'sem dono'}${target.sh ? ' · em trégua' : ''}`
       : target.k === 1
-      ? `${monsterOf(target)?.admiral ? 'Almirante pirata' : monsterOf(target)?.pirate ? 'Navio pirata' : target.b ? 'Chefão' : 'Monstro marinho'} · Nível ${target.lv ?? 1}${state.mapKey !== 'principal' ? ` · ${state.mapName}` : isMonsterKey(target.m) ? ` · ${ZONES[MONSTERS[target.m].zone].name}` : ''}${monsterOf(target) ? isBeast(monsterOf(target)!) ? ' · só arpão, não revida' : ' · só canhão, revida' : ''}`
+      ? `${monsterOf(target)?.admiral ? 'Almirante pirata' : monsterOf(target)?.pirate ? 'Navio pirata' : target.b ? 'Chefão' : 'Monstro marinho'} · Nível ${target.lv ?? 1} · ${MAPS[state.mapKey].name}${monsterOf(target) ? isBeast(monsterOf(target)!) ? ' · só arpão, não revida' : ' · só canhão, revida' : ''}`
       : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : rel === 'mesmo' ? ' · do seu clã' : rel === 'alianca' ? ' · clã aliado' : `${rel === 'guerra' ? ' · clã em guerra' : ''}${pvpLabel(target)}`}`;
     bar($('tHp'), target.hp / target.mhp); $live('tHpText').textContent = `${target.hp} / ${target.mhp}`;
     $live('tWardBar').hidden = !target.mwd;

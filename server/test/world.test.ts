@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, CENTER, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
-  FORTS, FORT_KEYS, ZONES, monsterBand, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, hpForRank, levelPath, levelMissions, missionBlock, rankFor, topRank, xpGoal, respawnWait, PIRATE_MISSIONS, MAX_LEVEL, MAX_RANK, xpForRank, zoneAt,
+  FORTS, FORT_KEYS, PARTY, partyShare, WEAPONS, WEAPON_SWAP_DELAY, ammoFor, MAPS, BONUS, SALVO_REF, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, hpForRank, levelPath, levelMissions, missionBlock, rankFor, topRank, xpGoal, respawnWait, PIRATE_MISSIONS, MAX_LEVEL, MAX_RANK, xpForRank,
   RESPAWN_HP,
 } from '@seawar/shared';
 import { doneAt, doneFor, levelOfXp, xpAt } from './niveis.ts';
@@ -309,14 +309,8 @@ test('kit de reparo cura em combate e tem recarga', () => {
   assert.ok(a.hp > 20);
 });
 
-// ---------- zonas e criaturas ----------
-test('zonas pela distância do porto', () => {
-  assert.equal(zoneAt(CENTER.x, CENTER.y), 'calmas');
-  assert.equal(zoneAt(CENTER.x + ZONES.aberto.from + 10, CENTER.y), 'aberto');
-  assert.equal(zoneAt(150, 150), 'bravo');
-});
-
-test('cada criatura nasce na própria zona, na quantidade definida', () => {
+// ---------- criaturas ----------
+test('cada criatura nasce no seu mar, na quantidade definida', () => {
   const { world } = setup(true);
   const npcs = [...world.ships.values()].filter((s) => s.kind === 'npc');
   for (const k of MONSTER_KEYS) {
@@ -328,7 +322,6 @@ test('cada criatura nasce na própria zona, na quantidade definida', () => {
       if (here) assert.ok(mine.length >= def.count * def.pirate.fleet[0] && mine.length <= def.count * def.pirate.fleet[1], k);
     } else if (def.fort) assert.equal(mine.length, here ? FORT_KEYS.filter((f) => FORTS[f].sea === 'principal').length : 0, k); // os fortes do mar usam a mesma criatura
     else assert.equal(mine.length, here ? def.count : 0, k);
-    if (!def.pirate) for (const s of mine) assert.equal(zoneAt(s.x, s.y), MONSTERS[k].zone, `${k} em ${s.x},${s.y}`);
   }
   assert.ok(world.bossT > 0 && world.bossT < Infinity); // o chefão está agendado
 });
@@ -427,18 +420,18 @@ test('navio: só revida se atacado, persegue e desiste quando o capitão some', 
 test('navios vagam pelo mar todo, dentro do limite; monstros não saem do lugar', () => {
   const { world } = setup(true);
   const npcs = [...world.ships.values()].filter((s): s is NpcShip => s.kind === 'npc' && !s.def.fort);
-  const start = new Map(npcs.map((s) => [s.id, { x: s.x, y: s.y }])), zones = new Map<number, Set<string>>();
+  const start = new Map(npcs.map((s) => [s.id, { x: s.x, y: s.y }])), roam = new Map<number, number>();
   for (let i = 0; i < 240; i++) {
     ticks(world, 1);
     for (const s of npcs) {
       if (!s.def.pirate) continue;
-      zones.set(s.id, (zones.get(s.id) ?? new Set()).add(zoneAt(s.x, s.y)));
+      roam.set(s.id, Math.max(roam.get(s.id) ?? 0, Math.hypot(s.x - start.get(s.id)!.x, s.y - start.get(s.id)!.y)));
       assert.ok(s.x >= 40 && s.y >= 40 && s.x <= world.map.w - 40 && s.y <= world.map.h - 40);
     }
   }
   const moved = (s: NpcShip) => Math.hypot(s.x - start.get(s.id)!.x, s.y - start.get(s.id)!.y);
   assert.ok(npcs.filter((s) => !s.def.pirate).every((s) => moved(s) === 0));
-  assert.ok([...zones.values()].filter((z) => z.size > 1).length > zones.size / 2, 'a maioria cruzou zonas');
+  assert.ok([...roam.values()].filter((d) => d > 1500).length > roam.size / 2, 'a maioria atravessou boa parte do mar');
 });
 
 test('monstros nascem afastados uns dos outros', () => {
@@ -669,17 +662,21 @@ test('escudo: metade do dano enquanto dura', () => {
   assert.equal(b.shieldT, 0);
 });
 
-test('criaturas nascem espalhadas pela faixa da zona, não amontoadas', () => {
+test('no Mar do Farol, criatura fraca ou forte aparece em qualquer parte do mapa', () => {
   const { world } = setup(true);
-  for (const k of ['serpe', 'abissal', 'brasa'] as const) {
-    const { lo, hi } = monsterBand(MONSTERS[k].zone);
+  const { w, h } = world.map;
+  for (const k of ['serpe', 'brasa'] as const) {
+    const quarters = new Set<string>(); let middle = 0, border = 0;
+    for (let i = 0; i < 300; i++) {
+      const p = world.freeSpot(1), d = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
+      quarters.add(`${p.x < w / 2}${p.y < h / 2}`);
+      if (d < 1900) middle++; else if (d > 3400) border++;
+    }
+    assert.equal(quarters.size, 4);
+    assert.ok(middle > 10 && border > 10, `meio ${middle}, borda ${border}`);
+    // e as que nascem com o mar não ficam coladas
     const list = [...world.ships.values()].filter((o): o is NpcShip => o.kind === 'npc' && o.type === k);
     assert.equal(list.length, MONSTERS[k].count);
-    for (const m of list) {
-      const d = Math.hypot(m.x - CENTER.x, m.y - CENTER.y);
-      assert.ok(d >= lo && d <= hi, `${k} fora da faixa: ${d}`);
-    }
-    // nenhuma criatura colada em outra da mesma espécie
     const gap = Math.min(...list.map((a) => Math.min(...list.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y)))));
     assert.ok(gap > 150, `${k} amontoadas: ${gap}`);
   }

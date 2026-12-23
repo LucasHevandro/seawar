@@ -79,7 +79,7 @@ export interface EventDef {
 }
 export const EVENTS: Record<EventKey, EventDef> = {
   mare_dourada: { name: 'Maré Dourada', icon: '☀', desc: 'Ouro em dobro em todas as caçadas, em todos os mares.', minutes: 30, hours: [12, 20] },
-  kraken: { name: 'Caçada ao Kraken', icon: '🐙', desc: 'O Kraken sobe no Mar Bravo do Mar do Farol. Recompensa dividida pelo dano, com pérolas para todos.', minutes: 30, hours: [15, 21] },
+  kraken: { name: 'Caçada ao Kraken', icon: '🐙', desc: 'O Kraken sobe no Mar do Farol. Recompensa dividida pelo dano, com pérolas para todos.', minutes: 30, hours: [15, 21] },
   perolas: { name: 'Corrida das Pérolas', icon: '💎', desc: 'Baús de pérolas boiam pelos mares. Passe por cima para pegar.', minutes: 15, hours: [18, 22] },
 };
 export const EVENT_KEYS = Object.keys(EVENTS) as EventKey[];

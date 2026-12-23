@@ -1,7 +1,7 @@
 // Fortes, frotas piratas, almirantes, chefões, mercenários e como cada um decide o que fazer.
 import {
   withArticle,
-  ADMIRAL, AMMO, BONUS_RULES, FORT, FORTS, HARPOON, LEAGUE, MERC, MONSTERS, MONSTER_KEYS, ZONES, isBeast, isFriendlyRel, seaName, towerFx,
+  ADMIRAL, AMMO, BONUS_RULES, FORT, FORTS, HARPOON, LEAGUE, MERC, MONSTERS, MONSTER_KEYS, isBeast, isFriendlyRel, seaName, towerFx,
   type FortKey, type MonsterDef, type MonsterKey, type TowerKey,
 } from '@seawar/shared';
 import { DT, CALM, CHASE_MIN, dist, rand, type Vec, type PlayerShip, type NpcShip, type Ship, type Fort } from './comum.ts';
@@ -116,17 +116,17 @@ export abstract class Inimigos extends Movimento {
     const def = MONSTERS[type], [lo, hi] = def.pirate?.fleet ?? [1, 1];
     const n = size ?? Math.floor(rand(lo, hi + 1)), out: NpcShip[] = [];
     for (let i = 0; i < n; i++) {
-      const m = this.spawnMonster(type, at ? (i === 0 ? at : this.nearSpot(at, def, 110)) : this.freeSpot(def));
+      const m = this.spawnMonster(type, at ? (i === 0 ? at : this.nearSpot(at, 110)) : this.freeSpot());
       if (def.admiral) m.fleet = m.id; // a escolta entra nesta frota
       out.push(m);
     }
     return out;
   }
   /** Ponto válido perto de `c` (para companheiros de frota); sem nenhum, o próprio centro. */
-  protected nearSpot(c: Vec, def: MonsterDef, r: number): Vec {
+  protected nearSpot(c: Vec, r: number): Vec {
     for (let i = 0; i < 12; i++) {
       const a = rand(0, Math.PI * 2), d = rand(r * 0.6, r * 1.4), p = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
-      if (this.validSpot(p, def)) return p;
+      if (this.validSpot(p)) return p;
     }
     return { x: c.x + rand(-40, 40), y: c.y + rand(-40, 40) };
   }
@@ -141,7 +141,7 @@ export abstract class Inimigos extends Movimento {
     if (!key) return null;
     const def = MONSTERS[key], [boss] = this.spawnFleet(key, undefined, 1);
     for (let i = 0; i < ADMIRAL.escort; i++) {
-      const e = this.spawnMonster(def.admiral!.escort, this.nearSpot(boss!, MONSTERS[def.admiral!.escort], 130));
+      const e = this.spawnMonster(def.admiral!.escort, this.nearSpot(boss!, 130));
       e.fleet = boss!.fleet; e.temp = true;
     }
     this.pirateSunk = 0;
@@ -156,8 +156,7 @@ export abstract class Inimigos extends Movimento {
 
   protected spawnBoss() {
     const boss = this.spawnMonster(this.map.raid ? 'rei_motim' : 'leviata');
-    const where = this.map.key === 'principal' ? `no ${ZONES[boss.def.zone].name}` : seaName(this.map.key, 'no');
-    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `${withArticle(boss.name)} emergiu ${where}! Siga a ☠ na carta náutica e junte a frota.` });
+    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `${withArticle(boss.name)} emergiu ${seaName(this.map.key, 'no')}! Siga a ☠ na carta náutica e junte a frota.` });
   }
 
   /** Navios só brigam com quem atirou neles (ou na frota). */

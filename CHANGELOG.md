@@ -9,6 +9,9 @@
 - Depósito: tudo o que é seu, com busca, filtro e ordem. Propulsor: de onde vem a velocidade, melhoria das velas e comparação dos cascos.
 - Habilidades e Oficina continuam, por botões na coluna das predefinições.
 
+### Mares
+- Acabou a divisão em Águas Calmas, Mar Aberto e Mar Bravo: no Mar do Farol, criaturas e navios piratas aparecem em qualquer parte do mapa, como nos outros mares. A carta náutica perdeu os anéis e mostra o nome do mar.
+
 ### Regras
 - Predefinições: até 10, com nome. Cada uma guarda navio, canhões, peças, mascote e design, e o que muda no navio vale para a que está ativa.
 - A mesma extensão ou módulo serve a vários navios, uma vez em cada; antes era preciso comprar outra.

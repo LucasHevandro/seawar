@@ -36,19 +36,19 @@ export const MISSIONS = {
   // nível 1: Mar do Farol
   primeira_cacada: {
     name: 'Primeira caçada', level: 1,
-    desc: 'As serpes rondam as Águas Calmas. Afunde algumas para provar seu valor.',
+    desc: 'As serpes rondam o Mar do Farol. Afunde algumas para provar seu valor.',
     goal: { kind: 'kill', monster: 'serpe', count: 6 },
     reward: { gold: 80, xp: 80, stock: { corrente: 20, arpao: 15 } },
   },
   mar_aberto: {
-    name: 'Rumo ao Mar Aberto', level: 1,
-    desc: 'Além do anel amarelo vivem as Serpes Abissais. Volte com histórias delas.',
+    name: 'Histórias de serpes', level: 1,
+    desc: 'Serpes Abissais cruzam o Mar do Farol. Volte com histórias delas.',
     goal: { kind: 'kill', monster: 'abissal', count: 6 },
     reward: { gold: 300, xp: 200, stock: { kit: 1, arpao: 20 } },
   },
   fogo_horizonte: {
     name: 'Fogo no horizonte', level: 1,
-    desc: 'No Mar Bravo, Serpes de Brasa incendeiam cascos. Apague algumas.',
+    desc: 'Serpes de Brasa incendeiam cascos. Apague algumas.',
     goal: { kind: 'kill', monster: 'brasa', count: 6 },
     reward: { gold: 700, xp: 400, stock: { brasa: 30, arpao: 25 } },
   },
@@ -260,8 +260,8 @@ export const MISSIONS = {
     reward: { gold: 300, xp: 250, stock: { kit: 1 } },
   },
   contrato_abissais: {
-    name: 'Contrato: patrulha do Mar Aberto', level: 1, repeat: true,
-    desc: 'Mantenha as rotas do Mar Aberto livres de Serpes Abissais.',
+    name: 'Contrato: patrulha do Farol', level: 1, repeat: true,
+    desc: 'Mantenha as rotas do Mar do Farol livres de Serpes Abissais.',
     goal: { kind: 'kill', monster: 'abissal', count: 6 },
     reward: { gold: 400, xp: 300, stock: { corrente: 20 } },
   },
@@ -297,7 +297,7 @@ export const MISSIONS = {
   },
   contrato_piratas: {
     name: 'Contrato: rota dos corsários', level: 1, repeat: true,
-    desc: 'Frotas piratas saqueiam os mercantes do Mar Aberto. Afunde ou tome os navios.',
+    desc: 'Frotas piratas saqueiam os mercantes do Mar do Farol. Afunde ou tome os navios.',
     goal: { kind: 'pirate', count: 6 },
     reward: { gold: 500, xp: 400, stock: { arpao: 25 } },
   },

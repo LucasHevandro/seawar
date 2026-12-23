@@ -11,7 +11,7 @@ export const WORLD = { w: 8600, h: 8600 } as const;
 
 export interface Circle { x: number; y: number; r: number }
 
-/** Meio do Mar do Farol: centro das zonas, chegada dos capitães novos e largada da regata. */
+/** Meio do Mar do Farol: chegada dos capitães novos e largada da regata. */
 export const CENTER = { x: 4300, y: 4300 } as const;
 
 // Ilhas fixas (bloqueiam navegação). A ordem define as chaves island_0..island_N dos sprites.

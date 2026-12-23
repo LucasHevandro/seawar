@@ -1,7 +1,7 @@
 // O que boia no mar (baús, brilhos, destroços), criaturas de evento e a Regata das Boias.
 import {
   withArticle,
-  BONUS_MAPS, FESTA, FORT_PERKS, GLINT, LEAGUE, MAX_PIECES, MAX_STOCK, MEDAL_ICON, PEARL_RACE, PIECE_MAPS, REGATTA, WRECK, ZONES, courseLength, fmtRace,
+  BONUS_MAPS, FESTA, FORT_PERKS, GLINT, LEAGUE, MAX_PIECES, MAX_STOCK, MEDAL_ICON, PEARL_RACE, PIECE_MAPS, REGATTA, WRECK, courseLength, fmtRace,
   piecesNeeded, regattaCourse, regattaMedal, regattaTimes, seaName, seasonKey, type MonsterKey, type StockKey,
 } from '@seawar/shared';
 import { DT, STOCK_NAME, dist, rand, type Vec, type PlayerShip, type NpcShip } from './comum.ts';
@@ -10,10 +10,10 @@ import { Base } from './base.ts';
 export abstract class Tesouros extends Base {
 
   // ---------- eventos ----------
-  /** Criatura de evento (Kraken): nasce na zona dela e avisa todos os mares. */
+  /** Criatura de evento (Kraken): nasce num ponto qualquer e avisa todos os mares. */
   spawnEventMonster(type: MonsterKey, at?: Vec): NpcShip {
     const m = this.spawnMonster(type, at);
-    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `${withArticle(m.name)} subiu no ${ZONES[m.def.zone].name} ${seaName(this.map.key, 'do')}! Siga a ☠ na carta náutica.` });
+    this.ev.broadcast({ type: 'announce', kind: 'boss', text: `${withArticle(m.name)} subiu ${seaName(this.map.key, 'no')}! Siga a ☠ na carta náutica.` });
     return m;
   }
   /** Criatura de evento viva (de um tipo, se dado). */

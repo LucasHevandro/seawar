@@ -1,9 +1,9 @@
 // O mar em si: estado, criação e retirada de navios, e como eles viajam nos snapshots.
 import type { Spot } from '../../db/repo.ts';
 import {
-  BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, CENTER, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_GEAR, NO_MODULES, NO_PIECES,
+  BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_GEAR, NO_MODULES, NO_PIECES,
   NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, cloneModules, cloneSkills, cloneWorkshop,
-  hireBonus, isBonusKey, levelPath, monsterBand, newWorkshop, playerLevel, rankFor, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type CoinKey,
+  hireBonus, isBonusKey, levelPath, newWorkshop, playerLevel, rankFor, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type CoinKey,
   type FortKey, type MapDef, type ModuleState, type MonsterDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
 } from '@seawar/shared';
 import { dist, clamp, rand, newShared, type Vec, type ShipBase, type PlayerShip, type PlayerInit, type NpcShip, type Ship, type WorldEvents, type PendingHit, type Mine, type SharedState, type Fort } from './comum.ts';
@@ -73,38 +73,28 @@ export abstract class Base {
     return true;
   }
 
-  /** Faixa onde a criatura vive: no mar inicial, o anel da zona; nos outros, o mar todo. */
-  protected band(def: MonsterDef) {
-    if ((def.sea ?? 'principal') === 'principal') return { c: CENTER as Vec, ...monsterBand(def.zone) };
-    return { c: this.map.spawn as Vec, lo: 0, hi: Math.hypot(this.map.w, this.map.h) };
-  }
-
-  /** Ponto válido para a criatura: dentro da faixa, no mapa, fora das ilhas e longe das passagens. */
-  protected validSpot(p: Vec, def: MonsterDef) {
-    const { c, lo, hi } = this.band(def), d = dist(p, c);
-    // navio anda pelo mar todo; monstro fica na faixa da zona dele
-    return (def.pirate || (d >= lo && d <= hi)) && p.x >= 150 && p.y >= 150 && p.x <= this.map.w - 150 && p.y <= this.map.h - 150
+  /** Ponto válido para a criatura: no mapa, fora das ilhas e longe das passagens. */
+  protected validSpot(p: Vec) {
+    return p.x >= 150 && p.y >= 150 && p.x <= this.map.w - 150 && p.y <= this.map.h - 150
       && !this.map.islands.some((is) => dist(p, is) < is.r + 80)
       && !this.map.passages.some((g) => dist(p, g) < g.r + 250);
   }
 
   /**
-   * Ponto livre na faixa da zona, espalhado: sorteia por área (não por raio, que amontoa no meio)
-   * e, entre `picks` candidatos, fica com o mais longe das outras criaturas (poucos candidatos = mais acaso).
+   * Ponto livre em qualquer parte do mar, para todo tipo de criatura e navio. Entre `picks` candidatos,
+   * fica com o mais longe dos outros (poucos candidatos = mais acaso).
    */
-  freeSpot(def: MonsterDef, picks = 30): Vec {
-    const { c, lo, hi } = this.band(def);
+  freeSpot(picks = 30): Vec {
     const others = [...this.ships.values()].filter((o) => o.kind === 'npc' && !o.dead);
     let best: Vec | null = null, bestGap = -1;
     for (let i = 0, found = 0; i < 600 && found < picks; i++) {
-      const a = rand(0, Math.PI * 2), d = Math.sqrt(rand(lo * lo, hi * hi));
-      const p = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
-      if (!this.validSpot(p, def)) continue;
+      const p = { x: rand(150, this.map.w - 150), y: rand(150, this.map.h - 150) };
+      if (!this.validSpot(p)) continue;
       found++;
       const gap = others.reduce((g, o) => Math.min(g, dist(p, o)), Infinity);
       if (gap > bestGap) { best = p; bestGap = gap; }
     }
-    return best ?? { x: c.x + Math.min(lo + 100, this.map.w / 2 - 200), y: c.y };
+    return best ?? { x: this.map.spawn.x, y: this.map.spawn.y };
   }
 
   protected base(): Omit<ShipBase, 'id' | 'name' | 'model' | 'hp' | 'maxHp' | 'speed'> {
@@ -206,9 +196,9 @@ export abstract class Base {
     this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) });
   }
 
-  /** Cria uma criatura na zona dela (ou em `at`, nos testes). */
+  /** Cria uma criatura num ponto qualquer do mar (ou em `at`, nos testes). */
   spawnMonster(type: MonsterKey, at?: Vec): NpcShip {
-    const def = MONSTERS[type], p = at ?? this.freeSpot(def);
+    const def = MONSTERS[type], p = at ?? this.freeSpot();
     const s: NpcShip = {
       ...this.base(), id: this.shared.nextId++, kind: 'npc', type, def, model: type, name: def.name,
       x: p.x, y: p.y, angle: rand(0, Math.PI * 2), hp: def.hp, maxHp: def.hp, speed: def.speed,
@@ -233,7 +223,7 @@ export abstract class Base {
     s.dead = false; s.hp = s.kind === 'player' ? Math.ceil(s.maxHp * RESPAWN_HP) : s.maxHp; s.slowT = s.burnT = s.poisonT = s.freezeT = 0; s.vx = s.vy = 0;
     if (s.kind === 'player') { Object.assign(s, this.startSpot()); s.ward = s.maxWard; this.ev.near(s, { type: 'tele', x: Math.round(s.x), y: Math.round(s.y) }); }
     else {
-      const p = this.freeSpot(s.def, 4); // num ponto qualquer do mar, só não em cima de outra
+      const p = this.freeSpot(4); // num ponto qualquer do mar, só não em cima de outra
       s.x = p.x; s.y = p.y; s.dmgBy.clear(); s.heldT = 0; s.destX = s.destY = null; s.wanderT = 0; s.roaming = false; s.calmT = 0;
     }
   }

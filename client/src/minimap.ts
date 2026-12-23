@@ -1,6 +1,6 @@
-// Carta náutica do canto: pergaminho desenhado a tinta. O que não muda (papel, ilhas, zonas,
+// Carta náutica do canto: pergaminho desenhado a tinta. O que não muda (papel, ilhas,
 // moldura) fica numa folha pronta; por cima vão, a cada quadro, navios, marcas e o campo da câmera.
-import { CENTER, FORTS, FORT_KEYS, MAPS, ZONES, ZONE_KEYS, passageSide, seaBlock, type Biome, type Circle, type MapDef, type MapKey } from '@seawar/shared';
+import { CENTER, FORTS, FORT_KEYS, MAPS, passageSide, seaBlock, type Biome, type Circle, type MapDef, type MapKey } from '@seawar/shared';
 import { TAU, ctx2d, offscreen, seeded } from './art.ts';
 import { clanState } from './clan.ts';
 import { leagueState } from './league.ts';
@@ -78,17 +78,6 @@ function drawSheet(open: boolean[]) {
     s.fillStyle = m; s.fillRect(x - q, y - q, q * 2, q * 2);
   }
   s.save(); s.beginPath(); s.rect(PAD, PAD, IN, IN); s.clip();
-  // zonas do mar principal: o papel escurece onde fica mais perigoso
-  const h = CENTER;
-  if (state.mapKey === 'principal') for (const z of ZONE_KEYS) {
-    const from = ZONES[z].from * kx();
-    if (!from) continue;
-    const col = z === 'bravo' ? '150,50,25' : '165,115,25';
-    s.beginPath(); s.rect(0, 0, W, W); s.arc(X(h.x), Y(h.y), from, 0, TAU, true);
-    s.fillStyle = `rgba(${col},0.15)`; s.fill('evenodd');
-    s.beginPath(); s.arc(X(h.x), Y(h.y), from, 0, TAU);
-    s.strokeStyle = `rgba(${col},0.75)`; s.lineWidth = 1; s.setLineDash([4, 3]); s.stroke(); s.setLineDash([]);
-  }
   // rosa dos ventos e linhas de rumo
   const rx = W - 34, ry = W - 34;
   s.strokeStyle = 'rgba(58,38,20,0.13)'; s.lineWidth = 0.6;

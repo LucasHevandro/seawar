@@ -1,5 +1,5 @@
 // Temporadas do calendário: cada uma traz uma moeda temporária, uma criatura de
-// temporada (no Mar Bravo do Mar do Farol), um mercado próprio e um design.
+// temporada (no Mar do Farol), um mercado próprio e um design.
 // Acabada a temporada, a moeda que sobrou vira ouro no próximo login.
 import { BRT_OFFSET_MS } from './league.ts';
 import type { MonsterKey } from './monsters.ts';
@@ -16,13 +16,13 @@ export interface SeasonDef {
   weather: 'neve' | 'sol' | 'fogos' | 'nevoa';
 }
 export const SEASONS: Record<SeasonKey, SeasonDef> = {
-  geada: { name: 'Festival das Lanternas Geladas', icon: '❄', desc: 'Neve sobre os mares e a Baleia das Lanternas no Mar Bravo. Flocos de lanterna em cada caçada.',
+  geada: { name: 'Festival das Lanternas Geladas', icon: '❄', desc: 'Neve sobre os mares e a Baleia das Lanternas no Mar do Farol. Flocos de lanterna em cada caçada.',
     from: [12, 10], to: [1, 10], coin: 'floco', boss: 'baleia_lanternas', design: 'lanternas_geladas', weather: 'neve' },
-  regata: { name: 'Regata do Sol', icon: '☀', desc: 'O verão traz a Tartaruga Dourada ao Mar Bravo. Conchas de sol em cada caçada.',
+  regata: { name: 'Regata do Sol', icon: '☀', desc: 'O verão traz a Tartaruga Dourada ao Mar do Farol. Conchas de sol em cada caçada.',
     from: [1, 25], to: [2, 25], coin: 'concha', boss: 'tartaruga_dourada', design: 'vela_solar', weather: 'sol' },
-  farol: { name: 'Aniversário do Farol', icon: '🎆', desc: 'Fogos sobre o Farol e o Polvo de Festa no Mar Bravo. Medalhas de aniversário em cada caçada.',
+  farol: { name: 'Aniversário do Farol', icon: '🎆', desc: 'Fogos no céu e o Polvo de Festa no Mar do Farol. Medalhas de aniversário em cada caçada.',
     from: [6, 15], to: [7, 10], coin: 'medalha', boss: 'polvo_festa', design: 'bandeirolas', weather: 'fogos' },
-  brumas: { name: 'Noite das Brumas Mortas', icon: '🕯', desc: 'Névoa e o Galeão Afogado no Mar Bravo. Velas de breu em cada caçada.',
+  brumas: { name: 'Noite das Brumas Mortas', icon: '🕯', desc: 'Névoa e o Galeão Afogado no Mar do Farol. Velas de breu em cada caçada.',
     from: [10, 20], to: [11, 10], coin: 'vela', boss: 'galeao_afogado', design: 'casco_afogado', weather: 'nevoa' },
 };
 export const SEASON_KEYS = Object.keys(SEASONS) as SeasonKey[];
