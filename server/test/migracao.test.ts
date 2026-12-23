@@ -11,6 +11,10 @@ import { SqliteRepo } from '../src/db/sqlite.ts';
 const oldXp = (lvl: number) => Math.round(100 * Math.pow(lvl - 1, 1.5));
 const P = ['prova_travessia', 'prova_tormenta', 'prova_cinzas', 'prova_miragens', 'prova_eclipse'];
 
+/** Banco novo de volta ao formato da versão 31 (a 32 cria tabela e colunas). */
+const undo32 = (db: DatabaseSync) => db.exec(`DROP TABLE league_standing; ALTER TABLE league_points DROP COLUMN days; ALTER TABLE league_points DROP COLUMN last_day;
+  ALTER TABLE league_rewards DROP COLUMN dobrao; ALTER TABLE league_rewards DROP COLUMN insignia; ALTER TABLE clans DROP COLUMN dobrao;`);
+
 test('conta antiga chega ao nível convertido, com os testes vencidos, o mesmo ouro, navios e itens', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seawar-mig-')), file = path.join(dir, 'velho.db');
   // [nível antigo pela experiência, provas recebidas, nível nos 8 de antes, posto de antes]
@@ -33,6 +37,7 @@ test('conta antiga chega ao nível convertido, com os testes vencidos, o mesmo o
   db.exec(`ALTER TABLE accounts DROP COLUMN renamed_at;
     ALTER TABLE progress ADD COLUMN weapons TEXT NOT NULL DEFAULT '[]'; ALTER TABLE progress ADD COLUMN weapon TEXT NOT NULL DEFAULT 'bronze';
     UPDATE progress SET weapons = '["bronze","cometa"]', weapon = 'cometa', gear = '{"wl":{"bronze":2},"forged":1}', coins = '{"estilha":10}', stock = json_set(stock, '$.brasa', 30);`);
+  undo32(db);
   db.prepare('UPDATE schema_version SET version = 25').run();
   db.close();
 
@@ -67,6 +72,7 @@ test('migração 30: a melhor folha vira talentos, pontos livres e peças antiga
     JSON.stringify({ owned: {}, fit: {}, pre: [{ n: 'Caça', ext: ['vela_estai'], mod: [] }] }), ids[0]!);
   set.run('{"ranks":{}}', '{}', '{}', ids[1]!);
   set.run('lixo', '[]', 'null', ids[2]!);
+  undo32(db);
   db.prepare('UPDATE schema_version SET version = 29').run();
   db.close();
   const repo = new SqliteRepo(file), [a, b, c] = await Promise.all(ids.map((i) => repo.getProgress(i)));
@@ -93,6 +99,7 @@ test('migração 31: gemas vão para encaixes do tipo delas, as que sobram volta
   set.run(JSON.stringify({ bag: { 'rubi:1': 2 }, ship: ['rubi:1', 'rubi:4', 'topazio:2', 'granada:3', 'granada:6'], pet: ['ametista:2', 'rubi:1'], pets: ['gato'], on: 'gato' }),
     JSON.stringify({ owned: ['brasa'], on: 'brasa', gems: { padrao: ['agua_marinha:1', 'agua_marinha:2', 'agua_marinha:3', null, 'esmeralda:1'] } }), JSON.stringify({ naufragios: 4, fenda: 6, abismo: 1 }), ids[0]!);
   set.run('lixo', '[]', 'null', ids[1]!);
+  undo32(db);
   db.prepare('UPDATE schema_version SET version = 30').run();
   db.close();
   const repo = new SqliteRepo(file), [a, b] = await Promise.all(ids.map((i) => repo.getProgress(i)));
@@ -101,6 +108,31 @@ test('migração 31: gemas vão para encaixes do tipo delas, as que sobram volta
   assert.deepEqual(a!.workshop!.bag, { 'rubi:1': 4, 'granada:3': 1, 'ametista:2': 1, 'agua_marinha:1': 1 });
   assert.deepEqual([a!.pieces, a!.workshop!.on], [{ coracao: 0, naufragios: 34, fenda: 0, abismo: 1 }, 'gato']);
   assert.equal(b!.gold, 100);
+  await repo.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('migração 32: a semana aberta da liga antiga é paga, e todos começam na Bronze', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seawar-m32-')), file = path.join(dir, 'velho.db');
+  const { START_STOCK, NO_UPGRADES } = await import('@seawar/shared');
+  const first = new SqliteRepo(file), ids: number[] = [];
+  for (const n of ['Lider', 'Meio', 'Quase']) ids.push((await first.createAccount(n, 'x', { gold: 100, kills: 0, deaths: 0, xp: 0, pvpKills: 0, color: '#fff', shipModel: 'sloop', fleet: ['sloop'], stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES },
+    missions: { active: {}, done: [], tests: 0 }, sea: 'principal', pearls: 50, skills: { ranks: {} }, modules: { owned: {}, fit: {} }, crystals: 1 } as never)).id);
+  await first.close();
+  const db = new DatabaseSync(file);
+  undo32(db);
+  const pt = db.prepare('INSERT INTO league_points (season, account_id, points) VALUES (?, ?, ?)');
+  pt.run('2026-12-14', ids[0]!, 9999); db.prepare('INSERT INTO league_seasons (season, closed_at) VALUES (?, 1)').run('2026-12-14'); // já paga
+  pt.run('2026-12-21', ids[0]!, 750); pt.run('2026-12-21', ids[1]!, 100); pt.run('2026-12-21', ids[2]!, 9);
+  db.prepare("INSERT INTO league_rewards (account_id, pearls, text) VALUES (?, 100, 'Antigo.')").run(ids[2]!);
+  db.prepare('UPDATE schema_version SET version = 31').run();
+  db.close();
+  const repo = new SqliteRepo(file);
+  const got = await Promise.all(ids.map((i) => repo.takeLeagueRewards(i)));
+  assert.deepEqual(got.map((l) => l.map((r) => [r.pearls, r.insignia, r.dobrao])), [[[2500, 75, 0]], [[1300, 39, 0]], [[100, 3, 0]]]);
+  assert.match(got[0]![0]!.text, /semana de 21\/12: 1º lugar com 750 pontos/);
+  assert.deepEqual(await repo.leagueStanding(ids[0]!), { div: 'bronze', elite: 0 });
+  assert.deepEqual(await repo.openSeasons(), { months: [], weeks: [] });
   await repo.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });

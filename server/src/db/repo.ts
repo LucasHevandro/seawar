@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MarketSort, MarketTrade, MissionState, ShipModelKey, Stock, Upgrades, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey, TrophyKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
+import type { MarketSort, MarketTrade, MissionState, ShipModelKey, Stock, Upgrades, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey, LeagueStanding, DivisionKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -55,7 +55,7 @@ export interface Progress {
   ach?: AchState;
   hires?: Hires;
   rep?: Rep;
-  trophies?: TrophyKey[]; crew?: CrewState; designs?: DesignState;
+  crew?: CrewState; designs?: DesignState;
   /** oficina: conveses, gemas e mascotes (ausente = nada) */
   workshop?: Workshop;
 }
@@ -67,13 +67,17 @@ export interface ClanRow { id: number; name: string; tag: string; color: string;
   /** experiência do clã e graus dos benefícios */
   xp: number; perks: ClanPerks;
   /** imposto (%) sobre o ouro de caça dos membros */
-  tax: number }
+  tax: number;
+  /** dobrões no cofre (renda e pedágio dos fortes) */
+  dobrao: number }
 export interface ClanMemberRow { accountId: number; clanId: number; rank: ClanRank; joinedAt: number; name: string; contribGold?: number; contribPearls?: number }
 export interface ClanRelationRow { a: number; b: number; kind: ClanBond; since: number }
 /** dono de um forte; since = quando trocou de dono, paidAt = último pagamento ao cofre (ms) */
 export interface FortRow { key: FortKey; clanId: number | null; since: number; paidAt: number; tower: TowerKey | null; towerLvl: number }
 
-export interface LeagueRow { accountId: number; name: string; points: number }
+/** `days`: dias do mês em que fez pontos */
+export interface LeagueRow { accountId: number; name: string; points: number; days: number; div: DivisionKey }
+export interface LeaguePrize { pearls: number; dobrao: number; insignia: number; text: string }
 
 export interface Repo {
   createAccount(username: string, passHash: string, progress: Omit<Progress, 'accountId'>): Promise<Account>;
@@ -132,20 +136,25 @@ export interface Repo {
   setFort(f: FortRow): Promise<void>;
 
   // ---------- liga ----------
-  /** Soma pontos na temporada e devolve o total do capitão. */
-  addLeaguePoints(season: string, accountId: number, points: number): Promise<number>;
-  leaguePoints(season: string, accountId: number): Promise<number>;
-  /** Classificação da temporada (mais pontos primeiro; empate: conta mais antiga). */
-  leagueTable(season: string, limit?: number): Promise<LeagueRow[]>;
-  /** posição de quem tem estes pontos (1 = primeiro) */
+  /** Soma pontos de elite no mês e na carreira (`day`: dia de Brasília) e devolve o total do mês. */
+  addLeaguePoints(season: string, accountId: number, points: number, day: string): Promise<number>;
+  /** Liga, pontos da carreira e bônus do mês. */
+  leagueStanding(accountId: number): Promise<LeagueStanding>;
+  /** pontos e dias ativos do capitão no mês */
+  leagueMine(season: string, accountId: number): Promise<{ points: number; days: number }>;
+  /** Classificação do mês, só de uma liga se dada (mais pontos primeiro; empate: conta mais antiga). */
+  leagueTable(season: string, limit?: number, div?: DivisionKey): Promise<LeagueRow[]>;
+  /** quantos capitães desta liga têm ao menos `min` pontos no mês */
+  leagueActive(season: string, div: DivisionKey, min: number): Promise<number>;
+  /** posição do capitão na liga dele (1 = primeiro) */
   leagueRank(season: string, accountId: number): Promise<number | null>;
-  /** temporadas com pontos que ainda não foram fechadas */
-  openSeasons(): Promise<string[]>;
-  /** Fecha a temporada e guarda os prêmios (false se já estava fechada). */
-  closeSeason(season: string, rewards: { accountId: number; pearls: number; text: string }[], at: number): Promise<boolean>;
+  /** meses com pontos e semanas com regata que ainda não foram fechados */
+  openSeasons(): Promise<{ months: string[]; weeks: string[] }>;
+  /** Fecha o mês (ou a semana da regata): guarda os prêmios e as ligas novas (false se já estava fechado). */
+  closeSeason(season: string, rewards: (LeaguePrize & { accountId: number })[], at: number, moves?: { accountId: number; div: DivisionKey; buff?: LeagueStanding['buff'] }[]): Promise<boolean>;
   /** Prêmios esperando o capitão (e apaga a fila). */
   /** Retira os prêmios guardados; `credit` os soma ao capitão e devolve o progresso dele, gravado na mesma transação. */
-  takeLeagueRewards(accountId: number, credit?: (list: { pearls: number; text: string }[]) => Progress): Promise<{ pearls: number; text: string }[]>;
+  takeLeagueRewards(accountId: number, credit?: (list: LeaguePrize[]) => Progress): Promise<LeaguePrize[]>;
 
   // ---------- mercado dos capitães ----------
   /** anúncios abertos, os mais novos primeiro */

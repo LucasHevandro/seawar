@@ -1,7 +1,7 @@
 // O que boia no mar (baús, brilhos, destroços), criaturas de evento e a Regata das Boias.
 import {
   withArticle,
-  BONUS_MAPS, CARTAS, FESTA, FORT_PERKS, GLINT, LEAGUE, MAX_PIECES, MAX_STOCK, MEDAL_ICON, PEARL_RACE, PIECE_KINDS, REGATTA, WRECK, courseLength, fmtRace,
+  BONUS_MAPS, CARTAS, FESTA, FORT_PERKS, GLINT, MAX_PIECES, MAX_STOCK, MEDAL_ICON, PEARL_RACE, PIECE_KINDS, REGATTA, WRECK, courseLength, fmtRace,
   piecesNeeded, regattaCourse, regattaMedal, regattaTimes, seaName, seasonKey, type MonsterKey, type StockKey,
 } from '@seawar/shared';
 import { DT, STOCK_NAME, dist, rand, type Vec, type PlayerShip, type NpcShip } from './comum.ts';
@@ -110,7 +110,6 @@ export abstract class Tesouros extends Base {
     const c = this.chests.splice(i, 1)[0]!;
     const got = this.addPearls(s, Math.floor(rand(PEARL_RACE.pearls[0], PEARL_RACE.pearls[1] + 1)));
     this.ev.notify(s, `Baú das pérolas: ${got} e ${this.addCoins(s, 'ficha', FESTA.chest)}!`, 'good');
-    this.ev.score?.(s, LEAGUE.chest);
     this.ev.progress(s);
   }
 

@@ -197,10 +197,11 @@ export abstract class Grupo extends Equipar {
     const mul = boarded ? BOARD.bonus : 1; // navio tomado: o porão inteiro
     const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1) * mul * this.shared.goldMul);
     const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1) * mul);
+    const made = { gold: 0, dobrao: 0 }; // o que esta caça rendeu, para o pedágio dos fortes
     for (const [p, share] of shares) {
       const g = Math.max(1, Math.round(gold * share * (1 + p.bonus.gold))), x = Math.max(1, Math.round(xp * share * (1 + p.bonus.xp + p.bat.xp)));
       const tax = this.shared.clanTax?.(p.accountId, g) ?? 0;
-      p.gold += g - tax;
+      p.gold += g - tax; made.gold += g;
       const parts = [`${g - tax} de ouro${tax ? ` (+${tax} ao cofre do clã)` : ''}`, `${x} XP`];
       for (const drop of boarded ? [...def.loot, ...def.loot] : def.loot) {
         if (looter && p !== looter) break;
@@ -212,7 +213,7 @@ export abstract class Grupo extends Equipar {
       }
       if (def.pearls) parts.push(this.addPearls(p, Math.max(1, Math.round(rand(def.pearls[0], def.pearls[1]) * share * mul * (1 + p.bonus.pearls))))); // também se dividem
       const metal = SALVAGE[s.type];
-      if (metal) for (const k of ['sucata', 'dobrao'] as const) { const r = metal[k]; if (r) parts.push(this.addCoins(p, k, Math.max(1, Math.round(rand(r[0], r[1]) * share * mul)))); }
+      if (metal) for (const k of ['sucata', 'dobrao'] as const) { const r = metal[k]; if (!r) continue; const n = Math.max(1, Math.round(rand(r[0], r[1]) * share * mul)); parts.push(this.addCoins(p, k, n)); if (k === 'dobrao') made.dobrao += n; }
       // carta náutica: na caça de nível 10 em diante, às vezes, para quem saqueia
       if (p === looter && !def.fort && def.power >= CARTAS.minLevel && p.level >= CARTAS.minLevel && p.pieces.naufragios < MAX_PIECES && Math.random() < CARTAS.hunt) {
         p.pieces.naufragios++; parts.push(`1 carta náutica (${p.pieces.naufragios}/${piecesNeeded('naufragios')})`);
@@ -256,12 +257,14 @@ export abstract class Grupo extends Equipar {
       if (def.admiral && p === killer) parts.push(`último disparo: +${Math.round(ADMIRAL.lastShot * 100)}% do prêmio`);
       this.ev.notify(p, `${p === looter || !looter ? (boarded && p === looter ? 'Porão tomado' : 'Saque') : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
       this.missionProgress(p, s);
+      p.ach.by[s.type] = (p.ach.by[s.type] ?? 0) + 1;
       if (!def.fort) this.bumpAch(p, def.admiral ? 'almirantes' : def.boss || def.event ? 'chefoes' : def.pirate ? 'piratas' : 'criaturas');
-      this.ev.score?.(p, splitReward(def) ? LEAGUE.boss : LEAGUE.creature(def));
+      if (splitReward(def)) this.ev.score?.(p, def.admiral ? LEAGUE.admiral : LEAGUE.boss);
       this.testStep(p, (g) => g.kind === 'sink' && g.monster === s.type);
       this.gainXp(p, x); // depois do saque, para o aviso de nível novo aparecer por último
       this.ev.progress(p);
     }
+    if (made.gold && this.map.persistent) this.shared.fortToll?.(this.map.key, made.gold, made.dobrao);
     if (splitReward(def)) {
       const who = [...shares.keys()].map((p) => p.name);
       this.ev.broadcast({ type: 'announce', kind: 'good',

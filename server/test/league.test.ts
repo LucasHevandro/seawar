@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DIVISIONS, GOLD_TIDE_MUL, LEAGUE, MISSIONS, MONSTERS, NO_UPGRADES, PEARL_RACE, PODIUM_PEARLS, START_STOCK, TICK_RATE,
-  CENTER, MAPS, REGATTA, courseLength, regattaCourse, regattaMedal, activeSlot, divisionOf, nextSlot, playerLevel, seasonEnd, seasonKey, seasonPrize, type ServerMsg,
+  DIVISIONS, GOLD_TIDE_MUL, LEAGUE, MISSIONS, MONSTERS, NO_UPGRADES, PEARL_RACE, PODIUM_PEARLS, AMMO, cannonSlots, eliteAt, eliteLevel, leagueEnd, leagueKey, newStanding, playerLevel, START_STOCK, TICK_RATE,
+  CENTER, MAPS, REGATTA, courseLength, regattaCourse, regattaMedal, activeSlot, nextSlot, seasonEnd, seasonKey, type DivisionKey, type ServerMsg,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -17,7 +17,7 @@ const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id)
 /** Horário de Brasília → ms (dezembro de 2026; dia 14 é segunda-feira). */
 const brt = (day: number, h: number, m = 0) => Date.UTC(2026, 11, day, h + 3, m);
 
-test('temporada: começa segunda 00:00 em Brasília e dura uma semana', () => {
+test('semana da regata: começa segunda 00:00 em Brasília e dura uma semana', () => {
   assert.equal(seasonKey(brt(20, 12)), '2026-12-14'); // domingo
   assert.equal(seasonKey(brt(20, 23, 59)), '2026-12-14');
   assert.equal(seasonKey(brt(21, 0, 0)), '2026-12-21'); // segunda, meia-noite
@@ -25,14 +25,17 @@ test('temporada: começa segunda 00:00 em Brasília e dura uma semana', () => {
   assert.equal(seasonEnd(brt(16, 10)), brt(21, 0));
 });
 
-test('divisões e prêmio de fim de temporada', () => {
-  assert.equal(divisionOf(5), null);
-  assert.equal(divisionOf(10), 'bronze');
-  assert.equal(divisionOf(299), 'prata');
-  assert.equal(divisionOf(5000), 'almirantado');
-  assert.equal(seasonPrize(5, 1), 0); // sem divisão não há prêmio, nem de pódio
-  assert.equal(seasonPrize(320, 1), DIVISIONS.ouro.pearls + PODIUM_PEARLS[0]);
-  assert.equal(seasonPrize(120, 4), DIVISIONS.prata.pearls);
+test('mês da liga: vira no dia 1º em Brasília', () => {
+  assert.equal(leagueKey(brt(31, 23, 59)), '2026-12');
+  assert.equal(leagueKey(brt(32, 0, 0)), '2027-01');
+  assert.equal(leagueEnd('2026-12'), brt(32, 0));
+  assert.equal(leagueEnd('2026-11', 1), leagueEnd('2026-12'));
+});
+
+test('Nível de Elite: sobe com os pontos da carreira até o 20', () => {
+  assert.equal(eliteLevel(0), 1);
+  for (let n = 2; n <= 20; n++) { assert.equal(eliteLevel(eliteAt(n)), n); assert.equal(eliteLevel(eliteAt(n) - 1), n - 1); }
+  assert.equal(eliteLevel(1e9), 20);
 });
 
 test('agenda de eventos em horário de Brasília', () => {
@@ -67,7 +70,7 @@ async function setup() {
     online: (id) => online.get(id), onlineAll: () => [...online.values()],
     send: (p, m) => { if (m.type === 'notice') note(p, m.text); },
     broadcast: (m) => { sent.push(m); if (m.type === 'announce') announces.push(m.text); },
-    changed: () => {},
+    changed: () => {}, restat: (p) => world.clanChanged(p), design: (p, k) => { world.addDesign(p, k); },
   });
   const events = new EventService({ seas: () => [world], home: () => world, broadcast: (m) => { sent.push(m); if (m.type === 'announce') announces.push(m.text); }, shared: world.shared });
   events.forcedSeason = null; // os testes da liga não dependem da temporada do calendário
@@ -86,64 +89,122 @@ async function setup() {
 }
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 
-test('feitos dão pontos de liga: caça, missão e baú; a divisão nova é avisada', async () => {
+test('pontos de elite: munição de elite e almirantes; caça comum e missão não contam', async () => {
   const env = await setup();
   const { world, league, captain, last } = env;
   const p = await captain('Cacador');
   Object.assign(p, { x: 600, y: 1800 });
   const m = world.spawnMonster('abissal', { x: 800, y: 1800 }); m.hp = 1;
-  engage(world, p, m.id);
-  ticks(world, 2);
-  assert.equal(league.points(p.accountId), LEAGUE.creature(MONSTERS.abissal));
-  // missão
+  engage(world, p, m.id); ticks(world, 2);
   Object.assign(p, { x: CENTER.x + 40, y: CENTER.y + 40 });
   world.commandMission(p, 'accept', 'primeira_cacada');
   p.missions.active.primeira_cacada = MISSIONS.primeira_cacada.goal.count;
   world.commandMission(p, 'claim', 'primeira_cacada');
-  assert.equal(league.points(p.accountId), LEAGUE.creature(MONSTERS.abissal) + LEAGUE.mission);
-  league.add(p, DIVISIONS.bronze.min - league.points(p.accountId)); // completa o Bronze
-  assert.match(last(p), /divisão Bronze/);
-  // ficou no banco
-  assert.equal(await env.repo.leaguePoints(league.season, p.accountId), league.points(p.accountId));
+  assert.equal(league.points(p.accountId), 0);
+  // 1 ponto a cada tantas balas de elite
+  Object.assign(p, { x: 600, y: 1800 });
+  const t = world.spawnMonster('corsario', { x: 800, y: 1800 }); t.hp = t.maxHp = 1e9; t.def = { ...t.def, dmg: 0 };
+  p.stock.brasa = 5000; p.ammo = 'brasa';
+  p.eliteShots = LEAGUE.balls - p.bat.n;
+  engage(world, p, t.id); ticks(world, 1);
+  assert.ok(AMMO.brasa.elite);
+  assert.equal(league.points(p.accountId), 1);
+  assert.equal(p.eliteShots, 0);
+  // almirante
+  world.commandAttack(p, false); world.ships.delete(t.id);
+  const a = world.spawnMonster('alm_farol', { x: 800, y: 1800 }); a.hp = 1; p.cooldown = 0;
+  p.ammo = 'ferro'; engage(world, p, a.id); ticks(world, 2);
+  assert.ok(a.dead);
+  assert.equal(league.points(p.accountId), 1 + LEAGUE.admiral);
+  league.add(p, LEAGUE.active - league.points(p.accountId));
+  assert.match(last(p), /entrou na disputa da liga Bronze/);
+  assert.deepEqual(await env.repo.leagueMine(league.season, p.accountId), { points: LEAGUE.active, days: 1 });
+  assert.equal((await env.repo.leagueStanding(p.accountId)).elite, LEAGUE.active);
+  // Nível de Elite 5 entrega o primeiro design
+  league.add(p, eliteAt(5));
+  assert.ok(p.designs.owned.includes('elite_cobre'));
 });
 
-test('fim da temporada: prêmio na hora para quem está online e no próximo login para quem não está', async () => {
+test('dias ativos: cada dia com pontos conta uma vez', async () => {
+  const env = await setup(), p = await env.captain('Constante');
+  for (const d of [10, 10, 11, 13]) { env.league.now = () => brt(d, 12); env.league.add(p, 5); }
+  assert.deepEqual(await env.repo.leagueMine(env.league.season, p.accountId), { points: 20, days: 3 });
+});
+
+test('fim do mês: o terço de cima ganha o bônus e sobe se cumprir a meta; os outros só recebem o prêmio', async () => {
   const env = await setup();
   const { league, captain, online, repo } = env;
-  const t0 = brt(20, 18);
-  league.now = () => t0;
+  league.now = () => brt(20, 18);
   await league.load();
-  const a = await captain('Primeiro'), b = await captain('Segundo');
-  league.add(a, 350); league.add(b, 120);
+  const names = ['Um', 'Dois', 'Tres', 'Quatro', 'Cinco', 'Seis'], caps: PlayerShip[] = [];
+  for (const n of names) caps.push(await captain(`Cap${n}`));
+  const [a, b, c, , , f] = caps as [PlayerShip, PlayerShip, PlayerShip, PlayerShip, PlayerShip, PlayerShip];
+  for (let day = 1; day <= 7; day++) { league.now = () => brt(day, 12); league.add(a, 60); if (day < 7) league.add(b, 60); }
+  league.now = () => brt(20, 18);
+  for (const [i, p] of caps.slice(2, 5).entries()) league.add(p, 200 - i * 10);
+  league.add(f, LEAGUE.active - 1); // inativo: fora da conta e sem prêmio
   const snap = await league.snap(b);
-  assert.deepEqual(snap.top.map((r) => r.name), ['Primeiro', 'Segundo']);
-  assert.equal(snap.me.rank, 2);
-  // B sai do jogo antes da virada
-  online.delete(b.accountId); league.onLogout(b.accountId);
-  const pa = a.pearls, pb = b.pearls;
-  league.now = () => brt(21, 0, 1);
+  assert.deepEqual([snap.top[0]!.name, snap.active, snap.me], ['CapUm', 5, { points: 360, rank: 2, days: 6 }]);
+  // C sai do jogo antes da virada
+  online.delete(c.accountId); league.onLogout(c.accountId);
+  const before = caps.map((p) => p.pearls), hp = a.maxHp, hpC = c.maxHp, guns = cannonSlots(a.gear.cn, a.model);
+  league.now = () => brt(32, 0, 1);
   await league.tick();
-  assert.equal(league.season, '2026-12-21');
+  assert.equal(league.season, '2027-01');
   assert.equal(league.points(a.accountId), 0);
-  assert.equal(a.pearls - pa, seasonPrize(350, 1));
-  assert.ok(env.announces.some((t) => /Campeão: Primeiro/.test(t)));
-  assert.equal(b.pearls, pb); // ainda não recebeu
-  online.set(b.accountId, b);
-  await league.onLogin(b);
-  assert.equal(b.pearls - pb, seasonPrize(120, 2));
-  assert.deepEqual(await repo.takeLeagueRewards(b.accountId), []); // não paga duas vezes
-  assert.equal(await repo.closeSeason('2026-12-14', [], Date.now()), false);
+  const until = leagueEnd('2027-01');
+  assert.deepEqual([a.league.div, a.league.buff], ['prata', { div: 'prata', until }]);
+  assert.deepEqual([b.league.div, b.league.buff], ['bronze', { div: 'bronze', until }], 'seis dias: ganha o bônus, mas não sobe');
+  assert.equal(a.pearls - before[0]!, DIVISIONS.bronze.pearls + PODIUM_PEARLS[0]);
+  assert.equal(caps[3]!.pearls - before[3]!, DIVISIONS.bronze.pearls);
+  assert.equal(caps[3]!.league.buff, undefined);
+  assert.equal(f.pearls, before[5]);
+  assert.ok(env.announces.some((t) => /liga de dezembro terminou! Campeão: CapUm/.test(t)));
+  // o bônus vale no navio (o relógio do mar é outro nos testes)
+  env.world.now = league.now; env.world.clanChanged(a);
+  assert.equal(a.maxHp - hp, DIVISIONS.prata.buff.hull);
+  assert.equal(cannonSlots(a.gear.cn, a.model) - guns, DIVISIONS.prata.buff.gun);
+  assert.equal(a.bonus.elite, DIVISIONS.prata.buff.elite);
+  assert.ok(Math.abs(a.bonus.dmg - DIVISIONS.prata.dmg) < 1e-9);
+  // C recebe ao voltar, uma vez só
+  assert.deepEqual([c.pearls, c.maxHp], [before[2], hpC]);
+  online.set(c.accountId, c); await league.onLogin(c);
+  assert.equal(c.pearls - before[2]!, DIVISIONS.bronze.pearls + PODIUM_PEARLS[2]);
+  assert.deepEqual(await repo.takeLeagueRewards(c.accountId), []);
+  assert.equal(await repo.closeSeason('2026-12', [], Date.now()), false);
+  // o que estava nos slots emprestados volta ao depósito quando o mês acaba
+  a.gear.cn.own.ferro = 60; env.world.commandEquip(a, { action: 'fill', cat: 'canhoes' });
+  const full = a.bat.n;
+  assert.equal(full, guns + DIVISIONS.prata.buff.gun);
+  env.world.now = () => until + 1; ticks(env.world, 1.1);
+  assert.equal(a.league.buff, undefined);
+  assert.equal(a.bat.n, guns);
+  assert.equal(a.gear.cn.own.ferro, 60, 'nenhum canhão se perde');
 });
 
-test('servidor desligado na virada: a temporada antiga fecha ao ligar', async () => {
+test('ligas de cima pedem nível: quem não tem fica, mas com o bônus', async () => {
+  const env = await setup(), { league, captain, repo } = env;
+  const put = async (p: PlayerShip, div: DivisionKey) => { await repo.closeSeason(`x${p.accountId}`, [], 1, [{ accountId: p.accountId, div }]); p.league = { ...newStanding(), div }; };
+  league.now = () => brt(20, 18); await league.load();
+  const a = await captain('Novo', 19), b = await captain('Velho', 50);
+  await put(a, 'prata'); await put(b, 'ouro');
+  for (let d = 1; d <= 7; d++) { league.now = () => brt(d, 12); league.add(a, 1000); league.add(b, 2000); }
+  league.now = () => brt(32, 1); await league.tick();
+  assert.deepEqual([a.league.div, a.league.buff?.div], ['prata', 'prata']);
+  assert.deepEqual([b.league.div, b.league.buff?.div], ['almirantado', 'almirantado']);
+  assert.equal(b.coins.dobrao, DIVISIONS.ouro.dobrao);
+});
+
+test('servidor desligado na virada: o mês antigo fecha ao ligar, e bônus de mês vencido não se liga', async () => {
   const env = await setup();
   const a = await env.captain('Antigo');
   env.online.delete(a.accountId); // fora do jogo: o prêmio espera na fila
-  await env.repo.addLeaguePoints('2026-12-07', a.accountId, 200);
+  await env.repo.addLeaguePoints('2026-10', a.accountId, 200, '2026-10-07');
   env.league.now = () => brt(20, 10);
   await env.league.load();
-  assert.deepEqual(await env.repo.openSeasons(), []);
-  assert.deepEqual((await env.repo.takeLeagueRewards(a.accountId)).map((r) => r.pearls), [seasonPrize(200, 1)]);
+  assert.deepEqual(await env.repo.openSeasons(), { months: [], weeks: [] });
+  assert.equal((await env.repo.leagueStanding(a.accountId)).buff, undefined);
+  assert.deepEqual((await env.repo.takeLeagueRewards(a.accountId)).map((r) => r.pearls), [DIVISIONS.bronze.pearls + PODIUM_PEARLS[0]]);
 });
 
 test('Maré Dourada dobra o ouro das caçadas enquanto dura', async () => {
@@ -215,7 +276,7 @@ test('Corrida das Pérolas: baús pelo mar, quem passa por cima pega', async () 
   assert.equal(world.chests.length, PEARL_RACE.chestsPerSea - 1);
   assert.ok(p.pearls >= PEARL_RACE.pearls[0]);
   assert.match(last(p), /Baú das pérolas/);
-  assert.equal(env.league.points(p.accountId), LEAGUE.chest);
+  assert.equal(env.league.points(p.accountId), 0, 'baú não vale ponto de elite');
   events.now = () => brt(16, 10, 16);
   events.tick();
   assert.equal(world.chests.length, 0);
@@ -268,7 +329,7 @@ test('Regata das Boias: desistir, afundar ou estourar o tempo encerram a corrida
   assert.match(last(p), /tempo da regata acabou/);
 });
 
-test('Regata das Boias: os três primeiros da semana ganham pérolas quando a liga vira', async () => {
+test('Regata das Boias: os três primeiros da semana ganham pérolas quando a semana vira', async () => {
   const env = await setup();
   const { league, captain } = env;
   league.now = () => brt(20, 18);

@@ -2,9 +2,9 @@
 import type { Spot } from '../../db/repo.ts';
 import {
   TICK_RATE, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
-  type DesignState, type DivisionKey, type FortKey, type GearState, type Hires, type ItemCooldowns, type MapKey, type MissionState, type ModuleState,
+  type DesignState, type FortKey, type GearState, type Hires, type ItemCooldowns, type LeagueStanding, type MapKey, type MissionState, type ModuleState,
   type MonsterDef, type MonsterKey, type PassiveKey, type Pieces, type Rep, type SeasonKey, type ServerMsg, type ShipModelDef, type ShipModelKey,
-  type SkillState, type Stock, type StockKey, type TowerKey, type TrophyKey, type Upgrades, type UseKey, type Battery, type Workshop,
+  type SkillState, type Stock, type StockKey, type TowerKey, type Upgrades, type UseKey, type Battery, type Workshop,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -83,12 +83,14 @@ export interface PlayerShip extends ShipBase {
   ach: AchState; hires: Hires;
   /** reputação com as facções elementais */
   rep: Rep;
-  /** troféus nas estantes, Liga de Capitães e designs */
-  trophies: TrophyKey[]; crew: CrewState; designs: DesignState;
+  /** Liga de Capitães e designs */
+  crew: CrewState; designs: DesignState;
   /** oficina: conveses, gemas e mascotes */
   ws: Workshop;
-  /** divisão da liga (o servidor de rede atualiza a cada envio) */
-  div: DivisionKey | null;
+  /** liga mensal: em qual está, pontos de elite da carreira e bônus do mês (o LeagueService mantém em dia) */
+  league: LeagueStanding;
+  /** balas de elite disparadas desde o último ponto */
+  eliteShots: number;
   /** contagem para partir para um mapa bônus ou sair dele */
   bonusCd: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number } | null;
   /** Regata das Boias em andamento: próxima boia, tempo corrido, percurso e limite (s) */
@@ -105,7 +107,7 @@ export interface PlayerInit {
   crystals?: number; gear?: GearState;
   coins?: Coins; pieces?: Pieces;
   ach?: AchState; hires?: Hires; workshop?: Workshop; rep?: Rep;
-  trophies?: TrophyKey[]; crew?: CrewState; designs?: DesignState;
+  crew?: CrewState; designs?: DesignState; league?: LeagueStanding;
   clanId?: number | null; clanTag?: string | null;
   /** volta a este ponto, com o casco como estava (ausente = nasce no ponto de chegada do mar) */
   spot?: Spot | null;
@@ -201,7 +203,7 @@ export interface WorldEvents {
   fortTaken?(key: FortKey, clanId: number | null, helpers: PlayerShip[]): void;
   /** O capitão de clã ganhou experiência (parte vai para o clã). */
   clanXp?(ship: PlayerShip, xp: number): void;
-  /** Pontos de liga para o capitão (caça, PvP, fortes, Brumas, missões, baús). */
+  /** Pontos de elite para o capitão (munição de elite, almirantes, PvP, fortes, expedições). */
   score?(ship: PlayerShip, points: number): void;
   /** O capitão terminou a Regata das Boias (tempo em ms, comprimento do percurso). */
   regatta?(ship: PlayerShip, ms: number, len: number): void;
@@ -242,10 +244,14 @@ export interface SharedState {
   goldMul: number;
   /** bônus dos benefícios do clã (o GameServer liga ao serviço de clãs) */
   clanBonus: (clanId: number | null) => Partial<Bonus>;
+  /** fortes do clã */
+  clanForts: (clanId: number | null) => readonly FortKey[];
+  /** caça paga neste mar: os donos dos fortes dele recebem o pedágio */
+  fortToll?: (sea: MapKey, gold: number, dobrao: number) => void;
 }
 /** Sem serviço de clãs: só o próprio clã conta. */
 export const sameClanOnly = (a: number | null, b: number | null): ClanRelation | null => (a != null && a === b ? 'mesmo' : null);
-export const newShared = (): SharedState => ({ nextId: 1, time: 0, players: new Map(), parties: new Map(), nextPartyId: 1, invites: new Map(), clanRel: sameClanOnly, goldMul: 1, clanBonus: () => ({}) });
+export const newShared = (): SharedState => ({ nextId: 1, time: 0, players: new Map(), parties: new Map(), nextPartyId: 1, invites: new Map(), clanRel: sameClanOnly, goldMul: 1, clanBonus: () => ({}), clanForts: () => [] });
 
 /** Forte de clã neste mar. */
 export interface Fort { key: FortKey; npc: NpcShip; owner: number | null; ownerTag: string | null; ownerColor: string | null; shieldT: number; quietT: number; tower: TowerKey | null; towerLvl: number }

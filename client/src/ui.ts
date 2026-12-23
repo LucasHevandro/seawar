@@ -15,7 +15,7 @@ import { keyLabel, onSettings, settings, saveSettings, type ChatShowKey, type Ke
 import { renderOptions } from './options.ts';
 import { $live, live, esc } from './dom.ts';
 import { t } from './i18n.ts';
-import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
+import { DIVISIONS, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { OVERLOAD, TOWERS } from '@seawar/shared';
@@ -70,9 +70,9 @@ export function updateHud() {
   updateBuffs(mine);
   renderProgress();
   $live('portrait').innerHTML = portrait(me.dsn.av);
-  const div = divisionOf(me.lp);
-  $live('lgPts').innerHTML = me.lp ? `${div ? DIVISIONS[div].icon : '🏅'} <b>${me.lp}</b>` : '';
-  $live('capDiv').innerHTML = div ? `<span class="div-badge" style="--dc:${DIVISIONS[div].color}">${DIVISIONS[div].icon} ${DIVISIONS[div].name}</span>` : '';
+  const div = DIVISIONS[me.lg.div];
+  $live('lgPts').innerHTML = me.lp ? `${div.icon} <b>${fmt(me.lp)}</b>` : '';
+  $live('capDiv').innerHTML = `<span class="div-badge" style="--dc:${div.color}">${div.icon} ${div.name}</span>`;
   { // velocidade: a máxima vem do servidor; a de agora, do deslocamento do navio na tela
     const p = renderPos(state.ships.get(state.myId!)!, performance.now()), now = performance.now();
     if (lastSpd && now - lastSpd.t > 250) { curSpd = Math.hypot(p.x - lastSpd.x, p.y - lastSpd.y) / ((now - lastSpd.t) / 1000); lastSpd = { x: p.x, y: p.y, t: now }; }

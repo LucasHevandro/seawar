@@ -16,6 +16,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const fmt = (n: number) => n.toLocaleString('pt-BR');
 const coin = (n: number) => `<span class="coin"></span> ${fmt(n)}`;
 const pearl = (n: number) => `<span class="pearl"></span> ${fmt(n)}`;
+const dob = (n: number) => `<span class="obsidian coin-dobrao"></span> ${fmt(n)}`;
 
 export const clanState = {
   clan: null as ClanSnap | null,
@@ -131,9 +132,9 @@ function membersHtml(c: ClanSnap) {
 function bankHtml(c: ClanSnap) {
   const me = state.me, off = isOfficer(c.rank);
   return `
-    <div class="cl-bank"><span>${coin(c.gold)}</span><span>${pearl(c.pearls)}</span></div>
-    <p class="shop-note">Todos podem depositar. Só líder e oficiais sacam. Os fortes do clã pagam o cofre a cada ${FORT.incomeEvery / 3600} h.</p>
-    <div class="cl-form"><input id="clGold" type="number" min="0" placeholder="Ouro"><input id="clPearls" type="number" min="0" placeholder="Pérolas"></div>
+    <div class="cl-bank"><span>${coin(c.gold)}</span><span>${pearl(c.pearls)}</span><span>${dob(c.dobrao)}</span></div>
+    <p class="shop-note">Todos podem depositar ouro e pérolas. Só líder e oficiais sacam. Os fortes do clã pagam o cofre a cada ${FORT.incomeEvery / 3600} h, e o pedágio entra na hora. Os dobrões vêm só dos fortes.</p>
+    <div class="cl-form"><input id="clGold" type="number" min="0" placeholder="Ouro"><input id="clPearls" type="number" min="0" placeholder="Pérolas">${off ? '<input id="clDob" type="number" min="0" placeholder="Dobrões (saque)">' : ''}</div>
     <div class="cl-form"><button class="shop-btn" data-cl="deposit">Depositar</button>${off ? '<button class="shop-btn" data-cl="withdraw">Sacar</button>' : ''}
       <small>Você tem ${coin(me?.gold ?? 0)} · ${pearl(me?.pearls ?? 0)}</small></div>
     <h4>Imposto</h4>
@@ -145,7 +146,7 @@ function bankHtml(c: ClanSnap) {
         ${c.mercAt ? `<small class="have">Disponível de novo em ${Math.ceil((c.mercAt - Date.now()) / 60000)} min</small>` : ''}</div>
       <div class="shop-buy"><button class="shop-btn" data-cl="mercs" ${off && !c.mercAt && clanLevel(c.xp) >= MERC.clanLevel && c.gold >= MERC.gold && c.pearls >= MERC.pearls ? '' : 'disabled'}>Contratar<span>${coin(MERC.gold)} ${pearl(MERC.pearls)}</span></button>
         ${clanLevel(c.xp) < MERC.clanLevel ? `<small class="cl-need">clã nível ${MERC.clanLevel}</small>` : ''}</div></div>
-    <h4>Movimento</h4>${logHtml(c, /depositou|sacou|rendeu|imposto|mercen/)}`;
+    <h4>Movimento</h4>${logHtml(c, /depositou|sacou|rendeu|Pedágio|imposto|mercen/)}`;
 }
 
 function diploHtml(c: ClanSnap) {
@@ -192,11 +193,12 @@ function fortsHtml(c: ClanSnap) {
     }).join('')}${o?.tower ? (() => { const up = towerUpCost(k, o.lvl ?? 1); return up ? `<button class="shop-btn" data-cl="towerUp" data-fort="${k}" ${c.gold >= up.gold && c.pearls >= up.pearls ? '' : 'disabled'}>⬆ Nível ${(o.lvl ?? 1) + 1}<span>${coin(up.gold)} ${pearl(up.pearls)}</span></button>` : '<small class="have">Torre no nível máximo</small>'; })() : ''}</div>` : '';
     return `<div class="cl-fort${rel === 'mesmo' ? ' mine' : ''}"><b>🏰 ${f.name}</b> <small>${MAPS[f.sea].name}</small>${tw ? ` <span class="cl-tw" title="${esc(tw.desc)}">${tw.icon} ${tw.name} · nv ${o?.lvl ?? 1}</span>` : ''}<br>
       ${o ? `Dono: <span class="flag sm" style="background:${esc(o.color)}"></span> <b>[${esc(o.tag)}]</b> ${esc(o.name)}${left ? ` · trégua ${left} min` : ''}` : '<i>Sem dono</i>'}<br>
-      <small>Rende ${coin(f.income.gold)} e ${pearl(f.income.pearls)} por hora ao cofre do dono${o?.tower === 'neutra' ? ` (+${Math.round(towerFx('neutra', o.lvl ?? 1).income * 100)}% com a Feitoria)` : ''}.</small>${build}</div>`;
+      <small>Rende ${coin(f.income.gold)} ${pearl(f.income.pearls)}${f.income.dobrao ? ` ${dob(f.income.dobrao)}` : ''} por hora ao cofre do dono${o?.tower === 'neutra' ? ` (+${Math.round(towerFx('neutra', o.lvl ?? 1).income * 100)}% com a Feitoria)` : ''}.</small>${build}</div>`;
   }).join('');
   const mine = FORT_KEYS.filter((k) => clanState.forts[k]?.clan === c.id);
   const upAll = off && mine.some((k) => clanState.forts[k]?.tower && towerUpCost(k, clanState.forts[k]!.lvl ?? 1));
-  return `<p class="shop-note cl-perks">🏰 Cada forte do clã dá a todos os membros ${Math.round(FORT_PERKS.pricePerFort * 100)}% de desconto na loja (até ${Math.round(FORT_PERKS.priceMax * 100)}%) e +1 ponto no teto do imposto. No mar de um forte do clã, os brilhos rendem ${Math.round(FORT_PERKS.glintGold * 100)}% mais ouro (às vezes em dobro) e ${Math.round(FORT_PERKS.ammoSave * 100)}% das balas especiais saem de graça.${mine.length ? ` Agora: ${mine.length} forte${mine.length === 1 ? '' : 's'}, ${Math.round(fortDiscount(mine.length) * 100)}% de desconto.` : ''}</p>
+  return `<p class="shop-note cl-perks">⚔ No mar de um forte do clã, todos os membros têm <b>+${Math.round(FORT_PERKS.sea * 100)}% de casco e de dano</b>, e o cofre recebe pedágio: ${Math.round(FORT_PERKS.toll * 100)}% do ouro e dos dobrões de toda a caça desse mar, dividido entre os fortes dele. O pedágio não sai de quem caçou.</p>
+  <p class="shop-note cl-perks">🏰 Cada forte do clã dá a todos os membros ${Math.round(FORT_PERKS.pricePerFort * 100)}% de desconto na loja (até ${Math.round(FORT_PERKS.priceMax * 100)}%) e +1 ponto no teto do imposto. No mar de um forte do clã, os brilhos rendem ${Math.round(FORT_PERKS.glintGold * 100)}% mais ouro (às vezes em dobro) e ${Math.round(FORT_PERKS.ammoSave * 100)}% das balas especiais saem de graça.${mine.length ? ` Agora: ${mine.length} forte${mine.length === 1 ? '' : 's'}, ${Math.round(fortDiscount(mine.length) * 100)}% de desconto.` : ''}</p>
     ${upAll ? '<p class="shop-note"><button class="shop-btn" data-cl="towerUpAll">⬆ Melhorar todas as torres</button> sobe um nível em cada torre, das mais baratas às mais caras, enquanto o cofre pagar.</p>' : ''}
     <p class="shop-note">Ataque o forte com capitães do seu clã: o clã que mais causar dano quando o casco cair vira dono. Depois de trocar de dono, o forte fica ${FORT.shield / 60} min em trégua.
     O clã dono pode construir uma torre (com o cofre): canhões, muralha ou feitoria. Trocar custa de novo e volta ao nível 1. Cada nível (até ${TOWER.maxLevel}) soma metade do efeito. A torre cai se o forte for tomado.</p>${rows}`;
@@ -252,7 +254,8 @@ export function initClan() {
       case 'disband': if (confirm('Dissolver o clã? O cofre se perde e os fortes ficam sem dono.')) send({ type: 'clan', action: 'disband' }); break;
       case 'motd': send({ type: 'clan', action: 'motd', text: val('clMotd') }); break;
       case 'deposit': case 'withdraw':
-        send({ type: 'clan', action: a, gold: Number(val('clGold')) || 0, pearls: Number(val('clPearls')) || 0 });
+        send({ type: 'clan', action: a, gold: Number(val('clGold')) || 0, pearls: Number(val('clPearls')) || 0, ...(a === 'withdraw' ? { dobrao: Number(val('clDob')) || 0 } : {}) });
+        if ($('clDob')) ($('clDob') as HTMLInputElement).value = '';
         ($('clGold') as HTMLInputElement).value = ''; ($('clPearls') as HTMLInputElement).value = '';
         break;
       case 'ally': case 'war': case 'pact': {

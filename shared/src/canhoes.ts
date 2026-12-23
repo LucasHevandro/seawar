@@ -69,18 +69,18 @@ export interface CannonState {
   own: CannonCount;
   /** quantos de cada tipo estão em cada navio (a mesma peça serve a toda a frota) */
   fit: Partial<Record<ShipModelKey, CannonCount>>;
-  /** slots extras comprados, e os do talento Bateria ampliada */
-  x?: number; t?: number;
+  /** slots extras comprados, os do talento Bateria ampliada e os emprestados pela liga e pelas conquistas */
+  x?: number; t?: number; l?: number;
 }
 export const newCannons = (): CannonState => ({ own: { ferro: START_CANNONS }, fit: { sloop: { ferro: START_CANNONS } } });
-export const cloneCannons = (c: CannonState): CannonState => ({ own: { ...c.own }, fit: Object.fromEntries(Object.entries(c.fit).map(([k, v]) => [k, { ...v }])), ...(c.x ? { x: c.x } : {}), ...(c.t ? { t: c.t } : {}) });
+export const cloneCannons = (c: CannonState): CannonState => ({ own: { ...c.own }, fit: Object.fromEntries(Object.entries(c.fit).map(([k, v]) => [k, { ...v }])), ...(c.x ? { x: c.x } : {}), ...(c.t ? { t: c.t } : {}), ...(c.l ? { l: c.l } : {}) });
 
 /** Slots extras de canhão: do 1º ao 20º em ouro, do 21º ao 65º em pérolas, do 66º ao 100º em dobrões. */
 export const CANNON_SLOTS_EXTRA = 100;
 export const cannonSlotCost = (n: number): Price => (n <= 20 ? { gold: Math.round(2000 * 1.12 ** (n - 1) / 100) * 100 }
   : n <= 65 ? { pearls: Math.round(150 * 1.07 ** (n - 21) / 10) * 10 } : { dobrao: Math.round(25 * 1.065 ** (n - 66)) });
 
-export const cannonSlots = (c: CannonState, ship: ShipModelKey) => SHIP_MODELS[ship].cannons + (c.x ?? 0) + (c.t ?? 0);
+export const cannonSlots = (c: CannonState, ship: ShipModelKey) => SHIP_MODELS[ship].cannons + (c.x ?? 0) + (c.t ?? 0) + (c.l ?? 0);
 export const countCannons = (c: CannonCount | undefined) => CANNON_KEYS.reduce((n, k) => n + (c?.[k] ?? 0), 0);
 /** Peças deste tipo fora deste navio. */
 export const spareCannons = (c: CannonState, ship: ShipModelKey, k: CannonKey) => (c.own[k] ?? 0) - (c.fit[ship]?.[k] ?? 0);
@@ -94,11 +94,12 @@ export function bestBattery(c: CannonState, ship: ShipModelKey): CannonCount {
   }
   return out;
 }
+const BEST_FIRST = [...CANNON_KEYS].sort((a, b) => CANNONS[b].tier - CANNONS[a].tier);
 /** Quantidades pedidas, cortadas no que o capitão tem e no que cabe. */
 export function fitCannons(c: CannonState, ship: ShipModelKey, want: unknown): CannonCount {
   const src = (want && typeof want === 'object' ? want : {}) as Record<string, unknown>, out: CannonCount = {};
   let left = cannonSlots(c, ship);
-  for (const k of CANNON_KEYS) {
+  for (const k of BEST_FIRST) { // faltando slot, as peças mais fracas é que saem
     const n = Math.max(0, Math.min(left, c.own[k] ?? 0, Math.floor(Number(src[k]) || 0)));
     if (n) { out[k] = n; left -= n; }
   }
@@ -109,8 +110,8 @@ const int = (v: unknown, hi: number) => Math.max(0, Math.min(hi, Math.floor(Numb
 /** Canhões vindos do banco. Sem nada salvo, a bateria inicial. */
 export function normalizeCannons(raw: unknown): CannonState {
   if (!raw || typeof raw !== 'object') return newCannons();
-  const o = raw as { own?: Record<string, unknown>; fit?: Record<string, unknown>; x?: unknown; t?: unknown };
-  const x = int(o.x, CANNON_SLOTS_EXTRA), t = int(o.t, 30), out: CannonState = { own: {}, fit: {}, ...(x ? { x } : {}), ...(t ? { t } : {}) };
+  const o = raw as { own?: Record<string, unknown>; fit?: Record<string, unknown>; x?: unknown; t?: unknown; l?: unknown };
+  const x = int(o.x, CANNON_SLOTS_EXTRA), t = int(o.t, 30), l = int(o.l, 40), out: CannonState = { own: {}, fit: {}, ...(x ? { x } : {}), ...(t ? { t } : {}), ...(l ? { l } : {}) };
   for (const k of CANNON_KEYS) { const n = int(o.own?.[k], MAX_CANNONS); if (n) out.own[k] = n; }
   out.own.ferro = Math.max(START_CANNONS, out.own.ferro ?? 0);
   for (const s of SHIP_KEYS) if (o.fit?.[s]) out.fit[s] = fitCannons(out, s, o.fit[s]);

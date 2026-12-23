@@ -1,9 +1,9 @@
-// Oficina do navio, conquistas, oficiais, troféus, expedições, designs e o Caldeirão.
+// Oficina do navio, conquistas, oficiais, expedições, designs e o Caldeirão.
 import {
   ACH_KEYS, BONUS_MAPS, CAPTAINS, CAULDRON, CAULDRON_ELITE, CREW, DECK, DECKS, DESIGNS, EXPEDITIONS, GEM, GEMS, GEM_KEYS, GEM_SLOTS, gemFusePrice, mulPrice, HIRE, HIRES, MAX_PIECES, MAX_STOCK,
-  PETS, PIECES, PIECE_KINDS, TROPHIES, achDef, bonusName, cauldronCost, gemId, gemName, isAchKey, isCaptainKey, isDeckKey, isDesignKey, isExpeditionKey,
-  isGemKey, isHireKey, isPetKey, isPieceKey, isTrophyKey, parseGem, pieceUpCost, piecesNeeded, priceWith, rollCauldron, shelvesFor, slotUpCost, swapDesign,
-  tripHours, trophyUnlocked, type AchMeasure, type AchStat, type CauldronPrize, type CauldronPrizeKey, type DesignKey, type GemId, type GemKey,
+  PETS, PIECES, PIECE_KINDS, achDef, achGain, achValue, eliteLevel, bonusName, cauldronCost, gemId, gemName, isAchKey, isCaptainKey, isDeckKey, isDesignKey, isExpeditionKey,
+  isGemKey, isHireKey, isPetKey, isPieceKey, parseGem, pieceUpCost, piecesNeeded, priceWith, rollCauldron, slotUpCost, swapDesign,
+  tripHours, type AchStat, type CauldronPrize, type CauldronPrizeKey, type DesignKey, type GemId, type GemKey,
   type Hires,
 } from '@seawar/shared';
 import { DT, STOCK_NAME, rand, type PlayerShip } from './comum.ts';
@@ -126,21 +126,21 @@ export abstract class Oficina extends Tesouros {
   }
 
   // ---------- conquistas ----------
-  protected achValue(s: PlayerShip, m: AchMeasure) { return m === 'pvp' ? s.pvpKills : m === 'nivel' ? s.level : s.ach.stats[m]; }
   /** Soma ao contador e confere as conquistas. */
   protected bumpAch(s: PlayerShip, k: AchStat, n = 1) { s.ach.stats[k] += n; this.checkAch(s); }
-  /** Paga as conquistas recém-cumpridas (pérolas e, às vezes, um título). */
+  /** Paga as conquistas recém-cumpridas (pérolas, às vezes um título) e liga o bônus delas. */
   checkAch(s: PlayerShip) {
     let any = false;
+    const me = { pvp: s.pvpKills, level: s.level, elite: eliteLevel(s.league.elite) };
     for (const k of ACH_KEYS) {
       if (s.ach.done.includes(k)) continue;
       const d = achDef(k);
-      if (this.achValue(s, d.measure) < d.goal) continue;
+      if (s.level < (d.level ?? 1) || achValue(k, s.ach, me) < d.goal) continue;
       s.ach.done.push(k); any = true;
       const got = this.addPearls(s, d.pearls);
-      this.ev.notify(s, `🏆 Conquista: ${d.name}! +${got}.${d.title ? ` Título liberado: «${d.title}» (Carreira › Conquistas).` : ''}`, 'good');
+      this.ev.notify(s, `🏆 Conquista: ${d.name}! +${got}.${achGain(d) ? ` Para sempre: ${achGain(d)}.` : ''}${d.title ? ` Título liberado: «${d.title}» (Carreira › Conquistas).` : ''}`, 'good');
     }
-    if (any) this.ev.progress(s);
+    if (any) { this.refreshStats(s); this.ev.progress(s); }
   }
   /** Usa o título de uma conquista feita (null = nenhum). */
   commandTitle(s: PlayerShip, key: unknown) {
@@ -170,7 +170,7 @@ export abstract class Oficina extends Tesouros {
     this.ev.notify(s, `${d.name} a bordo${cur > now ? ' (contrato renovado)' : ''} por mais ${HIRE.hours} h.`, 'good');
     this.ev.progress(s);
   }
-  // ---------- troféus, Liga de Capitães e designs ----------
+  // ---------- Liga de Capitães e designs ----------
   /** Design novo na coleção (null se já tinha). */
   addDesign(p: PlayerShip, k: DesignKey) {
     if (p.designs.owned.includes(k)) return null;
@@ -224,19 +224,6 @@ export abstract class Oficina extends Tesouros {
     swapDesign(s.designs, s.ws, key);
     this.refreshStats(s);
     if (key) this.ev.notify(s, `Design em uso: ${DESIGNS[key].name}.`, 'good');
-    this.ev.progress(s);
-  }
-  /** Põe ou tira um troféu da estante. */
-  commandTrophy(s: PlayerShip, key: unknown, on: boolean) {
-    if (!isTrophyKey(key)) return;
-    const shelf = s.trophies, i = shelf.indexOf(key);
-    if (!on) { if (i >= 0) { shelf.splice(i, 1); this.refreshStats(s); this.ev.progress(s); } return; }
-    if (i >= 0) return;
-    if (!trophyUnlocked(key, { stats: s.ach.stats, pvp: s.pvpKills, level: s.level })) { this.ev.notify(s, `${TROPHIES[key].name}: ainda não liberado. ${TROPHIES[key].desc}`, 'bad'); return; }
-    if (shelf.length >= shelvesFor(s.level)) { this.ev.notify(s, `As estantes estão cheias (${shelvesFor(s.level)}). Tire um troféu antes.`, 'bad'); return; }
-    shelf.push(key);
-    this.refreshStats(s);
-    this.ev.notify(s, `${TROPHIES[key].icon} ${TROPHIES[key].name} na estante.`, 'good');
     this.ev.progress(s);
   }
   /** Liga de Capitães: contratar, mandar em expedição e receber na volta. */
@@ -303,6 +290,7 @@ export abstract class Oficina extends Tesouros {
         delete o.hires[k]; gone = true;
         this.ev.notify(o, `O contrato do ${HIRES[k].name} acabou: ele desembarcou.`);
       }
+      if (o.league.buff && o.league.buff.until <= now) { delete o.league.buff; gone = true; }
       if (gone) { this.refreshStats(o); this.ev.progress(o); }
       this.checkAch(o);
     }

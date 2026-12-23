@@ -2,7 +2,7 @@ import { RARE_ME, TICK_RATE, type MeDelta, type MeSnap, type RareMe } from '@sea
 // Liga a simulação (World) aos jogadores conectados e ao banco.
 import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { RADAR_RADIUS, extraReach, splitShip, cloneWorkshop, cloneCrew, cloneDesigns, RENAME_WAIT, USERNAME_RE, type AccountInfo, cloneSkills, cloneModules, divisionOf,
+import { RADAR_RADIUS, extraReach, splitShip, cloneWorkshop, cloneCrew, cloneDesigns, RENAME_WAIT, USERNAME_RE, type AccountInfo, cloneSkills, cloneModules, cloneAch,
   isCannonKey, isSkillKey, isModuleKey, FORTS,
   AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, cloneMissions, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type ChartMark, type RankEntry, type ServerMsg,
@@ -96,7 +96,7 @@ export class GameServer {
 
   /** clãs, cofres, diplomacia e fortes */
   readonly clans: ClanService;
-  /** liga semanal */
+  /** liga mensal e regata da semana */
   readonly league: LeagueService;
   readonly market: MarketService;
   /** denúncias, silêncio e banimento */
@@ -125,11 +125,14 @@ export class GameServer {
     this.shared.clanRel = this.clans.relation;
     this.shared.clanBonus = this.clans.bonus;
     this.shared.clanTax = this.clans.taxOf;
+    this.shared.clanForts = this.clans.fortsOf;
+    this.shared.fortToll = this.clans.toll;
     const onlineAll = () => [...this.online.values()];
     this.league = new LeagueService(repo, {
       online: (id) => this.shipOf(id), onlineAll,
       send: (p, msg) => this.sendTo(p, msg), broadcast: (msg) => this.broadcast(msg), changed: (p) => this.dirty.add(p),
       progress: (p) => this.progressOf(p), order,
+      restat: (p) => this.sea(p).clanChanged(p), design: (p, k) => { if (this.sea(p).addDesign(p, k)) this.dirty.add(p); },
     });
     this.market = new MarketService(repo, {
       online: (id) => this.shipOf(id), send: (p, msg) => this.sendTo(p, msg), changed: (p) => this.dirty.add(p),
@@ -322,7 +325,7 @@ export class GameServer {
   private progressOf(s: PlayerShip, home = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
       stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], pvpKills: s.pvpKills, ...home, pearls: s.pearls, skills: cloneSkills(s.skills),
-      modules: cloneModules(s.modules), crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, trophies: [...s.trophies], crew: cloneCrew(s.crew), designs: cloneDesigns(s.designs), missions: cloneMissions(s.missions) });
+      modules: cloneModules(s.modules), crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: cloneAch(s.ach), hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, crew: cloneCrew(s.crew), designs: cloneDesigns(s.designs), missions: cloneMissions(s.missions) });
   }
 
   // ---------- conexões ----------
@@ -435,7 +438,7 @@ export class GameServer {
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, missions: progress.missions, pvpKills: progress.pvpKills,
       gold: progress.gold, kills: progress.kills, deaths: progress.deaths, xp: progress.xp,
       stock: progress.stock, upgrades: progress.upgrades, pearls: progress.pearls, skills: progress.skills, modules: progress.modules,
-      crystals: progress.crystals, gear: progress.gear, coins: progress.coins, pieces: progress.pieces, ach: progress.ach, hires: progress.hires, workshop: progress.workshop, rep: progress.rep, trophies: progress.trophies, crew: progress.crew, designs: progress.designs,
+      crystals: progress.crystals, gear: progress.gear, coins: progress.coins, pieces: progress.pieces, ach: progress.ach, hires: progress.hires, workshop: progress.workshop, rep: progress.rep, crew: progress.crew, designs: progress.designs, league: await this.repo.leagueStanding(account.id),
     });
     this.seaOf.set(ship, sea);
     this.link(c, ship);
@@ -501,7 +504,6 @@ export class GameServer {
         break;
       case 'title': world.commandTitle(me, msg.key); break;
       case 'hire': world.commandHire(me, msg.key, msg.pay); break;
-      case 'trophy': world.commandTrophy(me, msg.key, !!msg.on); break;
       case 'crew': world.commandCrew(me, msg.action, msg.key, 'exp' in msg ? msg.exp : undefined); break;
       case 'design': world.commandDesign(me, msg.key); break;
       case 'cauldron': world.commandCauldron(me, msg.n); break;
@@ -585,7 +587,7 @@ export class GameServer {
       case 'disband': cl.disband(me); break;
       case 'kick': case 'promote': case 'demote': case 'lead': if (Number.isInteger(msg.member)) cl.manage(me, msg.action, msg.member); break;
       case 'deposit': cl.deposit(me, Number(msg.gold), Number(msg.pearls)); break;
-      case 'withdraw': cl.withdraw(me, Number(msg.gold), Number(msg.pearls)); break;
+      case 'withdraw': cl.withdraw(me, Number(msg.gold), Number(msg.pearls), Number(msg.dobrao)); break;
       case 'motd': cl.setMotd(me, String(msg.text ?? '')); break;
       case 'ally': case 'war': case 'peace': case 'unally': case 'pact': case 'unpact': cl.diplomacy(me, msg.action, String(msg.tag ?? '')); break;
       case 'answer': if (Number.isInteger(msg.clan)) cl.answerProposal(me, msg.clan, msg.accept === true); break;
@@ -667,7 +669,7 @@ export class GameServer {
               combat: +me.combatT.toFixed(1), stock: me.stock, up: me.upgrades,
               icd: cds(me.itemCd), fleet: me.fleet, model: me.model, ms: me.missions,
               pt: world.partySnap(me), ...(run ? { run } : {}),
-              pearls: me.pearls, rx: extraReach(me.bat, me.bonus), ...(me.bat.over > 0 ? { ov: me.heat } : {}), sk: me.skills, mods: me.modules, lp: (me.div = divisionOf(this.league.points(me.accountId)), this.league.points(me.accountId)), pv: [...me.passives], cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, hi: me.hires, fr: me.rep, spd: Math.round(me.speed), tr: me.trophies, cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }),
+              pearls: me.pearls, rx: extraReach(me.bat, me.bonus), ...(me.bat.over > 0 ? { ov: me.heat } : {}), sk: me.skills, mods: me.modules, lp: this.league.points(me.accountId), lg: me.league, pv: [...me.passives], cr: me.crystals, gear: me.gear, co: me.coins, pc: me.pieces, ach: me.ach, hi: me.hires, fr: me.rep, spd: Math.round(me.speed), cw: me.crew, dsn: me.designs, pk: me.pvpKills, ws: me.ws, ...(me.bonusCd ? { bc: { k: me.bonusCd.k, m: me.bonusCd.m, t: Math.ceil(me.bonusCd.t) } } : {}), ...(me.regatta ? { rg: { i: me.regatta.i, t: +me.regatta.t.toFixed(1), pts: me.regatta.pts, lim: Math.round(me.regatta.lim) } } : {}), bp: world.boardPowerOf(me), hcd: +me.harpoonCd.toFixed(1), bcd: +me.boardCd.toFixed(1), ...(me.boarding ? { brd: +me.boarding.t.toFixed(1) } : {}) }),
         ...(captains ? { online, ...(boss ? { boss } : {}), mini: captains.filter((p) => p !== me && this.onChart(me, p)).map((p): ChartMark => (mates(me, p) ? [p.id, Math.round(p.x), Math.round(p.y), 1] : [p.id, Math.round(p.x), Math.round(p.y)])) } : {}),
         ...(world.glints.length ? { glints: world.glints.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),
         ...(world.wrecks.length ? { wrecks: world.wrecks.filter((k) => World.distance(me, k) < VIEW_RADIUS).map((k): [number, number, number] => [k.id, Math.round(k.x), Math.round(k.y)]) } : {}),

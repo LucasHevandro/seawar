@@ -1,6 +1,6 @@
 // Compras e melhorias: munição, talentos, módulos, equipamento, missões e estaleiro.
 import {
-  COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, LEAGUE, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
+  COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, MODULES, REGION_SHOP, REP, SEASON, SEASONS,
   SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, UPGRADES, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, priceText, skillCost, skillSlots, skillText,
   fittedCount, isRegionOfferKey, isCannonKey, missionBlock, missionDef, modSlots, priceWith, repTier, seasonOfCoin, shipStats,
@@ -226,7 +226,6 @@ export abstract class Loja extends Oficina {
     if (def.reward.pearls) parts.push(this.addPearls(s, def.reward.pearls));
     if (def.reward.rep && def.faction) parts.push(this.addRep(s, def.faction, def.reward.rep));
     this.ev.notify(s, `Recompensa de "${def.name}": ${parts.join(', ')}.`, 'good');
-    this.ev.score?.(s, LEAGUE.mission);
     this.gainXp(s, def.reward.xp);
     this.ev.progress(s);
   }

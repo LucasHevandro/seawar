@@ -1,8 +1,16 @@
 # Mudanças
 
-## Em preparação — a nova progressão (etapas 1 a 4 de 6)
+## Em preparação — a nova progressão (etapas 1 a 5 de 6)
 
-Quatro primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+Cinco primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+
+### Ligas, fortes e conquistas
+- A liga virou mensal, com quatro divisões: Bronze, Prata, Ouro e Almirantado. Cada uma dá de 1% a 4% de dano enquanto o capitão estiver nela. A semana que estava aberta foi paga pela regra antiga e todos começam na Bronze.
+- Pontos de elite vêm das balas de elite disparadas, almirantes, chefões, capitães, fortes e expedições; caça comum, missões e baús não contam mais.
+- No fechamento, o terço de cima dos ativos ganha por um mês casco, Couraça, slots emprestados e dano por salva de elite, e sobe se cumprir pontos, dias e nível. Ninguém é rebaixado.
+- Nível de Elite de 1 a 20, que nunca zera e libera quatro designs.
+- Fortes: 5% de casco e dano aos membros do clã dono no mar do forte, pedágio de 5% do ouro e dos dobrões da caça desse mar (não sai de quem caçou) e renda em dobrões. O cofre do clã guarda dobrões. Os fortes das Correntes, Tormenta e Cinzas têm 1,8 milhão de casco.
+- As conquistas dão bônus permanentes: atributos e slots de canhão e de extensão. São 52, com um diário para cada mar e três de elite a partir do nível 35. Os troféus saíram, e os bônus deles passaram para conquistas da carreira.
 
 ### Níveis
 - 40 níveis no lugar dos 8, com a curva de experiência do GDD (46,7 milhões até o último). O posto saiu da tela.

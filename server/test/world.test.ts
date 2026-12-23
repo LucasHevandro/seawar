@@ -4,11 +4,13 @@ import {
   AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, CENTER, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, skillCost, spentPoints,
   FORTS, FORT_KEYS, PARTY, partyShare, CANNONS, plainSalvo, salvoDmg, dmgMul, MAPS, BONUS, BONUS_MAPS, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, missionBlock, rankFor, respawnWait, MAX_LEVEL, TESTS, testsFor, xpAt, xpStep, xpCap, admiralQuota, isBeast, MISSION_KEYS,
-  RESPAWN_HP,
+  RESPAWN_HP, DIVISIONS,
 } from '@seawar/shared';
 import { xpFor } from './niveis.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
+/** todo capitão começa na liga Bronze, que soma isto ao dano */
+const BRONZE = DIVISIONS.bronze.dmg;
 /** marca o alvo e manda atacar */
 const engage = (w: World, p: PlayerShip, id: number) => { w.commandTarget(p, id); w.commandAttack(p, true); };
 
@@ -267,7 +269,7 @@ test('canhões melhorados causam mais dano', () => {
   b.ward = b.maxWard = 0; // só o casco
   engage(world, a, b.id);
   ticks(world, 1.5); // um tiro
-  assert.ok(Math.abs(b.maxHp - b.hp - plainSalvo(a.bat) * (1 + UPGRADES.canhoes.perLevel * 5)) < 1e-6, `dano ${b.maxHp - b.hp}`);
+  assert.ok(Math.abs(b.maxHp - b.hp - plainSalvo(a.bat) * (1 + UPGRADES.canhoes.perLevel * 5 + BRONZE)) < 1e-6, `dano ${b.maxHp - b.hp}`);
 });
 
 test('munição especial: uma bala por canhão; no fim do estoque só parte dispara, e volta ao ferro', () => {
@@ -284,7 +286,7 @@ test('munição especial: uma bala por canhão; no fim do estoque só parte disp
   assert.equal(b.slowTo, AMMO.corrente.slowTo);
   const hp = b.hp;
   ticks(world, 7);
-  assert.ok(Math.abs(hp - b.hp - 5 * (CANNONS.ferro.dmg + AMMO.corrente.dmg)) < 1e-6, 'cinco canhões na segunda salva');
+  assert.ok(Math.abs(hp - b.hp - 5 * (CANNONS.ferro.dmg + AMMO.corrente.dmg) * (1 + BRONZE)) < 1e-6, 'cinco canhões na segunda salva');
   ticks(world, 7);
   assert.equal(a.stock.corrente, 0);
   assert.equal(a.ammo, 'ferro');
@@ -662,7 +664,7 @@ test('escudo: metade do dano enquanto dura', () => {
   assert.equal(b.stock.escudo, START_STOCK.escudo - 1);
   engage(world, a, b.id);
   ticks(world, 1);
-  assert.ok(Math.abs(b.hp - (b.maxHp - plainSalvo(a.bat) * SHIELD.pass)) < 1e-6, `casco ${b.hp}`);
+  assert.ok(Math.abs(b.hp - (b.maxHp - plainSalvo(a.bat) * (1 + BRONZE) * SHIELD.pass)) < 1e-6, `casco ${b.hp}`);
   world.commandUse(b, 'escudo'); // acabou o estoque
   ticks(world, SHIELD.time);
   assert.equal(b.shieldT, 0);
@@ -805,14 +807,14 @@ test('dano cresce com a quantidade de canhões; sem nenhum, o navio não atira',
   assert.equal(a.bat.n, 10);
   engage(world, a, b.id);
   ticks(world, 1.5);
-  assert.ok(Math.abs(b.maxHp - b.hp - salvoDmg(a.bat, AMMO.ferro)) < 1e-6);
-  assert.equal(b.maxHp - b.hp, 500);
+  assert.ok(Math.abs(b.maxHp - b.hp - salvoDmg(a.bat, AMMO.ferro) * (1 + BRONZE)) < 1e-6);
+  assert.equal(Math.round(b.maxHp - b.hp), 505);
   world.commandAttack(a, false); a.combatT = 0; a.cooldown = 0;
   world.commandEquip(a, { action: 'clear', cat: 'canhoes' });
   world.commandAttack(a, true);
   ticks(world, 1.5);
   assert.match(notices.at(-1)!, /Nenhum canhão equipado/);
-  assert.equal(b.maxHp - b.hp, 500);
+  assert.equal(Math.round(b.maxHp - b.hp), 505);
 });
 
 // ---------- Mar das Brumas ----------
@@ -946,7 +948,7 @@ test('couraça segura parte do dano e volta fora de combate', () => {
   assert.equal(b.ward, b.maxWard);
   engage(world, a, b.id); world.commandAttack(a, true);
   ticks(world, 1);
-  const total = plainSalvo(a.bat); // salva cheia, sem crítico
+  const total = plainSalvo(a.bat) * (1 + BRONZE); // salva cheia, sem crítico
   assert.ok(Math.abs((b.maxWard - b.ward) - total * WARD.absorb) < 1e-6);
   assert.ok(Math.abs((b.maxHp - b.hp) - total * (1 - WARD.absorb)) < 1e-6);
   world.commandAttack(a, false);
@@ -976,7 +978,7 @@ test('redução de dano, luneta e couraça de cobre', () => {
   const hp = b.hp, dr = world.combatOf(b).dr;
   engage(world, a, b.id);
   ticks(world, 1.5);
-  assert.ok(dr > 0 && Math.abs(hp - b.hp - plainSalvo(a.bat) * dmgMul(0, dr)) < 1e-6);
+  assert.ok(dr > 0 && Math.abs(hp - b.hp - plainSalvo(a.bat) * dmgMul(BRONZE, dr)) < 1e-6);
 });
 
 // ---------- mapas por nível ----------

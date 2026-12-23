@@ -2,7 +2,7 @@
 import type { CauldronPrize } from './cauldron.ts';
 import type { PartyMember } from './party.ts';
 import type { ClanListEntry, ClanSnap, FortKey, FortOwner, PerkKey, TowerKey } from './clan.ts';
-import type { DivisionKey, EventsSnap, LeagueSnap } from './league.ts';
+import type { DivisionKey, EventsSnap, LeagueSnap, LeagueStanding } from './league.ts';
 import type { MapKey, Passage } from './maps.ts';
 import type { BonusMapKey, Pieces, RunSnap } from './bonus.ts';
 import type { Coins, RegionOfferKey } from './regions.ts';
@@ -12,7 +12,7 @@ import type { DeckKey, GemId, GemKey, PetKey, PieceKey, Workshop } from './works
 import type { Rep } from './factions.ts';
 import type { AvatarKey, EquipCat } from './perfil.ts';
 import type { MarketSnap, MarketSort } from './market.ts';
-import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey, TrophyKey } from './trophies.ts';
+import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey } from './trophies.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
 import type { CannonKey } from './canhoes.ts';
 import type { ExtId, GearState } from './gear.ts';
@@ -62,7 +62,6 @@ export type ClientMsg =
   | { type: 'region'; offer: RegionOfferKey }
   | { type: 'title'; key: AchKey | null }
   | { type: 'hire'; key: HireKey; pay: 'gold' | 'pearls' }
-  | { type: 'trophy'; key: TrophyKey; on: boolean }                          // põe ou tira da estante
   | { type: 'crew'; action: 'recruit' | 'collect'; key: CaptainKey }        // Liga de Capitães
   | { type: 'crew'; action: 'send'; key: CaptainKey; exp: ExpeditionKey }
   | { type: 'design'; key: DesignKey | null }                                // visual do navio
@@ -91,7 +90,7 @@ export type ClientMsg =
   | { type: 'clan'; action: 'accept' | 'decline' }                  // responde ao convite recebido
   | { type: 'clan'; action: 'leave' | 'disband' }
   | { type: 'clan'; action: 'kick' | 'promote' | 'demote' | 'lead'; member: number } // conta do membro
-  | { type: 'clan'; action: 'deposit' | 'withdraw'; gold: number; pearls: number }
+  | { type: 'clan'; action: 'deposit' | 'withdraw'; gold: number; pearls: number; /** só no saque */ dobrao?: number }
   | { type: 'clan'; action: 'motd'; text: string }
   | { type: 'clan'; action: 'ally' | 'war' | 'peace' | 'unally' | 'pact' | 'unpact'; tag: string } // diplomacia com outro clã
   | { type: 'clan'; action: 'answer'; clan: number; accept: boolean }          // proposta de aliança ou paz
@@ -198,7 +197,7 @@ export interface MeSnap {
   hi: Hires;             // oficiais contratados (fim do contrato, ms)
   fr: Rep;               // reputação com as facções elementais
   spd: number;           // velocidade máxima do navio agora
-  tr: TrophyKey[];       // troféus nas estantes
+  lg: LeagueStanding;    // liga, pontos de elite da carreira e bônus do mês
   cw: CrewState;         // capitães contratados e expedições
   dsn: DesignState;      // designs do navio
   pk: number;            // capitães afundados (com recompensa)
@@ -210,7 +209,7 @@ export interface MeSnap {
   pearls: number;        // moeda rara
   sk: SkillState;        // talentos
   mods: ModuleState;     // módulos possuídos e encaixados
-  lp: number;            // pontos de liga na temporada
+  lp: number;            // pontos de elite no mês
   pv: PassiveKey[];      // itens passivos ligados
   cr: number;            // cristais
   gear: GearState;       // níveis dos canhões e extensões
@@ -220,7 +219,7 @@ export interface MeSnap {
 }
 
 /** Partes grandes de `me` que quase nunca mudam: só vêm no snapshot em que mudaram. */
-export const RARE_ME = ['stock', 'up', 'fleet', 'ms', 'co', 'pc', 'ach', 'hi', 'fr', 'tr', 'cw', 'dsn', 'ws', 'sk', 'mods', 'gear'] as const satisfies readonly (keyof MeSnap)[];
+export const RARE_ME = ['stock', 'up', 'fleet', 'ms', 'co', 'pc', 'ach', 'hi', 'fr', 'lg', 'cw', 'dsn', 'ws', 'sk', 'mods', 'gear'] as const satisfies readonly (keyof MeSnap)[];
 export type RareMe = (typeof RARE_ME)[number];
 export type MeDelta = Omit<MeSnap, RareMe> & Partial<Pick<MeSnap, RareMe>>;
 

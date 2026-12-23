@@ -1,41 +1,9 @@
-// Sala de Troféus, Liga de Capitães (expedições) e designs de navio.
-import type { AchStat } from './achievements.ts';
-import type { Bonus } from './progression.ts';
+// Liga de Capitães (expedições) e designs de navio.
 import type { StockKey } from './constants.ts';
 import type { CoinKey } from './regions.ts';
 import type { BonusMapKey } from './bonus.ts';
 import { normalizeGems, type GemId, type Workshop } from './workshop.ts';
 import { isAvatarKey, type AvatarKey } from './perfil.ts';
-
-// ---------- troféus ----------
-/** Marcos de longo prazo. Liberado, o troféu vai para uma estante e dá o bônus enquanto estiver lá. */
-export type TrophyKey = 'presa_mil' | 'casco_pirata' | 'coroa_chefoes' | 'estandarte_almirante' | 'mapa_dourado' | 'chave_forte' | 'lamina_duelo' | 'astrolabio';
-export type TrophyMeasure = AchStat | 'pvp' | 'nivel';
-export interface TrophyDef { name: string; icon: string; desc: string; measure: TrophyMeasure; goal: number; bonus: Partial<Bonus> }
-export const TROPHIES: Record<TrophyKey, TrophyDef> = {
-  presa_mil: { name: 'Dente do Milésimo', icon: '🦷', desc: 'Afunde 1.000 criaturas.', measure: 'criaturas', goal: 1000, bonus: { dmg: 0.02 } },
-  casco_pirata: { name: 'Casco Pirata', icon: '🏴', desc: 'Afunde ou tome 400 navios piratas.', measure: 'piratas', goal: 400, bonus: { hp: 0.03 } },
-  coroa_chefoes: { name: 'Coroa de Gigantes', icon: '👑', desc: 'Ajude a afundar 25 chefões.', measure: 'chefoes', goal: 25, bonus: { loot: 0.05 } },
-  estandarte_almirante: { name: 'Estandarte Capturado', icon: '🚩', desc: 'Ajude a afundar 25 almirantes.', measure: 'almirantes', goal: 25, bonus: { acc: 0.02 } },
-  mapa_dourado: { name: 'Mapa Dourado', icon: '🗺️', desc: 'Vença 50 expedições em mapas bônus.', measure: 'expedicoes', goal: 50, bonus: { gold: 0.05 } },
-  chave_forte: { name: 'Chave da Fortaleza', icon: '🗝️', desc: 'Ajude seu clã a tomar 25 fortes.', measure: 'fortes', goal: 25, bonus: { dr: 0.02 } },
-  lamina_duelo: { name: 'Lâmina dos Duelos', icon: '🗡️', desc: 'Afunde 250 capitães (com recompensa).', measure: 'pvp', goal: 250, bonus: { crit: 0.02 } },
-  astrolabio: { name: 'Astrolábio de Ouro', icon: '🧭', desc: 'Chegue ao nível 40.', measure: 'nivel', goal: 40, bonus: { xp: 0.05 } },
-};
-export const TROPHY_KEYS = Object.keys(TROPHIES) as TrophyKey[];
-export const isTrophyKey = (k: unknown): k is TrophyKey => typeof k === 'string' && Object.hasOwn(TROPHIES, k);
-/** Estantes: 3 de início, mais uma no nível 35 e outra no 40. */
-export const shelvesFor = (level: number) => 3 + (level >= 35 ? 1 : 0) + (level >= 40 ? 1 : 0);
-export interface TrophyProgress { stats: Record<AchStat, number>; pvp: number; level: number }
-export const trophyValue = (k: TrophyKey, p: TrophyProgress) => { const m = TROPHIES[k].measure; return m === 'pvp' ? p.pvp : m === 'nivel' ? p.level : p.stats[m]; };
-export const trophyUnlocked = (k: TrophyKey, p: TrophyProgress) => trophyValue(k, p) >= TROPHIES[k].goal;
-/** Bônus dos troféus que estão nas estantes. */
-export function trophyBonus(shelf: readonly TrophyKey[]): Partial<Bonus> {
-  const out: Partial<Bonus> = {};
-  for (const k of shelf) for (const [s, v] of Object.entries(TROPHIES[k].bonus) as [keyof Bonus, number][]) out[s] = (out[s] ?? 0) + v;
-  return out;
-}
-export const normalizeShelf = (raw: unknown): TrophyKey[] => Array.isArray(raw) ? [...new Set(raw.filter(isTrophyKey))].slice(0, shelvesFor(99)) : [];
 
 // ---------- Liga de Capitães ----------
 export type CaptainKey = 'iara' | 'bento' | 'zuma' | 'otavio';
@@ -100,7 +68,8 @@ export const cloneCrew = (c: CrewState): CrewState => Object.fromEntries(Object.
 
 // ---------- designs de navio ----------
 export type DesignKey = 'motim' | 'abismo' | 'festa' | 'liga' | 'brasa' | 'capitania'
-  | 'lanternas_geladas' | 'vela_solar' | 'bandeirolas' | 'casco_afogado' | 'espuma_mares';
+  | 'lanternas_geladas' | 'vela_solar' | 'bandeirolas' | 'casco_afogado' | 'espuma_mares'
+  | 'elite_cobre' | 'elite_marfim' | 'elite_noturno' | 'elite_aurora';
 export interface DesignDef { name: string; desc: string; from: string; tint: string; filter: string; glow: string }
 export const DESIGNS: Record<DesignKey, DesignDef> = {
   motim: { name: 'Velame do Motim', desc: 'Velas negras com costuras de ouro.', from: 'Rei das Marés Negras (Baía do Motim)', tint: '#1c1408', filter: 'saturate(0.7) contrast(1.2) sepia(0.35)', glow: '#ffcf5a' },
@@ -113,6 +82,10 @@ export const DESIGNS: Record<DesignKey, DesignDef> = {
   bandeirolas: { name: 'Bandeirolas', desc: 'Cordame cheio de bandeirolas de festa.', from: 'Aniversário do Farol', tint: '#e0306a', filter: 'saturate(1.7) hue-rotate(-20deg)', glow: '#ff9a3a' },
   casco_afogado: { name: 'Casco Afogado', desc: 'Madeira verde de quem voltou do fundo.', from: 'Noite das Brumas Mortas', tint: '#2a5a3a', filter: 'hue-rotate(80deg) saturate(0.8) brightness(0.85)', glow: '#7aff9a' },
   espuma_mares: { name: 'Espuma das Marés', desc: 'Casco verde-água com espuma prateada.', from: 'Caldeirão das Marés', tint: '#3ad0c0', filter: 'hue-rotate(140deg) saturate(1.3) brightness(1.1)', glow: '#bff6ee' },
+  elite_cobre: { name: 'Quilha de Cobre', desc: 'Casco forrado de cobre polido.', from: 'Nível de Elite 5', tint: '#b5622a', filter: 'sepia(0.7) saturate(1.6) hue-rotate(-12deg)', glow: '#ffa45a' },
+  elite_marfim: { name: 'Vela de Marfim', desc: 'Panos claros com debrum dourado.', from: 'Nível de Elite 10', tint: '#efe4c8', filter: 'saturate(0.5) brightness(1.2) sepia(0.25)', glow: '#fff0c0' },
+  elite_noturno: { name: 'Guarda Noturna', desc: 'Azul de meia-noite com lanternas frias.', from: 'Nível de Elite 15', tint: '#1a2450', filter: 'hue-rotate(200deg) saturate(1.1) brightness(0.8)', glow: '#8aa4ff' },
+  elite_aurora: { name: 'Aurora Boreal', desc: 'Velas que mudam do verde ao violeta.', from: 'Nível de Elite 20', tint: '#5a2ab0', filter: 'hue-rotate(110deg) saturate(1.7) brightness(1.1)', glow: '#9affd0' },
   capitania: { name: 'Bandeira Capitânia', desc: 'O vermelho e preto dos almirantes piratas.', from: 'almirantes piratas', tint: '#7a1010', filter: 'contrast(1.25) saturate(1.3) brightness(0.9)', glow: '#ff4a4a' },
 };
 export const DESIGN_KEYS = Object.keys(DESIGNS) as DesignKey[];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, CLAN, FORT, FORTS, CENTER, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, type ServerMsg,
+  AMMO, CLAN, FORT, FORTS, FORT_PERKS, CENTER, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, type ServerMsg,
   CLAN_XP, FORT_KEYS, ISLANDS, MAPS, MONSTERS, PERKS, TOWERS, clanLevel, towerCost,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -36,13 +36,15 @@ async function setup(repo = new SqliteRepo(':memory:')) {
     broadcast: (m) => { if (m.type === 'announce') announces.push(m.text); },
     progress: (p) => ({ accountId: p.accountId, gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, stock: p.stock, upgrades: p.upgrades, color: p.color,
       shipModel: p.model, fleet: p.fleet, missions: p.missions, pvpKills: p.pvpKills, sea: 'principal',
-      pearls: p.pearls, skills: p.skills, modules: p.modules }),
+      pearls: p.pearls, skills: p.skills, modules: p.modules, coins: p.coins }),
     changed: () => {},
     fortOwner: (k, c, sh, tw) => world.setFortOwner(k, c, sh, tw),
     restat: (p) => world.clanChanged(p),
   });
   world.shared.clanRel = clans.relation;
   world.shared.clanBonus = clans.bonus;
+  world.shared.clanForts = clans.fortsOf;
+  world.shared.fortToll = clans.toll;
   await clans.load();
   /** capitão com conta no banco, online e no mar */
   const captain = async (name: string, level = 12, gold = 0) => {
@@ -315,6 +317,57 @@ test('benefícios: só oficiais compram com o cofre, pedem nível do clã e vale
   // o benefício volta ao ligar o servidor
   const again = await setup(env.repo);
   assert.deepEqual(again.clans.snap(a.accountId)?.perks, { carpinteiros: 1 });
+});
+
+test('fortes: 5% de casco e dano só no mar deles, e só para o clã dono', async () => {
+  const env = await setup(), { world, clans } = env;
+  const a = await env.captain('Dona'), b = await env.captain('Outro');
+  const ca = await clanWith(env, 'MAR', a);
+  world.spawnFort('farol');
+  const hp = a.maxHp, dmg = a.bonus.dmg;
+  clans.fortTaken('farol', ca);
+  assert.equal(a.maxHp, Math.round(hp * (1 + FORT_PERKS.sea)));
+  assert.ok(Math.abs(a.bonus.dmg - dmg - FORT_PERKS.sea) < 1e-9);
+  assert.equal(b.maxHp, hp);
+  // em outro mar o bônus some, sem ferir nem reparar o navio
+  a.hp = Math.round(a.maxHp / 2);
+  const other = new World({ near: () => {}, progress: () => {}, notify: () => {}, to: () => {}, broadcast: () => {} }, false, MAPS.correntes, world.shared);
+  world.detach(a.id); other.attach(a);
+  assert.deepEqual([a.maxHp, a.hp], [hp, Math.round(hp / 2)]);
+  other.detach(a.id); world.attach(a);
+  assert.ok(a.maxHp > hp && Math.abs(a.hp / a.maxHp - 0.5) < 0.001);
+});
+
+test('fortes: o pedágio é 5% da caça do mar, dividido entre os fortes, e não sai de quem caçou', async () => {
+  const env = await setup(), { clans } = env;
+  const a = await env.captain('Cobra'), ca = await clanWith(env, 'PED', a);
+  clans.fortTaken('correntes', ca);
+  for (let i = 0; i < 10; i++) clans.toll('correntes', 1000, 4); // dois fortes no mar: metade para cada, a do outro (sem dono) não se paga
+  clans.toll('tormenta', 99_999, 99);
+  clans.tick();
+  assert.deepEqual([env.snapOf(a)!.gold, env.snapOf(a)!.dobrao], [250, 1]);
+  // a renda da hora traz dobrões; oficiais sacam
+  const t0 = Date.now();
+  clans.now = () => t0 + FORT.incomeEvery * 1000 + 5000;
+  clans.tick();
+  assert.equal(env.snapOf(a)!.dobrao, 1 + FORTS.correntes.income.dobrao!);
+  assert.ok(env.snapOf(a)!.log.some((l) => /Pedágio do Forte das Correntes: 250 de ouro e 1 dobrão/.test(l.text)));
+  clans.withdraw(a, 0, 0, 5);
+  assert.deepEqual([a.coins.dobrao, env.snapOf(a)!.dobrao], [5, 2]);
+  await env.repo.saveClan((await env.repo.listClans())[0]!);
+  assert.equal((await env.repo.listClans())[0]!.dobrao, 2);
+  // uma caça de verdade no mar do forte rende pedágio inteiro ao caçador e a parte ao clã
+  env.world.spawnFort('farol');
+  clans.now = Date.now;
+  clans.fortTaken('farol', ca);
+  const b = await env.captain('Cacadora'), gold = env.snapOf(a)!.gold, m = env.world.spawnMonster('abissal', { x: 800, y: 1800 });
+  Object.assign(b, { x: 600, y: 1800 }); m.hp = 1;
+  const got: number[] = [], toll = env.world.shared.fortToll!;
+  env.world.shared.fortToll = (s, g, d) => { got.push(g); toll(s, g, d); };
+  engage(env.world, b, m.id); ticks(env.world, 2);
+  assert.deepEqual(got, [b.gold]);
+  clans.tick();
+  assert.equal(env.snapOf(a)!.gold - gold, Math.floor(b.gold * FORT_PERKS.toll / 3));
 });
 
 test('torres: o clã dono constrói com o cofre; muralha, canhões e feitoria; perder o forte derruba a torre', async () => {

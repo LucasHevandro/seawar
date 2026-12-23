@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ACHIEVEMENTS, MONSTERS, ACH_KEYS, HIRE, HIRES, MAPS, NO_UPGRADES, START_STOCK, TICK_RATE, normalizeAch, normalizeHires,
+  ACHIEVEMENTS, MONSTERS, ACH_KEYS, HIRE, HIRES, MAPS,   NO_UPGRADES, START_STOCK, TICK_RATE, ACH_SEAS, achBonus, achDef, achSlots, cannonSlots, extSlots, normalizeAch, normalizeHires,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -51,6 +51,48 @@ test('conquistas: afundar criaturas conta, paga pérolas uma vez e libera o tít
   const m2 = world.spawnMonster('serpe', { x: 4500, y: 2000 });
   kill(world, m2, p);
   assert.ok(p.pearls - pearls0 <= ACHIEVEMENTS.criaturas_2.pearls + 2 * hi, 'não paga de novo');
+});
+
+test('diário dos mares: metas possíveis, bônus pequenos, slots no lugar certo', () => {
+  for (const k of ACH_KEYS) {
+    const d = achDef(k);
+    if (d.measure !== 'mar') continue;
+    for (const m of d.of!) assert.equal(MONSTERS[m].sea ?? 'principal', d.sea, `${k}: ${m} vive no mar da meta`);
+    assert.ok(d.bonus || d.gun || d.ext, `${k} dá um bônus`);
+  }
+  for (const s of ['principal', 'brumas', 'correntes', 'tormenta', 'cinzas'] as const) assert.ok(ACH_SEAS.includes(s));
+  // tudo feito ainda é micro
+  const all = achBonus(ACH_KEYS), slots = achSlots(ACH_KEYS);
+  assert.ok(all.dr! <= 0.05 && all.dmg! <= 0.05 && all.hp! <= 0.05, JSON.stringify(all));
+  assert.deepEqual(slots, { gun: 10, ext: 5 });
+});
+
+test('diário dos mares: afundar 100 Corsários dá dois slots de canhão e fica para sempre', () => {
+  const { world, notices } = setup();
+  const p = captain(world), was = cannonSlots(p.gear.cn, p.model), ext = extSlots(p.gear, p.model);
+  p.ach.by.corsario = 99;
+  kill(world, world.spawnMonster('corsario', { x: 4500, y: 2000 }), p);
+  assert.ok(p.ach.done.includes('farol_2'));
+  assert.equal(cannonSlots(p.gear.cn, p.model), was + 2);
+  assert.ok(notices.some((n) => /Conquista: Recife limpo.*Para sempre: \+2 slots de canhão/.test(n)));
+  // meta de atributo liga na hora
+  const hp = p.maxHp;
+  p.ach.by.serpe = 149;
+  kill(world, world.spawnMonster('serpe', { x: 4500, y: 2000 }), p);
+  assert.equal(p.maxHp - hp, 1000);
+  // volta igual ao entrar de novo
+  const again = captain(world, 20, { ach: p.ach, gear: p.gear });
+  assert.deepEqual([again.maxHp, cannonSlots(again.gear.cn, again.model), extSlots(again.gear, again.model)], [p.maxHp, was + 2, ext]);
+});
+
+test('conquistas de elite só contam a partir do nível 35', () => {
+  const { world } = setup();
+  const a = captain(world, 30), b = captain(world, 40);
+  a.league.elite = b.league.elite = 250 * 81; // Nível de Elite 10
+  ticks(world, 1.1);
+  assert.ok(!a.ach.done.includes('elite_1'));
+  assert.ok(b.ach.done.includes('elite_1') && b.ach.done.includes('elite_2'));
+  assert.equal(b.bonus.elite, 300);
 });
 
 test('títulos: só os liberados; aparecem no navio e podem ser tirados', () => {
@@ -117,9 +159,10 @@ test('conquistas e contratos ficam salvos no banco', async () => {
   if (!r.ok) throw new Error('conta');
   const id = r.account.id, until = Date.now() + 3600e3;
   const p0 = await repo.getProgress(id);
-  await repo.saveProgress({ ...p0!, accountId: id, ach: { stats: { criaturas: 7, piratas: 1, chefoes: 0, almirantes: 0, fortes: 0, expedicoes: 2 }, done: ['criaturas_2'], title: 'criaturas_2' }, hires: { navegador: until } });
+  await repo.saveProgress({ ...p0!, accountId: id, ach: { stats: { criaturas: 7, piratas: 1, chefoes: 0, almirantes: 0, fortes: 0, expedicoes: 2 }, done: ['criaturas_2'], by: { corsario: 41 }, title: 'criaturas_2' }, hires: { navegador: until } });
   const p1 = await repo.getProgress(id);
   assert.equal(p1?.ach?.stats.criaturas, 7);
   assert.equal(p1?.ach?.title, 'criaturas_2');
+  assert.deepEqual(p1?.ach?.by, { corsario: 41 });
   assert.equal(p1?.hires?.navegador, until);
 });

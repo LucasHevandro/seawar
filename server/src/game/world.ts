@@ -4,7 +4,7 @@
 //   base → tesouros → oficina → loja → grupo → combate → itens → movimento → inimigos → instancias → World
 // Uma camada usa livremente as de baixo; do que precisa das de cima, só o que `Base` declara como abstract.
 import {
-  AMMO, BOSS_RESPAWN, OVERLOAD, FORT_PERKS, HARPOON, MAPS, PASSIVE, RAID, REP, REPAIR, USE_KEYS, WARD, elementMul, reloadOf, salvoDmg, factionHunting,
+  AMMO, BOSS_RESPAWN, OVERLOAD, FORT_PERKS, HARPOON, LEAGUE, MAPS, PASSIVE, RAID, REP, REPAIR, USE_KEYS, WARD, elementMul, reloadOf, salvoDmg, factionHunting,
   isBeast, repTier, seaName, splitReward,
 } from '@seawar/shared';
 import { DT, SPECIAL_AMMO_NAME, dist, rand, type PlayerShip } from './world/comum.ts';
@@ -119,6 +119,12 @@ export class World extends Instancias {
       }
       const att = { ...this.combatOf(s), guns };
       let dmg = salvoDmg({ ...s.bat, n: guns }, a);
+      if (a.elite) {
+        dmg += s.bonus.elite * guns / s.bat.n;
+        s.eliteShots += guns; // munição de elite rende pontos de elite
+        const pts = Math.floor(s.eliteShots / LEAGUE.balls);
+        if (pts) { s.eliteShots -= pts * LEAGUE.balls; this.ev.score?.(s, pts); }
+      }
       if (a.wood && t.kind === 'npc' && t.def.pirate) dmg *= 1 + a.wood;
       if (a.siege && t.kind === 'npc' && t.def.admiral) dmg *= 1 + a.siege;
       if (a.elite && s.bat.over > 0) { // canhões soberanos: a cada dez salvas de elite, a seguinte vai em sobrecarga

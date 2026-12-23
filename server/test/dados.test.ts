@@ -12,13 +12,14 @@ const lastMarket = (c: Client) => c.got.flatMap((m) => (m.type === 'market' ? [m
 
 test('prêmio da liga: ou é entregue e gravado, ou continua na fila', async () => {
   const g = await startServer(), acc = await g.register('Campeao');
-  await g.repo.addLeaguePoints('2026-01-05', acc.id, 500);
-  await g.repo.closeSeason('2026-01-05', [{ accountId: acc.id, pearls: 40, text: 'Prêmio.' }], 1);
+  await g.repo.addLeaguePoints('2026-01', acc.id, 500, '2026-01-05');
+  await g.repo.closeSeason('2026-01', [{ accountId: acc.id, pearls: 40, dobrao: 7, insignia: 2, text: 'Prêmio.' }], 1);
   await assert.rejects(g.repo.takeLeagueRewards(acc.id, () => { throw new Error('caiu'); }));
   const c = await g.enter(acc);
   await until(() => c.ship.pearls === 40, 'receber');
   await until(() => c.got.some((m) => m.type === 'notice' && /Prêmio/.test(m.text)), 'aviso');
   assert.equal((await g.repo.getProgress(acc.id))!.pearls, 40, 'já gravado, sem esperar o próximo salvamento');
+  assert.deepEqual([c.ship.coins.dobrao, c.ship.coins.insignia], [7, 2]);
   assert.deepEqual(await g.repo.takeLeagueRewards(acc.id), []);
   await g.end();
 });

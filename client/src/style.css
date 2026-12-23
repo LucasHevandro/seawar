@@ -369,10 +369,19 @@ body.in-run #missionPanel { display: none; }
 .lg-bar { position: relative; height: 18px; margin: 8px 0; border-radius: 2px; background: #0007; border: 1px solid #7a604066; overflow: hidden; }
 .lg-bar div { height: 100%; background: linear-gradient(90deg, #c98a4b, #d8c08c); }
 .lg-bar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 18px; text-shadow: 0 1px 2px #000; }
-.lg-divs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.lg-divs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.lg-divs + .shop-note { margin-top: 8px; }
+.lg-none { font-size: 12px; color: #cdb98f; }
 .lg-divs > div { display: flex; flex-direction: column; align-items: center; padding: 5px 2px; border-radius: 2px; background: #0005; border: 1px solid #7a604044; font-size: 12px; }
 .lg-divs > div.on { border-color: #d8c08c; box-shadow: 0 0 8px #d8c08c55; }
-.lg-divs small { opacity: .7; }
+.lg-divs small { opacity: .7; text-align: center; }
+.lg-goals { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 13px; }
+.lg-goals li { padding: 2px 0; opacity: .8; } .lg-goals li.ok { opacity: 1; color: #a9cf8a; } .lg-goals i { font-style: normal; display: inline-block; width: 16px; }
+.lg-dz { display: inline-block; padding: 1px 6px; margin: 2px 2px 0 0; border: 1px solid #7a604066; border-radius: 2px; opacity: .7; } .lg-dz.ok { opacity: 1; border-color: #d8c08c; }
+.lg-top tr.cut td { border-bottom: 1px dashed #d8c08c88; }
+.ach-seas { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
+.ach-seas button { padding: 4px 8px; font: inherit; font-size: 12px; color: inherit; background: #0005; border: 1px solid #7a604066; border-radius: 2px; cursor: pointer; }
+.ach-seas button.on { border-color: #d8c08c; background: #d8c08c22; } .ach-seas small { opacity: .7; }
 .lg-events > div { padding: 4px 6px; border-bottom: 1px solid #ece4d012; font-size: 13px; }
 .lg-events > div.live { color: #d8c08c; }
 .lg-events small { opacity: .7; }
@@ -532,13 +541,8 @@ body:not(.hud-free) .movable .grip { display: none !important; }
 .obsidian.coin-ficha { background: linear-gradient(135deg, #ffe0f0, #d0408a 50%, #4a0a2a); filter: drop-shadow(0 0 3px #ff7ac099); border-color: #ffc0e0; }
 .obsidian.coin-insignia { background: linear-gradient(135deg, #e0f4ff, #3a8ad0 50%, #0a2a4a); filter: drop-shadow(0 0 3px #7ac8ff99); border-color: #c0e4ff; }
 
-/* troféus e designs */
-.tr-shelf { display: flex; gap: 8px; margin: 6px 0 10px; }
-.tr-slot { flex: 1; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 24px;
-  background: linear-gradient(#3a2814, #24180c); border: 1px solid #6a5230; border-bottom: 4px solid #8a6a3a; border-radius: 2px; color: #8a7a5a; }
-.tr-slot small { font-size: 10px; color: #cdb98f; text-align: center; }
-.tr-slot.on { filter: drop-shadow(0 0 4px #c4a46388); }
-.tr-slot.locked { opacity: 0.45; font-size: 16px; }
+/* designs */
+
 .shop-row.locked .shop-emoji, .shop-row.locked .design-swatch { filter: grayscale(0.8); opacity: 0.6; }
 .design-swatch { display: inline-block; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--dg), var(--dz) 70%); box-shadow: 0 0 8px var(--dg); }
 .crew-act { flex-direction: column; gap: 4px; }

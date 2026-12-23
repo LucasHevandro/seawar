@@ -17,7 +17,7 @@ export const CLAN = {
   maxPacts: 5,
   motdMax: 140,
   /** saldo máximo do cofre */
-  maxGold: 100000000, maxPearls: 9999900,
+  maxGold: 100000000, maxPearls: 9999900, maxDobrao: 999999,
 } as const;
 
 export type ClanRank = 'lider' | 'oficial' | 'membro';
@@ -66,23 +66,23 @@ export interface FortDef {
   /** onde fica, na borda de uma ilha */
   at: { x: number; y: number };
   /** pago ao cofre do clã dono a cada FORT.incomeEvery */
-  income: { gold: number; pearls: number };
+  income: { gold: number; pearls: number; dobrao?: number };
 }
 export const FORTS: Record<FortKey, FortDef> = {
   farol: { name: 'Forte do Farol', sea: 'principal', monster: 'forte_farol', at: { x: 7315, y: 4315 }, income: { gold: 4000, pearls: 100 } },
   recife: { name: 'Forte do Recife', sea: 'principal', monster: 'forte_farol', at: { x: 2130, y: 5610 }, income: { gold: 4000, pearls: 100 } },
   sentinela: { name: 'Forte da Sentinela', sea: 'principal', monster: 'forte_farol', at: { x: 6515, y: 6300 }, income: { gold: 4000, pearls: 100 } },
-  correntes: { name: 'Forte das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 5546, y: 1602 }, income: { gold: 7500, pearls: 200 } },
-  coral: { name: 'Forte do Coral', sea: 'correntes', monster: 'forte_correntes', at: { x: 1838, y: 5588 }, income: { gold: 7500, pearls: 200 } },
-  tormenta: { name: 'Forte da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 5357, y: 5357 }, income: { gold: 12000, pearls: 300 } },
-  rochedo: { name: 'Forte do Rochedo Negro', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 1490, y: 2166 }, income: { gold: 12000, pearls: 300 } },
-  cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5583, y: 5471 }, income: { gold: 18000, pearls: 400 } },
-  basalto: { name: 'Forte de Basalto', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 1716, y: 1940 }, income: { gold: 18000, pearls: 400 } },
-  caldeira: { name: 'Forte da Caldeira', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5496, y: 1706 }, income: { gold: 18000, pearls: 400 } },
-  miragens: { name: 'Forte das Miragens', sea: 'miragens', monster: 'forte_miragens', at: { x: 5471, y: 5357 }, income: { gold: 28000, pearls: 600 } },
-  oasis: { name: 'Forte do Oásis', sea: 'miragens', monster: 'forte_miragens', at: { x: 1612, y: 1838 }, income: { gold: 28000, pearls: 600 } },
-  eclipse: { name: 'Forte do Eclipse', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 5372, y: 1858 }, income: { gold: 42000, pearls: 900 } },
-  penumbra: { name: 'Forte da Penumbra', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 1736, y: 5362 }, income: { gold: 42000, pearls: 900 } },
+  correntes: { name: 'Forte das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 5546, y: 1602 }, income: { gold: 7500, pearls: 200, dobrao: 6 } },
+  coral: { name: 'Forte do Coral', sea: 'correntes', monster: 'forte_correntes', at: { x: 1838, y: 5588 }, income: { gold: 7500, pearls: 200, dobrao: 6 } },
+  tormenta: { name: 'Forte da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 5357, y: 5357 }, income: { gold: 12000, pearls: 300, dobrao: 6 } },
+  rochedo: { name: 'Forte do Rochedo Negro', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 1490, y: 2166 }, income: { gold: 12000, pearls: 300, dobrao: 6 } },
+  cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5583, y: 5471 }, income: { gold: 18000, pearls: 400, dobrao: 6 } },
+  basalto: { name: 'Forte de Basalto', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 1716, y: 1940 }, income: { gold: 18000, pearls: 400, dobrao: 6 } },
+  caldeira: { name: 'Forte da Caldeira', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5496, y: 1706 }, income: { gold: 18000, pearls: 400, dobrao: 6 } },
+  miragens: { name: 'Forte das Miragens', sea: 'miragens', monster: 'forte_miragens', at: { x: 5471, y: 5357 }, income: { gold: 28000, pearls: 600, dobrao: 8 } },
+  oasis: { name: 'Forte do Oásis', sea: 'miragens', monster: 'forte_miragens', at: { x: 1612, y: 1838 }, income: { gold: 28000, pearls: 600, dobrao: 8 } },
+  eclipse: { name: 'Forte do Eclipse', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 5372, y: 1858 }, income: { gold: 42000, pearls: 900, dobrao: 8 } },
+  penumbra: { name: 'Forte da Penumbra', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 1736, y: 5362 }, income: { gold: 42000, pearls: 900, dobrao: 8 } },
 };
 export const FORT_KEYS = Object.keys(FORTS) as FortKey[];
 export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && Object.hasOwn(FORTS, v);
@@ -126,8 +126,17 @@ export const towerUpCost = (k: FortKey, lvl: number) => lvl >= TOWER.maxLevel ? 
 // ---------- benefícios de quem tem fortes ----------
 /** Para os membros do clã dono: brilhos rendem mais e às vezes em dobro no mar do forte,
  *  munição especial às vezes não se gasta lá, e cada forte dá desconto na loja. */
-export const FORT_PERKS = { glintGold: 0.1, glintExtra: 0.1, ammoSave: 0.1, pricePerFort: 0.01, priceMax: 0.1 } as const;
+export const FORT_PERKS = { glintGold: 0.1, glintExtra: 0.1, ammoSave: 0.1, pricePerFort: 0.01, priceMax: 0.1,
+  /** casco e dano a mais no mar em que o clã tem forte (um ou vários) */
+  sea: 0.05,
+  /** parte do ouro e dos dobrões da caça do mar que os fortes dele rendem aos donos, dividida entre os fortes; não sai de quem caçou */
+  toll: 0.05 } as const;
+/** Quantos fortes há em cada mar. */
+export const fortsIn = (sea: MapKey) => FORT_KEYS.filter((k) => FORTS[k].sea === sea);
 export const fortDiscount = (forts: number) => Math.min(FORT_PERKS.priceMax, FORT_PERKS.pricePerFort * forts);
+
+/** Bônus dos fortes do clã no mar em que o capitão está. */
+export const seaFortBonus = (forts: readonly FortKey[], sea: MapKey): Partial<Bonus> => (forts.some((k) => FORTS[k].sea === sea) ? { hp: FORT_PERKS.sea, dmg: FORT_PERKS.sea } : {});
 
 // ---------- imposto ----------
 /** Parte do ouro de caça dos membros que vai ao cofre. O teto sobe 1 ponto por forte do clã. */
@@ -208,7 +217,7 @@ export function clanBonusOf(perks: ClanPerks, forts: number): Partial<Bonus> {
 export interface ClanMemberSnap { id: number; name: string; rank: ClanRank; online: boolean; lvl?: number; /** o que deu ao cofre */ cg: number; cp: number }
 export interface ClanSnap {
   id: number; name: string; tag: string; color: string;
-  gold: number; pearls: number; motd: string;
+  gold: number; pearls: number; /** dobrões no cofre: vêm dos fortes */ dobrao: number; motd: string;
   /** experiência e benefícios do clã */
   xp: number; perks: ClanPerks;
   /** cargo de quem recebe */

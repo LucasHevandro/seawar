@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as sqlite from 'node:sqlite';
-import { START_MODEL, isShipKey, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, rankFor, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, newGear, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeShelf, normalizeCrew, normalizeDesigns, type StockKey } from '@seawar/shared';
-import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeagueRow, type MarketFilter, type MarketRow, type Progress, type ReportRow, type Repo, type Spot } from './repo.ts';
+import { START_MODEL, isShipKey, normalizeFleet, normalizeMissions, normalizeStock, normalizeUpgrades, MAPS, isMapKey, rankFor, isClanRank, isFortKey, MAX_PEARLS, normalizeSkills, normalizeModules, playerLevel, normalizeGear, MAX_CRYSTALS, newGear, normalizeCoins, normalizePieces, NO_COINS, NO_PIECES, normalizePerks, isClanBond, TAX, TOWER, type ClanBond, isTowerKey, normalizeAch, normalizeHires, NO_ACH, normalizeWorkshop, newWorkshop, normalizeRep, normalizeCrew, normalizeDesigns, isDivisionKey, newStanding, type DivisionKey, type LeagueStanding, type StockKey } from '@seawar/shared';
+import { ClanTakenError, UsernameTakenError, type Account, type ClanMemberRow, type ClanRelationRow, type ClanRow, type FortRow, type LeaguePrize, type LeagueRow, type MarketFilter, type MarketRow, type Progress, type ReportRow, type Repo, type Spot } from './repo.ts';
 
 type Row = Record<string, unknown>;
 /** Preço em ouro (escala antiga), cristais e moeda das armas que existiam até a versão 27, e o peso delas nas melhorias. */
@@ -137,6 +137,32 @@ function gemas31(db: sqlite.DatabaseSync) {
     const { fenda, ...maps } = pc;
     set.run(JSON.stringify({ ...rest, ship, bag }), JSON.stringify({ ...d, ...(d.gems ? { gems } : {}) }),
       JSON.stringify({ ...maps, ...(num(fenda) ? { naufragios: num(pc.naufragios) + 5 * num(fenda) } : {}) }), Number(r.account_id));
+  }
+}
+
+/** Migração 32: a liga vira mensal, com quatro divisões guardadas por capitão. A semana aberta da liga antiga é paga pela regra dela. */
+function liga32(db: sqlite.DatabaseSync) {
+  db.exec(`CREATE TABLE league_standing (
+      account_id  INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+      div         TEXT NOT NULL DEFAULT 'bronze',
+      elite       INTEGER NOT NULL DEFAULT 0,
+      buff_div    TEXT,
+      buff_until  INTEGER NOT NULL DEFAULT 0
+    );
+    ALTER TABLE league_points ADD COLUMN days INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE league_points ADD COLUMN last_day TEXT NOT NULL DEFAULT '';
+    ALTER TABLE league_rewards ADD COLUMN dobrao INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE league_rewards ADD COLUMN insignia INTEGER NOT NULL DEFAULT 0;
+    UPDATE league_rewards SET insignia = ROUND(pearls * 0.03);
+    ALTER TABLE clans ADD COLUMN dobrao INTEGER NOT NULL DEFAULT 0;`);
+  const ins = db.prepare('INSERT INTO league_rewards (account_id, pearls, text, insignia) VALUES (?, ?, ?, ?)');
+  const prize: [number, number][] = [[1500, 1800], [700, 1000], [300, 600], [100, 300], [10, 100]], podium = [1500, 1000, 500];
+  for (const { season } of db.prepare('SELECT DISTINCT season FROM league_points WHERE season NOT IN (SELECT season FROM league_seasons)').all() as Row[]) {
+    const s = String(season);
+    (db.prepare('SELECT account_id, points FROM league_points WHERE season = ? AND points >= 10 ORDER BY points DESC, account_id').all(s) as Row[]).forEach((r, i) => {
+      const pearls = prize.find(([min]) => Number(r.points) >= min)![1] + (podium[i] ?? 0);
+      ins.run(Number(r.account_id), pearls, `Liga da semana de ${s.slice(8, 10)}/${s.slice(5, 7)}: ${i + 1}º lugar com ${r.points} pontos.`, Math.round(pearls * 0.03));
+    });
   }
 }
 
@@ -363,6 +389,8 @@ const MIGRATIONS: (string | ((db: sqlite.DatabaseSync) => void))[] = [
   builds30,
   // 31: gemas por tipo de encaixe e a Fenda aberta com cartas náuticas
   gemas31,
+  // 32: liga mensal com divisões e bônus do mês, e dobrões no cofre dos clãs
+  liga32,
 ];
 
 /** Ponto salvo, ou null se faltar ou estiver estragado. */
@@ -428,9 +456,9 @@ export class SqliteRepo implements Repo {
     try {
       const res = this.db.prepare('INSERT INTO accounts (username, pass_hash, created_at) VALUES (?, ?, ?)').run(username, passHash, now);
       const id = Number(res.lastInsertRowid);
-      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, upgrades, fleet, missions, color, ship_model, sea, pearls, skills, modules, crystals, gear, coins, pieces, ach, hires, workshop, rep, trophies, crew, designs, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? newGear()), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.trophies ?? []), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), now);
+      this.db.prepare(`INSERT INTO progress (account_id, gold, kills, deaths, xp, pvp_kills, stock, upgrades, fleet, missions, color, ship_model, sea, pearls, skills, modules, crystals, gear, coins, pieces, ach, hires, workshop, rep, crew, designs, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, p.sea, p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? newGear()), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), now);
       this.db.exec('COMMIT');
       return { id, username, passHash, createdAt: now, renamedAt: 0, recoveryHash: null, bannedUntil: 0, banReason: '', mutedUntil: 0 };
     } catch (e) {
@@ -467,15 +495,15 @@ export class SqliteRepo implements Repo {
              coins: normalizeCoins(parseJson(r.coins)), pieces: normalizePieces(parseJson(r.pieces)),
              ach: normalizeAch(parseJson(r.ach)), hires: normalizeHires(parseJson(r.hires), Date.now()),
              workshop: normalizeWorkshop(parseJson(r.workshop)), rep: normalizeRep(parseJson(r.rep)),
-             trophies: normalizeShelf(parseJson(r.trophies)), crew: normalizeCrew(parseJson(r.crew)), designs: normalizeDesigns(parseJson(r.designs)) };
+             crew: normalizeCrew(parseJson(r.crew)), designs: normalizeDesigns(parseJson(r.designs)) };
   }
 
   async saveProgress(p: Progress) { this.writeProgress(p); }
   /** Síncrono de propósito: dentro de uma transação, o erro precisa subir para desfazer tudo. */
   private writeProgress(p: Progress) {
-    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, sea = ?, spot = ?, pearls = ?, skills = ?, modules = ?, crystals = ?, gear = ?, coins = ?, pieces = ?, ach = ?, hires = ?, workshop = ?, rep = ?, trophies = ?, crew = ?, designs = ?, updated_at = ?
+    this.db.prepare(`UPDATE progress SET gold = ?, kills = ?, deaths = ?, xp = ?, pvp_kills = ?, stock = ?, upgrades = ?, fleet = ?, missions = ?, color = ?, ship_model = ?, sea = ?, spot = ?, pearls = ?, skills = ?, modules = ?, crystals = ?, gear = ?, coins = ?, pieces = ?, ach = ?, hires = ?, workshop = ?, rep = ?, crew = ?, designs = ?, updated_at = ?
                      WHERE account_id = ?`)
-      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, p.sea, JSON.stringify(p.spot ?? null), p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? newGear()), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.trophies ?? []), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), Date.now(), p.accountId);
+      .run(p.gold, p.kills, p.deaths, p.xp, p.pvpKills, JSON.stringify(p.stock), JSON.stringify(p.upgrades), JSON.stringify(p.fleet), JSON.stringify(p.missions), p.color, p.shipModel, p.sea, JSON.stringify(p.spot ?? null), p.pearls, JSON.stringify(p.skills), JSON.stringify(p.modules), p.crystals ?? 0, JSON.stringify(p.gear ?? newGear()), JSON.stringify(p.coins ?? NO_COINS), JSON.stringify(p.pieces ?? NO_PIECES), JSON.stringify(p.ach ?? NO_ACH), JSON.stringify(p.hires ?? {}), JSON.stringify(p.workshop ?? newWorkshop()), JSON.stringify(p.rep ?? {}), JSON.stringify(p.crew ?? {}), JSON.stringify(p.designs ?? { owned: [], on: null }), Date.now(), p.accountId);
   }
 
   async createSession(tokenHash: string, accountId: number, expiresAt: number) {
@@ -537,7 +565,7 @@ export class SqliteRepo implements Repo {
       id: Number(r.id), name: String(r.name), tag: String(r.tag), color: String(r.color), createdAt: Number(r.created_at),
       gold: Math.max(0, Number(r.gold) || 0), pearls: Math.max(0, Number(r.pearls) || 0), motd: String(r.motd ?? ''),
       xp: Math.max(0, Math.floor(Number(r.xp) || 0)), perks: normalizePerks(parseJson(r.perks)),
-      tax: Math.max(0, Math.min(TAX.max, Math.floor(Number(r.tax) || 0))) }));
+      tax: Math.max(0, Math.min(TAX.max, Math.floor(Number(r.tax) || 0))), dobrao: Math.max(0, Number(r.dobrao) || 0) }));
   }
   async listClanMembers(): Promise<ClanMemberRow[]> {
     return (this.db.prepare(`SELECT m.*, a.username FROM clan_members m JOIN accounts a ON a.id = m.account_id ORDER BY m.joined_at`).all() as Row[])
@@ -565,8 +593,8 @@ export class SqliteRepo implements Repo {
   async createClan(c: Omit<ClanRow, 'id'>, founder: Progress) {
     try {
       return this.tx(() => {
-        const res = this.db.prepare('INSERT INTO clans (name, tag, color, created_at, gold, pearls, motd, xp, perks, tax) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .run(c.name, c.tag, c.color, c.createdAt, c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks), c.tax);
+        const res = this.db.prepare('INSERT INTO clans (name, tag, color, created_at, gold, pearls, motd, xp, perks, tax, dobrao) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .run(c.name, c.tag, c.color, c.createdAt, c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks), c.tax, c.dobrao);
         const id = Number(res.lastInsertRowid);
         this.db.prepare('INSERT OR REPLACE INTO clan_members (account_id, clan_id, rank, joined_at) VALUES (?, ?, ?, ?)').run(founder.accountId, id, 'lider', c.createdAt);
         this.writeProgress(founder);
@@ -579,7 +607,7 @@ export class SqliteRepo implements Repo {
   }
   async saveClan(c: ClanRow, progress?: Progress) {
     this.tx(() => {
-      this.db.prepare('UPDATE clans SET gold = ?, pearls = ?, motd = ?, xp = ?, perks = ?, tax = ? WHERE id = ?').run(c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks), c.tax, c.id);
+      this.db.prepare('UPDATE clans SET gold = ?, pearls = ?, motd = ?, xp = ?, perks = ?, tax = ?, dobrao = ? WHERE id = ?').run(c.gold, c.pearls, c.motd, c.xp, JSON.stringify(c.perks), c.tax, c.dobrao, c.id);
       if (progress) this.writeProgress(progress);
     });
   }
@@ -617,44 +645,65 @@ export class SqliteRepo implements Repo {
   }
 
   // ---------- liga ----------
-  async addLeaguePoints(season: string, accountId: number, points: number) {
-    const r = this.db.prepare(`INSERT INTO league_points (season, account_id, points) VALUES (?, ?, ?)
-      ON CONFLICT (season, account_id) DO UPDATE SET points = points + excluded.points RETURNING points`).get(season, accountId, Math.max(0, Math.floor(points))) as Row;
-    return Number(r.points);
+  async addLeaguePoints(season: string, accountId: number, points: number, day: string) {
+    const n = Math.max(0, Math.floor(points));
+    return this.tx(() => {
+      this.db.prepare(`INSERT INTO league_standing (account_id, elite) VALUES (?, ?) ON CONFLICT (account_id) DO UPDATE SET elite = elite + excluded.elite`).run(accountId, n);
+      const r = this.db.prepare(`INSERT INTO league_points (season, account_id, points, days, last_day) VALUES (?, ?, ?, 1, ?)
+        ON CONFLICT (season, account_id) DO UPDATE SET points = points + excluded.points, days = days + (last_day <> excluded.last_day), last_day = excluded.last_day RETURNING points`).get(season, accountId, n, day) as Row;
+      return Number(r.points);
+    });
   }
-  async leaguePoints(season: string, accountId: number) {
-    const r = this.db.prepare('SELECT points FROM league_points WHERE season = ? AND account_id = ?').get(season, accountId) as Row | undefined;
-    return r ? Number(r.points) : 0;
+  async leagueStanding(accountId: number): Promise<LeagueStanding> {
+    const r = this.db.prepare('SELECT * FROM league_standing WHERE account_id = ?').get(accountId) as Row | undefined;
+    if (!r) return newStanding();
+    return { div: isDivisionKey(r.div) ? r.div : 'bronze', elite: Math.max(0, Number(r.elite) || 0), ...(isDivisionKey(r.buff_div) ? { buff: { div: r.buff_div, until: Number(r.buff_until) || 0 } } : {}) };
   }
-  async leagueTable(season: string, limit = 1_000_000): Promise<LeagueRow[]> {
-    return (this.db.prepare(`SELECT l.account_id, l.points, a.username FROM league_points l JOIN accounts a ON a.id = l.account_id
-      WHERE l.season = ? AND l.points > 0 ORDER BY l.points DESC, l.account_id ASC LIMIT ?`).all(season, limit) as Row[])
-      .map((r) => ({ accountId: Number(r.account_id), name: String(r.username), points: Number(r.points) }));
+  async leagueMine(season: string, accountId: number) {
+    const r = this.db.prepare('SELECT points, days FROM league_points WHERE season = ? AND account_id = ?').get(season, accountId) as Row | undefined;
+    return { points: Number(r?.points ?? 0), days: Number(r?.days ?? 0) };
+  }
+  async leagueTable(season: string, limit = 1_000_000, div?: DivisionKey): Promise<LeagueRow[]> {
+    return (this.db.prepare(`SELECT l.account_id, l.points, l.days, a.username, COALESCE(s.div, 'bronze') AS div
+      FROM league_points l JOIN accounts a ON a.id = l.account_id LEFT JOIN league_standing s ON s.account_id = l.account_id
+      WHERE l.season = ? AND l.points > 0 AND (? IS NULL OR COALESCE(s.div, 'bronze') = ?) ORDER BY l.points DESC, l.account_id ASC LIMIT ?`).all(season, div ?? null, div ?? null, limit) as Row[])
+      .map((r) => ({ accountId: Number(r.account_id), name: String(r.username), points: Number(r.points), days: Number(r.days), div: isDivisionKey(r.div) ? r.div : 'bronze' }));
+  }
+  async leagueActive(season: string, div: DivisionKey, min: number) {
+    const r = this.db.prepare(`SELECT COUNT(*) AS n FROM league_points l LEFT JOIN league_standing s ON s.account_id = l.account_id
+      WHERE l.season = ? AND l.points >= ? AND COALESCE(s.div, 'bronze') = ?`).get(season, min, div) as Row;
+    return Number(r.n);
   }
   async leagueRank(season: string, accountId: number) {
     const me = this.db.prepare('SELECT points FROM league_points WHERE season = ? AND account_id = ?').get(season, accountId) as Row | undefined;
     if (!me || Number(me.points) <= 0) return null;
-    const r = this.db.prepare(`SELECT COUNT(*) AS n FROM league_points WHERE season = ? AND (points > ? OR (points = ? AND account_id < ?))`)
-      .get(season, Number(me.points), Number(me.points), accountId) as Row;
+    const { div } = await this.leagueStanding(accountId);
+    const r = this.db.prepare(`SELECT COUNT(*) AS n FROM league_points l LEFT JOIN league_standing s ON s.account_id = l.account_id
+      WHERE l.season = ? AND COALESCE(s.div, 'bronze') = ? AND (l.points > ? OR (l.points = ? AND l.account_id < ?))`)
+      .get(season, div, Number(me.points), Number(me.points), accountId) as Row;
     return Number(r.n) + 1;
   }
   async openSeasons() {
-    return (this.db.prepare(`SELECT DISTINCT season FROM league_points WHERE season NOT IN (SELECT season FROM league_seasons) ORDER BY season`).all() as Row[])
+    const open = (table: string, len: number) => (this.db.prepare(`SELECT DISTINCT season FROM ${table} WHERE length(season) = ${len} AND season NOT IN (SELECT season FROM league_seasons) ORDER BY season`).all() as Row[])
       .map((r) => String(r.season));
+    return { months: open('league_points', 7), weeks: open('regatta_times', 10) }; // semanas da liga antiga ficam de fora: já foram pagas
   }
-  async closeSeason(season: string, rewards: { accountId: number; pearls: number; text: string }[], at: number) {
+  async closeSeason(season: string, rewards: (LeaguePrize & { accountId: number })[], at: number, moves: { accountId: number; div: DivisionKey; buff?: LeagueStanding['buff'] }[] = []) {
     return this.tx(() => {
       if (this.db.prepare('SELECT 1 FROM league_seasons WHERE season = ?').get(season)) return false;
       this.db.prepare('INSERT INTO league_seasons (season, closed_at) VALUES (?, ?)').run(season, at);
-      const ins = this.db.prepare('INSERT INTO league_rewards (account_id, pearls, text) VALUES (?, ?, ?)');
-      for (const r of rewards) ins.run(r.accountId, r.pearls, r.text);
+      const ins = this.db.prepare('INSERT INTO league_rewards (account_id, pearls, dobrao, insignia, text) VALUES (?, ?, ?, ?, ?)');
+      for (const r of rewards) ins.run(r.accountId, r.pearls, r.dobrao, r.insignia, r.text);
+      const mv = this.db.prepare(`INSERT INTO league_standing (account_id, div, buff_div, buff_until) VALUES (?, ?, ?, ?)
+        ON CONFLICT (account_id) DO UPDATE SET div = excluded.div, buff_div = excluded.buff_div, buff_until = excluded.buff_until`);
+      for (const m of moves) mv.run(m.accountId, m.div, m.buff?.div ?? null, m.buff?.until ?? 0);
       return true;
     });
   }
-  async takeLeagueRewards(accountId: number, credit?: (list: { pearls: number; text: string }[]) => Progress) {
+  async takeLeagueRewards(accountId: number, credit?: (list: LeaguePrize[]) => Progress) {
     return this.tx(() => {
-      const rows = (this.db.prepare('SELECT pearls, text FROM league_rewards WHERE account_id = ? ORDER BY id').all(accountId) as Row[])
-        .map((r) => ({ pearls: Number(r.pearls), text: String(r.text) }));
+      const rows = (this.db.prepare('SELECT pearls, dobrao, insignia, text FROM league_rewards WHERE account_id = ? ORDER BY id').all(accountId) as Row[])
+        .map((r) => ({ pearls: Number(r.pearls), dobrao: Number(r.dobrao), insignia: Number(r.insignia), text: String(r.text) }));
       this.db.prepare('DELETE FROM league_rewards WHERE account_id = ?').run(accountId);
       if (rows.length && credit) this.writeProgress(credit(rows));
       return rows;

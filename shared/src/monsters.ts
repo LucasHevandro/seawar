@@ -633,17 +633,17 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   forte_correntes: {
     name: 'Forte das Correntes', power: 20, sea: 'correntes', count: 0, fort: 'correntes',
-    hp: 980000, speed: 0, dmg: 3400, cooldown: 2.4, range: 450, aggro: 450, burns: false, dodge: 0, dr: 0.22, respawn: 0,
+    hp: 1800000, speed: 0, dmg: 3400, cooldown: 2.4, range: 450, aggro: 450, burns: false, dodge: 0, dr: 0.22, respawn: 0,
     gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.75,
   },
   forte_tormenta: {
     name: 'Forte da Tormenta', power: 30, sea: 'tormenta', count: 0, fort: 'tormenta',
-    hp: 1600000, speed: 0, dmg: 4900, cooldown: 2.4, range: 470, aggro: 470, burns: true, dodge: 0, dr: 0.25, respawn: 0,
+    hp: 1800000, speed: 0, dmg: 4900, cooldown: 2.4, range: 470, aggro: 470, burns: true, dodge: 0, dr: 0.25, respawn: 0,
     gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 1.9,
   },
   forte_cinzas: {
     name: 'Forte das Cinzas', power: 40, sea: 'cinzas', count: 0, fort: 'cinzas',
-    hp: 2500000, speed: 0, dmg: 7000, cooldown: 2.4, range: 490, aggro: 490, burns: true, dodge: 0, dr: 0.27, respawn: 0,
+    hp: 1800000, speed: 0, dmg: 7000, cooldown: 2.4, range: 490, aggro: 490, burns: true, dodge: 0, dr: 0.27, respawn: 0,
     gold: [0, 0], xp: [0, 0], loot: [], sprite: 'forte', hue: 0, scale: 2,
   },
   forte_miragens: {

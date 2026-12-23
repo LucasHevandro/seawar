@@ -1,10 +1,10 @@
 // Serviço de clãs: guarda tudo em memória (poucos clãs) e grava cada mudança no banco.
 // O combate (fogo amigo, guerra, fortes) fica no World, que pergunta a relação por `relation`.
 import {
-  CLAN, CLAN_COLORS, FORT, FORTS, FORT_KEYS, MAX_PEARLS, RANK_NAME, clanNameError, clanTagError, isOfficer,
+  CLAN, CLAN_COLORS, FORT, FORTS, FORT_KEYS, FORT_PERKS, MAX_COINS, MAX_PEARLS, fortsIn, RANK_NAME, clanNameError, clanTagError, isOfficer,
   CLAN_XP, PERKS, PERK_MAX, TOWERS, clanLevel, isPerkKey, isTowerKey, isFortKey, towerCost, type Bonus, type TowerKey,
   MERC, clanBonusOf, PROPOSAL_NAME, TAX, TOWER, taxCap, towerFx, towerUpCost, type ClanBond,
-  type ClanListEntry, type ClanRank, type ClanRelation, type ClanSnap, type FortKey, type FortOwner, type ProposalKind, type ServerMsg,
+  type ClanListEntry, type ClanRank, type ClanRelation, type ClanSnap, type FortKey, type FortOwner, type MapKey, type ProposalKind, type ServerMsg,
 } from '@seawar/shared';
 import { ClanTakenError, type ClanRow, type Progress, type Repo } from '../db/repo.ts';
 import type { PlayerShip } from './world.ts';
@@ -85,6 +85,30 @@ export class ClanService {
     const c = clanId != null ? this.clans.get(clanId) : undefined;
     return c ? clanBonusOf(c.perks, this.fortCount(c)) : {};
   };
+  /** Fortes do clã (o bônus do mar de cada um vale só lá). */
+  fortsOf = (clanId: number | null): FortKey[] => (clanId == null ? [] : FORT_KEYS.filter((k) => this.forts.get(k)?.clanId === clanId));
+  /** Pedágio esperando ir ao cofre (com as frações) e o já pago desde a última renda, para o diário. */
+  private tollQ = new Map<FortKey, { gold: number; dobrao: number; paidGold: number; paidDobrao: number }>();
+  /** Uma caça foi paga neste mar: cada forte com dono rende a parte dele. */
+  toll = (sea: MapKey, gold: number, dobrao: number) => {
+    const forts = fortsIn(sea);
+    for (const k of forts) {
+      if (this.forts.get(k)?.clanId == null) continue;
+      const q = this.tollQ.get(k) ?? { gold: 0, dobrao: 0, paidGold: 0, paidDobrao: 0 }, part = FORT_PERKS.toll / forts.length;
+      q.gold += gold * part; q.dobrao += dobrao * part;
+      this.tollQ.set(k, q);
+    }
+  };
+  private payTolls() {
+    for (const [k, q] of this.tollQ) {
+      const id = this.forts.get(k)?.clanId, c = id != null ? this.clans.get(id) : undefined;
+      if (!c) { this.tollQ.delete(k); continue; }
+      const g = Math.floor(q.gold + 1e-6), d = Math.floor(q.dobrao + 1e-6); // a soma de frações pode parar um triz abaixo do inteiro
+      if (!g && !d) continue;
+      q.gold -= g; q.dobrao -= d; q.paidGold += g; q.paidDobrao += d;
+      c.gold = Math.min(CLAN.maxGold, c.gold + g); c.dobrao = Math.min(CLAN.maxDobrao, c.dobrao + d); c.dirty = true;
+    }
+  }
   private fortCount(c: Clan) { return FORT_KEYS.filter((k) => this.forts.get(k)?.clanId === c.id).length; }
   /** Contribuições do imposto esperando ir ao banco (a cada tick). */
   private contribQ = new Map<number, number>();
@@ -108,7 +132,7 @@ export class ClanService {
     if (!c) return null;
     const now = this.now();
     return {
-      id: c.id, name: c.name, tag: c.tag, color: c.color, gold: c.gold, pearls: c.pearls, motd: c.motd, xp: c.xp, perks: { ...c.perks },
+      id: c.id, name: c.name, tag: c.tag, color: c.color, gold: c.gold, pearls: c.pearls, dobrao: c.dobrao, motd: c.motd, xp: c.xp, perks: { ...c.perks },
       rank: c.members.get(accountId)!.rank,
       members: [...c.members].map(([id, m]) => { const p = this.hooks.online(id); return { id, name: m.name, rank: m.rank, online: !!p, cg: m.cg, cp: m.cp, ...(p ? { lvl: p.level } : {}) }; })
         .sort((a, b) => CLAN_RANK_ORDER[a.rank] - CLAN_RANK_ORDER[b.rank] || Number(b.online) - Number(a.online) || a.name.localeCompare(b.name)),
@@ -169,7 +193,7 @@ export class ClanService {
     const color = CLAN_COLORS[Math.max(0, Math.min(CLAN_COLORS.length - 1, Math.floor(Number(colorIdx)) || 0))]!;
     const now = this.now();
     p.gold -= CLAN.foundGold;
-    const row = { name, tag, color, createdAt: now, gold: 0, pearls: 0, motd: '', xp: 0, perks: {}, tax: 0 };
+    const row = { name, tag, color, createdAt: now, gold: 0, pearls: 0, motd: '', xp: 0, perks: {}, tax: 0, dobrao: 0 };
     let id: number;
     try { id = await this.repo.createClan(row, this.hooks.progress(p)); } catch (e) {
       p.gold += CLAN.foundGold;
@@ -299,15 +323,15 @@ export class ClanService {
     this.log(c, `${p.name} depositou ${money(g, pr)}.`);
     this.refresh(c);
   }
-  withdraw(p: PlayerShip, gold: number, pearls: number) {
+  withdraw(p: PlayerShip, gold: number, pearls: number, dobrao = 0) {
     const c = this.officerClan(p, 'Só líder e oficiais sacam do cofre.');
     if (!c) return;
-    const g = Math.min(intOf(gold), c.gold), pr = Math.min(intOf(pearls), c.pearls, MAX_PEARLS - p.pearls);
-    if (g <= 0 && pr <= 0) return this.bad(p, 'Nada para sacar.');
-    p.gold += g; p.pearls += pr; c.gold -= g; c.pearls -= pr;
+    const g = Math.min(intOf(gold), c.gold), pr = Math.min(intOf(pearls), c.pearls, MAX_PEARLS - p.pearls), d = Math.min(intOf(dobrao), c.dobrao, MAX_COINS - p.coins.dobrao);
+    if (g <= 0 && pr <= 0 && d <= 0) return this.bad(p, 'Nada para sacar.');
+    p.gold += g; p.pearls += pr; p.coins.dobrao += d; c.gold -= g; c.pearls -= pr; c.dobrao -= d;
     this.saveClan(c, p);
     this.hooks.changed(p);
-    this.log(c, `${p.name} sacou ${money(g, pr)}.`);
+    this.log(c, `${p.name} sacou ${money(g, pr, d)}.`);
     this.refresh(c);
   }
 
@@ -402,6 +426,7 @@ export class ClanService {
     const f = this.forts.get(key)!, before = f.clanId != null ? this.clans.get(f.clanId) : undefined;
     const c = clanId != null ? this.clans.get(clanId) : undefined, now = this.now();
     f.clanId = c?.id ?? null; f.since = now; f.paidAt = now; f.tower = null; f.towerLvl = 1; // a torre cai junto
+    this.tollQ.delete(key);
     this.save(this.repo.setFort({ key, ...f }));
     this.hooks.fortOwner(key, c ? { id: c.id, tag: c.tag, color: c.color } : null, c ? FORT.shield : 0, null, 1);
     const name = FORTS[key].name;
@@ -411,7 +436,7 @@ export class ClanService {
       this.refresh(c);
     }
     if (before && before !== c) { this.log(before, `Perdemos o ${name}.`); this.tell(before, `Vocês perderam o ${name}!`, 'bad'); this.refresh(before); }
-    // o desconto de loja dos fortes muda para quem ganhou e para quem perdeu
+    // o desconto de loja e o bônus de mar dos fortes mudam para quem ganhou e para quem perdeu
     for (const k of [c, before]) if (k) for (const id of k.members.keys()) { const s = this.hooks.online(id); if (s) this.hooks.restat?.(s); }
     this.hooks.broadcast(this.listMsg());
   }
@@ -560,6 +585,7 @@ export class ClanService {
   /** Chamado uma vez por segundo: renda dos fortes, XP do clã e convites vencidos. */
   tick() {
     const now = this.now(), every = FORT.incomeEvery * 1000;
+    this.payTolls();
     for (const c of this.clans.values()) if (c.dirty) { c.dirty = false; this.saveClan(c); this.refresh(c); }
     for (const [id, g] of this.contribQ) this.save(this.repo.addClanContrib(id, g, 0));
     this.contribQ.clear();
@@ -570,10 +596,12 @@ export class ClanService {
       if (!c || now - f.paidAt < every) continue;
       const n = Math.floor((now - f.paidAt) / every), inc = FORTS[key].income, mul = 1 + towerFx(f.tower, f.towerLvl).income;
       const g = Math.min(Math.round(inc.gold * mul) * n, CLAN.maxGold - c.gold), pr = Math.min(Math.round(inc.pearls * mul) * n, CLAN.maxPearls - c.pearls);
-      c.gold += g; c.pearls += pr; f.paidAt += n * every;
+      const d = Math.min(Math.round((inc.dobrao ?? 0) * mul) * n, CLAN.maxDobrao - c.dobrao), q = this.tollQ.get(key);
+      c.gold += g; c.pearls += pr; c.dobrao += d; f.paidAt += n * every;
       this.saveClan(c);
       this.save(this.repo.setFort({ key, ...f }));
-      this.log(c, `O ${FORTS[key].name} rendeu ${money(g, pr)} ao cofre.`);
+      this.log(c, `O ${FORTS[key].name} rendeu ${money(g, pr, d)} ao cofre.`);
+      if (q && (q.paidGold || q.paidDobrao)) { this.log(c, `Pedágio do ${FORTS[key].name}: ${money(q.paidGold, 0, q.paidDobrao)}.`); q.paidGold = q.paidDobrao = 0; }
       this.refresh(c);
     }
   }
@@ -638,4 +666,4 @@ export class ClanService {
 
 const CLAN_RANK_ORDER: Record<ClanRank, number> = { lider: 0, oficial: 1, membro: 2 };
 const intOf = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
-const money = (g: number, p: number) => [g > 0 ? `${fmt(g)} de ouro` : '', p > 0 ? `${p} pérola${p === 1 ? '' : 's'}` : ''].filter(Boolean).join(' e ');
+const money = (g: number, p: number, d = 0) => [g > 0 ? `${fmt(g)} de ouro` : '', p > 0 ? `${p} pérola${p === 1 ? '' : 's'}` : '', d > 0 ? `${d} ${d === 1 ? 'dobrão' : 'dobrões'}` : ''].filter(Boolean).join(' e ');

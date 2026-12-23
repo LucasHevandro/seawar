@@ -18,7 +18,7 @@ test('placa do navio leva a divisão da liga do capitão', () => {
   const { world } = setup();
   const p = captain(world);
   assert.equal(World.pack(p).dv, undefined);
-  p.div = 'ouro';
+  p.league.div = 'ouro';
   assert.equal(World.pack(p).dv, 'ouro');
 });
 

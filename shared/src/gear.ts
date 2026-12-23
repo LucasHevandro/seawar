@@ -1,6 +1,6 @@
 // Equipamento: a bateria (canhoes.ts) e o nível dos canhões, as extensões do navio e os cristais.
 import { SHIP_KEYS, type ShipModelKey } from './constants.ts';
-import { CANNON_KEYS, CANNON_MAX_LEVEL, cloneCannons, newCannons, normalizeCannons, type CannonLevels, type CannonState } from './canhoes.ts';
+import { CANNON_KEYS, CANNON_MAX_LEVEL, cloneCannons, countCannons, fitCannons, newCannons, normalizeCannons, type CannonLevels, type CannonState } from './canhoes.ts';
 import type { Price } from './precos.ts';
 import type { Bonus, BonusKey } from './progression.ts';
 
@@ -82,15 +82,15 @@ export interface GearState {
   wl: CannonLevels;
   /** canhões possuídos, os que estão em cada navio e slots extras */
   cn: CannonState;
-  /** extensões possuídas e as que estão em cada navio; `x`: encaixes comprados; `t`: encaixes do talento */
-  ext: { x?: number; t?: number; owned: ExtCount; fit: Partial<Record<ShipModelKey, ExtCount>> };
+  /** extensões possuídas e as que estão em cada navio; `x`: encaixes comprados; `t`: encaixes do talento; `l`: emprestados pela liga e pelas conquistas */
+  ext: { x?: number; t?: number; l?: number; owned: ExtCount; fit: Partial<Record<ShipModelKey, ExtCount>> };
 }
 export const newGear = (): GearState => ({ wl: {}, cn: newCannons(), ext: { owned: {}, fit: {} } });
 export const cloneGear = (g: GearState): GearState => ({
   wl: { ...g.wl }, cn: cloneCannons(g.cn),
-  ext: { ...(g.ext.x ? { x: g.ext.x } : {}), ...(g.ext.t ? { t: g.ext.t } : {}), owned: { ...g.ext.owned }, fit: Object.fromEntries(Object.entries(g.ext.fit).map(([k, v]) => [k, { ...v }])) },
+  ext: { ...(g.ext.x ? { x: g.ext.x } : {}), ...(g.ext.t ? { t: g.ext.t } : {}), ...(g.ext.l ? { l: g.ext.l } : {}), owned: { ...g.ext.owned }, fit: Object.fromEntries(Object.entries(g.ext.fit).map(([k, v]) => [k, { ...v }])) },
 });
-export const extSlots = (g: GearState, ship: ShipModelKey) => EXT_SLOTS[ship] + (g.ext.x ?? 0) + (g.ext.t ?? 0);
+export const extSlots = (g: GearState, ship: ShipModelKey) => EXT_SLOTS[ship] + (g.ext.x ?? 0) + (g.ext.t ?? 0) + (g.ext.l ?? 0);
 /** Peças destas fora deste navio. Só um navio está no mar de cada vez, então a mesma peça serve a toda a frota. */
 export const spareExt = (g: GearState, ship: ShipModelKey, id: ExtId) => (g.ext.owned[id] ?? 0) - (g.ext.fit[ship]?.[id] ?? 0);
 
@@ -102,6 +102,21 @@ export function fitExt(g: GearState, ship: ShipModelKey, want: unknown): ExtCoun
   for (let lvl = EXT_MAX_LEVEL; lvl >= 1; lvl--) for (const k of EXT_KEYS) {
     const id = extId(k, lvl), n = int(src[id], 0, Math.min(left, g.ext.owned[id] ?? 0));
     if (n) { out[id] = n; left -= n; }
+  }
+  return out;
+}
+/** Slots que a liga e as conquistas dão agora. Quando diminuem, o que não cabe mais sai do navio e fica guardado (true = saiu algo). */
+export function grantSlots(g: GearState, gun: number, ext: number): boolean {
+  if ((g.cn.l ?? 0) === gun && (g.ext.l ?? 0) === ext) return false;
+  const less = gun < (g.cn.l ?? 0) || ext < (g.ext.l ?? 0);
+  if (gun) g.cn.l = gun; else delete g.cn.l;
+  if (ext) g.ext.l = ext; else delete g.ext.l;
+  if (!less) return false;
+  let out = false;
+  for (const ship of SHIP_KEYS) {
+    const c = g.cn.fit[ship], e = g.ext.fit[ship];
+    if (c) { const n = fitCannons(g.cn, ship, c); out ||= countCannons(n) < countCannons(c); g.cn.fit[ship] = n; }
+    if (e) { const n = fitExt(g, ship, e); out ||= countExt(n) < countExt(e); g.ext.fit[ship] = n; }
   }
   return out;
 }
@@ -123,10 +138,10 @@ export function normalizeGear(raw: unknown): GearState {
   const wl: GearState['wl'] = {};
   const srcWl = (o.wl && typeof o.wl === 'object' ? o.wl : {}) as Record<string, unknown>;
   for (const k of CANNON_KEYS) { const n = int(srcWl[k], 0, CANNON_MAX_LEVEL); if (n) wl[k] = n; }
-  const ext = (o.ext && typeof o.ext === 'object' ? o.ext : {}) as { owned?: unknown; fit?: unknown; x?: unknown; t?: unknown };
+  const ext = (o.ext && typeof o.ext === 'object' ? o.ext : {}) as { owned?: unknown; fit?: unknown; x?: unknown; t?: unknown; l?: unknown };
   const srcOwned = (ext.owned && typeof ext.owned === 'object' ? ext.owned : {}) as Record<string, unknown>;
-  const x = int(ext.x, 0, EXT_SLOTS_EXTRA), t = int(ext.t, 0, 15);
-  const out: GearState = { wl, cn: normalizeCannons(o.cn), ext: { ...(x ? { x } : {}), ...(t ? { t } : {}), owned: {}, fit: {} } };
+  const x = int(ext.x, 0, EXT_SLOTS_EXTRA), t = int(ext.t, 0, 15), l = int(ext.l, 0, 20);
+  const out: GearState = { wl, cn: normalizeCannons(o.cn), ext: { ...(x ? { x } : {}), ...(t ? { t } : {}), ...(l ? { l } : {}), owned: {}, fit: {} } };
   for (const id of EXT_IDS) { const n = int(srcOwned[id], 0, MAX_EXT); if (n) out.ext.owned[id] = n; }
   const fit = (ext.fit && typeof ext.fit === 'object' ? ext.fit : {}) as Record<string, unknown>;
   for (const ship of SHIP_KEYS) { const c = fitExt(out, ship, fit[ship]); if (countExt(c)) out.ext.fit[ship] = c; }

@@ -211,7 +211,7 @@ export abstract class Instancias extends Inimigos {
       const dz: DesignKey | null = def.key === 'abismo' ? 'abismo' : def.key === 'fenda' ? 'brasa' : null;
       if (dz && Math.random() < DESIGN_DROP[dz as keyof typeof DESIGN_DROP]) { const got = this.addDesign(p, dz); if (got) parts.push(got); }
       this.ev.notify(p, `${def.win} Baú: ${parts.join(', ')}.`, 'good');
-      this.ev.score?.(p, LEAGUE.brumas);
+      this.ev.score?.(p, LEAGUE.bonus);
       this.bumpAch(p, 'expedicoes');
       this.testStep(p, (g) => g.kind === 'bonus' && g.map === def.key);
       this.gainXp(p, xp);

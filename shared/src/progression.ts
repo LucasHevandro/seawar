@@ -18,9 +18,11 @@ export interface Bonus {
   hp: number; ward: number; dodge: number; repair: number; dr: number; speed: number;
   gold: number; xp: number; loot: number; price: number; board: number;
   critDmg: number; pearls: number; hull: number; shield: number; knots: number; range: number;
+  /** dano somado a cada salva de munição de elite */
+  elite: number;
 }
 export type BonusKey = keyof Bonus;
-export const NO_BONUS: Bonus = { dmg: 0, acc: 0, crit: 0, cooldown: 0, harpoon: 0, hp: 0, ward: 0, dodge: 0, repair: 0, dr: 0, speed: 0, gold: 0, xp: 0, loot: 0, price: 0, board: 0, critDmg: 0, pearls: 0, hull: 0, shield: 0, knots: 0, range: 0 };
+export const NO_BONUS: Bonus = { dmg: 0, acc: 0, crit: 0, cooldown: 0, harpoon: 0, hp: 0, ward: 0, dodge: 0, repair: 0, dr: 0, speed: 0, gold: 0, xp: 0, loot: 0, price: 0, board: 0, critDmg: 0, pearls: 0, hull: 0, shield: 0, knots: 0, range: 0, elite: 0 };
 /** Tetos para os bônus não quebrarem o jogo (somando talentos, extensões e módulos). */
 const BONUS_CAP: Partial<Bonus> = { cooldown: 0.3, price: 0.2, dodge: 0.4, dr: 0.5, acc: 0.3, crit: 0.2, knots: 90 };
 
@@ -29,10 +31,10 @@ export const BONUS_LABEL: Record<BonusKey, string> = {
   dmg: 'dano', acc: 'acerto', crit: 'crítico', cooldown: 'recarga dos canhões', harpoon: 'dano do arpão',
   hp: 'casco', ward: 'Couraça', dodge: 'esquiva', repair: 'velocidade de reparo', dr: 'redução de dano', speed: 'velocidade',
   gold: 'ouro das caçadas', xp: 'experiência', loot: 'chance de saque', price: 'desconto na loja', board: 'chance de abordagem',
-  critDmg: 'dano crítico', pearls: 'pérolas das caçadas', hull: 'casco', shield: 'Couraça', knots: 'velocidade', range: 'alcance',
+  critDmg: 'dano crítico', pearls: 'pérolas das caçadas', hull: 'casco', shield: 'Couraça', knots: 'velocidade', range: 'alcance', elite: 'dano por salva de elite',
 };
 /** Bônus em pontos, não em porcentagem. */
-const FLAT_BONUS: BonusKey[] = ['hull', 'shield', 'knots', 'range'];
+const FLAT_BONUS: BonusKey[] = ['hull', 'shield', 'knots', 'range', 'elite'];
 /** Bônus somado (o de recarga aparece como "-N%"; os de pontos, sem a porcentagem). */
 export const bonusText = (k: BonusKey, v: number) => (FLAT_BONUS.includes(k)
   ? `${v < 0 ? '-' : '+'}${+Math.abs(v).toFixed(2)} ${k === 'range' ? 'células de ' : 'de '}${BONUS_LABEL[k]}`

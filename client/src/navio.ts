@@ -3,7 +3,7 @@
 import {
   AVATARS, AVATAR_KEYS, BONUS_KEYS, BONUS_MAPS, COINS, COIN_KEYS, DECKS, DECK_KEYS, DESIGNS, DESIGN_KEYS, DIVISIONS, EQUIP_CATS, EQUIP_KEYS, EXTENSIONS, EXTRA_SLOTS, EXT_KEYS, GEM, GEMS,
   MODULES, MODULE_KEYS, PETS, PIECES, PIECE_KEYS, PLAIN, PRESET_MAX, PRESET_NAME_MAX, RENAME_WAIT, TESTS, SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, STOCK_KEYS, UPGRADES, WARD, AMMO, CANNONS, CANNON_KEYS, HARPOON, achDef,
-  bonusOf, cannonAt, cannonSlots, plainSalvo, reloadOf, salvoDmg, spareCannons, bonusText, divisionOf, extSlots, extraSlotCost, gemName, gemStat, GEM_SLOTS, modSlots, parseGem, pieceEffective, playerCombat, presetsOf, priceWith, shipStats, addPrice, countExt, extBonus, extKinds, extName, extStats, parseExt, spareExt, EXT_IDS, EXT_MAX_LEVEL, type Price,
+  bonusOf, cannonAt, cannonSlots, plainSalvo, reloadOf, salvoDmg, spareCannons, bonusText, eliteLevel, extSlots, extraSlotCost, gemName, gemStat, GEM_SLOTS, modSlots, parseGem, pieceEffective, playerCombat, presetsOf, priceWith, shipStats, addPrice, countExt, extBonus, extKinds, extName, extStats, parseExt, spareExt, EXT_IDS, EXT_MAX_LEVEL, type Price,
   type AmmoKey, type AvatarKey, type Bonus, type BonusKey, type DesignKey, type EquipCat, type GemId, type ShipModelKey, type StockKey,
 } from '@seawar/shared';
 import { TAU, drawShipBody } from './art.ts';
@@ -90,7 +90,7 @@ export function renderNavio(force = false) {
   if (!me || win.hidden) return;
   const tab = cur(), combat = me.combat > 0;
   const key = JSON.stringify([tab, me.mods, me.gear, me.ws, me.dsn, me.model, me.up, me.co.dobrao, me.co.sucata, me.rx, gunStep, me.rk, me.sk, me.lvl, combat, me.gold, me.pearls, state.myName, state.acc, help, presetMenu, avatarMenu, designList, designSort, selected, valueTab, want, depFilter, depSort, prefs,
-    tab === 'navio' ? [me.xp, me.lp, me.bp, me.ach.title] : tab === 'deposito' ? [me.stock, me.co, me.pc, me.cr] : [me.hi, me.tr, me.fleet, me.ammo]]);
+    tab === 'navio' ? [me.xp, me.lp, me.bp, me.ach.title] : tab === 'deposito' ? [me.stock, me.co, me.pc, me.cr] : [me.hi, me.ach.done, me.lg, state.mapKey, me.fleet, me.ammo]]);
   if (!force && key === lastKey) return;
   lastKey = key;
   const pin = $('navioPin');
@@ -121,7 +121,7 @@ function presetsHtml() {
 
 // ---------- vista geral ----------
 function overviewHtml() {
-  const me = state.me!, dsn = me.dsn, acc = state.acc, wait = Math.max(0, (acc?.rename ?? 0) - Date.now()), div = divisionOf(me.lp);
+  const me = state.me!, dsn = me.dsn, acc = state.acc, wait = Math.max(0, (acc?.rename ?? 0) - Date.now()), div = DIVISIONS[me.lg.div];
   const profile = `<section><h4>Editar perfil</h4>
     <div class="nv-face">${portrait(dsn.av)}<button data-act="avatar" aria-expanded="${avatarMenu}">Editar</button></div>
     ${avatarMenu ? `<div class="nv-faces">${AVATAR_KEYS.map((k) => `<button data-avatar="${k}" class="${(dsn.av ?? 'tapaolho') === k ? 'on' : ''}" title="${AVATARS[k]}">${portrait(k)}</button>`).join('')}</div>` : ''}
@@ -129,13 +129,13 @@ function overviewHtml() {
       <i title="${wait ? `Dá para trocar de novo em ${Math.ceil(wait / 86_400_000)} dias.` : `É também o nome para entrar no jogo. Depois de trocar, só dá para mudar de novo em ${RENAME_WAIT / 86_400_000} dias.`}">i</i></label>
     ${btn('wide', 'data-act="rename"', 'Guardar', !!wait)}
     <label class="nv-check"><input type="checkbox" id="nvSlots" ${prefs.slots ? 'checked' : ''}> <span title="Mostra os encaixes de gema em cada design">Slots</span></label>
-    <div class="nv-pills"><button data-career="trofeus">Emblemas</button><button data-career="conquistas">Títulos</button></div></section>`;
+    <div class="nv-pills"><button data-career="conquistas">Títulos</button></div></section>`;
   const design = designList ? designsHtml() : `<section class="nv-design"><h4>Design</h4><canvas id="nvDesign" aria-hidden="true"></canvas>
     <b class="nv-dname">${dsn.on ? DESIGNS[dsn.on].name : 'Original'}</b>${prefs.slots ? gemRow(dsn.on) : ''}${btn('go wide', 'data-act="designs"', 'Alterar design')}</section>`;
   const row = (n: string, v: string, raw = false) => `<div class="stat"><span>${n}</span><b ${raw ? 'data-raw' : ''}>${v}</b></div>`;
   return `<div class="nv-cols">${profile}${design}<section><h4>Informação</h4><div class="nv-info">
     ${row('Número do capitão', acc ? String(acc.id) : '—', true)}${row('Capitão desde', acc ? new Date(acc.since).toLocaleDateString('pt-BR') : '—', true)}
-    ${row('Nível', String(me.lvl))}${row('Testes de Ascensão', `${me.ms.tests ?? 0}/${TESTS.length}`)}${row('Experiência', fmt(me.xp))}${row('Pontos de liga', fmt(me.lp))}${row('Liga', div ? DIVISIONS[div].name : 'sem divisão')}
+    ${row('Nível', String(me.lvl))}${row('Testes de Ascensão', `${me.ms.tests ?? 0}/${TESTS.length}`)}${row('Experiência', fmt(me.xp))}${row('Liga', div.name)}${row('Pontos de elite no mês', fmt(me.lp))}${row('Nível de Elite', String(eliteLevel(me.lg.elite)))}
     ${row('Valor de abordagem', fmt(me.bp))}${row('Afundados', fmt(me.kills))}${row('Capitães vencidos', fmt(me.pk))}${row('Título', me.ach.title ? achDef(me.ach.title).title ?? '—' : 'sem título')}</div>
     ${btn('blue wide', 'data-act="access"', 'Editar dados de acesso')}</section></div>`;
 }
@@ -180,7 +180,7 @@ function mixHtml() {
 }
 function valuesHtml() {
   const me = state.me!, model = SHIP_MODELS[me.model], b = bonusOf(me.sk, me.mods, me.model, me.gear, extraBonus()), st = shipStats(model, me.up, b), bat = myBattery(), cb = playerCombat(me.up, bat, b);
-  const am = AMMO[me.ammo], salvo = salvoDmg(bat, am), now: Record<string, number> = {};
+  const am = AMMO[me.ammo], salvoOf = (a: typeof am) => salvoDmg(bat, a) + (a.elite ? b.elite : 0), salvo = salvoOf(am), now: Record<string, number> = {};
   const row = (n: string, v: number, text: string, tip = '', low = false) => {
     now[n] = v;
     const old = before[n], d = old == null || Math.abs(old - v) < 1e-6 ? '' : (v > old) !== low ? ' up' : ' down';
@@ -192,7 +192,7 @@ function valuesHtml() {
     ${row('Impedimento de dano', cb.dr, pct(cb.dr), 'Parte de todo dano recebido que o casco ignora')}${row('Casco', st.maxHp, fmt(st.maxHp))}${row('Couraça', st.maxWard, fmt(st.maxWard), `Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate`)}
     ${row('Acerto', cb.acc, pct(cb.acc), 'Chance de cada bala acertar, antes da esquiva do alvo')}${row('Esquiva', cb.dodge, pct(cb.dodge), 'Chance de uma bala inimiga errar você')}${row('Crítico', cb.crit, `${pct(cb.crit)} · +${pct(cb.critMul - 1)}`, 'Chance de cada bala que acerta ser crítica, e quanto ela multiplica')}
     ${(['repair', 'board', 'gold', 'pearls', 'xp', 'loot'] as const).filter((k) => b[k] > 0 || before[k]).map((k) => row(t(bonusText(k, 0)).replace(/^\S+\s/, ''), b[k], `+${pct(b[k])}`)).join('')}
-    <h5>Munições</h5><table><tr><th></th><th>Salva</th><th>Alc.</th><th>Por bala</th></tr>${(Object.keys(state.ammo) as AmmoKey[]).map((k) => { const a = AMMO[k]; return `<tr class="${k === me.ammo ? 'on' : ''}" title="${AMMO_LOOK[k].name}"><td><span class="ball mini ${AMMO_LOOK[k].ball}"></span></td><td>${brief(salvoDmg(bat, a) * mul)}</td><td>${a.range + me.rx}</td><td>${a.dmg}</td></tr>`; }).join('')}</table></div>`;
+    <h5>Munições</h5><table><tr><th></th><th>Salva</th><th>Alc.</th><th>Por bala</th></tr>${(Object.keys(state.ammo) as AmmoKey[]).map((k) => { const a = AMMO[k]; return `<tr class="${k === me.ammo ? 'on' : ''}" title="${AMMO_LOOK[k].name}"><td><span class="ball mini ${AMMO_LOOK[k].ball}"></span></td><td>${brief(salvoOf(a) * mul)}</td><td>${a.range + me.rx}</td><td>${a.dmg}</td></tr>`; }).join('')}</table></div>`;
   before = now;
   return html;
 }
@@ -210,7 +210,8 @@ function slotsHtml() {
       <div class="nv-step"><button data-step="${k}" data-by="-1" title="Um a menos" ${want[k] ? '' : 'disabled'}>−</button><b>${want[k]}</b><button data-step="${k}" data-by="1" title="Um a mais" ${want[k] < max - have[k] ? '' : 'disabled'}>+</button>${k !== 'mod' ? `<button data-step="${k}" data-by="10" title="Dez a mais" ${want[k] < max - have[k] ? '' : 'disabled'}>+10</button>` : ''}</div></div>`;
   }).join('');
   const price = slotsPrice();
-  return `<div class="nv-values"><h5>Comprar mais slots</h5>${rows}<div class="stat"><span>Preço</span><b>${priceHtml(price)}</b></div>
+  const lent = [me.gear.cn.l ? `+${me.gear.cn.l} de canhão` : '', me.gear.ext.l ? `+${me.gear.ext.l} de extensão` : ''].filter(Boolean).join(' · ');
+  return `<div class="nv-values"><h5>Comprar mais slots</h5>${rows}${lent ? `<div class="stat" title="Conquistas e bônus do mês da liga"><span>De conquistas e liga</span><b>${lent}</b></div>` : ''}<div class="stat"><span>Preço</span><b>${priceHtml(price)}</b></div>
     <p class="nv-note">${lackText(price) || 'Valem em todos os seus navios.'}</p>${btn('blue wide', 'data-act="buySlots"', 'Comprar slots', !(want.gun + want.ext + want.mod) || !canPay(price))}</div>`;
 }
 
@@ -248,7 +249,7 @@ function speedHtml(combat: boolean) {
   const row = (n: string, v: number, tip: string) => `<div class="stat" title="${tip}"><span>${n}</span><b>${v < 0 ? '−' : '+'}${Math.round(Math.abs(m.speed * v))} <small>(${(v * 100).toFixed(1).replace('.0', '')}%)</small></b></div>`;
   const better = [...EXT_KEYS.filter((k) => EXTENSIONS[k].flat.knots).map((k) => ({ ...EXTENSIONS[k], gives: `${bonusText('knots', extStats(k, 1).flat.knots!)} a ${bonusText('knots', extStats(k, EXT_MAX_LEVEL).flat.knots!)}` })), ...MODULE_KEYS.filter((k) => MODULES[k].bonus.speed).map((k) => ({ ...MODULES[k], gives: bonusText('speed', MODULES[k].bonus.speed!) }))];
   return `<div class="nv-cols two"><section><h4>Força das velas</h4><div class="nv-speed"><b>${st.speed}</b><small>de velocidade</small></div><div class="nv-prog"><i style="width:${Math.min(100, (st.speed / max) * 100)}%"></i></div>
-      <div class="stat"><span>Casco: ${m.name}</span><b>${m.speed}</b></div>${row(up.name, up.perLevel * lvl, `Nível ${lvl} de ${up.costs.length}`)}<div class="stat" title="Extensões do navio e o talento Vento em popa"><span>Extensões e talentos</span><b>+${+b.knots.toFixed(1)}</b></div>${row('Módulos', gear, 'Peças equipadas neste navio')}${row('Gemas e outros', rest, 'Gemas do design, convés, mascote, oficiais, troféus e clã')}
+      <div class="stat"><span>Casco: ${m.name}</span><b>${m.speed}</b></div>${row(up.name, up.perLevel * lvl, `Nível ${lvl} de ${up.costs.length}`)}<div class="stat" title="Extensões do navio e o talento Vento em popa"><span>Extensões e talentos</span><b>+${+b.knots.toFixed(1)}</b></div>${row('Módulos', gear, 'Peças equipadas neste navio')}${row('Gemas e outros', rest, 'Gemas do design, convés, mascote, oficiais, conquistas, liga e clã')}
       <div class="nv-upg"><div><b>${up.name}</b><small>${up.desc}</small><small>Nível ${lvl} de ${up.costs.length}</small></div>${cost == null ? '<small>máximo</small>' : btn('go', 'data-act="sails"', `Melhorar<span>${coin(price)}</span>`, me.gold < price)}</div>
       <h5>Peças que dão velocidade</h5><div class="nv-list">${better.map((d) => `<div title="${d.desc}"><span>${d.icon}</span> <b>${d.name}</b> <small>${d.gives}</small></div>`).join('')}</div>${btn('wide', 'data-go="equipamento"', 'Abrir equipamento naval')}</section>
     <section><h4>Trocar de casco</h4><div class="nv-fleet" data-keep="fl">${SHIP_KEYS.map((k: ShipModelKey) => {

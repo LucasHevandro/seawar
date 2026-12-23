@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CAPTAINS, CREW, DESIGNS, EXPEDITIONS, MAPS, NO_UPGRADES, REGION_SHOP, START_STOCK, TROPHIES, normalizeCrew, normalizeDesigns, normalizeShelf,
-  shelvesFor, tripHours,
+  CAPTAINS, CREW, DESIGNS, EXPEDITIONS, MAPS, NO_UPGRADES, REGION_SHOP, START_STOCK, normalizeCrew, normalizeDesigns, tripHours,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -25,29 +24,6 @@ const captain = (w: World, level = 40, extra: Partial<Parameters<World['addPlaye
   Object.assign(p, { x: h.x, y: h.y });
   return p;
 };
-
-test('troféus: só entra na estante liberado, respeita o número de estantes e dá o bônus', () => {
-  const { world, last } = setup();
-  const p = captain(world, 30);
-  const hp0 = p.maxHp;
-  world.commandTrophy(p, 'casco_pirata', true);
-  assert.match(last(), /ainda não liberado/);
-  p.ach.stats.piratas = TROPHIES.casco_pirata.goal;
-  world.commandTrophy(p, 'casco_pirata', true);
-  assert.deepEqual(p.trophies, ['casco_pirata']);
-  assert.ok(p.maxHp > hp0, `vida ${hp0} → ${p.maxHp}`);
-  assert.equal(world.extraBonus(p).hp, TROPHIES.casco_pirata.bonus.hp);
-
-  Object.assign(p.ach.stats, { criaturas: 5000, chefoes: 99, almirantes: 99, expedicoes: 99 });
-  for (const k of ['presa_mil', 'coroa_chefoes', 'estandarte_almirante'] as const) world.commandTrophy(p, k, true);
-  assert.equal(p.trophies.length, shelvesFor(p.level));
-  assert.match(last(), /estantes estão cheias/);
-  world.commandTrophy(p, 'casco_pirata', false);
-  assert.equal(p.maxHp, hp0);
-  assert.equal(shelvesFor(35), 4);
-  assert.equal(shelvesFor(40), 5);
-  assert.deepEqual(normalizeShelf(['presa_mil', 'x', 'presa_mil']), ['presa_mil']);
-});
 
 test('Liga de Capitães: recrutar, enviar, esperar a volta (fora do jogo também) e receber', () => {
   const { world, last, wait } = setup();
@@ -122,15 +98,14 @@ test('designs: o Rei das Marés Negras dá o design a quem mais bateu; a loja ve
   assert.ok(Object.keys(DESIGNS).length >= 6);
 });
 
-test('troféus, Liga e designs ficam salvos no banco', async () => {
+test('Liga de Capitães e designs ficam salvos no banco', async () => {
   const repo = new SqliteRepo(':memory:');
   const r = await new AuthService(repo).register('Salvo', 'senha-de-teste-1');
   if (!r.ok) throw new Error('conta');
   const a = r.account;
   const base = (await repo.getProgress(a.id))!;
-  await repo.saveProgress({ ...base, trophies: ['astrolabio'], crew: { iara: { lvl: 3, xp: 20, trip: { exp: 'recifes', end: 123 } } }, designs: { owned: ['festa'], on: 'festa' } });
+  await repo.saveProgress({ ...base, crew: { iara: { lvl: 3, xp: 20, trip: { exp: 'recifes', end: 123 } } }, designs: { owned: ['festa'], on: 'festa' } });
   const got = (await repo.getProgress(a.id))!;
-  assert.deepEqual(got.trophies, ['astrolabio']);
   assert.deepEqual(got.crew, { iara: { lvl: 3, xp: 20, trip: { exp: 'recifes', end: 123 } } });
   assert.deepEqual(got.designs, { owned: ['festa'], on: 'festa' });
 });
