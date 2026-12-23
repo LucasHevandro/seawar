@@ -1,5 +1,27 @@
 # Mudanças
 
+## Em preparação — a nova progressão (etapa 1 de 6)
+
+Primeira etapa do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+
+### Combate
+- Cada canhão é uma peça: compra-se, encaixa-se e guarda-se um a um, e todos disparam juntos. O dano da salva é a soma de canhão e bala, peça por peça.
+- Dois tipos por enquanto: canhão de ferro (o inicial) e canhão de almirante (nível 2). Cada tipo sobe até o nível 5 com ouro, e a melhoria vale para todas as peças iguais.
+- Fórmula nova: acerto menos esquiva entre 15% e 100%, dano extra menos prevenção entre 25% e 250%, crítico por bala e recarga vinda dos canhões, nunca abaixo de 2 s.
+- As seis armas antigas (longo, morteiro, sentinela, estandarte, cometa e a de bronze) saíram, com a postura de cerco e o Grito de Guerra.
+- Brasa e geada passam a ser munição de elite, paga em pérolas.
+
+### Navios e inimigos
+- Cascos com vida, Couraça e slots de canhão próprios (de 20 na chalupa ao galeão). O posto não dá mais casco.
+- Até 65 slots de canhão extras, válidos em todos os navios: os 20 primeiros em ouro, os outros em pérolas.
+- Vida, dano e prêmios de criaturas, piratas, almirantes e chefões refeitos. Ouro, pérolas e munição estão numa escala maior.
+
+### Contas
+- A conversão é automática: saldos e estoques acompanham a escala nova, as armas compradas voltam em moeda e cada navio recebe a bateria completa de canhões de ferro.
+
+### Bastidores
+- `server/test/balanco.test.ts` simula os combates e acusa quando o tempo para afundar sai da meta.
+
 ## 0.5.0 — a janela do navio
 
 ### Janela

@@ -283,13 +283,13 @@ export abstract class Inimigos extends Movimento {
     return lead;
   }
 
-  /** Navios das expedições: vagam e só revidam; miram quem mais os feriu (a postura de cerco atrai). */
+  /** Navios das expedições: vagam e só revidam; miram quem mais os feriu. */
   protected arenaThink(s: NpcShip) {
     let target: PlayerShip | undefined, threat = -1;
     for (const id of s.dmgBy.keys()) {
       const o = this.ships.get(id);
       if (!this.foeOf(s, o)) continue;
-      const t = s.dmgBy.get(id)! * (o.siegeT > 0 ? BONUS_RULES.siegeThreat : 1);
+      const t = s.dmgBy.get(id)!;
       if (t > threat) { threat = t; target = o; }
     }
     s.targetId = target?.id ?? null;

@@ -21,7 +21,7 @@ function setup() {
 }
 let acc = 1;
 const captain = (w: World, level = 40) => {
-  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level),
     stock: { ...START_STOCK, geada: 500, centelha: 500, lastro: 500 }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, { x: 900, y: 900 });

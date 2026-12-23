@@ -2,14 +2,14 @@
 // ou fazer outro capitão perder o progresso.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MISSIONS, SHIP_MODELS, isAmmoKey, isBonusKey, isExtKey, isMissionKey, isModuleKey, isShipKey, isSkillKey, isWeaponKey } from '@seawar/shared';
+import { MISSIONS, SHIP_MODELS, isAmmoKey, isBonusKey, isExtKey, isMissionKey, isModuleKey, isShipKey, isSkillKey, isCannonKey } from '@seawar/shared';
 import { settle, startServer, until, wait } from './apoio.ts';
 
 /** nomes que todo objeto do JavaScript tem, mas que não são itens do jogo */
 const FAKE = ['constructor', 'toString', 'hasOwnProperty', '__proto__', 'valueOf'];
 
 test('nomes internos do JavaScript não passam por itens do jogo', () => {
-  for (const k of FAKE) for (const is of [isShipKey, isWeaponKey, isExtKey, isModuleKey, isMissionKey, isAmmoKey, isBonusKey, isSkillKey]) assert.equal(is(k), false, k);
+  for (const k of FAKE) for (const is of [isShipKey, isCannonKey, isExtKey, isModuleKey, isMissionKey, isAmmoKey, isBonusKey, isSkillKey]) assert.equal(is(k), false, k);
   assert.ok(isShipKey(Object.keys(SHIP_MODELS)[0]) && isMissionKey(Object.keys(MISSIONS)[0]));
 });
 
@@ -18,8 +18,8 @@ test('pedidos malformados não derrubam o servidor nem mexem na carteira', async
   a.ship.level = 60; a.ship.gold = 5; a.ship.pearls = 3; a.ship.crystals = 2;
   const bad: unknown[] = [null, 1, 'x', [], {}, { type: 'nada' }, { type: 'constructor' }];
   for (const k of [...FAKE, null, 7, {}, { toString: 1 }]) {
-    bad.push({ type: 'buyShip', model: k }, { type: 'switchShip', model: k }, { type: 'weapon', action: 'buy', key: k }, { type: 'module', action: 'buy', key: k }, { type: 'module', action: 'fit', key: k, slot: 0 },
-      { type: 'gear', action: 'extBuy', key: k }, { type: 'gear', action: 'extFit', key: k, slot: 0 }, { type: 'gear', action: 'weaponUp', key: k },
+    bad.push({ type: 'buyShip', model: k }, { type: 'switchShip', model: k }, { type: 'cannon', key: k, n: 1 }, { type: 'module', action: 'buy', key: k }, { type: 'module', action: 'fit', key: k, slot: 0 },
+      { type: 'gear', action: 'extBuy', key: k }, { type: 'gear', action: 'extFit', key: k, slot: 0 }, { type: 'gear', action: 'cannonUp', key: k },
       { type: 'hire', key: k, pay: 'gold' }, { type: 'hire', key: k, pay: 'pearls' }, { type: 'crew', action: 'recruit', key: k }, { type: 'trophy', key: k, on: true },
       { type: 'mission', action: 'accept', id: k }, { type: 'mission', action: 'claim', id: k }, { type: 'mission', action: 'abandon', id: k }, { type: 'bonus', action: 'enter', key: k }, { type: 'region', offer: k },
       { type: 'buy', item: k, packs: 1 }, { type: 'buy', item: 'kit', packs: k }, { type: 'upgrade', key: k }, { type: 'use', item: k }, { type: 'ammo', ammo: k }, { type: 'skill', action: 'learn', key: k },

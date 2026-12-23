@@ -23,7 +23,7 @@ function setup(map: MapKey = 'principal', populate = false) {
 }
 let acc = 1;
 const captain = (w: World, rank = 32) => {
-  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(rank) }, gold: 1000, kills: 0, deaths: 0, xp: xpForRank(rank), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, w.map.spawn);
   return p;

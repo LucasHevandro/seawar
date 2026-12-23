@@ -15,7 +15,7 @@ function setup() {
 }
 let acc = 1;
 const captain = (w: World, lvl = 20) => {
-  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(lvl) }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(lvl), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   return p;
 };
@@ -60,13 +60,13 @@ test('caldeirão: sorteio por peso, do mais comum ao design raro', () => {
 test('caldeirão: de qualquer mar, com nível e pérolas; dez lances dão dez prêmios', () => {
   const { world, sent, last } = setup();
   const p = captain(world);
-  p.pearls = 200;
+  p.pearls = 20_000;
   Object.assign(p, { x: 2600, y: 1500 });
   world.commandCauldron(p, 10);
   const msg = sent.find((m) => m.type === 'cauldron') as { prizes: CauldronPrize[] } | undefined;
   assert.ok(msg, 'resultado do caldeirão');
   assert.equal(msg.prizes.length, 10);
-  assert.ok(p.pearls <= 200 - CAULDRON.packPearls + 20 * 10 + CAULDRON.designRefund * 10);
+  assert.ok(p.pearls <= 20_000 - CAULDRON.packPearls + 2000 * 10 + CAULDRON.designRefund * 10);
 
   const low = captain(world, 2); toPort(low); low.pearls = 100;
   world.commandCauldron(low, 1);

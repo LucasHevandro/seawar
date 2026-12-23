@@ -1,7 +1,7 @@
 // Interface de persistência. O jogo só conhece esta interface, então trocar
 // SQLite por PostgreSQL é escrever outra implementação (ex.: db/postgres.ts)
 // e escolhê-la em index.ts. Por isso todos os métodos são assíncronos.
-import type { MarketSort, MarketTrade, MissionState, ShipModelKey, Stock, Upgrades, WeaponKey, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey, TrophyKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
+import type { MarketSort, MarketTrade, MissionState, ShipModelKey, Stock, Upgrades, MapKey, ModuleState, SkillState, ClanRank, FortKey, GearState, Coins, Pieces, ClanPerks, TowerKey, AchState, Hires, Workshop, Rep, StockKey, TrophyKey, CrewState, DesignState, ClanBond } from '@seawar/shared';
 
 export interface Account {
   id: number;
@@ -35,10 +35,6 @@ export interface Progress {
   missions: MissionState;
   /** capitães afundados com recompensa (ranking de PvP) */
   pvpKills: number;
-  /** armas compradas (sempre inclui a de bronze) */
-  weapons: WeaponKey[];
-  /** arma equipada */
-  weapon: WeaponKey;
   /** mar permanente onde o capitão estava (volta lá ao entrar) */
   sea: MapKey;
   /** ponto do mar onde parou (ausente ou null = volta pelo meio do mar, com o casco cheio) */

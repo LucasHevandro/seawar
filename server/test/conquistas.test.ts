@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ACHIEVEMENTS, ACH_KEYS, HIRE, HIRES, MAPS, NO_UPGRADES, START_STOCK, TICK_RATE, normalizeAch, normalizeHires, xpForRank,
+  ACHIEVEMENTS, MONSTERS, ACH_KEYS, HIRE, HIRES, MAPS, NO_UPGRADES, START_STOCK, TICK_RATE, normalizeAch, normalizeHires, xpForRank,
 } from '@seawar/shared';
 import { doneFor } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -16,9 +16,9 @@ function setup() {
 }
 let acc = 1;
 const captain = (w: World, level = 20, extra: Partial<Parameters<World['addPlayer']>[0]> = {}) => {
-  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level),
-    stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 50, ...extra });
+  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
+    missions: { active: {}, done: doneFor(level) }, gold: 1_000_000, kills: 0, deaths: 0, xp: xpForRank(level),
+    stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 5000, ...extra });
   const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
@@ -45,11 +45,12 @@ test('conquistas: afundar criaturas conta, paga pérolas uma vez e libera o tít
   kill(world, m, p);
   assert.equal(p.ach.stats.criaturas, ACHIEVEMENTS.criaturas_2.goal);
   assert.ok(p.ach.done.includes('criaturas_2'));
-  assert.equal(p.pearls - pearls0, ACHIEVEMENTS.criaturas_2.pearls);
+  const [lo, hi] = MONSTERS.serpe.pearls!, won = p.pearls - pearls0 - ACHIEVEMENTS.criaturas_2.pearls;
+  assert.ok(won >= lo && won <= hi, 'a conquista e mais as pérolas da serpe');
   assert.ok(notices.some((n) => /Conquista: Caçador de serpes.*Caçador de Serpes/.test(n)));
   const m2 = world.spawnMonster('serpe', { x: 4500, y: 2000 });
   kill(world, m2, p);
-  assert.equal(p.pearls - pearls0, ACHIEVEMENTS.criaturas_2.pearls, 'não paga de novo');
+  assert.ok(p.pearls - pearls0 <= ACHIEVEMENTS.criaturas_2.pearls + 2 * hi, 'não paga de novo');
 });
 
 test('títulos: só os liberados; aparecem no navio e podem ser tirados', () => {

@@ -41,10 +41,10 @@ export const normalizeShelf = (raw: unknown): TrophyKey[] => Array.isArray(raw) 
 export type CaptainKey = 'iara' | 'bento' | 'zuma' | 'otavio';
 export interface CaptainDef { name: string; icon: string; desc: string; level: number; gold?: number; pearls?: number; perk: 'loot' | 'gold' | 'time' | 'pearls' }
 export const CAPTAINS: Record<CaptainKey, CaptainDef> = {
-  iara: { name: 'Iara Rastreadora', icon: '🧭', desc: 'Acha o que ninguém acha: 30% a mais de itens e moedas.', level: 2, gold: 20000, perk: 'loot' },
-  bento: { name: 'Bento Casco-Duro', icon: '⚓', desc: 'Negocia em cada mar: 30% a mais de ouro.', level: 3, gold: 40000, perk: 'gold' },
-  zuma: { name: 'Zuma Vela-Leve', icon: '⛵', desc: 'Pega todo vento: expedições 25% mais curtas.', level: 4, pearls: 15, perk: 'time' },
-  otavio: { name: 'Otávio das Cartas', icon: '📜', desc: 'Conhece as rotas das pérolas: duas pérolas a mais por viagem.', level: 6, pearls: 25, perk: 'pearls' },
+  iara: { name: 'Iara Rastreadora', icon: '🧭', desc: 'Acha o que ninguém acha: 30% a mais de itens e moedas.', level: 2, gold: 200000, perk: 'loot' },
+  bento: { name: 'Bento Casco-Duro', icon: '⚓', desc: 'Negocia em cada mar: 30% a mais de ouro.', level: 3, gold: 400000, perk: 'gold' },
+  zuma: { name: 'Zuma Vela-Leve', icon: '⛵', desc: 'Pega todo vento: expedições 25% mais curtas.', level: 4, pearls: 1500, perk: 'time' },
+  otavio: { name: 'Otávio das Cartas', icon: '📜', desc: 'Conhece as rotas das pérolas: 200 pérolas a mais por viagem.', level: 6, pearls: 2500, perk: 'pearls' },
 };
 export const CAPTAIN_KEYS = Object.keys(CAPTAINS) as CaptainKey[];
 export const isCaptainKey = (k: unknown): k is CaptainKey => typeof k === 'string' && Object.hasOwn(CAPTAINS, k);
@@ -63,12 +63,12 @@ export interface ExpeditionDef {
   xp: number;
 }
 export const EXPEDITIONS: Record<ExpeditionKey, ExpeditionDef> = {
-  costa: { name: 'Rota da Costa', icon: '🏝️', hours: 1, level: 1, capLevel: 1, gold: [2000, 4000], items: [{ item: 'kit', min: 1, max: 2 }], xp: 10 },
-  recifes: { name: 'Recifes Distantes', icon: '🪸', hours: 4, level: 3, capLevel: 2, gold: [6000, 9000], pearls: [1, 3], crystals: [2, 4], xp: 30,
+  costa: { name: 'Rota da Costa', icon: '🏝️', hours: 1, level: 1, capLevel: 1, gold: [20000, 40000], items: [{ item: 'kit', min: 1, max: 2 }], xp: 10 },
+  recifes: { name: 'Recifes Distantes', icon: '🪸', hours: 4, level: 3, capLevel: 2, gold: [60000, 90000], pearls: [100, 300], crystals: [2, 4], xp: 30,
     piece: { map: 'naufragios', chance: 0.4 } },
-  cinzas: { name: 'Travessia das Cinzas', icon: '🌋', hours: 8, level: 6, capLevel: 4, gold: [10000, 15000], pearls: [2, 4], coin: { key: 'obsidiana', n: [15, 25] }, xp: 60,
+  cinzas: { name: 'Travessia das Cinzas', icon: '🌋', hours: 8, level: 6, capLevel: 4, gold: [100000, 150000], pearls: [200, 400], coin: { key: 'obsidiana', n: [15, 25] }, xp: 60,
     piece: { map: 'fenda', chance: 0.5 } },
-  eclipse: { name: 'Rota do Eclipse', icon: '🌑', hours: 12, level: 8, capLevel: 7, gold: [20000, 30000], pearls: [4, 7], coin: { key: 'estilha', n: [15, 25] }, gem: 0.5, xp: 100 },
+  eclipse: { name: 'Rota do Eclipse', icon: '🌑', hours: 12, level: 8, capLevel: 7, gold: [200000, 300000], pearls: [400, 700], coin: { key: 'estilha', n: [15, 25] }, gem: 0.5, xp: 100 },
 };
 export const EXPEDITION_KEYS = Object.keys(EXPEDITIONS) as ExpeditionKey[];
 export const isExpeditionKey = (k: unknown): k is ExpeditionKey => typeof k === 'string' && Object.hasOwn(EXPEDITIONS, k);

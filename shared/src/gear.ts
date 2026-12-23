@@ -1,6 +1,7 @@
-// Equipamento: níveis de canhão (0 a 6), extensões encaixadas no navio e cristais
+// Equipamento: a bateria (canhoes.ts) e o nível dos canhões, extensões encaixadas no navio e cristais
 // (que também forjam pontos de habilidade extras).
-import { MAX_LEVEL, SHIP_KEYS, WEAPONS, WEAPON_KEYS, isWeaponKey, type ShipModelKey, type WeaponKey } from './constants.ts';
+import { SHIP_KEYS, type ShipModelKey } from './constants.ts';
+import { CANNON_KEYS, CANNON_MAX_LEVEL, cloneCannons, newCannons, normalizeCannons, type CannonLevels, type CannonState } from './canhoes.ts';
 import type { Bonus, BonusKey } from './progression.ts';
 
 // ---------- cristais ----------
@@ -16,25 +17,6 @@ export const CRYSTAL = {
   brumas: 3,
 } as const;
 
-// ---------- níveis de canhão ----------
-export const WEAPON_UP = {
-  max: 6,
-  /** preço para ir do nível n ao n+1 (ouro × peso da arma, e cristais) */
-  gold: [400, 900, 1800, 3200, 5500, 8500],
-  crystals: [1, 2, 3, 5, 7, 10],
-  /** nível do capitão: o da arma, mais um a cada `perLevel` níveis de canhão */
-  perLevel: 2,
-  /** bônus por nível */
-  per: { dmg: 0.05, acc: 0.01, crit: 0.01, cooldown: 0.02 } satisfies Partial<Bonus>,
-} as const;
-/** Armas mais fortes custam mais para subir. */
-export const WEAPON_TIER: Record<WeaponKey, number> = { bronze: 1, longo: 1.4, morteiro: 1.8, sentinela: 4, estandarte: 5, cometa: 7 };
-export const weaponUpCost = (k: WeaponKey, cur: number) => cur >= WEAPON_UP.max ? null : {
-  gold: Math.round(WEAPON_UP.gold[cur]! * WEAPON_TIER[k] / 10) * 10,
-  crystals: WEAPON_UP.crystals[cur]!,
-  level: Math.min(MAX_LEVEL, WEAPONS[k].level + Math.floor(cur / WEAPON_UP.perLevel)),
-};
-
 // ---------- extensões ----------
 export type ExtKey = 'vela_latina' | 'vela_estai' | 'viga_carvalho' | 'viga_ferro' | 'escudo_proa' | 'corrente_ancora' | 'costado_liso' | 'oficina_bordo';
 export interface ExtDef {
@@ -45,14 +27,14 @@ export interface ExtDef {
   level: number;
 }
 export const EXTENSIONS: Record<ExtKey, ExtDef> = {
-  vela_latina:     { name: 'Vela latina',        icon: '⛵', desc: 'Vela triangular extra: pega vento de través.', bonus: { speed: 0.05 }, gold: 900, crystals: 0, level: 1 },
-  vela_estai:      { name: 'Velas de estai',     icon: '🪁', desc: 'Jogo de velas entre os mastros.', bonus: { speed: 0.08 }, gold: 2600, crystals: 3, level: 3 },
-  viga_carvalho:   { name: 'Vigas de carvalho',  icon: '🪵', desc: 'Cavername reforçado.', bonus: { hp: 0.06 }, gold: 900, crystals: 0, level: 1 },
-  viga_ferro:      { name: 'Vigas de ferro',     icon: '🔩', desc: 'Cavername de ferro batido.', bonus: { hp: 0.1 }, gold: 2600, crystals: 3, level: 3 },
-  escudo_proa:     { name: 'Escudo de proa',     icon: '🛡️', desc: 'Chapas que seguram o primeiro impacto.', bonus: { ward: 0.1 }, gold: 1200, crystals: 0, level: 1 },
-  corrente_ancora: { name: 'Correntes de costado', icon: '⛓️', desc: 'Correntes penduradas no costado amortecem as balas.', bonus: { dr: 0.03 }, gold: 1800, crystals: 1, level: 2 },
-  costado_liso:    { name: 'Costado liso',       icon: '💨', desc: 'Casco raspado e encerado: mais difícil de acertar.', bonus: { dodge: 0.02 }, gold: 2000, crystals: 2, level: 2 },
-  oficina_bordo:   { name: 'Oficina de bordo',   icon: '🧰', desc: 'Carpinteiros e madeira sobressalente.', bonus: { repair: 0.3 }, gold: 800, crystals: 0, level: 1 },
+  vela_latina:     { name: 'Vela latina',        icon: '⛵', desc: 'Vela triangular extra: pega vento de través.', bonus: { speed: 0.05 }, gold: 9000, crystals: 0, level: 1 },
+  vela_estai:      { name: 'Velas de estai',     icon: '🪁', desc: 'Jogo de velas entre os mastros.', bonus: { speed: 0.08 }, gold: 26000, crystals: 3, level: 3 },
+  viga_carvalho:   { name: 'Vigas de carvalho',  icon: '🪵', desc: 'Cavername reforçado.', bonus: { hp: 0.06 }, gold: 9000, crystals: 0, level: 1 },
+  viga_ferro:      { name: 'Vigas de ferro',     icon: '🔩', desc: 'Cavername de ferro batido.', bonus: { hp: 0.1 }, gold: 26000, crystals: 3, level: 3 },
+  escudo_proa:     { name: 'Escudo de proa',     icon: '🛡️', desc: 'Chapas que seguram o primeiro impacto.', bonus: { ward: 0.1 }, gold: 12000, crystals: 0, level: 1 },
+  corrente_ancora: { name: 'Correntes de costado', icon: '⛓️', desc: 'Correntes penduradas no costado amortecem as balas.', bonus: { dr: 0.03 }, gold: 18000, crystals: 1, level: 2 },
+  costado_liso:    { name: 'Costado liso',       icon: '💨', desc: 'Casco raspado e encerado: mais difícil de acertar.', bonus: { dodge: 0.02 }, gold: 20000, crystals: 2, level: 2 },
+  oficina_bordo:   { name: 'Oficina de bordo',   icon: '🧰', desc: 'Carpinteiros e madeira sobressalente.', bonus: { repair: 0.3 }, gold: 8000, crystals: 0, level: 1 },
 };
 export const EXT_KEYS = Object.keys(EXTENSIONS) as ExtKey[];
 export const isExtKey = (k: unknown): k is ExtKey => typeof k === 'string' && Object.hasOwn(EXTENSIONS, k);
@@ -67,16 +49,18 @@ export const forgeCost = (forged: number) => (forged >= FORGE.max ? null : FORGE
 
 // ---------- estado ----------
 export interface GearState {
-  /** nível de cada arma (ausente = 0) */
-  wl: Partial<Record<WeaponKey, number>>;
+  /** nível de cada tipo de canhão (ausente = 0) */
+  wl: CannonLevels;
+  /** canhões possuídos, os que estão em cada navio e slots extras */
+  cn: CannonState;
   /** extensões possuídas e encaixadas em cada navio */
   ext: { /** encaixes extras comprados (valem em todos os navios) */ x?: number; owned: Partial<Record<ExtKey, number>>; fit: Partial<Record<ShipModelKey, (ExtKey | null)[]>> };
   /** pontos de habilidade forjados */
   forged: number;
 }
-export const NO_GEAR: GearState = { wl: {}, ext: { owned: {}, fit: {} }, forged: 0 };
+export const newGear = (): GearState => ({ wl: {}, cn: newCannons(), ext: { owned: {}, fit: {} }, forged: 0 });
 export const cloneGear = (g: GearState): GearState => ({
-  wl: { ...g.wl }, forged: g.forged,
+  wl: { ...g.wl }, cn: cloneCannons(g.cn), forged: g.forged,
   ext: { ...(g.ext.x ? { x: g.ext.x } : {}), owned: { ...g.ext.owned }, fit: Object.fromEntries(Object.entries(g.ext.fit).map(([k, v]) => [k, [...(v ?? [])]])) },
 });
 
@@ -92,12 +76,12 @@ export function normalizeGear(raw: unknown): GearState {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const wl: GearState['wl'] = {};
   const srcWl = (o.wl && typeof o.wl === 'object' ? o.wl : {}) as Record<string, unknown>;
-  for (const k of WEAPON_KEYS) { const n = int(srcWl[k], 0, WEAPON_UP.max); if (n) wl[k] = n; }
+  for (const k of CANNON_KEYS) { const n = int(srcWl[k], 0, CANNON_MAX_LEVEL); if (n) wl[k] = n; }
   const ext = (o.ext && typeof o.ext === 'object' ? o.ext : {}) as { owned?: unknown; fit?: unknown };
   const owned: GearState['ext']['owned'] = {};
   const srcOwned = (ext.owned && typeof ext.owned === 'object' ? ext.owned : {}) as Record<string, unknown>;
   for (const k of EXT_KEYS) { const n = int(srcOwned[k], 0, MAX_EXT); if (n) owned[k] = n; }
-  const out: GearState = { wl, ext: { owned, fit: {} }, forged: int(o.forged, 0, FORGE.max) };
+  const out: GearState = { wl, cn: normalizeCannons(o.cn), ext: { owned, fit: {} }, forged: int(o.forged, 0, FORGE.max) };
   const x = int((ext as { x?: unknown }).x, 0, EXT_EXTRA_MAX);
   if (x) out.ext.x = x;
   const fit = (ext.fit && typeof ext.fit === 'object' ? ext.fit : {}) as Record<string, unknown>;
@@ -113,12 +97,9 @@ export function normalizeGear(raw: unknown): GearState {
   return out;
 }
 
-/** Bônus do equipamento: nível da arma equipada + extensões do navio em uso. */
-export function gearBonus(g: GearState, ship: ShipModelKey, weapon: WeaponKey): Partial<Bonus> {
+/** Bônus das extensões do navio em uso. */
+export function gearBonus(g: GearState, ship: ShipModelKey): Partial<Bonus> {
   const b: Partial<Bonus> = {};
-  const add = (k: BonusKey, v: number) => { b[k] = (b[k] ?? 0) + v; };
-  const lvl = isWeaponKey(weapon) ? g.wl[weapon] ?? 0 : 0;
-  if (lvl) for (const [k, v] of Object.entries(WEAPON_UP.per) as [BonusKey, number][]) add(k, v * lvl);
-  for (const k of g.ext.fit[ship] ?? []) if (k) for (const [s, v] of Object.entries(EXTENSIONS[k].bonus) as [BonusKey, number][]) add(s, v);
+  for (const k of g.ext.fit[ship] ?? []) if (k) for (const [s, v] of Object.entries(EXTENSIONS[k].bonus) as [BonusKey, number][]) b[s] = (b[s] ?? 0) + v;
   return b;
 }

@@ -1,20 +1,20 @@
 // Janela da loja: suprimentos (munição especial, kits), melhorias e estaleiro.
 // O servidor confere tudo (ouro, limites); aqui só mostramos e enviamos o pedido.
 import { MODULES, MODULE_KEYS, bonusOf, bonusText, priceWith, type BonusKey, type ModuleKey,
-  EXTENSIONS, EXT_KEYS, EXT_SLOTS, WEAPON_UP, weaponUpCost, type ExtKey,
+  EXTENSIONS, EXT_KEYS, EXT_SLOTS, type ExtKey,
   COINS, COIN_KEYS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
 import { pearl } from './progress.ts';
 import { extraBonus } from './career.ts';
 import {
-  WEAPONS, WEAPON_KEYS, ammoFor, type WeaponKey, SEASONS,
-  SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, hpForRank, startRank, upgradeMax,
+  CANNONS, CANNON_KEYS, CANNON_MAX_LEVEL, cannonAt, cannonUpCost, cannonSlots, countCannons, type CannonKey, SEASONS,
+  SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, upgradeMax,
   type ShipModelKey, type ShopItem, type StockKey, type UpgradeKey,
 } from '@seawar/shared';
 import { send } from './net.ts';
 import { openMarket } from './market.ts';
 import { openCauldron } from './cauldron.ts';
 import { leagueState } from './league.ts';
-import { WEAPON_ICON } from './itens.ts';
+import { brief } from './hud.ts';
 import { state } from './state.ts';
 import { pearlOk } from './settings.ts';
 import { applySearch, attachSearch } from './search.ts';
@@ -51,11 +51,12 @@ const BULK = 5;
 /** tamanho das miniaturas do estaleiro em relação ao sprite */
 const ICON_SCALE = 0.4;
 
-const coin = (n: number) => `<span class="coin"></span> ${n}`;
+const coin = (n: number) => `<span class="coin"></span> ${n.toLocaleString('pt-BR')}`;
 const GROUP_TITLE: Record<ShopItem['group'], string> = { municao: 'Munição', elite: 'Munição de elite', combate: 'Itens de combate', tripulacao: 'Tripulação de abordagem', outros: 'Expedições' };
 const cost = (it: ShopItem, packs: number) => it.pearls ? pearl(it.price * packs) : coin(it.price * packs);
+const shipCost = (d: { price: number; pearls?: number }) => [d.price ? coin(d.price) : '', d.pearls ? pearl(d.pearls) : ''].filter(Boolean).join(' ');
 /** Preço com o desconto da Pechincha (mesma conta do servidor). */
-const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model, me.gear, me.wpn, extraBonus())) : n; };
+const disc = (n: number) => { const me = state.me; return me ? priceWith(n, bonusOf(me.sk, me.mods, me.model, me.gear, extraBonus())) : n; };
 export const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
 export const regionCoin = (k: CoinKey, n: number) => `<span class="obsidian coin-${k}" title="${COINS[k].name[1]}"></span> ${n}`;
 /** Moeda do mercado regional do mar onde estou (null = este mar não tem). */
@@ -112,12 +113,10 @@ export function renderShop() {
         <div class="shop-ico ship-ico"><img src="/assets/${k}_icon.webp" alt="${d.name}"></div>
         <div class="shop-info"><b>${d.name}</b><small>${d.desc}</small>
           <div class="ship-stats">
-            <span title="Casco ao chegar no nível ${d.level}">🛡️ ${hpForRank(d.hp, startRank(d.level))}</span>
+            <span title="Casco">🛡️ ${brief(d.hp)}</span>
+            <span title="Couraça">🔷 ${brief(d.ward)}</span>
             <span title="Velocidade">⛵ ${d.speed}</span>
-            <span title="Dano dos canhões">💥 ${Math.round(d.dmg * 100)}%</span>
-            <span title="Canhões por salva">⚓ ${d.cannons}</span>
-            <span title="Esquiva">💨 ${Math.round(d.dodge * 100)}%</span>
-            <span title="Redução de dano">🔩 ${Math.round(d.dr * 100)}%</span>
+            <span title="Slots de canhão">💥 ${d.cannons}</span>
           </div></div>
         <div class="shop-buy"><button class="shop-btn ship" data-shipbtn="${k}"></button></div>
       </div>`; }).join('')}
@@ -132,19 +131,15 @@ export function renderShop() {
     </section>
     <section data-scat="canhoes">
     <h4>Canhões</h4>
-    <p class="shop-note">A arma muda como as balas saem. Trocar de arma vale em qualquer lugar: seta ▼ da barra de baixo, botão Canhões.</p>
-    ${WEAPON_KEYS.map((k) => { const w = WEAPONS[k]; return `
-      <div class="shop-row wpn-row" data-weapon="${k}">
-        <div class="shop-ico"><span class="shop-emoji">${WEAPON_ICON[k]}</span></div>
+    <p class="shop-note">Cada canhão ocupa um slot, e todos disparam juntos. A melhoria vale para todas as peças iguais, de uma vez. <span id="gunRoom"></span></p>
+    ${CANNON_KEYS.map((k) => { const w = CANNONS[k]; return `
+      <div class="shop-row wpn-row" data-gun="${k}">
+        <div class="shop-ico"><span class="shop-emoji">${w.icon}</span></div>
         <div class="shop-info"><b>${w.name}</b><small>${w.desc}</small>
-          <div class="ship-stats">
-            <span title="Dano">💥 ${Math.round(w.dmg * 100)}%</span>
-            <span title="Alcance (bala de ferro)">🎯 ${ammoFor('ferro', k).range}</span>
-            <span title="Recarga">⏱ ${Math.round(w.cooldown * 100)}%</span>
-            ${w.splash ? `<span title="Raio da explosão">💣 ${w.splash}</span>` : ''}
-          </div>
-          <div class="pips" title="Nível da arma: cada nível dá +${WEAPON_UP.per.dmg * 100}% de dano, +${WEAPON_UP.per.acc * 100}% de acerto e de crítico e -${WEAPON_UP.per.cooldown * 100}% de recarga (vale com ela equipada)">${'<i></i>'.repeat(WEAPON_UP.max)}</div></div>
-        <div class="shop-buy"><button class="shop-btn ship" data-wpnbtn="${k}"></button><button class="shop-btn up" data-wpnup="${k}"></button></div>
+          <div class="ship-stats" data-stats></div>
+          <small class="have">Você tem: <b data-have></b></small>
+          <div class="pips" title="Nível dos canhões deste tipo">${'<i></i>'.repeat(CANNON_MAX_LEVEL)}</div></div>
+        <div class="shop-buy"><button class="shop-btn" data-gunbuy="1"></button><button class="shop-btn" data-gunbuy="10"></button><button class="shop-btn up" data-gunup="${k}"></button></div>
       </div>`; }).join('')}
     </section>
     <section data-scat="pecas">
@@ -183,8 +178,8 @@ export function renderShop() {
   body.querySelectorAll<HTMLButtonElement>('[data-regionbuy]').forEach((b) => {
     b.onclick = () => send({ type: 'region', offer: b.dataset.regionbuy as RegionOfferKey });
   });
-  body.querySelectorAll<HTMLButtonElement>('[data-wpnup]').forEach((b) => {
-    b.onclick = () => send({ type: 'gear', action: 'weaponUp', key: b.dataset.wpnup as WeaponKey });
+  body.querySelectorAll<HTMLButtonElement>('[data-gunup]').forEach((b) => {
+    b.onclick = () => send({ type: 'gear', action: 'cannonUp', key: b.dataset.gunup as CannonKey });
   });
   body.querySelectorAll<HTMLButtonElement>('[data-extbuy]').forEach((b) => {
     b.onclick = () => send({ type: 'gear', action: 'extBuy', key: b.dataset.extbuy as ExtKey });
@@ -204,9 +199,8 @@ export function renderShop() {
     if (im.complete && im.naturalWidth) fit(); else im.onload = fit;
     im.onerror = () => im.replaceWith('⛵');
   });
-  body.querySelectorAll<HTMLButtonElement>('[data-wpnbtn]').forEach((b) => {
-    const key = b.dataset.wpnbtn as WeaponKey;
-    b.onclick = () => send({ type: 'weapon', action: state.me?.wp.includes(key) ? 'equip' : 'buy', key });
+  body.querySelectorAll<HTMLButtonElement>('[data-gunbuy]').forEach((b) => {
+    b.onclick = () => send({ type: 'cannon', key: b.closest<HTMLElement>('[data-gun]')!.dataset.gun as CannonKey, n: Number(b.dataset.gunbuy) });
   });
   body.querySelectorAll<HTMLButtonElement>('[data-shipbtn]').forEach((b) => {
     const model = b.dataset.shipbtn as ShipModelKey;
@@ -284,36 +278,28 @@ export function updateShop() {
     b.disabled = me.lvl < d.level || me.gold < price || me.cr < d.crystals;
     b.title = me.gold < price ? `Faltam ${price - me.gold} de ouro` : me.cr < d.crystals ? `Faltam ${d.crystals - me.cr} cristais` : '';
   }
-  for (const k of WEAPON_KEYS) {
-    const w = WEAPONS[k], row = document.querySelector<HTMLElement>(`#shopBody [data-weapon="${k}"]`);
+  const room = document.getElementById('gunRoom'), fitted = countCannons(me.gear.cn.fit[me.model]), slots = cannonSlots(me.gear.cn, me.model);
+  if (room) room.textContent = `Seu navio: ${fitted} de ${slots} slots com canhão.`;
+  for (const k of CANNON_KEYS) {
+    const row = document.querySelector<HTMLElement>(`#shopBody [data-gun="${k}"]`);
     if (!row) continue;
-    const wl = me.gear.wl[k] ?? 0, up = weaponUpCost(k, wl), ub = row.querySelector<HTMLButtonElement>('[data-wpnup]')!;
+    const d = CANNONS[k], have = me.gear.cn.own[k] ?? 0, wl = me.gear.wl[k] ?? 0, a = cannonAt(k, wl), locked = me.lvl < d.level, up = cannonUpCost(k, wl);
+    row.classList.toggle('locked', locked);
+    row.querySelector('[data-have]')!.textContent = String(have);
+    row.querySelector('[data-stats]')!.innerHTML = `<span title="Dano de cada canhão, somado ao da bala">💥 ${a.dmg}</span><span title="Dano da munição de elite">🎯 ${Math.round(a.elite * 100)}%</span><span title="Recarga">⏱ ${String(a.cooldown).replace('.', ',')}s</span><span title="Crítico: chance e dano a mais">✨ ${Math.round(a.crit * 100)}% · +${Math.round(a.critDmg * 100)}%</span>`;
     row.querySelectorAll('.pips i').forEach((p, i) => p.classList.toggle('on', i < wl));
-    ub.hidden = !me.wp.includes(k);
-    if (!up) { ub.innerHTML = `Nível ${wl} · máximo`; ub.disabled = true; ub.title = ''; }
-    else {
-      ub.innerHTML = me.lvl < up.level ? `🔒 Nível ${wl + 1} pede capitão ${up.level}` : `Nível ${wl + 1}/${WEAPON_UP.max}<span>${coin(up.gold)} · ${crystal(up.crystals)}</span>`;
-      ub.disabled = me.lvl < up.level || me.gold < up.gold || me.cr < up.crystals;
-      ub.title = me.gold < up.gold ? `Faltam ${up.gold - me.gold} de ouro` : me.cr < up.crystals ? `Faltam ${up.crystals - me.cr} cristais` : '';
-    }
-    const b = row.querySelector<HTMLButtonElement>('[data-wpnbtn]')!;
-    const owned = me.wp.includes(k), using = me.wpn === k, locked = me.lvl < w.level;
-    row.classList.toggle('using', using);
-    row.classList.toggle('locked', !owned && locked);
-    if (using) { b.innerHTML = 'Equipada'; b.disabled = true; b.title = ''; }
-    else if (owned) { b.innerHTML = 'Equipar'; b.disabled = false; b.title = ''; }
-    else {
-      // canhões de ponta também pedem cristais e moeda regional
-      const cost = coin(w.price) + (w.crystals ? ` · ${crystal(w.crystals)}` : '') + (w.coin ? ` · ${regionCoin(w.coin.key, w.coin.n)}` : '');
-      const lackCr = (w.crystals ?? 0) - me.cr, lackCoin = w.coin ? w.coin.n - me.co[w.coin.key] : 0;
-      if (locked) { b.innerHTML = `🔒 Nível ${w.level}<span>${cost}</span>`; b.disabled = true; b.title = `Requer nível ${w.level}`; }
-      else {
-        b.innerHTML = `Comprar<span>${cost}</span>`;
-        b.disabled = me.gold < w.price || lackCr > 0 || lackCoin > 0;
-        b.title = me.gold < w.price ? `Faltam ${w.price - me.gold} de ouro` : lackCr > 0 ? `Faltam ${lackCr} cristais`
-          : lackCoin > 0 ? `Faltam ${lackCoin} ${COINS[w.coin!.key].name[1]}` : '';
-      }
-    }
+    row.querySelectorAll<HTMLButtonElement>('[data-gunbuy]').forEach((b) => {
+      const n = Number(b.dataset.gunbuy), price = d.price * n;
+      b.innerHTML = locked ? `🔒 Nível ${d.level}` : `+${n}<span>${coin(price)}</span>`;
+      b.hidden = locked && n > 1;
+      b.disabled = locked || me.gold < price;
+      b.title = !locked && me.gold < price ? `Faltam ${price - me.gold} de ouro` : '';
+    });
+    const ub = row.querySelector<HTMLButtonElement>('[data-gunup]')!;
+    ub.hidden = !have;
+    ub.innerHTML = up == null ? `Nível ${wl} · máximo` : `Nível ${wl + 1}/${CANNON_MAX_LEVEL}<span>${coin(up)}</span>`;
+    ub.disabled = up == null || me.gold < up;
+    ub.title = up != null && me.gold < up ? `Faltam ${up - me.gold} de ouro` : '';
   }
   for (const k of SHIP_KEYS) {
     const d = SHIP_MODELS[k], row = document.querySelector<HTMLElement>(`#shopBody [data-ship="${k}"]`)!;
@@ -323,11 +309,12 @@ export function updateShop() {
     row.classList.toggle('locked', !owned && locked);
     if (using) { b.innerHTML = 'Em uso'; b.disabled = true; b.title = ''; }
     else if (owned) { b.innerHTML = 'Embarcar'; b.disabled = me.combat > 0; b.title = me.combat > 0 ? 'Só fora de combate' : ''; }
-    else if (locked) { b.innerHTML = `🔒 Nível ${d.level}<span>${coin(d.price)}</span>`; b.disabled = true; b.title = `Requer nível ${d.level}`; }
+    else if (locked) { b.innerHTML = `🔒 Nível ${d.level}<span>${shipCost(d)}</span>`; b.disabled = true; b.title = `Requer nível ${d.level}`; }
     else {
-      b.innerHTML = `Comprar<span>${coin(d.price)}</span>`;
-      b.disabled = me.gold < d.price;
-      b.title = me.gold < d.price ? `Faltam ${d.price - me.gold} de ouro` : '';
+      b.innerHTML = `Comprar<span>${shipCost(d)}</span>`;
+      const lack = (d.pearls ?? 0) - me.pearls;
+      b.disabled = me.gold < d.price || lack > 0;
+      b.title = me.gold < d.price ? `Faltam ${d.price - me.gold} de ouro` : lack > 0 ? `Faltam ${lack} pérolas` : '';
     }
   }
 }

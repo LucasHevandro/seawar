@@ -7,7 +7,7 @@ import {
 } from './fx.ts';
 import { engraveFilter, fillIcons, iconsReady, measureIcons } from './engrave.ts';
 import { t } from './i18n.ts';
-import { CENTER, EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, ammoFor, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
+import { CENTER, EDGE, HARPOON, VIEW_RADIUS, isBeast, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
@@ -388,32 +388,12 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   }
   if (info.sh) drawShield(pos, size, now);
   if (info.rp) drawRepair(pos, size, now);
-  if (info.sg || info.ry) drawWeaponAura(pos, size, now, !!info.sg, !!info.ry);
   if (info.fz) drawFrost(pos, size, now);
   if (info.sm && Math.random() < 0.7) // fumaça: nuvem cinza em volta do navio
     emit({ type: 'smoke', x: pos.x + rnd(-55, 55), y: pos.y + rnd(-40, 40), z: rnd(10, 40), vz: rnd(4, 14), vx: rnd(-12, 12), vy: rnd(-12, 12), life: rnd(1.2, 2), size: rnd(12, 20), grow: 22 });
   if (info.pz && Math.random() < 0.25) // veneno: bolhas verdes subindo
     emit({ type: 'spark', x: pos.x + rnd(-30, 30), y: pos.y + rnd(-20, 20), z: 30, vz: rnd(20, 40), vx: 0, vy: 0, life: 0.8, size: 2.5, color: '#7dff6a' });
   drawPlate(s, pos, isMe, now);
-}
-
-/** Canhões de ponta: anel dourado na postura de cerco e chamas vermelhas sob o Grito de Guerra. */
-function drawWeaponAura(pos: { x: number; y: number }, size: number, now: number, siege: boolean, rally: boolean) {
-  groundBegin();
-  const r = 62 * size;
-  if (siege) {
-    ctx.strokeStyle = `rgba(255,215,110,${0.55 + Math.sin(now / 160) * 0.2})`; ctx.lineWidth = 4;
-    ctx.setLineDash([14, 10]); ctx.lineDashOffset = now / 40;
-    ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-  }
-  if (rally) {
-    const g = ctx.createRadialGradient(pos.x, pos.y, r * 0.4, pos.x, pos.y, r * 1.25);
-    g.addColorStop(0, 'rgba(255,60,40,0)'); g.addColorStop(0.75, `rgba(255,70,40,${0.18 + Math.sin(now / 220) * 0.08})`); g.addColorStop(1, 'rgba(255,70,40,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pos.x, pos.y, r * 1.25, 0, TAU); ctx.fill();
-  }
-  ctx.restore();
-  if (rally && settings.gfx.particles && Math.random() < 0.3)
-    emit({ type: 'spark', x: pos.x + rnd(-40, 40) * size, y: pos.y + rnd(-30, 30) * size, z: rnd(10, 40), vz: rnd(30, 60), vx: 0, vy: 0, life: rnd(0.5, 0.9), size: rnd(2, 3), color: Math.random() < 0.5 ? '#ff6a3a' : '#ffd23a' });
 }
 
 /** Mascote: segue o navio com atraso suave. O papagaio voa por cima; a tartaruga nada atrás;
@@ -845,7 +825,7 @@ export function frame() {
     groundBegin();
     drawEdges(world, now);
     const hunted = me?.target != null ? ships.get(me.target)?.info : undefined; // caçando monstro, o círculo é o do arpão
-    const ammo = hunted && monsterOf(hunted) && isBeast(monsterOf(hunted)!) ? HARPOON : me && state.ammo[me.ammo] ? ammoFor(me.ammo, me.wpn) : undefined;
+    const ammo = hunted && monsterOf(hunted) && isBeast(monsterOf(hunted)!) ? HARPOON : me && state.ammo[me.ammo];
     if (mine && !mine.info.d && ammo) {
       const p = renderPos(mine, now);
       ctx.strokeStyle = 'rgba(255,230,170,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([6, 12]); ctx.lineDashOffset = -now / 60;

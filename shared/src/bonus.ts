@@ -45,8 +45,6 @@ export interface BonusDef {
 export const BONUS_RULES = {
   /** mapa de grupo: um kit de reparo também conserta os companheiros perto, nesta fração e distância */
   kitShare: 0.5, kitRange: 600,
-  /** ameaça: em instância as criaturas miram quem mais as feriu; a postura de cerco multiplica a ameaça */
-  siegeThreat: 3,
   /** segundos de folga entre uma onda e a próxima */
   pause: 8,
   /** segundos no mar depois do fim, antes de voltar */
@@ -71,7 +69,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Guardião das Brumas', monsters: [['brasa', 1], ['guardiao', 1]] },
     ],
     chest: {
-      gold: [300, 450], xp: [350, 500], pearls: [1, 2], crystals: 3,
+      gold: [3000, 4500], xp: [350, 500], pearls: [100, 200], crystals: 3,
       items: [
         { item: 'foguete', chance: 1, min: 4, max: 6 },
         { item: 'mina', chance: 1, min: 2, max: 3 },
@@ -92,7 +90,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Capitão Afogado', monsters: [['bucaneiro', 1], ['afogado', 1]] },
     ],
     chest: {
-      gold: [700, 1000], xp: [800, 1000], pearls: [2, 3], crystals: 5,
+      gold: [7000, 10000], xp: [800, 1000], pearls: [200, 300], crystals: 5,
       items: [
         { item: 'arpao', chance: 1, min: 20, max: 35 },
         { item: 'mina', chance: 1, min: 2, max: 4 },
@@ -113,11 +111,11 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Senhor da Fenda', monsters: [['tita', 1], ['senhor_fenda', 1]] },
     ],
     chest: {
-      gold: [2000, 2800], xp: [2000, 2500], pearls: [4, 6], crystals: 9, coins: { key: 'selo', n: [15, 25] },
+      gold: [20000, 28000], xp: [2000, 2500], pearls: [400, 600], crystals: 9, coins: { key: 'selo', n: [15, 25] },
       items: [
         { item: 'kit', chance: 1, min: 2, max: 3 },
         { item: 'escudo', chance: 1, min: 1, max: 2 },
-        { item: 'presa', chance: 0.5, min: 20, max: 40 },
+        { item: 'presa', chance: 0.5, min: 400, max: 800 },
         { item: 'amuleto', chance: 0.5, min: 2, max: 4 },
       ],
     },
@@ -133,7 +131,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'A Rainha do Abismo', monsters: [['rainha_abismo', 1], ['cinzenta', 3]] },
     ],
     chest: {
-      gold: [4000, 5200], xp: [4000, 5000], pearls: [7, 10], crystals: 14, coins: { key: 'selo', n: [25, 35] },
+      gold: [40000, 52000], xp: [4000, 5000], pearls: [700, 1000], crystals: 14, coins: { key: 'selo', n: [25, 35] },
       items: [
         { item: 'kit', chance: 1, min: 3, max: 4 },
         { item: 'escudo', chance: 1, min: 2, max: 3 },
@@ -174,7 +172,7 @@ export const GLINT = {
   /** segundos até um brilho novo aparecer depois de pego */
   respawn: [40, 80] as [number, number],
   /** sem mapa liberado no nível: o brilho vira um punhado de ouro */
-  gold: [30, 60] as [number, number],
+  gold: [300, 600] as [number, number],
 } as const;
 
 /** Destroços boiando: passar por cima recolhe ouro e o que sobrou no porão (mais nos mares de nível alto). */
@@ -183,7 +181,7 @@ export const WRECK = {
   pickup: 80,
   respawn: [60, 120] as [number, number],
   /** ouro: base mais tanto por nível mínimo do mar */
-  gold: [120, 260] as [number, number], goldPerLevel: 110,
+  gold: [1200, 2600] as [number, number], goldPerLevel: 1100,
   /** chance de cada achado */
   kit: 0.35, marujo: 0.3, ammo: 0.3,
 } as const;

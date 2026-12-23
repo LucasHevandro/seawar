@@ -35,7 +35,7 @@ import './style.css';
 import { startEngrave } from './engrave.ts';
 
 /** Partes de `me` que podem faltar (e, se faltam, acabaram). */
-const OPTIONAL_ME = ['pt', 'run', 'bc', 'rg', 'brd', 'rl', 'ryt', 'sgt'] as const;
+const OPTIONAL_ME = ['pt', 'run', 'bc', 'rg', 'brd'] as const;
 let lastHud = 0;
 const emitSmokeAt = (x: number, y: number) =>
   emit({ type: 'smoke', x, y, z: 18, vz: rnd(8, 20), vx: rnd(-30, 30), vy: rnd(-30, 30), life: rnd(0.8, 1.3), size: rnd(5, 9), grow: 16 });
@@ -109,10 +109,10 @@ function handle(m: ServerMsg) {
         sx += Math.cos(a + side * Math.PI / 2) * 20; sy += Math.sin(a + side * Math.PI / 2) * 20;
       }
       const npc = shooter?.info.k === 1;
-      effects.push({ kind: 'ball', x1: sx, y1: sy, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000, ammo: m.ammo, npc, ...(m.splash ? { lob: m.splash } : {}) });
+      effects.push({ kind: 'ball', x1: sx, y1: sy, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000, ammo: m.ammo, npc });
       // salva: navios com mais canhões soltam mais balas (só visual; o servidor rola cada uma)
-      const guns = !npc && shooter && isShipKey(shooter.info.m) ? SHIP_MODELS[shooter.info.m].cannons : 1;
-      for (let i = 1; i < Math.min(4, Math.ceil(guns / 5)) && !m.splash; i++) {
+      const guns = !npc && shooter && isShipKey(shooter.info.m) ? SHIP_MODELS[shooter.info.m].cannons / 7 : 1;
+      for (let i = 1; i < Math.min(4, Math.ceil(guns / 5)); i++) {
         const ox = rnd(-22, 22), oy = rnd(-22, 22), lag = rnd(40, 160);
         effects.push({ kind: 'ball', x1: sx + ox * 0.4, y1: sy + oy * 0.4, x2: m.x2 + ox, y2: m.y2 + oy, t0: now + lag, dur: m.flight * 1000, ammo: m.ammo, npc });
       }

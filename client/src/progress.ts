@@ -7,7 +7,7 @@ import { send } from './net.ts';
 import { state } from './state.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-export const pearl = (n: number) => `<span class="pearl"></span> ${n}`;
+export const pearl = (n: number) => `<span class="pearl"></span> ${n.toLocaleString('pt-BR')}`;
 
 let lastKey = '';
 const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
@@ -15,7 +15,7 @@ const crystal = (n: number) => `<span class="crystal"></span> ${n}`;
 export function renderProgress(force = false) {
   const me = state.me;
   if (!me || $('win-progresso').hidden) return;
-  const key = JSON.stringify([me.sk, me.mods, me.lvl, me.rk, me.pearls, me.combat > 0, me.model, me.gear, me.cr, me.wpn]);
+  const key = JSON.stringify([me.sk, me.mods, me.lvl, me.rk, me.pearls, me.combat > 0, me.model, me.gear, me.cr]);
   if (!force && key === lastKey) return;
   lastKey = key;
   const sk = me.sk, pts = skillPoints(me.rk, me.gear.forged), used = spentPoints(sk.ranks), free = pts - used, fcost = forgeCost(me.gear.forged);

@@ -1,18 +1,17 @@
 // Progressão profunda: pérolas (moeda rara), árvore de habilidades e módulos encaixados no navio.
 // Tudo vira um só `Bonus`, que o servidor soma aos atributos do navio e às recompensas.
-import { isShipKey, isWeaponKey, type ShipModelKey, type WeaponKey } from './constants.ts';
+import { isShipKey, type ShipModelKey } from './constants.ts';
+import { CANNON_KEYS, MAX_CANNONS, type CannonCount } from './canhoes.ts';
 import { gearBonus, isExtKey, type ExtKey, type GearState } from './gear.ts';
 import { DECK_KEYS, isPetKey, isPieceKey, type DeckKey, type PetKey, type PieceKey } from './workshop.ts';
 import { isDesignKey, type DesignKey } from './trophies.ts';
 
 // ---------- pérolas ----------
 /** Teto de pérolas guardadas. */
-export const MAX_PEARLS = 9999;
+export const MAX_PEARLS = 99_999_999;
 /** Redistribuir a árvore: a primeira vez é grátis; depois custa isto (sobe a cada vez, até o teto). */
-export const RESPEC = { base: 3, step: 2, max: 15 } as const;
+export const RESPEC = { base: 300, step: 200, max: 1500 } as const;
 export const respecCost = (done: number) => (done <= 0 ? 0 : Math.min(RESPEC.max, RESPEC.base + RESPEC.step * (done - 1)));
-/** Chance de um navio pirata comum soltar uma pérola. */
-export const PIRATE_PEARL = 0.06;
 
 // ---------- bônus ----------
 /** Frações somadas aos atributos (0,05 = +5%). `cooldown`, `price` são reduções. */
@@ -144,16 +143,16 @@ export interface ModuleDef {
   pearls: number;
 }
 export const MODULES: Record<ModuleKey, ModuleDef> = {
-  leme_bronze:     { name: 'Leme de bronze',     icon: '⚙️', desc: 'Curva e arrancada mais firmes.', bonus: { speed: 0.06 }, pearls: 4 },
-  paiol_reforcado: { name: 'Paiol reforçado',    icon: '🧨', desc: 'Pólvora seca e bem guardada.', bonus: { dmg: 0.06 }, pearls: 5 },
-  chapa_cobre:     { name: 'Chapa de cobre',     icon: '🧱', desc: 'Forro de cobre no casco.', bonus: { hp: 0.08 }, pearls: 5 },
-  luneta_fina:     { name: 'Luneta fina',        icon: '🔭', desc: 'O artilheiro mira melhor.', bonus: { acc: 0.04 }, pearls: 4 },
-  polvora_negra:   { name: 'Pólvora negra',      icon: '⚫', desc: 'Disparos que rasgam o casco.', bonus: { crit: 0.04 }, pearls: 4 },
-  lona_dupla:      { name: 'Lona dupla',         icon: '🔷', desc: 'Velas que seguram o impacto.', bonus: { ward: 0.1 }, pearls: 4 },
-  bomba_porao:     { name: 'Bomba de porão',     icon: '💧', desc: 'Tira a água mais rápido.', bonus: { repair: 0.25 }, pearls: 3 },
-  cofre_falso:     { name: 'Cofre falso',        icon: '💰', desc: 'Sempre sobra um pouco a mais.', bonus: { gold: 0.08 }, pearls: 5 },
-  canhao_mestre:   { name: 'Canhão-mestre',      icon: '💥', desc: 'Peça rara: dano e mira.', rare: true, bonus: { dmg: 0.08, acc: 0.03 }, pearls: 12 },
-  casco_de_teca:   { name: 'Casco de teca',      icon: '🌳', desc: 'Peça rara: casco e lastro.', rare: true, bonus: { hp: 0.1, dr: 0.03 }, pearls: 12 },
+  leme_bronze:     { name: 'Leme de bronze',     icon: '⚙️', desc: 'Curva e arrancada mais firmes.', bonus: { speed: 0.06 }, pearls: 400 },
+  paiol_reforcado: { name: 'Paiol reforçado',    icon: '🧨', desc: 'Pólvora seca e bem guardada.', bonus: { dmg: 0.06 }, pearls: 500 },
+  chapa_cobre:     { name: 'Chapa de cobre',     icon: '🧱', desc: 'Forro de cobre no casco.', bonus: { hp: 0.08 }, pearls: 500 },
+  luneta_fina:     { name: 'Luneta fina',        icon: '🔭', desc: 'O artilheiro mira melhor.', bonus: { acc: 0.04 }, pearls: 400 },
+  polvora_negra:   { name: 'Pólvora negra',      icon: '⚫', desc: 'Disparos que rasgam o casco.', bonus: { crit: 0.04 }, pearls: 400 },
+  lona_dupla:      { name: 'Lona dupla',         icon: '🔷', desc: 'Velas que seguram o impacto.', bonus: { ward: 0.1 }, pearls: 400 },
+  bomba_porao:     { name: 'Bomba de porão',     icon: '💧', desc: 'Tira a água mais rápido.', bonus: { repair: 0.25 }, pearls: 300 },
+  cofre_falso:     { name: 'Cofre falso',        icon: '💰', desc: 'Sempre sobra um pouco a mais.', bonus: { gold: 0.08 }, pearls: 500 },
+  canhao_mestre:   { name: 'Canhão-mestre',      icon: '💥', desc: 'Peça rara: dano e mira.', rare: true, bonus: { dmg: 0.08, acc: 0.03 }, pearls: 1200 },
+  casco_de_teca:   { name: 'Casco de teca',      icon: '🌳', desc: 'Peça rara: casco e lastro.', rare: true, bonus: { hp: 0.1, dr: 0.03 }, pearls: 1200 },
 };
 export const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
 export const isModuleKey = (k: unknown): k is ModuleKey => typeof k === 'string' && Object.hasOwn(MODULES, k);
@@ -178,7 +177,7 @@ export interface ModuleState {
 export const NO_MODULES: ModuleState = { owned: {}, fit: {} };
 /** Predefinição: o navio inteiro, de uma vez. O que falta (guardada por versões antigas) fica como está ao trocar. */
 export interface EquipPreset {
-  n: string; ship?: ShipModelKey; wpn?: WeaponKey; ext: (ExtKey | null)[]; mod: (ModuleKey | null)[];
+  n: string; ship?: ShipModelKey; /** canhões de cada tipo */ cn?: CannonCount; ext: (ExtKey | null)[]; mod: (ModuleKey | null)[];
   deck?: Record<DeckKey, (PieceKey | null)[]>; pet?: PetKey | null; dsn?: DesignKey | null;
 }
 export const PRESET_MAX = 10;
@@ -194,7 +193,7 @@ function normalizePresets(raw: unknown, on: unknown): { pre: EquipPreset[]; on: 
     const deck = p.deck as Record<string, unknown> | undefined;
     return {
       n: String(p.n ?? '').replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX) || `Predefinição ${i + 1}`,
-      ...(isShipKey(p.ship) ? { ship: p.ship } : {}), ...(isWeaponKey(p.wpn) ? { wpn: p.wpn } : {}),
+      ...(isShipKey(p.ship) ? { ship: p.ship } : {}), ...(p.cn && typeof p.cn === 'object' ? { cn: Object.fromEntries(CANNON_KEYS.map((k) => [k, Math.max(0, Math.min(MAX_CANNONS, Math.floor(Number((p.cn as CannonCount)[k]) || 0)))]).filter(([, n]) => n)) as CannonCount } : {}),
       ext: list(p.ext, isExtKey, 8), mod: list(p.mod, isModuleKey, 8),
       ...(deck && typeof deck === 'object' ? { deck: Object.fromEntries(DECK_KEYS.map((d) => [d, list(deck[d], isPieceKey, 3)])) as Record<DeckKey, (PieceKey | null)[]> } : {}),
       ...(p.pet === null || isPetKey(p.pet) ? { pet: p.pet } : {}), ...(p.dsn === null || isDesignKey(p.dsn) ? { dsn: p.dsn } : {}),
@@ -233,16 +232,15 @@ export function normalizeModules(raw: unknown): ModuleState {
 }
 
 // ---------- soma ----------
-/** Bônus de habilidades + módulos encaixados no navio em uso + equipamento (nível da arma e extensões). */
-/** Soma habilidades, módulos, equipamento e `extra` (benefícios do clã), com os tetos. */
-export function bonusOf(skills: SkillState, modules: ModuleState, ship: ShipModelKey, gear?: GearState, weapon?: WeaponKey, extra?: Partial<Bonus>): Bonus {
+/** Soma habilidades, módulos, extensões e `extra` (benefícios do clã), com os tetos. */
+export function bonusOf(skills: SkillState, modules: ModuleState, ship: ShipModelKey, gear?: GearState, extra?: Partial<Bonus>): Bonus {
   const b = { ...NO_BONUS };
   for (const k of SKILL_KEYS) { const r = skills.ranks[k] ?? 0; if (r) b[SKILLS[k].stat] += SKILLS[k].per * r; }
   for (const k of modules.fit[ship] ?? []) {
     if (!k) continue;
     for (const [stat, v] of Object.entries(MODULES[k].bonus) as [BonusKey, number][]) b[stat] += v;
   }
-  if (gear && weapon) for (const [stat, v] of Object.entries(gearBonus(gear, ship, weapon)) as [BonusKey, number][]) b[stat] += v;
+  if (gear) for (const [stat, v] of Object.entries(gearBonus(gear, ship)) as [BonusKey, number][]) b[stat] += v;
   if (extra) for (const [stat, v] of Object.entries(extra) as [BonusKey, number][]) b[stat] += v;
   for (const [k, cap] of Object.entries(BONUS_CAP) as [BonusKey, number][]) b[k] = Math.min(b[k], cap);
   return b;

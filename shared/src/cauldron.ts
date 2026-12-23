@@ -4,13 +4,13 @@ import type { StockKey } from './constants.ts';
 
 export const CAULDRON = {
   /** pérolas por lance */
-  pearls: 12,
+  pearls: 1200,
   /** lance de dez: sai mais barato */
-  pack: 10, packPearls: 100,
+  pack: 10, packPearls: 10000,
   /** nível mínimo do capitão */
   level: 2,
   /** design repetido vira pérolas */
-  designRefund: 60,
+  designRefund: 6000,
 } as const;
 
 export type CauldronPrizeKey = 'ouro' | 'cristais' | 'kit' | 'elite' | 'peca' | 'gema' | 'gema_rara' | 'perolas' | 'design';

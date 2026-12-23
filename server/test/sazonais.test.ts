@@ -18,7 +18,7 @@ function setup() {
 }
 let acc = 1;
 const captain = (w: World) => {
-  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(30) }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(30), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, { x: 2000, y: 1500 });
   return p;
@@ -74,7 +74,7 @@ test('mercado da temporada só abre na temporada; a sobra vira ouro quando ela a
   const geada = p.stock.geada;
   world.commandRegion(p, 'floco_geada');
   assert.equal(p.coins.floco, 200 - REGION_SHOP.floco_geada.price);
-  assert.equal(p.stock.geada, geada + 150);
+  assert.equal(p.stock.geada, geada + REGION_SHOP.floco_geada.give.stock!.geada!);
   world.commandRegion(p, 'floco_design');
   assert.ok(p.designs.owned.includes('lanternas_geladas'));
 

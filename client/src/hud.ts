@@ -1,13 +1,13 @@
 // Barra de baixo: medidores (Couraça, casco, canhões e experiência), atalhos 1 a 0 em várias
 // páginas, fileira de comandos e os menus suspensos (munição, arpão, itens...) que abrem acima dela.
 import { play } from './audio.ts';
-import { BONUS_MAPS, HARPOON, PASSIVE_KEYS, SHIP_MODELS, WEAPONS, ammoFor, bonusName, levelPath, passageAt, seaBlock, seaName, xpGoal, type AmmoKey, type PassiveKey, type WeaponKey } from '@seawar/shared';
+import { BONUS_MAPS, HARPOON, PASSIVE_KEYS, SHIP_MODELS, reloadOf, bonusName, levelPath, passageAt, seaBlock, seaName, xpGoal, type AmmoKey, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 import { $live, live } from './dom.ts';
 import { icon } from './icons.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
-import { AMMO_LOOK, ICON, ITEMS, PASSIVE_LOOK, byId, hunting, present, shortOf, stateOf, type ItemDef, type Pop } from './itens.ts';
+import { AMMO_LOOK, ICON, ITEMS, PASSIVE_LOOK, byId, hunting, present, shortOf, stateOf, type ItemDef, type Pop, myBattery } from './itens.ts';
 import { openWindow } from './ui.ts';
 import { t } from './i18n.ts';
 
@@ -90,8 +90,8 @@ function renderQuick() {
 }
 function turnQuick(by: number) { page = (page + by + PAGES) % PAGES; renderQuick(); updateDock(); }
 
-// ---------- conjuntos (munição, canhão e passivos salvos) ----------
-interface GearSet { ammo: AmmoKey; wpn: WeaponKey; pv: PassiveKey[] }
+// ---------- conjuntos (munição e passivos salvos) ----------
+interface GearSet { ammo: AmmoKey; pv: PassiveKey[] }
 const SETS = 4, ROMAN = ['I', 'II', 'III', 'IV'];
 let sets: (GearSet | null)[] = Array(SETS).fill(null);
 const setsKey = () => `seawar.conjuntos.${state.myName.toLowerCase()}`;
@@ -101,26 +101,22 @@ function loadSets() {
     sets = Array.isArray(saved) && saved.length === SETS ? saved.map((x) => (x && typeof x === 'object' ? x as GearSet : null)) : Array(SETS).fill(null);
   } catch { sets = Array(SETS).fill(null); }
 }
-const setText = (g: GearSet) => `${AMMO_LOOK[g.ammo].name} · ${WEAPONS[g.wpn].name}${g.pv.length ? ' · ' + g.pv.map((k) => PASSIVE_LOOK[k].name).join(', ') : ''}`;
+const setText = (g: GearSet) => `${AMMO_LOOK[g.ammo].name}${g.pv.length ? ' · ' + g.pv.map((k) => PASSIVE_LOOK[k].name).join(', ') : ''}`;
 /** Guarda no conjunto o que está em uso agora. */
 export function saveSet(i: number) {
   const me = state.me;
   if (!me) return;
-  sets[i] = { ammo: me.ammo, wpn: me.wpn, pv: [...me.pv] };
+  sets[i] = { ammo: me.ammo, pv: [...me.pv] };
   localStorage.setItem(setsKey(), JSON.stringify(sets));
   toast(`Conjunto ${ROMAN[i]} salvo: ${setText(sets[i]!)}.`, 'good');
   refreshQuickKeys();
 }
-/** Troca para a munição, o canhão e os passivos do conjunto. */
+/** Troca para a munição e os passivos do conjunto. */
 export function applySet(i: number) {
   const me = state.me, g = sets[i];
   if (!me) return;
   if (!g) { toast(`Conjunto ${ROMAN[i]} vazio: botão direito (ou Shift + clique) guarda o que você está usando.`); return; }
   if (me.ammo !== g.ammo) send({ type: 'ammo', ammo: g.ammo });
-  if (me.wpn !== g.wpn) {
-    if (me.wp.includes(g.wpn)) send({ type: 'weapon', action: 'equip', key: g.wpn });
-    else toast(`${WEAPONS[g.wpn].name}: você não tem esse canhão.`, 'bad');
-  }
   for (const k of PASSIVE_KEYS) if (me.pv.includes(k) !== g.pv.includes(k)) send({ type: 'passive', item: k, on: g.pv.includes(k) });
   toast(`Conjunto ${ROMAN[i]}: ${setText(g)}.`);
 }
@@ -128,7 +124,7 @@ export function applySet(i: number) {
 const setTitle = (i: number) => { const g = sets[i], key = settings.keys[`set${i + 1}` as KeyAction];
   return `${g ? `Conjunto ${ROMAN[i]}: ${setText(g)}` : `Conjunto ${ROMAN[i]} vazio`}\nClique: usar · botão direito ou Shift + clique: guardar o atual${key ? ` · tecla ${keyLabel(key)}` : ''}`; };
 /** O conjunto é igual ao que está em uso? */
-const setOn = (g: GearSet | null) => { const me = state.me; return !!g && !!me && g.ammo === me.ammo && g.wpn === me.wpn && PASSIVE_KEYS.every((k) => me.pv.includes(k) === g.pv.includes(k)); };
+const setOn = (g: GearSet | null) => { const me = state.me; return !!g && !!me && g.ammo === me.ammo && PASSIVE_KEYS.every((k) => me.pv.includes(k) === g.pv.includes(k)); };
 
 // ---------- fileira de comandos ----------
 interface Cmd { label: string; icon: string; title?: string; key?: KeyAction; item?: string; pop?: Pop; win?: string; set?: number; use?: () => void }
@@ -139,14 +135,13 @@ const POPS: Record<Pop, { label: string; title: string; icon: string }> = {
   outros: { label: 'Nos outros', title: 'Usar item em outros', icon: icon('alvo') },
   voce: { label: 'Em você', title: 'Usar item em você', icon: icon('escudo') },
   diversos: { label: 'Outros itens', title: 'Usar outros itens', icon: icon('caixa') },
-  canhao: { label: 'Canhões', title: 'Trocar de canhão', icon: icon('canhao') },
 };
 const menu = (p: Pop, item?: string): Cmd => ({ label: POPS[p].label, icon: POPS[p].icon, title: POPS[p].title, pop: p, item });
 const win = (name: string, label: string, ico: string, key?: KeyAction): Cmd => ({ label, icon: icon(ico), title: label, key, win: name, item: `win:${name}`, use: () => openWindow(name) });
 const cmdPages = (): Cmd[][] => [
   [act('act:attack', 'attack'), act('act:stop'), act('act:board', 'board'), menu('municao', `ammo:${state.me?.ammo ?? 'ferro'}`), menu('arpao', 'arp:arpao'), menu('outros'), menu('voce'), menu('diversos'),
     win('caldeirao', 'Caldeirão', 'frasco'), act('act:repair', 'repair')],
-  [menu('canhao'), ...ROMAN.map((r, i): Cmd => ({ label: `Conjunto ${r}`, icon: `<b class="roman">${r}</b>`, title: setTitle(i), key: `set${i + 1}` as KeyAction, set: i })),
+  [win('equipamento', 'Canhões', 'canhao'), ...ROMAN.map((r, i): Cmd => ({ label: `Conjunto ${r}`, icon: `<b class="roman">${r}</b>`, title: setTitle(i), key: `set${i + 1}` as KeyAction, set: i })),
     win('loja', 'Loja', 'balanca', 'shop'), win('missoes', 'Missões', 'pergaminho', 'missions'), win('oficina', 'Oficina', 'martelo', 'workshop'), win('mundo', 'Mapa-múndi', 'globo', 'world'), win('progresso', 'Habilidades', 'estrela', 'skills')],
 ];
 let cmdPage = 0;
@@ -295,14 +290,14 @@ export function updateDock() {
   $live('dLvl').textContent = `Nível ${me.lvl}`;
   $live('dXpText').textContent = ended ? 'Jornada completa' : path.open ? 'Missão pirata liberada!' : path.xpOk ? `Missões ${path.need.length - path.missing.length}/${path.need.length}` : `${brief(me.xp)} / ${brief(path.goal)}`;
   const xp = $('dXp').parentElement!;
-  live(xp).title = `Experiência: ${me.xp} · meta do nível ${me.lvl}: ${path.goal} (o que passar da meta continua contando)\nMissões do nível: ${path.need.length - path.missing.length} de ${path.need.length}\nPosto ${me.rk}: cada posto dá um ponto de habilidade e mais casco`;
+  live(xp).title = `Experiência: ${me.xp} · meta do nível ${me.lvl}: ${path.goal} (o que passar da meta continua contando)\nMissões do nível: ${path.need.length - path.missing.length} de ${path.need.length}\nPosto ${me.rk}: cada posto dá um ponto de habilidade`;
   live(xp).cls('capped', path.open && !ended);
   $live('capLvl').textContent = String(me.lvl);
   if (lastLvl && me.lvl > lastLvl) { xp.classList.remove('up'); void xp.offsetWidth; xp.classList.add('up'); play('level'); }
   lastLvl = me.lvl;
 
   // caçando monstro, o medidor é o do arpão
-  const hunt = hunting(), cd = hunt ? me.hcd : me.cd, full = hunt ? HARPOON.cooldown : Math.max(ammoFor(me.ammo, me.wpn).cooldown, me.cd);
+  const hunt = hunting(), cd = hunt ? me.hcd : me.cd, full = hunt ? HARPOON.cooldown : Math.max(reloadOf(myBattery()), me.cd);
   bar('dCd', 1 - Math.min(1, cd / full));
   $live('dCdName').textContent = hunt ? 'Arpão' : 'Canhões';
   $live('dCdText').textContent = cd > 0 ? `${cd.toFixed(1)}s` : me.att ? 'Disparando' : 'Pronto';

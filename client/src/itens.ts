@@ -2,12 +2,12 @@
 // e o estado de cada um agora: quantidade, recarga, em uso ou indisponível. A barra, os atalhos e
 // os menus suspensos leem daqui, por isso mostram sempre a mesma coisa.
 import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CAULDRON, FROST, HARPOON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
-  SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, WEAPONS, WEAPON_KEYS, WEAPON_SWAP_DELAY, ammoFor, isBeast, isBonusKey, isStockKey, piecesNeeded, pvpBlock,
-  type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type WeaponKey } from '@seawar/shared';
+  SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, piecesNeeded, pvpBlock,
+  type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type Battery } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
 import { icon } from './icons.ts';
-import { toast } from './hud.ts';
+import { brief, toast } from './hud.ts';
 
 // ---------- ícones (SVG simples, traço claro) ----------
 const svg = (body: string) =>
@@ -20,7 +20,7 @@ export const ICON = {
 
 // ---------- catálogo ----------
 /** Menus suspensos da barra. */
-export type Pop = 'municao' | 'arpao' | 'outros' | 'voce' | 'diversos' | 'canhao';
+export type Pop = 'municao' | 'arpao' | 'outros' | 'voce' | 'diversos';
 export interface ItemDef {
   id: string;
   name: string;
@@ -34,13 +34,13 @@ export interface ItemDef {
 }
 
 export const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: string }> = {
-  ferro:    { name: 'Bala de ferro', ball: 'ball-iron', desc: 'Sólida. Maior dano.' },
-  corrente: { name: 'Bala de corrente', ball: 'ball-chain', desc: 'Rasga as velas: deixa o alvo lento.' },
-  brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: 'Fogo 🔥: incendeia o alvo e fere muito mais as criaturas de gelo.' },
+  ferro:    { name: 'Bala de ferro', ball: 'ball-iron', desc: 'Sólida e de graça: o porão nunca fica sem.' },
+  corrente: { name: 'Bala de corrente', ball: 'ball-chain', desc: 'Rasga as velas: o alvo perde mais da metade da velocidade por alguns segundos.' },
+  brasa:    { name: 'Bala de brasa', ball: 'ball-fire', desc: `Elite. Fogo 🔥: ${Math.round(AMMO.brasa.wood! * 100)}% a mais de dano em navios piratas e muito mais nas criaturas de gelo.` },
   peconha:  { name: 'Bala de peçonha', ball: 'ball-poison', desc: `Elite: mais dano que o ferro e envenena por ${AMMO.peconha.poison}s, mesmo fora do alcance. Compre com pérolas.` },
   sangria:  { name: 'Bala sangradora', ball: 'ball-blood', desc: `Elite: mais dano que o ferro, e ${Math.round(AMMO.sangria.drain! * 100)}% do dano causado volta como casco. Compre com pérolas.` },
   presa:    { name: 'Bala de presa', ball: 'ball-fang', desc: `Elite: ${Math.round((AMMO.presa.beast! - 1) * 100)}% a mais de dano em criaturas. Compre com pérolas.` },
-  geada:    { name: 'Bala de geada', ball: 'ball-frost', desc: 'Gelo ❄️: muito mais dano em criaturas de fogo, menos nas de gelo. Deixa o alvo um pouco lento.' },
+  geada:    { name: 'Bala de geada', ball: 'ball-frost', desc: `Elite. Gelo ❄️: tira ${Math.round((1 - AMMO.geada.slowTo!) * 100)}% da velocidade do alvo por ${AMMO.geada.slow}s. Muito mais dano em criaturas de fogo, menos nas de gelo.` },
   centelha: { name: 'Bala de centelha', ball: 'ball-spark', desc: 'Raio ⚡: muito mais dano em criaturas de terra, menos nas de raio. Voa mais rápido.' },
   lastro:   { name: 'Bala de lastro', ball: 'ball-stone', desc: 'Terra ⛰️: muito mais dano em criaturas de raio, menos nas de terra.' },
 };
@@ -50,7 +50,13 @@ export const PASSIVE_LOOK: Record<PassiveKey, { name: string; icon: string; desc
 };
 const emoji = (e: string) => `<span>${e}</span>`;
 const pct = (m: number) => `${Math.round(m * 100)}%`;
-export const WEAPON_ICON: Record<WeaponKey, string> = { bronze: '💥', longo: '🔭', morteiro: '🌋', sentinela: '🏯', estandarte: '🚩', cometa: '☄️' };
+/** A bateria do meu navio (refeita só quando o equipamento muda). */
+let batFrom: unknown[] = [], batNow: Battery;
+export function myBattery(): Battery {
+  const me = state.me!;
+  if (batFrom[0] !== me.gear || batFrom[1] !== me.model) { batFrom = [me.gear, me.model]; batNow = batteryOf(me.gear.cn, me.gear.wl, me.model); }
+  return batNow;
+}
 
 export const ITEMS: ItemDef[] = [
   { id: 'act:attack', name: 'Atacar', desc: `Começa a atirar no alvo ({attack} ataca e para): canhões contra navios, arpão contra monstros. Só vale com o alvo dentro do alcance; o navio não se aproxima sozinho.`, icon: ICON.attack, pop: null, use: () => send({ type: 'attack', on: true }) },
@@ -64,18 +70,9 @@ export const ITEMS: ItemDef[] = [
   })),
   { id: 'arp:arpao', name: 'Arpão', desc: `A única arma que fere os monstros do mar. Ataque um e o navio arpoa sozinho, 1 arpão por tiro, a até ${HARPOON.range} de distância. Fora de combate, a tripulação forja até ${HARPOON.reserve} de graça.`,
     icon: icon('tridente'), pop: 'arpao', use: () => { if (!hunting()) toast('Arpão pronto: escolha um monstro e ataque.'); else send({ type: 'attack', on: true }); } },
-  ...WEAPON_KEYS.map((k): ItemDef => ({
-    id: `wpn:${k}`, name: WEAPONS[k].name, pop: 'canhao', icon: emoji(WEAPON_ICON[k]),
-    desc: `${WEAPONS[k].desc}\nDano ${pct(WEAPONS[k].dmg)} · alcance ${pct(WEAPONS[k].range)} · recarga ${pct(WEAPONS[k].cooldown)}${WEAPONS[k].splash ? ` · área ${WEAPONS[k].splash}` : ''}` +
-      (WEAPONS[k].price ? `\nNível ${WEAPONS[k].level} · ${WEAPONS[k].price} de ouro na loja.` : '') + `\nTrocar de arma deixa os canhões ${WEAPON_SWAP_DELAY}s sem disparar.`,
-    use: () => {
-      if (state.me?.wp.includes(k)) send({ type: 'weapon', action: 'equip', key: k });
-      else toast(`${WEAPONS[k].name}: compre na loja (nível ${WEAPONS[k].level}).`, 'bad');
-    },
-  })),
   { id: 'item:kit', name: 'Kit de reparo', desc: `Recupera ${Math.round(REPAIR_KIT.heal * 100)}% do casco na hora, mesmo em combate. Recarga de ${REPAIR_KIT.cooldown}s.`, icon: emoji('🧰'), pop: 'voce', short: 'Recupera casco na hora', use: () => send({ type: 'use', item: 'kit' }) },
-  { id: 'item:mina', name: 'Mina', desc: `Cai na água atrás do navio e explode quando um inimigo passa (${MINE.dmg} de dano em área). Até ${MINE.maxPerPlayer} no mar. Recarga de ${USE_COOLDOWN.mina}s.`, icon: emoji('💣'), pop: 'outros', short: 'Explode quando um inimigo passa', use: () => send({ type: 'use', item: 'mina' }) },
-  { id: 'item:foguete', name: 'Foguete', desc: `Tiro de ${ROCKET.dmg} de dano no alvo, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), pop: 'outros', short: 'Tiro extra no alvo', use: () => send({ type: 'use', item: 'foguete' }) },
+  { id: 'item:mina', name: 'Mina', desc: `Cai na água atrás do navio e explode quando um inimigo passa (${MINE.salvos} salvas comuns de dano em área). Até ${MINE.maxPerPlayer} no mar. Recarga de ${USE_COOLDOWN.mina}s.`, icon: emoji('💣'), pop: 'outros', short: 'Explode quando um inimigo passa', use: () => send({ type: 'use', item: 'mina' }) },
+  { id: 'item:foguete', name: 'Foguete', desc: `Tiro que vale ${String(ROCKET.salvos).replace('.', ',')} salva comum do seu navio, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), pop: 'outros', short: 'Tiro extra no alvo', use: () => send({ type: 'use', item: 'foguete' }) },
   { id: 'item:escudo', name: 'Escudo', desc: `Reduz o dano recebido pela metade por ${SHIELD.time}s. Recarga de ${USE_COOLDOWN.escudo}s.`, icon: emoji('🛡️'), pop: 'voce', short: 'Metade do dano por alguns segundos', use: () => send({ type: 'use', item: 'escudo' }) },
   { id: 'item:amuleto', name: 'Amuleto de coral', desc: `Recarrega ${Math.round(AMULET.ward * 100)}% da Couraça na hora, mesmo em combate. Recarga de ${USE_COOLDOWN.amuleto}s.`, icon: emoji('🔷'), pop: 'voce', short: 'Recarrega a Couraça', use: () => send({ type: 'use', item: 'amuleto' }) },
   { id: 'item:fumaca', name: 'Bomba de fumaça', desc: `Cobre o navio por ${SMOKE.time}s: quem atira em você tem ${Math.round(SMOKE.dodge * 100)}% a menos de acerto. Boa para fugir. Recarga de ${USE_COOLDOWN.fumaca}s.`, icon: emoji('💨'), pop: 'voce', short: 'Quem atira em você erra mais', use: () => send({ type: 'use', item: 'fumaca' }) },
@@ -92,7 +89,7 @@ export const ITEMS: ItemDef[] = [
   ...PIECE_MAPS.map((k): ItemDef => {
     const d = BONUS_MAPS[k];
     return { id: `map:${k}`, name: d.name, pop: 'diversos', short: d.minCrew ? 'Mapa de grupo' : 'Mapa de peças', icon: emoji(d.icon),
-      desc: `${d.minCrew ? `Mapa de grupo: pede ${d.minCrew} capitães do grupo neste mar, fora de combate. As criaturas miram quem mais as fere (a postura de cerco do Sentinela atrai), e o kit de reparo conserta também os companheiros perto. ` : ''}Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, é só abrir: ${d.waves.length} ondas e um baú no fim${d.waveCoin ? `, mais ${d.waveCoin.n} selos da Fenda por onda` : ''}. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
+      desc: `${d.minCrew ? `Mapa de grupo: pede ${d.minCrew} capitães do grupo neste mar, fora de combate. As criaturas miram quem mais as fere, e o kit de reparo conserta também os companheiros perto. ` : ''}Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, é só abrir: ${d.waves.length} ondas e um baú no fim${d.waveCoin ? `, mais ${d.waveCoin.n} selos da Fenda por onda` : ''}. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
       use: () => send({ type: 'bonus', action: 'enter', key: k }) };
   }),
   { id: 'map:motim', name: MAPS.motim.name, pop: 'diversos', short: 'Raide com combate livre', icon: emoji('🏅'),
@@ -137,9 +134,9 @@ export function stateOf(id: string): ItemState {
   const st: ItemState = { qty: '', off: true, on: false, cd: 0, wait: 0 };
   if (!me || !mine) return st;
   const [cat, key] = id.split(':') as [string, string], dead = !!mine.d;
-  const stock = (k: string) => { if (!isStockKey(k)) return 0; st.qty = String(me.stock[k]); return me.stock[k]; };
+  const stock = (k: string) => { if (!isStockKey(k)) return 0; st.qty = brief(me.stock[k]); return me.stock[k]; };
   if (cat === 'act') {
-    if (key === 'attack') { st.on = !!me.att; st.off = dead || truce() || !near(hunting() ? HARPOON.range : ammoFor(me.ammo, me.wpn).range); }
+    if (key === 'attack') { st.on = !!me.att; st.off = dead || truce() || !near(hunting() ? HARPOON.range : AMMO[me.ammo].range); }
     if (key === 'stop') st.off = !me.att;
     if (key === 'repair') {
       st.on = !!me.rep; st.off = dead || (!me.rep && (me.combat > 0 || mine.hp >= mine.mhp));
@@ -156,11 +153,10 @@ export function stateOf(id: string): ItemState {
     const k = key as AmmoKey;
     if (k === 'ferro') { st.qty = '∞'; st.off = dead; } else st.off = stock(k) <= 0 || dead;
     st.on = me.ammo === k;
-    if (st.on) st.cd = Math.min(1, me.cd / Math.max(ammoFor(k, me.wpn).cooldown, me.cd));
+    if (st.on) st.cd = Math.min(1, me.cd / Math.max(reloadOf(myBattery()), me.cd));
     return st;
   }
   if (cat === 'arp') { st.off = stock('arpao') <= 0 || dead; st.on = hunting(); st.cd = Math.min(1, me.hcd / HARPOON.cooldown); return st; }
-  if (cat === 'wpn') { st.off = !me.wp.includes(key as WeaponKey); st.on = me.wpn === key; return st; }
   if (cat === 'pas') { st.off = stock(key) <= 0; st.on = me.pv.includes(key as PassiveKey); return st; }
   if (cat === 'item') {
     st.off = stock(key) <= 0 || dead;
@@ -190,9 +186,8 @@ const secs = (n: number) => String(+n.toFixed(1)).replace('.', ',') + 's';
 export function shortOf(it: ItemDef) {
   const me = state.me, [cat, key] = it.id.split(':') as [string, string];
   if (!me) return '';
-  if (cat === 'ammo') { const a = ammoFor(key as AmmoKey, me.wpn); return `Dano: ${Math.round(a.dmg)} · Tiro: ${secs(a.cooldown)} · Alcance: ${a.range}`; }
-  if (cat === 'arp') return `Dano: ${HARPOON.dmg} · Tiro: ${secs(HARPOON.cooldown)} · Alcance: ${HARPOON.range}`;
-  if (cat === 'wpn') return me.wpn === key ? 'equipado' : me.wp.includes(key as WeaponKey) ? 'clique para equipar' : `nível ${WEAPONS[key as WeaponKey].level} · loja`;
+  if (cat === 'ammo') { const a = AMMO[key as AmmoKey], b = myBattery(); return `Dano: ${brief(salvoDmg(b, a))} · Tiro: ${secs(reloadOf(b))} · Alcance: ${a.range}`; }
+  if (cat === 'arp') return `Dano: ${brief(HARPOON.salvos * plainSalvo(myBattery()))} · Tiro: ${secs(HARPOON.cooldown)} · Alcance: ${HARPOON.range}`;
   if (cat === 'pas') return me.pv.includes(key as PassiveKey) ? 'Ligado: ' + it.short!.toLowerCase() : it.short!;
   return it.short ?? '';
 }

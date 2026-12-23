@@ -193,11 +193,11 @@ export abstract class Oficina extends Tesouros {
   protected cauldronPrize(s: PlayerShip, k: CauldronPrizeKey): string {
     const r = (a: number, b: number) => Math.floor(rand(a, b + 1));
     switch (k) {
-      case 'ouro': { const g = r(800, 2500) + s.rank * 60; s.gold += g; return `${g} de ouro`; }
+      case 'ouro': { const g = r(8000, 25000) + s.rank * 600; s.gold += g; return `${g} de ouro`; }
       case 'cristais': { const c = r(3, 8); s.crystals += c; return `${c} cristais`; }
       case 'kit': { const q = Math.min(r(2, 4), MAX_STOCK - s.stock.kit); s.stock.kit += q; return `${q} kits de reparo`; }
       case 'elite': {
-        const a = CAULDRON_ELITE[Math.floor(Math.random() * CAULDRON_ELITE.length)]!, q = Math.min(r(20, 40), MAX_STOCK - s.stock[a]);
+        const a = CAULDRON_ELITE[Math.floor(Math.random() * CAULDRON_ELITE.length)]!, q = Math.min(r(400, 800), MAX_STOCK - s.stock[a]);
         s.stock[a] += q; return `${q} ${STOCK_NAME[a][1]}`;
       }
       case 'peca': {
@@ -208,7 +208,7 @@ export abstract class Oficina extends Tesouros {
       }
       case 'gema': return this.randomGem(s, 1) ?? (s.crystals += 3, '3 cristais (a bolsa de gemas está cheia)');
       case 'gema_rara': return this.randomGem(s, 2) ?? (s.crystals += 8, '8 cristais (a bolsa de gemas está cheia)');
-      case 'perolas': { s.pearls += 20; return '20 pérolas'; }
+      case 'perolas': { s.pearls += 2000; return '2000 pérolas'; }
       case 'design': {
         if (s.designs.owned.includes('espuma_mares')) { s.pearls += CAULDRON.designRefund; return `${CAULDRON.designRefund} pérolas (você já tinha o design Espuma das Marés)`; }
         return this.addDesign(s, 'espuma_mares') ?? 'o design Espuma das Marés';
@@ -264,7 +264,7 @@ export abstract class Oficina extends Tesouros {
       const gold = r(e.gold, d.perk === 'gold' ? 1.3 : 1), loot = d.perk === 'loot' ? 1.3 : 1;
       s.gold += gold;
       const parts = [`${gold} de ouro`];
-      if (e.pearls) parts.push(this.addPearls(s, r(e.pearls) + (d.perk === 'pearls' ? 2 : 0)));
+      if (e.pearls) parts.push(this.addPearls(s, r(e.pearls) + (d.perk === 'pearls' ? 200 : 0)));
       if (e.crystals) parts.push(this.addCrystals(s, r(e.crystals, loot)));
       if (e.coin) parts.push(this.addCoins(s, e.coin.key, r(e.coin.n, loot)));
       for (const it of e.items ?? []) {

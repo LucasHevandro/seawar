@@ -1,8 +1,9 @@
 // Janela do navio: equipar e guardar por categoria, encaixes extras, predefinições completas e o perfil.
 import {
-  DECKS, DECK_KEYS, DESIGNS, EQUIP_CATS, EXTENSIONS, EXTRA_SLOTS, GEMS, MODULES, PETS, PIECES, PRESET_MAX, PRESET_NAME_MAX, SHIP_MODELS, WEAPONS,
-  extFitted, extSlots, extraSlotCost, fittedCount, isAvatarKey, isDesignKey, isEquipCat, isExtKey, isModuleKey, isPetKey, isPieceKey, isWeaponKey, modSlots,
-  parseGem, presetsOf, swapDesign, type EquipCat, type EquipPreset, type ExtKey, type GemId, type ModuleKey, type PetKey, type PieceKey,
+  DECKS, DECK_KEYS, DESIGNS, EQUIP_CATS, EXTENSIONS, EXTRA_SLOTS, GEMS, MODULES, PETS, PIECES, PRESET_MAX, PRESET_NAME_MAX, SHIP_MODELS,
+  bestBattery, cannonSlots, countCannons, fitCannons, isCannonKey, spareCannons,
+  extFitted, extSlots, extraSlotCost, fittedCount, isAvatarKey, isDesignKey, isEquipCat, isExtKey, isModuleKey, isPetKey, isPieceKey, modSlots,
+  parseGem, presetsOf, swapDesign, type CannonCount, type EquipCat, type EquipPreset, type ExtKey, type GemId, type ModuleKey, type PetKey, type PieceKey,
 } from '@seawar/shared';
 import type { PlayerShip } from './comum.ts';
 import { Loja } from './loja.ts';
@@ -47,7 +48,7 @@ export abstract class Equipar extends Loja {
         return null;
       }
       case 'mascote': if (!isPetKey(id) || !ws.pets.includes(id)) return none; ws.on = id; return null;
-      case 'canhoes': return null; // a troca de canhões tem regra própria
+      case 'canhoes': return null; // os canhões vão por quantidade (fitGuns)
     }
   }
   /** Guarda uma peça. */
@@ -78,18 +79,43 @@ export abstract class Equipar extends Loja {
     return [];
   }
 
-  commandEquip(s: PlayerShip, msg: { action?: unknown; cat?: unknown; id?: unknown; ext?: unknown; mod?: unknown }) {
+  /** Põe esta bateria no navio em uso, até onde há peças e slots. */
+  private fitGuns(s: PlayerShip, want: CannonCount) { s.gear.cn.fit[s.model] = fitCannons(s.gear.cn, s.model, want); }
+  /** Canhões: equipar ou guardar `n` de um tipo, encher com os melhores ou esvaziar. Devolve o motivo se não der. */
+  private equipGuns(s: PlayerShip, action: unknown, id: unknown, count: unknown): string | null {
+    const g = s.gear.cn, cur = { ...g.fit[s.model] };
+    if (action === 'fill') this.fitGuns(s, bestBattery(g, s.model));
+    else if (action === 'clear') this.fitGuns(s, {});
+    else {
+      if (!isCannonKey(id)) return null;
+      const n = Math.max(1, Math.floor(Number(count)) || 1);
+      if (action === 'remove') cur[id] = Math.max(0, (cur[id] ?? 0) - n);
+      else {
+        const free = cannonSlots(g, s.model) - countCannons(cur), spare = spareCannons(g, s.model, id);
+        if (free <= 0) return 'Sem slot livre: guarde canhões primeiro.';
+        if (spare <= 0) return 'Nenhuma peça dessas na armazenagem.';
+        cur[id] = (cur[id] ?? 0) + Math.min(n, free, spare);
+      }
+      this.fitGuns(s, cur);
+    }
+    return null;
+  }
+
+  commandEquip(s: PlayerShip, msg: { action?: unknown; cat?: unknown; id?: unknown; n?: unknown; gun?: unknown; ext?: unknown; mod?: unknown }) {
     if (s.dead) return;
-    if (msg.action === 'slots') return this.buySlots(s, msg.ext, msg.mod);
+    if (msg.action === 'slots') return this.buySlots(s, msg.gun, msg.ext, msg.mod);
     const cat = msg.cat, hp = s.hp / s.maxHp, ward = s.maxWard ? s.ward / s.maxWard : 0;
-    if (cat === 'canhoes') { if (msg.action === 'add' && isWeaponKey(msg.id)) this.commandEquipWeapon(s, msg.id); return; }
     if (msg.action === 'clearAll') {
       if (this.fighting(s)) return;
       for (const c of Object.keys(EQUIP_CATS) as EquipCat[]) if (EQUIP_CATS[c].loadout) for (const id of this.worn(s, c)) this.takeOff(s, c, id);
+      this.fitGuns(s, {});
       return this.refit(s, hp, ward);
     }
     if (!isEquipCat(cat) || !['add', 'remove', 'fill', 'clear'].includes(msg.action as string) || this.fighting(s)) return;
-    if (msg.action === 'add') {
+    if (cat === 'canhoes') {
+      const err = this.equipGuns(s, msg.action, msg.id, msg.n);
+      if (err) { this.ev.notify(s, err, 'bad'); return; }
+    } else if (msg.action === 'add') {
       const err = this.putOn(s, cat, msg.id);
       if (err) { this.ev.notify(s, err, 'bad'); return; }
     } else if (msg.action === 'remove') this.takeOff(s, cat, msg.id);
@@ -99,32 +125,34 @@ export abstract class Equipar extends Loja {
   }
 
   /** Compra encaixes extras: tudo ou nada. */
-  private buySlots(s: PlayerShip, ext: unknown, mod: unknown) {
+  private buySlots(s: PlayerShip, gun: unknown, ext: unknown, mod: unknown) {
     const no = (t: string) => { this.ev.notify(s, t, 'bad'); };
-    const g = s.gear.ext, m = s.modules, n = (v: unknown, have: number, max: number) => { const x = Math.floor(Number(v)); return x > 0 ? Math.min(x, max - have) : 0; };
-    const e = n(ext, g.x ?? 0, EXTRA_SLOTS.ext.cost.length), d = n(mod, m.x ?? 0, EXTRA_SLOTS.mod.cost.length);
-    if (e + d <= 0) return;
-    const gold = extraSlotCost('ext', g.x ?? 0, e), pearls = extraSlotCost('mod', m.x ?? 0, d);
+    const c = s.gear.cn, g = s.gear.ext, m = s.modules, n = (v: unknown, have: number, max: number) => { const x = Math.floor(Number(v)); return x > 0 ? Math.min(x, max - have) : 0; };
+    const u = n(gun, c.x ?? 0, EXTRA_SLOTS.gun.cost.length), e = n(ext, g.x ?? 0, EXTRA_SLOTS.ext.cost.length), d = n(mod, m.x ?? 0, EXTRA_SLOTS.mod.cost.length);
+    if (u + e + d <= 0) return;
+    const costs = [extraSlotCost('gun', c.x ?? 0, u), extraSlotCost('ext', g.x ?? 0, e), extraSlotCost('mod', m.x ?? 0, d)];
+    const gold = costs.reduce((a, x) => a + x.gold, 0), pearls = costs.reduce((a, x) => a + x.pearls, 0);
     if (s.gold < gold) return no(`Ouro insuficiente: custa ${gold}.`);
     if (s.pearls < pearls) return no(`Pérolas insuficientes: custa ${pearls}.`);
     s.gold -= gold; s.pearls -= pearls;
+    if (u) c.x = (c.x ?? 0) + u;
     if (e) g.x = (g.x ?? 0) + e;
     if (d) m.x = (m.x ?? 0) + d;
-    this.ev.notify(s, `Encaixes novos: ${e + d}. Valem em todos os seus navios.`, 'good');
+    this.ev.notify(s, `Encaixes novos: ${u + e + d}. Valem em todos os seus navios.`, 'good');
     this.ev.progress(s);
   }
 
   // ---------- predefinições ----------
   /** O navio como está agora: modelo, canhões, peças, mascote e design (as gemas acompanham o design). */
   private capture(s: PlayerShip, n: string): EquipPreset {
-    return { n, ship: s.model, wpn: s.weapon, ext: [...this.extOf(s)], mod: [...this.modOf(s)], pet: s.ws.on, dsn: s.designs.on,
+    return { n, ship: s.model, cn: { ...s.gear.cn.fit[s.model] }, ext: [...this.extOf(s)], mod: [...this.modOf(s)], pet: s.ws.on, dsn: s.designs.on,
       deck: Object.fromEntries(DECK_KEYS.map((d) => [d, [...s.ws.fit[d]]])) as EquipPreset['deck'] };
   }
   /** Veste uma predefinição. O que ela não diz fica como está; devolve o que faltou. */
   private wear(s: PlayerShip, p: EquipPreset) {
     const miss: string[] = [];
     if (p.ship && p.ship !== s.model) { if (s.fleet.includes(p.ship)) this.commandSwitchShip(s, p.ship, true); else miss.push(SHIP_MODELS[p.ship].name); }
-    if (p.wpn && p.wpn !== s.weapon) { if (s.weapons.includes(p.wpn)) this.commandEquipWeapon(s, p.wpn); else miss.push(WEAPONS[p.wpn].name); }
+    if (p.cn) { this.fitGuns(s, p.cn); if (countCannons(s.gear.cn.fit[s.model]) < countCannons(p.cn)) miss.push('canhões'); }
     const hp = s.hp / s.maxHp, ward = s.maxWard ? s.ward / s.maxWard : 0;
     for (const c of ['extensoes', 'modulos'] as const) for (const id of this.worn(s, c)) this.takeOff(s, c, id);
     for (const k of p.ext) if (k && this.putOn(s, 'extensoes', k)) miss.push(EXTENSIONS[k].name);

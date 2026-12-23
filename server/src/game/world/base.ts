@@ -1,9 +1,9 @@
 // O mar em si: estado, criação e retirada de navios, e como eles viajam nos snapshots.
 import type { Spot } from '../../db/repo.ts';
 import {
-  BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_GEAR, NO_MODULES, NO_PIECES,
-  NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, cloneModules, cloneSkills, cloneWorkshop,
-  hireBonus, isBonusKey, levelPath, newWorkshop, playerLevel, rankFor, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type CoinKey,
+  BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_MODULES, NO_PIECES,
+  NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, batteryOf, bestBattery, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, cloneModules, cloneSkills, cloneWorkshop,
+  hireBonus, isBonusKey, levelPath, newGear, newWorkshop, playerLevel, rankFor, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type CoinKey,
   type FortKey, type MapDef, type ModuleState, type MonsterDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
 } from '@seawar/shared';
 import { dist, clamp, rand, newShared, type Vec, type ShipBase, type PlayerShip, type PlayerInit, type NpcShip, type Ship, type WorldEvents, type PendingHit, type Mine, type SharedState, type Fort } from './comum.ts';
@@ -99,24 +99,25 @@ export abstract class Base {
 
   protected base(): Omit<ShipBase, 'id' | 'name' | 'model' | 'hp' | 'maxHp' | 'speed'> {
     return { x: 0, y: 0, angle: 0, vx: 0, vy: 0, destX: null, destY: null, targetId: null,
-             cooldown: 0, slowT: 0, burnT: 0, burnBy: null, poisonT: 0, poisonDps: 0, poisonBy: null, freezeT: 0, dead: false, respawnT: 0 };
+             cooldown: 0, slowT: 0, slowTo: 1, burnT: 0, burnDps: 0, burnBy: null, poisonT: 0, poisonDps: 0, poisonBy: null, freezeT: 0, dead: false, respawnT: 0 };
   }
 
   addPlayer(p: PlayerInit): PlayerShip {
     const def = SHIP_MODELS[p.model];
     const skills: SkillState = cloneSkills(p.skills ?? NO_SKILLS);
     const modules: ModuleState = cloneModules(p.modules ?? NO_MODULES);
-    const gear = cloneGear(p.gear ?? NO_GEAR);
-    const bonus = bonusOf(skills, modules, p.model, gear, p.weapon, addBonus(addBonus(addBonus(this.shared.clanBonus(p.clanId ?? null), hireBonus(p.hires ?? {})), workshopBonus(p.workshop ?? newWorkshop())), trophyBonus(p.trophies ?? [])));
-    const level = playerLevel(p.missions.done), rank = rankFor(level, p.xp), st = shipStats(def, rank, p.upgrades, bonus);
+    const gear = cloneGear(p.gear ?? newGear());
+    gear.cn.fit[p.model] ??= bestBattery(gear.cn, p.model); // navio que ainda não tinha canhões
+    const bonus = bonusOf(skills, modules, p.model, gear, addBonus(addBonus(addBonus(this.shared.clanBonus(p.clanId ?? null), hireBonus(p.hires ?? {})), workshopBonus(p.workshop ?? newWorkshop())), trophyBonus(p.trophies ?? [])));
+    const level = playerLevel(p.missions.done), rank = rankFor(level, p.xp), st = shipStats(def, p.upgrades, bonus);
     const s: PlayerShip = {
       ...this.base(), ...this.startSpot(), id: this.shared.nextId++, kind: 'player',
-      accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet], weapons: [...p.weapons], weapon: p.weapon,
+      accountId: p.accountId, name: p.name, color: p.color, model: p.model, fleet: [...p.fleet],
       missions: { active: { ...p.missions.active }, done: [...p.missions.done] },
-      hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, dmgMul: st.dmgMul, def, ward: st.maxWard, maxWard: st.maxWard,
+      hp: st.maxHp, maxHp: st.maxHp, speed: st.speed, bat: batteryOf(gear.cn, gear.wl, p.model), def, ward: st.maxWard, maxWard: st.maxWard,
       ammo: 'ferro', attacking: false, repairing: false, combatT: 0,
       harpoonCd: 0, boarding: null, boardCd: 0, forgeT: 0,
-      stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, siegeT: 0, rallyT: 0, rally: 0, passives: new Set(), partyId: null,
+      stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, rank, pathOpen: levelPath(level, p.xp, p.missions.done).open, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
       coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null, regatta: null,
@@ -143,12 +144,13 @@ export abstract class Base {
     return { x: Math.round(s.x), y: Math.round(s.y), angle: +s.angle.toFixed(2), hp: s.hp / s.maxHp, ward: s.maxWard ? s.ward / s.maxWard : 0 };
   }
 
-  /** Recalcula casco, velocidade e dano após subir de nível ou comprar melhoria. O casco ganho já vem reparado. */
+  /** Recalcula casco, velocidade e bateria após mexer no navio. O casco ganho já vem reparado. */
   protected refreshStats(s: PlayerShip) {
-    s.bonus = bonusOf(s.skills, s.modules, s.model, s.gear, s.weapon, this.extraBonus(s));
-    const st = shipStats(s.def, s.rank, s.upgrades, s.bonus);
+    s.bonus = bonusOf(s.skills, s.modules, s.model, s.gear, this.extraBonus(s));
+    s.bat = batteryOf(s.gear.cn, s.gear.wl, s.model);
+    const st = shipStats(s.def, s.upgrades, s.bonus);
     const extra = st.maxHp - s.maxHp;
-    s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
+    s.maxHp = st.maxHp; s.speed = st.speed;
     if (!s.dead) s.hp = Math.min(s.maxHp, s.hp + Math.max(0, extra));
     s.ward = Math.min(st.maxWard, s.ward + Math.max(0, st.maxWard - s.maxWard)); s.maxWard = st.maxWard;
   }
@@ -177,7 +179,7 @@ export abstract class Base {
   detach(id: number) {
     this.ships.delete(id);
     for (let i = this.mines.length - 1; i >= 0; i--) if (this.mines[i]!.owner === id) this.mines.splice(i, 1);
-    for (let i = this.pending.length - 1; i >= 0; i--) if (this.pending[i]!.targetId === id && !this.pending[i]!.at) this.pending.splice(i, 1);
+    for (let i = this.pending.length - 1; i >= 0; i--) if (this.pending[i]!.targetId === id) this.pending.splice(i, 1);
     for (const o of this.ships.values()) {
       if (o.targetId !== id) continue;
       o.targetId = null;
@@ -242,7 +244,7 @@ export abstract class Base {
       hp: Math.ceil(s.hp), mhp: s.maxHp, d: s.dead ? 1 : 0,
       sl: s.slowT > 0 ? 1 : 0, br: s.burnT > 0 ? 1 : 0,
       ...(s.freezeT > 0 ? { fz: 1 as const } : {}), ...(s.poisonT > 0 ? { pz: 1 as const } : {}), ...(s.kind === 'player' && s.smokeT > 0 ? { sm: 1 as const } : {}),
-      ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), ...(s.div ? { dv: s.div } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.siegeT > 0 ? { sg: 1 as const } : {}), ...(s.rallyT > 0 ? { ry: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: seaLevel, ...(s.merc ? { c: s.merc.color, cl: s.merc.tag, mc: 1 as const } : s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
+      ...(s.kind === 'player' ? { c: s.color, ...(s.designs.on ? { dz: s.designs.on } : {}), lv: s.level, ...(s.ach.title ? { ti: achDef(s.ach.title).title } : {}), ...(s.ws.on ? { pe: s.ws.on } : {}), ...(s.div ? { dv: s.div } : {}), wd: Math.ceil(s.ward), mwd: s.maxWard, ...(s.shieldT > 0 ? { sh: 1 as const } : {}), ...(s.repairing ? { rp: 1 as const } : {}), ...(s.clanId != null ? { ci: s.clanId, cl: s.clanTag ?? '' } : {}) } : { lv: seaLevel, ...(s.merc ? { c: s.merc.color, cl: s.merc.tag, mc: 1 as const } : s.def.pirate ? { c: s.def.pirate.color } : {}), ...(splitReward(s.def) ? { b: 1 as const } : {}) }),
     };
   }
 

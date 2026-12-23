@@ -12,7 +12,7 @@ function setup() {
   const notices: string[] = [];
   const ev: WorldEvents = { near: () => {}, progress: () => {}, notify: (_s, t) => notices.push(t), to: () => {}, broadcast: () => {} };
   const world = new World(ev, false, MAPS.principal, newShared());
-  const p = world.addPlayer({ accountId: 1, name: 'Naval', pvpKills: 0, weapons: ['bronze', 'longo'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop', 'galeao'],
+  const p = world.addPlayer({ accountId: 1, name: 'Naval', pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop', 'galeao'],
     missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(20), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   return { world, p, notices, last: () => notices.at(-1) ?? '' };
 }
@@ -55,7 +55,7 @@ test('encher usa as melhores peças; limpar guarda tudo, sem perder gema nem rep
   world.commandEquip(p, { action: 'clearAll' });
   assert.deepEqual(p.ws.bag, { 'rubi:1': 4, 'rubi:3': 2 });
   assert.equal(p.ws.on, null);
-  assert.equal(p.weapon, 'bronze');
+  assert.equal(p.bat.n, 0, 'limpar tudo guarda também os canhões');
   p.combatT = 5;
   world.commandEquip(p, { action: 'fill', cat: 'gemas' });
   assert.ok(!p.ws.ship.some(Boolean), 'em combate não mexe');
@@ -77,15 +77,16 @@ test('peças de convés vão para o convés delas, só em encaixe aberto', () =>
 
 test('encaixes extras: tudo ou nada, até o teto, e valem em todos os navios', () => {
   const { world, p, last } = setup();
-  p.gold = extraSlotCost('ext', 0, 2); p.pearls = 0;
+  p.gold = extraSlotCost('ext', 0, 2).gold; p.pearls = 0;
   world.commandEquip(p, { action: 'slots', ext: 2, mod: 1 });
   assert.match(last(), /Pérolas insuficientes/);
   assert.equal(p.gear.ext.x, undefined);
   world.commandEquip(p, { action: 'slots', ext: 2, mod: 0 });
   assert.equal(p.gold, 0);
   assert.equal(extSlots(p.gear, 'sloop'), EXT_SLOTS.sloop + 2);
-  p.gold = 1e7; p.pearls = 1e4;
-  world.commandEquip(p, { action: 'slots', ext: 99, mod: 99 });
+  p.gold = 1e7; p.pearls = 1e6;
+  world.commandEquip(p, { action: 'slots', gun: 99, ext: 99, mod: 99 });
+  assert.equal(p.gear.cn.x, EXTRA_SLOTS.gun.cost.length);
   assert.equal(p.gear.ext.x, EXTRA_SLOTS.ext.cost.length);
   assert.equal(p.modules.x, EXTRA_SLOTS.mod.cost.length);
   const gold = p.gold;
@@ -107,13 +108,13 @@ test('predefinições: mudar o navio muda só a ativa; trocar veste tudo e avisa
   world.commandEquip(p, { action: 'fill', cat: 'extensoes' });
   world.commandPreset(p, 'new', undefined, '  Caça   rápida ');
   assert.deepEqual([p.modules.on, p.modules.pre!.map((x) => x.n)], [1, ['Predefinição 1', 'Caça rápida']]);
-  world.commandSwitchShip(p, 'galeao'); world.commandEquipWeapon(p, 'longo'); world.commandDesign(p, 'festa');
+  world.commandSwitchShip(p, 'galeao'); world.commandEquip(p, { action: 'remove', cat: 'canhoes', id: 'ferro', n: 5 }); world.commandDesign(p, 'festa');
   world.commandEquip(p, { action: 'add', cat: 'modulos', id: 'leme_bronze' });
   world.commandPreset(p, 'use', 0);
-  assert.deepEqual([p.model, p.weapon, p.designs.on, p.modules.on], ['sloop', 'bronze', null, 0]);
+  assert.deepEqual([p.model, p.bat.n, p.designs.on, p.modules.on], ['sloop', 20, null, 0]);
   assert.ok(p.gear.ext.fit.sloop!.includes('vela_latina'));
   world.commandPreset(p, 'use', 1);
-  assert.deepEqual([p.model, p.weapon, p.designs.on], ['galeao', 'longo', 'festa']);
+  assert.deepEqual([p.model, p.bat.n, p.designs.on], ['galeao', 15, 'festa']);
   assert.ok(p.modules.fit.galeao!.includes('leme_bronze'));
   const back = normalizeModules(JSON.parse(JSON.stringify(p.modules)));
   assert.deepEqual([back.on, back.pre], [p.modules.on, p.modules.pre]);

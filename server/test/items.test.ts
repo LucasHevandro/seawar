@@ -22,7 +22,7 @@ function setup() {
 }
 let acc = 1;
 const player = (w: World, name: string, level = 12) =>
-  w.addPlayer({ accountId: acc++, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+  w.addPlayer({ accountId: acc++, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(level) }, gold: 5000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** dois capitães em mar aberto, no alcance do ferro */
@@ -49,11 +49,11 @@ test('loja: munição de elite custa pérolas, o resto custa ouro', () => {
   p.pearls = 1;
   world.commandBuy(p, 'peconha', 1);
   assert.match(notices.at(-1)!, /Pérolas insuficientes/);
-  p.pearls = 10;
+  p.pearls = 10_000; p.gold = 100_000;
   const gold = p.gold;
   world.commandBuy(p, 'peconha', 2);
   assert.equal(p.stock.peconha, elite.pack * 2);
-  assert.equal(p.pearls, 10 - elite.price * 2);
+  assert.equal(p.pearls, 10_000 - elite.price * 2);
   assert.equal(p.gold, gold);
   world.commandBuy(p, 'marujo', 1);
   assert.ok(p.gold < gold);
@@ -64,14 +64,14 @@ test('peçonha: o veneno segue tirando casco depois que o tiro para', () => {
   const { world } = setup();
   const p = player(world, 'Venenoso');
   Object.assign(p, { x: 600, y: 1800 });
-  const m = world.spawnMonster('corsario', { x: 900, y: 1800 }); m.heldT = 1e9; m.hp = m.maxHp = 1e4;
-  p.stock.peconha = 5;
+  const m = world.spawnMonster('corsario', { x: 900, y: 1800 }); m.heldT = 1e9; m.hp = m.maxHp = 1e6;
+  p.stock.peconha = 100;
   world.commandAmmo(p, 'peconha');
   oneSalvo(world, p, m.id);
   assert.ok(m.poisonT > 0);
   const hp = m.hp;
   ticks(world, 2);
-  assert.ok(m.hp < hp - AMMO.peconha.poisonDps! * 1.5 * p.dmgMul * 0.9, 'o veneno continuou');
+  assert.ok(m.hp < hp - (m.maxHp - hp) * AMMO.peconha.poisonPart! * 1.5, 'o veneno continuou');
 });
 
 test('sangria devolve casco; presa bate mais forte só em criaturas', () => {
@@ -80,16 +80,16 @@ test('sangria devolve casco; presa bate mais forte só em criaturas', () => {
   Object.assign(p, { x: 600, y: 1800 });
   p.hp = 20;
   const m = world.spawnMonster('corsario', { x: 900, y: 1800 }); m.heldT = 1e9; m.cooldown = 1e9;
-  p.stock.sangria = 5;
+  p.stock.sangria = 100; m.hp = m.maxHp = 1e6;
   world.commandAmmo(p, 'sangria');
   oneSalvo(world, p, m.id);
   assert.ok(p.hp > 20, 'recuperou casco');
 
   const dealt = (ammo: 'ferro' | 'presa', type: 'abissal' | 'corsario') => {
     const w = setup().world, q = player(w, 'Q');
-    Object.assign(q, { x: 600, y: 1800 }); q.stock.presa = 5;
+    Object.assign(q, { x: 600, y: 1800 }); q.stock.presa = 100;
     const t = type === 'abissal' ? w.spawnMonster(type, { x: 820, y: 1800 }) : w.spawnFleet(type, { x: 900, y: 1800 }, 1)[0]!;
-    t.wanderT = 1e9; t.heldT = 1e9;
+    t.wanderT = 1e9; t.heldT = 1e9; t.hp = t.maxHp = 1e6;
     w.commandAmmo(q, ammo);
     oneSalvo(w, q, t.id);
     return t.maxHp - t.hp;
@@ -97,7 +97,7 @@ test('sangria devolve casco; presa bate mais forte só em criaturas', () => {
   const ratio = dealt('presa', 'abissal') / dealt('ferro', 'abissal');
   assert.ok(Math.abs(ratio - AMMO.presa.beast!) < 0.05, `criatura: ${ratio}`);
   const ship = dealt('presa', 'corsario') / dealt('ferro', 'corsario');
-  assert.ok(Math.abs(ship - AMMO.presa.dmg / AMMO.ferro.dmg) < 0.05, `navio: ${ship}`);
+  assert.ok(Math.abs(ship - (25 + AMMO.presa.dmg) / (25 + AMMO.ferro.dmg)) < 0.05, `navio: ${ship}`);
 });
 
 test('pólvora: gasta 1 por salva e aumenta o dano; placas: gastam 1 por golpe e seguram dano', () => {
@@ -132,7 +132,7 @@ test('amuleto recarrega a Couraça; fumaça faz errar; gelo prende o alvo', () =
   b.stock.fumaca = 1;
   world.commandUse(b, 'fumaca');
   assert.equal(b.smokeT, SMOKE.time);
-  assert.ok(world.combatOf(b).dodge >= SHIP_MODELS.sloop.dodge + SMOKE.dodge - 1e-9);
+  assert.ok(world.combatOf(b).dodge >= SMOKE.dodge - 1e-9);
   const hp = b.hp;
   world.rng = () => 0.6;
   oneSalvo(world, a, b.id);
@@ -199,6 +199,7 @@ test('esquiva: salva perdida contra alvo na fumaça pode vir marcada como esquiv
     const world = new World(ev, false);
     let seed = 7; world.rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // sorteio fixo
     const { a, b } = duel(world);
+    a.gear.cn.fit.sloop = { ferro: 2 }; a.bat = { ...a.bat, n: 2 }; // com 20 canhões, a salva inteira quase nunca erra
     for (let i = 0; i < 60; i++) { if (smoke) b.smokeT = SMOKE.time; b.hp = b.maxHp; oneSalvo(world, a, b.id); }
     const miss = hits.filter((m) => m.type === 'hit' && m.miss);
     return { miss: miss.length, dg: miss.filter((m) => m.type === 'hit' && m.dg).length };

@@ -387,7 +387,7 @@ body.in-run #missionPanel { display: none; }
 .lg-events small { opacity: .7; }
 
 /* ---------- equipamento ---------- */
-.wpn-row .shop-buy { display: flex; flex-direction: column; gap: 4px; }
+.wpn-row .shop-buy { display: flex; gap: 4px; }
 .pg-head #forge { margin: 0 6px; }
 
 /* oficina */
@@ -1419,3 +1419,5 @@ body.pop-open #buffs, body.pop-open #edgeGo { visibility: hidden; }
 .nv-ship > div { flex: 1; min-width: 0; } .nv-ship b { font-weight: normal; } .nv-ship small { display: block; font-size: 12.5px; } .nv-ship { gap: 6px !important; } .nv-ship .nv-btn { padding: 6px 8px; } .nv-ship b, .nv-ship small { white-space: nowrap; } .nv-ship canvas { width: 72px; height: 58px; flex: none; } .nv-ship.on { box-shadow: inset 0 0 0 2px #cfae72; } .nv-ship.locked canvas { filter: grayscale(.8) brightness(.7); }
 #portrait { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .nv .stat b { animation: none !important; } }
+/* quantos canhões por clique, na janela do navio */
+.nv-qty { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 13px; } .nv-qty button { padding: 4px 12px; } .nv-qty .on { outline: 1px solid #e8d2a0; outline-offset: -2px; }

@@ -35,7 +35,7 @@ async function setup(repo = new SqliteRepo(':memory:')) {
     send: (p, m) => { sent.push([p, m]); if (m.type === 'notice') note(p, m.text); if (m.type === 'announce') announces.push(m.text); },
     broadcast: (m) => { if (m.type === 'announce') announces.push(m.text); },
     progress: (p) => ({ accountId: p.accountId, gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, stock: p.stock, upgrades: p.upgrades, color: p.color,
-      shipModel: p.model, fleet: p.fleet, missions: p.missions, pvpKills: p.pvpKills, weapons: p.weapons, weapon: p.weapon, sea: 'principal',
+      shipModel: p.model, fleet: p.fleet, missions: p.missions, pvpKills: p.pvpKills, sea: 'principal',
       pearls: p.pearls, skills: p.skills, modules: p.modules }),
     changed: () => {},
     fortOwner: (k, c, sh, tw) => world.setFortOwner(k, c, sh, tw),
@@ -48,7 +48,7 @@ async function setup(repo = new SqliteRepo(':memory:')) {
   const captain = async (name: string, level = 12, gold = 0) => {
     const r = await auth.register(name, 'navegar1');
     if (!r.ok) throw new Error(r.error);
-    const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+    const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
       missions: { active: {}, done: doneFor(level) }, gold, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
     p.level = playerLevel(p.missions.done);
     online.set(p.accountId, p);
@@ -77,8 +77,8 @@ test('fundar clã: nível, ouro, nome e sigla; o custo e o clã ficam no banco',
   assert.match(last(novato), /exige nível 2/);
   const ana = await captain('Ana', 12, 100);
   await clans.create(ana, 'Lobos do Mar', 'LDM', 2);
-  assert.match(last(ana), /custa 5\.000 de ouro/);
-  ana.gold = 6000;
+  assert.match(last(ana), /custa 50\.000 de ouro/);
+  ana.gold = 51_000;
   await clans.create(ana, 'L', 'LDM', 2);
   assert.match(last(ana), /3 a 20/);
   await clans.create(ana, 'Lobos do Mar', 'lobos', 2);
@@ -87,7 +87,7 @@ test('fundar clã: nível, ouro, nome e sigla; o custo e o clã ficam no banco',
   assert.equal(ana.gold, 1000);
   assert.equal(ana.clanTag, 'LDM');
   assert.equal(env.snapOf(ana)?.rank, 'lider');
-  const bia = await captain('Bia', 12, 6000);
+  const bia = await captain('Bia', 12, 51_000);
   await clans.create(bia, 'lobos do mar', 'XX', 0);
   assert.match(last(bia), /mesmo nome|esse nome/);
   // relendo do banco
@@ -212,7 +212,7 @@ test('forte: só capitão de clã fere; quem derruba vira dono, ganha trégua e 
   assert.ok(npc.hp < npc.maxHp);
   assert.equal(npc.targetId, a.id, 'o forte revida');
   npc.hp = 1;
-  ticks(world, 3);
+  ticks(world, 9); // a próxima salva
   assert.equal(fort.owner, ca);
   assert.equal(npc.hp, npc.maxHp);
   assert.ok(fort.shieldT > FORT.shield - 10);
@@ -246,7 +246,7 @@ test('forte: só capitão de clã fere; quem derruba vira dono, ganha trégua e 
   engage(world, b, npc.id);
   ticks(world, 2);
   npc.hp = 1;
-  ticks(world, 3);
+  ticks(world, 9);
   assert.equal(fort.owner, cb);
   assert.deepEqual(env.snapOf(a)?.forts, []);
   // dissolver deixa o forte sem dono

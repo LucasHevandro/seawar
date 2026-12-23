@@ -22,11 +22,11 @@ export type DivisionKey = 'bronze' | 'prata' | 'ouro' | 'coral' | 'almirantado';
 export interface DivisionDef { name: string; icon: string; min: number; pearls: number; color: string }
 /** Divisões por pontos na temporada; o prêmio (pérolas) sai no fechamento. */
 export const DIVISIONS: Record<DivisionKey, DivisionDef> = {
-  bronze: { name: 'Bronze', icon: '🥉', min: 10, pearls: 1, color: '#c98a4b' },
-  prata: { name: 'Prata', icon: '🥈', min: 100, pearls: 3, color: '#c9d1d9' },
-  ouro: { name: 'Ouro', icon: '🥇', min: 300, pearls: 6, color: '#f1c40f' },
-  coral: { name: 'Coral', icon: '🐚', min: 700, pearls: 10, color: '#ff7f6e' },
-  almirantado: { name: 'Almirantado', icon: '⚓', min: 1500, pearls: 18, color: '#7fd3ff' },
+  bronze: { name: 'Bronze', icon: '🥉', min: 10, pearls: 100, color: '#c98a4b' },
+  prata: { name: 'Prata', icon: '🥈', min: 100, pearls: 300, color: '#c9d1d9' },
+  ouro: { name: 'Ouro', icon: '🥇', min: 300, pearls: 600, color: '#f1c40f' },
+  coral: { name: 'Coral', icon: '🐚', min: 700, pearls: 1000, color: '#ff7f6e' },
+  almirantado: { name: 'Almirantado', icon: '⚓', min: 1500, pearls: 1800, color: '#7fd3ff' },
 };
 export const DIVISION_KEYS = Object.keys(DIVISIONS) as DivisionKey[];
 /** Divisão pelos pontos (null = ainda sem divisão). */
@@ -36,13 +36,13 @@ export function divisionOf(points: number): DivisionKey | null {
   return d;
 }
 /** Bônus em pérolas para os três primeiros da temporada. */
-export const PODIUM_PEARLS = [15, 10, 5] as const;
+export const PODIUM_PEARLS = [1500, 1000, 500] as const;
 /** Prêmio de fim de temporada. */
 export const seasonPrize = (points: number, rank: number) =>
   (divisionOf(points) ? DIVISIONS[divisionOf(points)!].pearls : 0) + (rank >= 1 && rank <= 3 && points >= DIVISIONS.bronze.min ? PODIUM_PEARLS[rank - 1]! : 0);
 
 /** Insígnias da liga entregues junto com o prêmio, por pérola do prêmio. */
-export const INSIGNIA_PER_PEARL = 3;
+export const INSIGNIA_PER_PEARL = 0.03;
 /** Fichas de festa dos eventos. */
 export const FESTA = {
   /** cada capitão que divide o Kraken */
@@ -86,7 +86,7 @@ export const EVENT_KEYS = Object.keys(EVENTS) as EventKey[];
 export const isEventKey = (v: unknown): v is EventKey => typeof v === 'string' && Object.hasOwn(EVENTS, v);
 
 /** Baús da Corrida das Pérolas. */
-export const PEARL_RACE = { chestsPerSea: 10, pickup: 55, pearls: [1, 3] as [number, number] } as const;
+export const PEARL_RACE = { chestsPerSea: 10, pickup: 55, pearls: [100, 300] as [number, number] } as const;
 export const GOLD_TIDE_MUL = 2;
 
 /** Ocorrência de um evento: início e fim (ms). */

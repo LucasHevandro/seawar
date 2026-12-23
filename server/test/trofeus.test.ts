@@ -19,7 +19,7 @@ function setup() {
 }
 let acc = 1;
 const captain = (w: World, level = 40, extra: Partial<Parameters<World['addPlayer']>[0]> = {}) => {
-  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, ...extra });
   const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
@@ -60,9 +60,9 @@ test('Liga de Capitães: recrutar, enviar, esperar a volta (fora do jogo também
 
   world.commandCrew(p, 'recruit', 'zuma');
   assert.match(last(), /Faltam/); // pede pérolas
-  p.pearls = 100;
+  p.pearls = 10_000;
   world.commandCrew(p, 'recruit', 'zuma');
-  assert.equal(p.pearls, 100 - CAPTAINS.zuma.pearls!);
+  assert.equal(p.pearls, 10_000 - CAPTAINS.zuma.pearls!);
   assert.ok(p.crew.zuma);
 
   world.commandCrew(p, 'send', 'zuma', 'cinzas');

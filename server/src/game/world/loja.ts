@@ -2,10 +2,10 @@
 import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, FORGE, LEAGUE, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, MODULES, REGION_SHOP, REP, SEASON, SEASONS,
-  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_SHEETS, UPGRADES, WEAPONS, WEAPON_SWAP_DELAY, WEAPON_UP, bonusOf, bonusText, coinName, extFitted, extSlots,
-  fittedCount, forgeCost, isExtKey, isRegionOfferKey, isWeaponKey, missionBlock, missionDef, modSlots, priceWith, repTier, respecCost, seasonOfCoin, shipStats, skillBlock,
-  spentPoints, upgradeMax, weaponUpCost, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey, type ModuleKey,
-  type ShipModelKey, type SkillKey, type StockKey, type UpgradeKey, type WeaponKey,
+  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_SHEETS, UPGRADES, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, countCannons, bonusText, coinName, extFitted, extSlots,
+  fittedCount, forgeCost, isExtKey, isRegionOfferKey, isCannonKey, missionBlock, missionDef, modSlots, priceWith, repTier, respecCost, seasonOfCoin, shipStats, skillBlock,
+  spentPoints, upgradeMax, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey, type ModuleKey,
+  type ShipModelKey, type SkillKey, type StockKey, type UpgradeKey, type CannonKey,
 } from '@seawar/shared';
 import { STOCK_NAME, type PlayerShip, type NpcShip } from './comum.ts';
 import { Oficina } from './oficina.ts';
@@ -137,20 +137,17 @@ export abstract class Loja extends Oficina {
       return;
     }
     if ((msg.action === 'extFit' || msg.action === 'extUnfit') && this.fighting(s)) return;
-    if (msg.action === 'weaponUp') {
+    if (msg.action === 'cannonUp') {
       const k = msg.key;
-      if (!isWeaponKey(k)) return;
-      const w = WEAPONS[k];
-      if (!s.weapons.includes(k)) return no(`Você ainda não tem: ${w.name}.`);
-      const cur = g.wl[k] ?? 0, c = weaponUpCost(k, cur);
-      if (!c) return no(`${w.name} já está no nível máximo (${WEAPON_UP.max}).`);
-      if (s.level < c.level) return no(`${w.name} nível ${cur + 1} pede capitão nível ${c.level}.`);
-      if (s.gold < c.gold) return no(`Ouro insuficiente: custa ${c.gold}.`);
-      if (s.crystals < c.crystals) return no(`Cristais insuficientes: custa ${c.crystals}.`);
-      s.gold -= c.gold; s.crystals -= c.crystals;
+      if (!isCannonKey(k)) return;
+      const d = CANNONS[k], cur = g.wl[k] ?? 0, price = cannonUpCost(k, cur);
+      if (!g.cn.own[k]) return no(`Você ainda não tem: ${d.name}.`);
+      if (price == null) return no(`${d.name} já está no nível máximo (${CANNON_MAX_LEVEL}).`);
+      if (s.gold < price) return no(`Ouro insuficiente: custa ${price}.`);
+      s.gold -= price;
       g.wl[k] = cur + 1;
       this.refreshStats(s);
-      this.ev.notify(s, `${w.name} subiu para o nível ${cur + 1}.`, 'good');
+      this.ev.notify(s, `${d.name} subiu para o nível ${cur + 1}. Vale para todas as peças iguais.`, 'good');
       this.ev.progress(s);
       return;
     }
@@ -289,40 +286,29 @@ export abstract class Loja extends Oficina {
     if (s.fleet.includes(model)) { this.commandSwitchShip(s, model); return; }
     if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
     if (s.gold < def.price) { this.ev.notify(s, `Ouro insuficiente: faltam ${def.price - s.gold}.`, 'bad'); return; }
-    s.gold -= def.price;
+    const pearls = def.pearls ?? 0;
+    if (s.pearls < pearls) { this.ev.notify(s, `Faltam ${pearls - s.pearls} pérolas.`, 'bad'); return; }
+    s.gold -= def.price; s.pearls -= pearls;
     s.fleet.push(model);
     this.ev.notify(s, `Você comprou: ${def.name}!`, 'good');
     this.ev.progress(s);
     this.commandSwitchShip(s, model, true);
   }
 
-  /** Compra uma arma e já a equipa. */
-  commandBuyWeapon(s: PlayerShip, key: WeaponKey) {
-    const def = WEAPONS[key];
-    if (!def || s.dead) return;
-    if (s.weapons.includes(key)) { this.commandEquipWeapon(s, key); return; }
-    if (s.level < def.level) { this.ev.notify(s, `${def.name}: requer nível ${def.level}.`, 'bad'); return; }
-    if (s.gold < def.price) { this.ev.notify(s, `Ouro insuficiente: faltam ${def.price - s.gold}.`, 'bad'); return; }
-    if (def.crystals && s.crystals < def.crystals) { this.ev.notify(s, `Cristais insuficientes: faltam ${def.crystals - s.crystals}.`, 'bad'); return; }
-    if (def.coin && s.coins[def.coin.key] < def.coin.n) { this.ev.notify(s, `Faltam ${coinName(def.coin.key, def.coin.n - s.coins[def.coin.key])}.`, 'bad'); return; }
-    s.gold -= def.price;
-    if (def.crystals) s.crystals -= def.crystals;
-    if (def.coin) s.coins[def.coin.key] -= def.coin.n;
-    s.weapons.push(key);
-    this.ev.notify(s, `Você comprou: ${def.name}!`, 'good');
-    this.commandEquipWeapon(s, key);
-    this.ev.progress(s);
-  }
-
-  /** Troca a arma equipada (em qualquer lugar); os canhões ficam alguns segundos sem disparar. */
-  commandEquipWeapon(s: PlayerShip, key: WeaponKey) {
-    const def = WEAPONS[key];
-    if (!def || s.dead || s.weapon === key) return;
-    if (!s.weapons.includes(key)) { this.ev.notify(s, `Você ainda não tem: ${def.name}. Compre na loja.`, 'bad'); return; }
-    s.weapon = key;
-    this.refreshStats(s); // o nível da arma entra nos bônus
-    s.cooldown = Math.max(s.cooldown, WEAPON_SWAP_DELAY);
-    this.ev.notify(s, `Arma equipada: ${def.name}.`);
+  /** Compra canhões. Os que cabem em slots vazios já vão para o navio (fora de combate). */
+  commandBuyCannon(s: PlayerShip, key: CannonKey, count: unknown) {
+    const d = CANNONS[key], g = s.gear.cn, have = g.own[key] ?? 0;
+    const n = Math.min(Math.floor(Number(count)), MAX_CANNONS - have);
+    if (!d || s.dead || !(Number(count) >= 1)) return;
+    if (n <= 0) { this.ev.notify(s, 'Você já tem canhões demais desse tipo.', 'bad'); return; }
+    if (s.level < d.level) { this.ev.notify(s, `${d.name}: requer nível ${d.level}.`, 'bad'); return; }
+    const price = d.price * n;
+    if (s.gold < price) { this.ev.notify(s, `Ouro insuficiente: faltam ${price - s.gold}.`, 'bad'); return; }
+    s.gold -= price;
+    g.own[key] = have + n;
+    const fit = (g.fit[s.model] ??= {}), free = s.combatT > 0 ? 0 : Math.min(n, cannonSlots(g, s.model) - countCannons(fit));
+    if (free > 0) { fit[key] = (fit[key] ?? 0) + free; this.refreshStats(s); }
+    this.ev.notify(s, `Você comprou: ${n}× ${d.name}. ${free > 0 ? `Equipados agora: ${free}.` : 'Troque pelos do navio em Navio › Equipamento.'}`, 'good');
     this.ev.progress(s);
   }
 
@@ -335,9 +321,11 @@ export abstract class Loja extends Oficina {
     if (s.model === model) return;
     const frac = s.hp / s.maxHp;
     s.model = model; s.def = def;
-    s.bonus = bonusOf(s.skills, s.modules, model, s.gear, s.weapon, this.extraBonus(s)); // cada navio tem os próprios módulos e extensões
-    const st = shipStats(def, s.rank, s.upgrades, s.bonus);
-    s.maxHp = st.maxHp; s.speed = st.speed; s.dmgMul = st.dmgMul;
+    if (!s.gear.cn.fit[model]) s.gear.cn.fit[model] = bestBattery(s.gear.cn, model); // primeira vez neste navio
+    s.bat = batteryOf(s.gear.cn, s.gear.wl, model);
+    s.bonus = bonusOf(s.skills, s.modules, model, s.gear, this.extraBonus(s)); // cada navio tem os próprios módulos e extensões
+    const st = shipStats(def, s.upgrades, s.bonus);
+    s.maxHp = st.maxHp; s.speed = st.speed;
     s.hp = Math.max(1, Math.round(st.maxHp * frac));
     s.maxWard = st.maxWard; s.ward = Math.min(s.ward, s.maxWard);
     if (!quiet) this.ev.notify(s, `Agora você comanda: ${def.name}.`, 'good');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthService, hashPassword, verifyPassword } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
-import { START_STOCK, spentPoints, xpForRank } from '@seawar/shared';
+import { MAX_STOCK, START_STOCK, spentPoints, xpForRank } from '@seawar/shared';
 
 test('hash de senha confere só com a senha certa', async () => {
   const h = await hashPassword('segredo123');
@@ -77,7 +77,7 @@ test('estoque e melhorias são salvos; dados estranhos no banco são corrigidos'
   assert.equal(q.upgrades.velas, 3);
   await repo.saveProgress({ ...q, stock: { corrente: -5, brasa: 1e9, kit: 2.7 } as never, upgrades: { casco: 99 } as never });
   const r = (await repo.getProgress(reg.account.id))!;
-  assert.deepEqual(r.stock, { ...START_STOCK, corrente: 0, brasa: 9999 }); // itens que faltam vêm com o estoque inicial
+  assert.deepEqual(r.stock, { ...START_STOCK, corrente: 0, brasa: MAX_STOCK }); // itens que faltam vêm com o estoque inicial
   assert.equal(r.upgrades.casco, 5);
   assert.equal(r.sea, 'principal');
   await repo.saveProgress({ ...r, sea: 'tormenta' });
@@ -110,10 +110,6 @@ test('frota e missões salvas; navio desconhecido ou não comprado volta para a 
   assert.equal(r.pvpKills, 0);
   await repo.saveProgress({ ...r, pvpKills: 4 });
   assert.equal((await repo.getProgress(reg.account.id))!.pvpKills, 4);
-  assert.deepEqual([r.weapons, r.weapon], [['bronze'], 'bronze']);
-  await repo.saveProgress({ ...r, weapons: ['bronze', 'morteiro'], weapon: 'morteiro' });
-  const w = (await repo.getProgress(reg.account.id))!;
-  assert.deepEqual([w.weapons, w.weapon], [['bronze', 'morteiro'], 'morteiro']);
   await repo.close();
 });
 

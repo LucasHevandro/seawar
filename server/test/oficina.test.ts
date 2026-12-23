@@ -16,9 +16,9 @@ function setup() {
 }
 let acc = 1;
 const captain = (w: World, level = 30) => {
-  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: doneFor(level) }, gold: 500_000, kills: 0, deaths: 0, xp: xpForRank(level),
-    stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 200, crystals: 500 });
+  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
+    missions: { active: {}, done: doneFor(level) }, gold: 50_000_000, kills: 0, deaths: 0, xp: xpForRank(level),
+    stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 20_000, crystals: 500 });
   const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
@@ -75,7 +75,7 @@ test('gemas: comprar, fundir 3 em 1, encaixar no navio e no mascote', () => {
   const p = captain(world);
   const dmg0 = p.bonus.dmg;
   for (let i = 0; i < 3; i++) cmd(world, p, { action: 'gemBuy', gem: 'rubi' });
-  assert.equal(p.pearls, 200 - 3 * GEM.pearls);
+  assert.equal(p.pearls, 20_000 - 3 * GEM.pearls);
   cmd(world, p, { action: 'gemFuse', id: 'rubi:1' });
   assert.equal(p.ws.bag['rubi:1'], undefined);
   assert.equal(p.ws.bag['rubi:2'], 1);

@@ -18,7 +18,7 @@ function setup(map: MapDef = MAPS.principal) {
 }
 let acc = 1;
 const captain = (w: World, level = 40) => {
-  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+  const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
     missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level),
     stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   const h = w.map.spawn;
@@ -89,7 +89,7 @@ test('mapa de grupo: a Garganta Abissal pede três capitães do grupo no mesmo m
   assert.equal(BONUS_MAPS.fenda.minCrew, undefined);
 });
 
-test('mapa de grupo: os navios revidam em quem mais os fere, e a postura de cerco atrai', () => {
+test('mapa de grupo: os navios revidam em quem mais os fere', () => {
   const { world } = setup(MAPS.abismo);
   const tanque = captain(world), atirador = captain(world);
   Object.assign(tanque, { x: 1200, y: 1200 }); Object.assign(atirador, { x: 1300, y: 1200 });
@@ -97,10 +97,10 @@ test('mapa de grupo: os navios revidam em quem mais os fere, e a postura de cerc
   m.dmgBy.set(atirador.id, 100).set(tanque.id, 50);
   world.tick();
   assert.equal(m.targetId, atirador.id);
-  tanque.siegeT = 5; // 50 × 3 = 150 de ameaça
+  m.dmgBy.set(tanque.id, 150); // passou o outro
   world.tick();
   assert.equal(m.targetId, tanque.id);
-  m.dmgBy.clear(); tanque.siegeT = 0;
+  m.dmgBy.clear();
   Object.assign(atirador, { x: 1250, y: 1450 }); // ninguém feriu: não ataca
   world.tick();
   assert.equal(m.targetId, null);

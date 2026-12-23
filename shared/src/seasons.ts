@@ -39,7 +39,7 @@ export const SEASON = {
   /** moedas por capitão que divide a criatura */
   boss: [12, 20] as [number, number],
   /** ouro por moeda que sobrou quando a temporada acaba */
-  leftoverGold: 120,
+  leftoverGold: 1200,
 } as const;
 
 const md = (m: number, d: number) => m * 100 + d;

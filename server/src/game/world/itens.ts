@@ -1,6 +1,7 @@
 // Consumíveis da barra, minas, itens passivos e o reparo em alto-mar.
 import {
   AMULET, BELL, BONUS_RULES, FROST, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, SMOKE, USE_COOLDOWN, isBeast, splitReward, type PassiveKey, type UseKey,
+  dmgMul, plainSalvo,
 } from '@seawar/shared';
 import { DT, USE_NAME, dist, type PlayerShip } from './comum.ts';
 import { Combate } from './combate.ts';
@@ -52,7 +53,7 @@ export abstract class Itens extends Combate {
     const d = dist(s, t);
     if (d > ROCKET.range) { this.ev.notify(s, `Alvo longe demais para o foguete (${Math.round(d)} de ${ROCKET.range}).`, 'bad'); return false; }
     const flight = d / ROCKET.speed;
-    this.pending.push({ t: flight, shooterId: s.id, targetId: t.id, dmg: ROCKET.dmg * s.dmgMul, ammo: 'foguete' });
+    this.pending.push({ t: flight, shooterId: s.id, targetId: t.id, dmg: ROCKET.salvos * plainSalvo(s.bat), ammo: 'foguete' });
     this.ev.near(s, { type: 'rocket', from: s.id, to: t.id, x1: s.x, y1: s.y, x2: t.x, y2: t.y, flight });
     s.combatT = REPAIR.combatLock;
     this.stopRepair(s, 'Reparo interrompido: você disparou.');
@@ -141,11 +142,11 @@ export abstract class Itens extends Combate {
       if (!hit) continue;
       this.mines.splice(i, 1);
       this.ev.near(m, { type: 'blast', x: m.x, y: m.y, r: MINE.blast });
-      const owner = this.ships.get(m.owner), mul = owner?.kind === 'player' ? owner.dmgMul : 1;
+      const owner = this.ships.get(m.owner), full = MINE.salvos * (owner?.kind === 'player' ? plainSalvo(owner.bat) : 1000);
       for (const o of [...this.ships.values()]) {
         const d = dist(o, m);
         if (o.id === m.owner || o.dead || d > MINE.blast || this.allyOf(m.owner, o)) continue;
-        this.damage(o, MINE.dmg * mul * (1 - 0.5 * d / MINE.blast), owner ? m.owner : null, 'mina', m);
+        this.damage(o, full * dmgMul(0, this.combatOf(o).dr) * (1 - 0.5 * d / MINE.blast), owner ? m.owner : null, 'mina', m);
       }
     }
   }

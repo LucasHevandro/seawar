@@ -4,7 +4,7 @@
 //   base → tesouros → oficina → loja → grupo → combate → itens → movimento → inimigos → instancias → World
 // Uma camada usa livremente as de baixo; do que precisa das de cima, só o que `Base` declara como abstract.
 import {
-  BOSS_RESPAWN, FORT_PERKS, HARPOON, MAPS, PASSIVE, RAID, REP, REPAIR, USE_KEYS, WARD, WEAPONS, WEAPON_FX, ammoFor, elementMul, factionHunting,
+  AMMO, BOSS_RESPAWN, FORT_PERKS, HARPOON, MAPS, PASSIVE, RAID, REP, REPAIR, USE_KEYS, WARD, elementMul, reloadOf, salvoDmg, factionHunting,
   isBeast, repTier, seaName, splitReward,
 } from '@seawar/shared';
 import { DT, SPECIAL_AMMO_NAME, dist, rand, type PlayerShip } from './world/comum.ts';
@@ -50,7 +50,7 @@ export class World extends Instancias {
       if (s.slowT > 0) s.slowT -= DT;
       if (s.burnT > 0) {
         s.burnT -= DT;
-        this.damage(s, 2.5 * DT, s.burnBy, null);
+        this.damage(s, s.burnDps * DT, s.burnBy, null);
         if (s.dead) continue;
       }
       if (s.poisonT > 0) {
@@ -69,7 +69,6 @@ export class World extends Instancias {
       h.t -= DT;
       if (h.t > 0) continue;
       this.pending.splice(i, 1);
-      if (h.at && h.splash) { this.splash(h); continue; }
       const t = this.ships.get(h.targetId);
       if (t && !t.dead) this.hitWith(t, h, h.dmg);
     }
@@ -82,8 +81,6 @@ export class World extends Instancias {
     if (s.boardCd > 0) s.boardCd = Math.max(0, s.boardCd - DT);
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
     if (s.smokeT > 0) s.smokeT = Math.max(0, s.smokeT - DT);
-    if (s.siegeT > 0) s.siegeT = Math.max(0, s.siegeT - DT);
-    if (s.rallyT > 0) s.rallyT = Math.max(0, s.rallyT - DT);
     if (s.stock.arpao >= HARPOON.reserve || s.combatT > 0) s.forgeT = 0;
     else if ((s.forgeT += DT) >= HARPOON.forge) { s.forgeT = 0; s.stock.arpao++; }
     if (s.bonusCd && this.tickBonusCd(s)) return; // partiu ou saiu: o navio já está em outro mar
@@ -105,36 +102,36 @@ export class World extends Instancias {
       const why = this.pvpWhy(s, t);
       if (why) { s.attacking = false; this.ev.notify(s, `Cessar fogo: ${why}`, 'bad'); return; }
     }
-    const a = ammoFor(s.ammo, s.weapon);
+    if (!s.bat.n) { s.attacking = false; this.ev.notify(s, 'Nenhum canhão equipado: encaixe em Navio › Equipamento.', 'bad'); return; }
+    const a = AMMO[s.ammo];
     // o navio não persegue: saiu do alcance, os canhões esperam ele voltar
     if (dist(s, t) <= a.range && s.cooldown <= 0) {
+      let guns = s.bat.n;
       if (s.ammo !== 'ferro') {
-        // munição especial gasta estoque; acabou, volta para o ferro
+        // munição especial: uma bala por canhão; acabou, volta para o ferro
         if (s.stock[s.ammo] <= 0) {
           this.ev.notify(s, `Acabaram as ${SPECIAL_AMMO_NAME[s.ammo]}. Voltando ao ferro.`, 'bad');
           s.ammo = 'ferro';
           return;
         }
-        if (!(this.holdsFortHere(s) && Math.random() < FORT_PERKS.ammoSave)) { s.stock[s.ammo]--; this.ev.progress(s); } // forte do clã aqui: às vezes a bala sai de graça
+        guns = Math.min(guns, s.stock[s.ammo]); // no fim do estoque, só parte da bateria dispara
+        if (!(this.holdsFortHere(s) && Math.random() < FORT_PERKS.ammoSave)) { s.stock[s.ammo] -= guns; this.ev.progress(s); } // forte do clã aqui: às vezes a salva sai de graça
       }
-      let dmg = a.dmg * s.dmgMul, powder = false;
+      const att = { ...this.combatOf(s), guns };
+      let dmg = salvoDmg({ ...s.bat, n: guns }, a);
+      if (a.wood && t.kind === 'npc' && t.def.pirate) dmg *= 1 + a.wood;
       if (t.kind === 'npc' && t.def.element) {
         dmg *= elementMul(a.element, t.def.element); // munição elemental contra o elemento da criatura
         const f = factionHunting(t.def.element);
         if (repTier(s.rep[f] ?? 0) >= REP.dmgTier) dmg *= 1 + REP.dmg; // facção Honrada: as presas dela sofrem mais
       }
       if (s.passives.has('polvora') && s.stock.polvora > 0) {
-        s.stock.polvora--; powder = true; dmg *= 1 + PASSIVE.polvora.dmg;
+        s.stock.polvora--; dmg *= 1 + PASSIVE.polvora.dmg; att.acc += PASSIVE.polvora.acc;
         if (s.stock.polvora === 0) this.ev.notify(s, 'Acabou a pólvora fina.', 'bad');
         this.ev.progress(s);
       }
-      const sp = WEAPONS[s.weapon].special;
-      if (s.rallyT > 0) dmg *= 1 + WEAPON_FX.estandarte.dmg;
-      if (sp === 'cometa' && a.elite) dmg *= 1 + WEAPON_FX.cometa.elite;
-      this.fire(s, t, s.ammo, dmg, a, WEAPONS[s.weapon].splash, powder ? PASSIVE.polvora.acc : 0);
-      if (sp === 'cerco') s.siegeT = WEAPON_FX.cerco.time;
-      if (sp === 'estandarte' && a.elite) this.chargeRally(s);
-      s.cooldown = a.cooldown * (1 - s.bonus.cooldown);
+      this.fire(s, t, s.ammo, dmg, att);
+      s.cooldown = reloadOf(s.bat, s.bonus.cooldown);
       s.combatT = REPAIR.combatLock;
     }
   }

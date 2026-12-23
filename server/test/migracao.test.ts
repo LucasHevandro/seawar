@@ -1,4 +1,4 @@
-// Migração 26: contas dos 60 níveis antigos passam para os 8 novos sem perder nada.
+// Migrações 26 e 28: contas dos 60 níveis antigos passam para os 8 novos, e a economia sobe de escala, sem perder nada.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,7 +22,7 @@ test('conta antiga chega ao nível do mar que já tinha aberto, com o mesmo post
   const base = { gold: 1234, kills: 7, deaths: 3, xp: 0, pvpKills: 2, color: '#fff', shipModel: 'galeao' as const, fleet: ['sloop' as const, 'galeao' as const] };
   const { START_STOCK, NO_UPGRADES } = await import('@seawar/shared');
   for (let i = 0; i < cases.length; i++) {
-    const a = await first.createAccount(`Velho${i}`, 'x', { ...base, stock: { ...START_STOCK, kit: 42 }, upgrades: { ...NO_UPGRADES, casco: 3 }, weapons: ['bronze', 'cometa'], weapon: 'cometa', missions: { active: {}, done: [] }, sea: 'principal', pearls: 55, skills: { ranks: {}, respecs: 0 }, modules: { owned: {}, fitted: {} }, crystals: 9 } as never);
+    const a = await first.createAccount(`Velho${i}`, 'x', { ...base, stock: { ...START_STOCK, kit: 42 }, upgrades: { ...NO_UPGRADES, casco: 3 }, missions: { active: {}, done: [] }, sea: 'principal', pearls: 55, skills: { ranks: {}, respecs: 0 }, modules: { owned: {}, fitted: {} }, crystals: 9 } as never);
     ids.push(a.id);
   }
   await first.close();
@@ -30,7 +30,9 @@ test('conta antiga chega ao nível do mar que já tinha aberto, com o mesmo post
   const db = new DatabaseSync(file);
   cases.forEach(([lvl, provas], i) => db.prepare('UPDATE progress SET xp = ?, missions = ? WHERE account_id = ?')
     .run(oldXp(lvl), i === 0 ? '{}' : i === 1 ? 'lixo' : JSON.stringify({ active: { mar_aberto: 1 }, done: ['primeira_cacada', ...P.slice(0, provas)] }), ids[i]!));
-  db.exec('ALTER TABLE accounts DROP COLUMN renamed_at');
+  db.exec(`ALTER TABLE accounts DROP COLUMN renamed_at;
+    ALTER TABLE progress ADD COLUMN weapons TEXT NOT NULL DEFAULT '[]'; ALTER TABLE progress ADD COLUMN weapon TEXT NOT NULL DEFAULT 'bronze';
+    UPDATE progress SET weapons = '["bronze","cometa"]', weapon = 'cometa', gear = '{"wl":{"bronze":2},"forged":1}', coins = '{"estilha":10}', stock = json_set(stock, '$.brasa', 30);`);
   db.prepare('UPDATE schema_version SET version = 25').run();
   db.close();
 
@@ -42,7 +44,9 @@ test('conta antiga chega ao nível do mar que já tinha aberto, com o mesmo post
     assert.equal(rankFor(level, p.xp), rank, `${tag}: posto`);
     for (let l = 1; l < level; l++) for (const k of levelMissions(l)) assert.ok(p.missions.done.includes(k), `${tag}: ${k}`);
     assert.equal(new Set(p.missions.done).size, p.missions.done.length);
-    assert.deepEqual([p.gold, p.pearls, p.crystals, p.stock.kit, p.upgrades.casco, p.weapon, p.shipModel, p.pvpKills], [1234, 55, 9, 42, 3, 'cometa', 'galeao', 2]);
+    assert.deepEqual([p.gold, p.pearls, p.crystals, p.stock.kit, p.upgrades.casco, p.shipModel, p.pvpKills], [(1234 + 150_000 + 400 + 900) * 10, 5500, 9 + 45 + 1 + 2, 42, 3, 'galeao', 2]);
+    assert.deepEqual([p.coins!.estilha, p.stock.brasa, p.gear!.forged, p.gear!.wl], [260, 600, 1, {}]);
+    assert.deepEqual(p.gear!.cn, { own: { ferro: 130 }, fit: { sloop: { ferro: 20 }, galeao: { ferro: 130 } } });
     if (level > 1) assert.equal(p.missions.active.mar_aberto, undefined, 'já cumprida: sai das ativas');
   }
   await repo.close();

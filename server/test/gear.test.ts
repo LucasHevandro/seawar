@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, CRYSTAL, EXTENSIONS, EXT_SLOTS, FORGE, CENTER, MONSTERS, NO_UPGRADES, SHIP_MODELS, START_STOCK, TICK_RATE, WEAPON_UP, WEAPONS,
-  MAX_LEVEL, ammoFor, forgeCost, normalizeGear, skillPoints, weaponUpCost, xpForRank,
+  CANNONS, CANNON_MAX_LEVEL, CRYSTAL, EXTENSIONS, EXT_SLOTS, FORGE, CENTER, MONSTERS, NO_UPGRADES, SHIP_MODELS, START_STOCK, TICK_RATE,
+  cannonUpCost, forgeCost, normalizeGear, skillPoints, xpForRank,
 } from '@seawar/shared';
 import { doneFor } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -20,46 +20,33 @@ function setup() {
 }
 let acc = 1;
 const captain = (w: World, level = 20) => {
-  const p = w.addPlayer({ accountId: acc++, name: 'Armeiro', pvpKills: 0, weapons: ['bronze', 'longo'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop', 'bergantim'],
-    missions: { active: {}, done: doneFor(level) }, gold: 50_000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+  const p = w.addPlayer({ accountId: acc++, name: 'Armeiro', pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop', 'bergantim'],
+    missions: { active: {}, done: doneFor(level) }, gold: 500_000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, { x: CENTER.x, y: CENTER.y });
   return p;
 };
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 
-test('nível de canhão: custa ouro e cristais, pede nível do capitão e melhora a arma equipada', () => {
+test('melhorar canhões: ouro, uma vez para todas as peças iguais, até o nível 5', () => {
   const { world, notices } = setup();
-  const p = captain(world, 4);
-  const c0 = weaponUpCost('bronze', 0)!;
-  world.commandGear(p, { action: 'weaponUp', key: 'bronze' });
-  assert.match(notices.at(-1)!, /Cristais insuficientes/);
-  p.crystals = 100;
-  const dmg0 = p.dmgMul, gold = p.gold;
-  world.commandGear(p, { action: 'weaponUp', key: 'bronze' });
-  assert.equal(p.gear.wl.bronze, 1);
-  assert.equal(p.gold, gold - c0.gold);
-  assert.equal(p.crystals, 100 - c0.crystals);
-  assert.ok(Math.abs(p.dmgMul / dmg0 - (1 + WEAPON_UP.per.dmg) / 1) < 0.01);
-  assert.ok(Math.abs(p.bonus.cooldown - WEAPON_UP.per.cooldown) < 1e-9);
-  // a cada dois níveis do canhão, um nível a mais de capitão
-  world.commandGear(p, { action: 'weaponUp', key: 'bronze' });
-  world.commandGear(p, { action: 'weaponUp', key: 'bronze' });
-  assert.equal(p.gear.wl.bronze, 2);
-  assert.match(notices.at(-1)!, /pede capitão nível 2/);
-  assert.equal(weaponUpCost('cometa', WEAPON_UP.max - 1)!.level, MAX_LEVEL); // nenhum degrau passa do último nível
-  // o bônus é só da arma equipada
-  world.commandEquipWeapon(p, 'longo');
-  assert.equal(p.bonus.cooldown, 0);
-  world.commandEquipWeapon(p, 'bronze');
-  assert.ok(p.bonus.cooldown > 0);
-  // armas mais fortes custam mais
-  assert.ok(weaponUpCost('morteiro', 0)!.gold > weaponUpCost('bronze', 0)!.gold);
-  assert.equal(weaponUpCost('bronze', WEAPON_UP.max), null);
-  // em combate, compra; mas não mexe nas extensões
+  const p = captain(world, 4), n0 = p.bat;
+  world.commandGear(p, { action: 'cannonUp', key: 'almirante' });
+  assert.match(notices.at(-1)!, /ainda não tem/);
+  p.gold = cannonUpCost('ferro', 0)! - 1;
+  world.commandGear(p, { action: 'cannonUp', key: 'ferro' });
+  assert.match(notices.at(-1)!, /Ouro insuficiente/);
+  p.gold = 15_000; // 1.000 + 2.000 + 3.000 + 4.000 + 5.000
+  for (let i = 0; i < 7; i++) world.commandGear(p, { action: 'cannonUp', key: 'ferro' });
+  assert.match(notices.at(-1)!, /já está no nível máximo/);
+  assert.deepEqual([p.gear.wl.ferro, p.gold], [CANNON_MAX_LEVEL, 0]);
+  assert.equal(p.bat.dmg, n0.dmg + 5 * CANNONS.ferro.per.dmg);
+  assert.ok(p.bat.cooldown < n0.cooldown && p.bat.n === n0.n);
+  // em combate, melhora; mas não mexe nas peças do navio
   p.combatT = 5;
   world.commandGear(p, { action: 'extUnfit', slot: 0 });
   assert.match(notices.at(-1)!, /Em combate/);
-  assert.ok(ammoFor('ferro', 'bronze').cooldown === AMMO.ferro.cooldown * WEAPONS.bronze.cooldown);
+  world.commandEquip(p, { action: 'clear', cat: 'canhoes' });
+  assert.equal(p.bat.n, 20);
 });
 
 test('extensões: compra, encaixe por navio e bônus no navio em uso', () => {
@@ -130,11 +117,13 @@ test('equipamento salvo no banco e corrigido ao carregar', async () => {
   assert.ok(r.ok);
   const p = (await repo.getProgress(r.account.id))!;
   assert.equal(p.crystals, 0);
-  await repo.saveProgress({ ...p, crystals: 42, gear: { wl: { bronze: 3 }, ext: { owned: { vela_latina: 1 }, fit: { sloop: ['vela_latina', null] } }, forged: 2 } });
+  assert.deepEqual(p.gear!.cn, { own: { ferro: 20 }, fit: { sloop: { ferro: 20 } } }, 'todo capitão começa com 20 canhões');
+  const gear = { wl: { ferro: 3 }, cn: { own: { ferro: 25, almirante: 2 }, fit: { sloop: { ferro: 19, almirante: 2 } }, x: 1 }, ext: { owned: { vela_latina: 1 }, fit: { sloop: ['vela_latina' as const, null] } }, forged: 2 };
+  await repo.saveProgress({ ...p, crystals: 42, gear });
   const back = (await repo.getProgress(r.account.id))!;
   assert.equal(back.crystals, 42);
-  assert.deepEqual(back.gear, { wl: { bronze: 3 }, ext: { owned: { vela_latina: 1 }, fit: { sloop: ['vela_latina', null] } }, forged: 2 });
+  assert.deepEqual(back.gear, gear);
   // lixo: nível acima do máximo, peça encaixada sem ter, forja demais
-  assert.deepEqual(normalizeGear({ wl: { bronze: 99, xyz: 2 }, ext: { owned: { vela_latina: 1 }, fit: { sloop: ['vela_latina', 'vela_latina', 'x'] } }, forged: 999 }),
-    { wl: { bronze: WEAPON_UP.max }, ext: { owned: { vela_latina: 1 }, fit: { sloop: ['vela_latina', null] } }, forged: FORGE.max });
+  assert.deepEqual(normalizeGear({ wl: { ferro: 99, xyz: 2, bronze: 3 }, cn: { own: { ferro: 3, xyz: 9, almirante: 'x' }, fit: { sloop: { ferro: 500, almirante: 4 }, barco: {} }, x: -4 }, ext: { owned: { vela_latina: 1 }, fit: { sloop: ['vela_latina', 'vela_latina', 'x'] } }, forged: 999 }),
+    { wl: { ferro: CANNON_MAX_LEVEL }, cn: { own: { ferro: 20 }, fit: { sloop: { ferro: 20 } } }, ext: { owned: { vela_latina: 1 }, fit: { sloop: ['vela_latina', null] } }, forged: FORGE.max });
 });

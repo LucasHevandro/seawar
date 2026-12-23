@@ -19,8 +19,8 @@ import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
 import { TOWERS } from '@seawar/shared';
-import { MAPS, MONSTERS, PVP, WEAPONS, ammoFor, isBeast, SHIP_MODELS, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, type AmmoKey } from '@seawar/shared';
-import { toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
+import { MAPS, MONSTERS, PVP, isBeast, SHIP_MODELS, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, type AmmoKey } from '@seawar/shared';
+import { brief, toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
 import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
 import { renderShop, updateShop } from './shop.ts';
 import { cam, state, renderPos } from './state.ts';
@@ -110,9 +110,9 @@ export function updateHud() {
       : target.k === 1
       ? `${monsterOf(target)?.admiral ? 'Almirante pirata' : monsterOf(target)?.pirate ? 'Navio pirata' : target.b ? 'Chefão' : 'Monstro marinho'} · Nível ${target.lv ?? 1} · ${MAPS[state.mapKey].name}${monsterOf(target) ? isBeast(monsterOf(target)!) ? ' · só arpão, não revida' : ' · só canhão, revida' : ''}`
       : `Capitão · Nível ${target.lv ?? 1}${isMate(target.id) ? ' · do seu grupo' : rel === 'mesmo' ? ' · do seu clã' : rel === 'alianca' ? ' · clã aliado' : `${rel === 'guerra' ? ' · clã em guerra' : ''}${pvpLabel(target)}`}`;
-    bar($('tHp'), target.hp / target.mhp); $live('tHpText').textContent = `${target.hp} / ${target.mhp}`;
+    bar($('tHp'), target.hp / target.mhp); $live('tHpText').textContent = `${brief(target.hp)} / ${brief(target.mhp)}`;
     $live('tWardBar').hidden = !target.mwd;
-    if (target.mwd) { bar($('tWard'), (target.wd ?? 0) / target.mwd); $live('tWardText').textContent = `Couraça ${target.wd ?? 0} / ${target.mwd}`; }
+    if (target.mwd) { bar($('tWard'), (target.wd ?? 0) / target.mwd); $live('tWardText').textContent = `Couraça ${brief(target.wd ?? 0)} / ${brief(target.mwd)}`; }
     const tEl = target.k === 1 ? monsterOf(target)?.element : undefined;
     const elMul = tEl ? elementMul(state.ammo[me.ammo]?.element, tEl) : 1;
     $live('tFx').textContent = [tEl && `${ELEMENTS[tEl].icon} ${ELEMENTS[tEl].name}, fraca a ${ELEMENTS[ELEMENTS[tEl].opposite].icon} ${ELEMENTS[ELEMENTS[tEl].opposite].name.toLowerCase()}${elMul > 1 ? ' (sua munição: forte!)' : elMul < 1 ? ' (sua munição: fraca)' : ''}`,
@@ -138,6 +138,7 @@ export function updateHud() {
 }
 
 // ---------- inspecionar o alvo ----------
+const fmt = (n: number) => n.toLocaleString('pt-BR');
 function renderInspect(t: NonNullable<ReturnType<typeof state.ships.get>>['info']) {
   const me = state.me, mine = me ? state.ships.get(me.id)?.info : undefined, sv = state.ships.get(t.id);
   const dist = mine && sv ? Math.round(Math.hypot(sv.next.x - state.ships.get(me!.id)!.next.x, sv.next.y - state.ships.get(me!.id)!.next.y)) : null;
@@ -148,9 +149,10 @@ function renderInspect(t: NonNullable<ReturnType<typeof state.ships.get>>['info'
   } else if (mon) {
     rows.push(['Tipo', mon.boss ? 'Chefão' : mon.pirate ? 'Navio pirata' : 'Monstro marinho']);
     if (isBeast(mon)) rows.push(['Como caçar', 'só arpão · não revida']);
-    else rows.push(['Salva', `${mon.dmg} a cada ${mon.cooldown}s · alcance ${mon.range}`]);
-    rows.push(['Ouro', `${mon.gold[0]}–${mon.gold[1]}`]);
-    rows.push(['XP', `${mon.xp[0]}–${mon.xp[1]}`]);
+    else rows.push(['Salva', `${fmt(mon.dmg)} a cada ${mon.cooldown}s · alcance ${mon.range}`]);
+    rows.push(['Ouro', `${fmt(mon.gold[0])}–${fmt(mon.gold[1])}`]);
+    if (mon.pearls) rows.push(['Pérolas', `${fmt(mon.pearls[0])}–${fmt(mon.pearls[1])}`]);
+    rows.push(['XP', `${fmt(mon.xp[0])}–${fmt(mon.xp[1])}`]);
     if (mon.burns && !isBeast(mon)) rows.push(['Cuidado', 'a salva incendeia']);
   } else {
     const model = (SHIP_MODELS as Record<string, { name: string } | undefined>)[t.m];
@@ -177,9 +179,6 @@ function updateBuffs(mine: { sh?: 1; sm?: 1; sl: 0 | 1; br: 0 | 1; pz?: 1; fz?: 
   if (perks.length) out.push({ i: '🏴', t: 'Benefícios do clã: ' + perks.map(([k, n]) => `${PERKS[k].name} (${bonusText(PERKS[k].stat, PERKS[k].per * n)})`).join(', ') });
   const ev = leagueState.events.active;
   if (ev) out.push({ i: EVENTS[ev.key].icon, t: EVENTS[ev.key].name, c: leftTxt(ev.end - now) });
-  if (me.rl != null) out.push({ i: '🚩', t: `Carga do estandarte: ${me.rl}% (enche com munição de elite)`, c: `${me.rl}%` });
-  if (me.ryt) out.push({ i: '📯', t: 'Grito de Guerra: mais dano e acerto', c: `${me.ryt}s` });
-  if (me.sgt) out.push({ i: '🏯', t: 'Postura de cerco: menos dano recebido', c: `${me.sgt}s` });
   if (mine.sh) out.push({ i: '🛡️', t: 'Escudo' });
   if (mine.sm) out.push({ i: '🌫️', t: 'Fumaça: mais esquiva' });
   if (mine.sl) out.push({ i: '⛓', t: 'Velas rasgadas: lento', bad: true });

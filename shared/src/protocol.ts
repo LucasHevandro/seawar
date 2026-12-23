@@ -14,9 +14,10 @@ import type { AvatarKey, EquipCat } from './perfil.ts';
 import type { MarketSnap, MarketSort } from './market.ts';
 import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey, TrophyKey } from './trophies.ts';
 import type { ModuleKey, ModuleState, SkillKey, SkillState } from './progression.ts';
+import type { CannonKey } from './canhoes.ts';
 import type { ExtKey, GearState } from './gear.ts';
 import type { MissionKey, MissionState } from './missions.ts';
-import type { AmmoDef, AmmoKey, Circle, WeaponKey, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
+import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey, UpgradeKey, Upgrades } from './constants.ts';
 
 // ---------- cliente -> servidor ----------
 /** Canais do chat: geral (todos os mares), mapa (só este mar), grupo, clã e privado. */
@@ -34,17 +35,17 @@ export type ClientMsg =
   | { type: 'upgrade'; key: UpgradeKey }             // loja
   | { type: 'use'; item: UseKey }                    // consumível da barra (kit, mina, foguete, escudo, amuleto, fumaça, gelo)
   | { type: 'passive'; item: PassiveKey; on: boolean } // pólvora e placas: liga/desliga
-  | { type: 'gear'; action: 'weaponUp'; key: WeaponKey }          // armeiro: sobe o nível da arma
+  | { type: 'gear'; action: 'cannonUp'; key: CannonKey }          // sobe o nível de todos os canhões do tipo
   | { type: 'gear'; action: 'extBuy' | 'extFit'; key: ExtKey; slot?: number } // extensões (encaixe só fora de combate)
   | { type: 'gear'; action: 'extUnfit'; slot: number }
   | { type: 'gear'; action: 'forge' }                           // forja um ponto de habilidade com cristais
   | { type: 'preset'; action: 'new'; name?: string }                       // predefinição nova, com o que está no navio
   | { type: 'preset'; action: 'use' | 'delete'; slot: number }              // usar: só fora de combate
   | { type: 'preset'; action: 'rename'; slot: number; name: string }
-  | { type: 'equip'; action: 'add' | 'remove'; cat: EquipCat; id: string }  // equipar ou guardar uma peça (fora de combate)
+  | { type: 'equip'; action: 'add' | 'remove'; cat: EquipCat; id: string; n?: number }  // equipar ou guardar uma peça (fora de combate)
   | { type: 'equip'; action: 'fill' | 'clear'; cat: EquipCat }              // enche ou esvazia a categoria
   | { type: 'equip'; action: 'clearAll' }
-  | { type: 'equip'; action: 'slots'; ext: number; mod: number }            // compra encaixes extras
+  | { type: 'equip'; action: 'slots'; gun: number; ext: number; mod: number } // compra encaixes extras
   | { type: 'profile'; avatar?: AvatarKey; fav?: DesignKey }                // retrato, ou marca/desmarca um design favorito
   | { type: 'rename'; name: string }                                        // troca o nome do capitão (também o de entrada)
   | { type: 'buyShip'; model: ShipModelKey }          // estaleiro: compra e já assume o navio
@@ -54,7 +55,7 @@ export type ClientMsg =
   | { type: 'party'; action: 'invite' | 'kick'; id: number }
   | { type: 'party'; action: 'accept' | 'decline'; from: number }
   | { type: 'party'; action: 'leave' }
-  | { type: 'weapon'; action: 'buy' | 'equip'; key: WeaponKey }
+  | { type: 'cannon'; key: CannonKey; n: number }                          // compra canhões (o que couber já vai para o navio)
   /** abrir um mapa bônus (sem key = Mar das Brumas) ou sair dele; os dois com contagem */
   | { type: 'bonus'; action: 'enter' | 'leave' | 'cancel'; key?: BonusMapKey }
   | { type: 'raid' }                                   // usa um Medalhão do Motim
@@ -140,12 +141,10 @@ export interface ShipSnap {
   fo?: 1;                     // forte de clã
   tw?: TowerKey;              // torre construída no forte
   rp?: 1;                     // reparando em alto-mar
-  sg?: 1;                     // postura de cerco (canhões Sentinela)
-  ry?: 1;                     // sob o Grito de Guerra (canhões Estandarte)
 }
 
 /** Partes do navio que mudam a toda hora; o resto só vai quando muda. */
-export const LIVE_SHIP = ['x', 'y', 'a', 'hp', 'd', 'sl', 'br', 'sh', 'fz', 'sm', 'pz', 'wd', 'rp', 'sg', 'ry'] as const satisfies readonly (keyof ShipSnap)[];
+export const LIVE_SHIP = ['x', 'y', 'a', 'hp', 'd', 'sl', 'br', 'sh', 'fz', 'sm', 'pz', 'wd', 'rp'] as const satisfies readonly (keyof ShipSnap)[];
 type LiveKey = (typeof LIVE_SHIP)[number];
 /** Navio no snapshot: só o id se está igual ao anterior; `r` traz as partes fixas quando são novas para quem recebe. */
 export type ShipWire = number | (Pick<ShipSnap, 'id' | 'x' | 'y' | 'a' | 'hp'> & Partial<Pick<ShipSnap, LiveKey>> & { r?: Omit<ShipSnap, LiveKey | 'id'> });
@@ -193,8 +192,6 @@ export interface MeSnap {
   model: ShipModelKey;   // navio em uso
   ms: MissionState;      // missões em andamento e as de jornada já feitas
   pt?: PartyMember[];    // grupo de caça (ausente fora de grupo)
-  wp: WeaponKey[];       // armas compradas
-  wpn: WeaponKey;        // arma equipada
   run?: RunSnap;         // expedição num mapa bônus
   bc?: { k: 'entrar' | 'sair'; m: BonusMapKey; t: number }; // contagem para entrar ou sair de um mapa bônus
   rg?: import('./regatta.ts').RegattaRun; // Regata das Boias em andamento
@@ -218,16 +215,13 @@ export interface MeSnap {
   mods: ModuleState;     // módulos possuídos e encaixados
   lp: number;            // pontos de liga na temporada
   pv: PassiveKey[];      // itens passivos ligados
-  rl?: number;           // carga do estandarte (0 a 100)
-  ryt?: number;          // segundos de Grito de Guerra
-  sgt?: number;          // segundos de postura de cerco
   cr: number;            // cristais
   gear: GearState;       // níveis das armas, extensões e pontos forjados
   bp: number;            // valor de abordagem (posto + marujos + sabres)
 }
 
 /** Partes grandes de `me` que quase nunca mudam: só vêm no snapshot em que mudaram. */
-export const RARE_ME = ['stock', 'up', 'fleet', 'ms', 'wp', 'co', 'pc', 'ach', 'hi', 'fr', 'tr', 'cw', 'dsn', 'ws', 'sk', 'mods', 'gear'] as const satisfies readonly (keyof MeSnap)[];
+export const RARE_ME = ['stock', 'up', 'fleet', 'ms', 'co', 'pc', 'ach', 'hi', 'fr', 'tr', 'cw', 'dsn', 'ws', 'sk', 'mods', 'gear'] as const satisfies readonly (keyof MeSnap)[];
 export type RareMe = (typeof RARE_ME)[number];
 export type MeDelta = Omit<MeSnap, RareMe> & Partial<Pick<MeSnap, RareMe>>;
 
@@ -266,7 +260,7 @@ export type ServerMsg =
       glints?: [number, number, number][];
       /** destroços por perto: [id, x, y] */
       wrecks?: [number, number, number][] }
-  | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey; splash?: number }
+  | { type: 'shot'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number; ammo: AmmoKey }
   /** dmg inclui o que a Couraça segurou (wd); miss = a salva toda errou */
   /** efeito de item: amuleto e fumaça no próprio navio, gelo de `from` em `id` */
   | { type: 'fx'; kind: 'amuleto' | 'fumaca' | 'gelo' | 'kit' | 'escudo'; id: number; from?: number }

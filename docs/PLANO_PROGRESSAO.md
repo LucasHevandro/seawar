@@ -117,7 +117,13 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 5. **Social:** ligas mensais, fortes, conquistas com bônus.
 6. **Limpeza:** retirada dos sistemas fora dos 5 pilares, com devolução em moeda, e revisão de tela, inglês e testes.
 
-## 7. Decisões que faltam
+### Andamento
+
+- **Etapa 1: feita no ramo `feat/mares-abertos`, sem publicar.** Ficou de fora, por depender das outras: a bala de ferro continua sem custo (o GDD cobra 2.500 de ouro por 1.000), a munição e as peças pagas em dobrões ou sucata, e a retirada de melhorias, módulos, conveses, oficiais e bônus de troféu (etapa 6). Os mares além do Farol e das Brumas foram só escalados; ganham números próprios na etapa 2.
+
+## 7. Decisões tomadas
+
+As quatro propostas foram aceitas em 22/12/2026.
 
 1. **Mares:** ficar com os 5 do GDD? *Proposta: sim, guardando os outros para depois do 40.*
 2. **Sistemas fora dos 5 pilares:** retirar? *Proposta: retirar os que dão poder (melhorias, módulos, conveses, oficiais, bônus de troféu) e manter mascotes e designs só como visual. Eventos de temporada continuam.*

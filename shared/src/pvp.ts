@@ -8,7 +8,7 @@ export const PVP = {
 } as const;
 
 /** Recompensa por afundar um capitão, pelo posto dele. */
-export const pvpReward = (victimRank: number) => ({ gold: 30 + 10 * victimRank, xp: 40 + 8 * victimRank });
+export const pvpReward = (victimRank: number) => ({ gold: 300 + 100 * victimRank, xp: 40 + 8 * victimRank });
 
 /** null se capitães se enfrentam neste mar; senão, o motivo (texto para o jogador). */
 export const pvpBlock = (sea: Pick<MapDef, 'key' | 'pvp'>): string | null => {

@@ -81,7 +81,7 @@ export class LeagueService {
     if (!improved) { this.hooks.send(p, { type: 'notice', text: `Sua melhor marca da semana continua ${fmtRace(best)} (${rank}º lugar).` }); this.hooks.send(p, { type: 'league', league: await this.snap(p) }); return; }
     const pearls = medal ? REGATTA.pearls[medal] : 0;
     if (pearls) { p.pearls = Math.min(MAX_PEARLS, p.pearls + pearls); this.hooks.changed(p); }
-    this.hooks.send(p, { type: 'notice', kind: 'good', text: `🏁 Nova marca da semana: ${fmtRace(ms)}, ${rank}º lugar na regata${pearls ? `. ${MEDAL_ICON[medal!]} +${pearls} pérola${pearls === 1 ? '' : 's'}` : ''}. Os três primeiros da semana levam ${REGATTA.prizes.join(', ')} pérolas.` });
+    this.hooks.send(p, { type: 'notice', kind: 'good', text: `🏁 Nova marca da semana: ${fmtRace(ms)}, ${rank}º lugar na regata${pearls ? `. ${MEDAL_ICON[medal!]} +${pearls} pérolas` : ''}. Os três primeiros da semana levam ${REGATTA.prizes.join(', ')} pérolas.` });
     if (rank === 1) this.hooks.broadcast({ type: 'announce', kind: 'good', text: `🚩 ${p.name} lidera a Regata das Boias da semana com ${fmtRace(ms)}!` });
     this.hooks.send(p, { type: 'league', league: await this.snap(p) });
   }
@@ -125,7 +125,7 @@ export class LeagueService {
     const credit = (rows: { pearls: number }[]) => {
       for (const r of rows) {
         p.pearls = Math.min(MAX_PEARLS, p.pearls + r.pearls);
-        p.coins.insignia = Math.min(MAX_COINS, p.coins.insignia + r.pearls * INSIGNIA_PER_PEARL);
+        p.coins.insignia = Math.min(MAX_COINS, p.coins.insignia + Math.round(r.pearls * INSIGNIA_PER_PEARL));
       }
     };
     let list: { pearls: number; text: string }[];
@@ -137,7 +137,7 @@ export class LeagueService {
     if (!list.length) return;
     if (!progress) credit(list);
     for (const r of list) {
-      const ins = r.pearls * INSIGNIA_PER_PEARL;
+      const ins = Math.round(r.pearls * INSIGNIA_PER_PEARL);
       this.hooks.send(p, { type: 'notice', text: `🏆 ${r.text} E mais ${coinName('insignia', ins)} para o Salão da Liga.`, kind: 'good' });
     }
     this.hooks.changed(p);

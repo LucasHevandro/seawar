@@ -2,12 +2,12 @@
 
 /** Arpão: a única arma contra monstros (e não fere navios). Gasta 1 do estoque por tiro. */
 export const HARPOON = {
-  /** dano base (multiplicado pelo dano dos canhões do navio) */
-  dmg: 22,
+  /** dano de cada arpão, em salvas comuns do navio: cresce com a bateria */
+  salvos: 0.9,
   /** bem menor que o de qualquer munição de canhão (a mais curta alcança 300) */
   range: 240,
   /** segundos entre arpões, independente da recarga dos canhões */
-  cooldown: 1.6,
+  cooldown: 3,
   /** fora de combate, a tripulação forja arpões até este tanto, de graça: ninguém fica sem ter como caçar */
   reserve: 20,
   /** segundos para forjar cada um */

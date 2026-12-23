@@ -14,7 +14,7 @@ interface Particle {
 type ParticleInit = Omit<Particle, 'age' | 'z' | 'vz'> & { z?: number; vz?: number };
 
 export type Effect =
-  | { kind: 'ball'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number; ammo: AmmoKey; npc: boolean; lob?: number }
+  | { kind: 'ball'; x1: number; y1: number; x2: number; y2: number; t0: number; dur: number; ammo: AmmoKey; npc: boolean }
   | { kind: 'flash'; x: number; y: number; z: number; t0: number; dur: number }
   | { kind: 'boom'; x: number; y: number; z: number; t0: number; dur: number; ammo: AmmoKey }
   | { kind: 'dmg'; x: number; y: number; z: number; t0: number; dur: number; text: string; color: string; big?: boolean; small?: boolean }
@@ -222,10 +222,6 @@ export function drawGroundEffects(now: number) {
     } else if (e.kind === 'ball') { // sombra da bala no mar
       const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p;
       ctx.fillStyle = 'rgba(0,15,35,0.35)'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, TAU); ctx.fill();
-      if (e.lob) { // morteiro: mira no mar onde a bala vai cair, fechando até o impacto
-        ctx.strokeStyle = `rgba(255,120,80,${0.35 + 0.45 * p})`; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
-        ctx.beginPath(); ctx.arc(e.x2, e.y2, e.lob * (1.4 - 0.4 * p), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-      }
     }
   }
 }
@@ -258,7 +254,7 @@ export function drawAirEffects(now: number) {
       continue;
     }
     if (e.kind === 'ball') {
-      const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p, z = 16 + Math.sin(p * Math.PI) * (e.lob ? 260 : 45);
+      const x = e.x1 + (e.x2 - e.x1) * p, y = e.y1 + (e.y2 - e.y1) * p, z = 16 + Math.sin(p * Math.PI) * 45;
       const s = toScreen(x, y, z);
       if (e.npc) {
         ctx.fillStyle = 'rgba(200,250,255,0.9)'; ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, TAU); ctx.fill();

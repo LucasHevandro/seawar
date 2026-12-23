@@ -74,7 +74,7 @@ async function setup() {
   const captain = async (name: string, level = 12) => {
     const r = await auth.register(name, 'navegar1');
     if (!r.ok) throw new Error(r.error);
-    const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+    const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
       missions: { active: {}, done: doneFor(level) }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
     p.level = playerLevel(p.missions.done);
     online.set(p.accountId, p);

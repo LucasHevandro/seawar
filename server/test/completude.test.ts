@@ -10,7 +10,7 @@ function setup() {
   return { world, notices, sent, last: () => notices.at(-1) ?? '' };
 }
 let acc = 1;
-const captain = (w: World, lvl = 20) => w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+const captain = (w: World, lvl = 20) => w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
   missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(lvl), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 
 test('placa do navio leva a divisão da liga do capitão', () => {

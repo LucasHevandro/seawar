@@ -4,7 +4,7 @@ import {
   TICK_RATE, type AchState, type AmmoKey, type Bonus, type BonusMapKey, type ClanRelation, type Coins, type CombatStats, type CrewState,
   type DesignState, type DivisionKey, type FortKey, type GearState, type Hires, type ItemCooldowns, type MapKey, type MissionState, type ModuleState,
   type MonsterDef, type MonsterKey, type PassiveKey, type Pieces, type Rep, type SeasonKey, type ServerMsg, type ShipModelDef, type ShipModelKey,
-  type SkillState, type Stock, type StockKey, type TowerKey, type TrophyKey, type Upgrades, type UseKey, type WeaponKey, type Workshop,
+  type SkillState, type Stock, type StockKey, type TowerKey, type TrophyKey, type Upgrades, type UseKey, type Battery, type Workshop,
 } from '@seawar/shared';
 
 export const DT = 1 / TICK_RATE;
@@ -19,7 +19,9 @@ export interface ShipBase {
   hp: number; maxHp: number; speed: number;
   destX: number | null; destY: number | null;
   targetId: number | null;
-  cooldown: number; slowT: number; burnT: number; burnBy: number | null;
+  cooldown: number; burnT: number; burnDps: number; burnBy: number | null;
+  /** velas rasgadas ou geladas: segundos e quanto da velocidade sobra */
+  slowT: number; slowTo: number;
   /** veneno (peçonha): segundos, dano por segundo e quem envenenou */
   poisonT: number; poisonDps: number; poisonBy: number | null;
   /** preso no gelo (não navega) */
@@ -41,15 +43,12 @@ export interface PlayerShip extends ShipBase {
   model: ShipModelKey;
   /** navios comprados no estaleiro */
   fleet: ShipModelKey[];
-  /** armas compradas e a equipada */
-  weapons: WeaponKey[];
-  weapon: WeaponKey;
   missions: MissionState;
   /** capitães afundados com recompensa */
   pvpKills: number;
   def: ShipModelDef;
-  /** multiplicador de dano (modelo do navio × melhoria dos canhões) */
-  dmgMul: number;
+  /** a bateria do navio em uso: quantos canhões e a média deles */
+  bat: Battery;
   stock: Stock;
   upgrades: Upgrades;
   /** segundos até poder usar outro kit de reparo */
@@ -59,8 +58,6 @@ export interface PlayerShip extends ShipBase {
   shieldT: number;
   /** segundos de fumaça (mais esquiva) */
   smokeT: number;
-  /** canhões de ponta: postura de cerco, Grito de Guerra e carga do estandarte (0 a 1) */
-  siegeT: number; rallyT: number; rally: number;
   /** itens passivos ligados (pólvora, placas) */
   passives: Set<PassiveKey>;
   /** Couraça: barra azul que segura parte do dano antes do casco */
@@ -72,13 +69,13 @@ export interface PlayerShip extends ShipBase {
   /** fora de combate: conta até a próxima ponta de arpão forjada a bordo */
   forgeT: number;
   gold: number; kills: number; deaths: number; xp: number; level: number;
-  /** degrau dentro do nível (pontos de habilidade e casco) */
+  /** degrau dentro do nível (pontos de habilidade) */
   rank: number;
   /** a missão pirata do nível já está liberada (para avisar uma vez só) */
   pathOpen: boolean;
   /** moeda rara, árvore de habilidades e módulos; `bonus` é a soma deles no navio em uso */
   pearls: number; skills: SkillState; modules: ModuleState; bonus: Bonus;
-  /** cristais e equipamento (níveis das armas, extensões, pontos forjados) */
+  /** cristais e equipamento (canhões e o nível deles, extensões, pontos forjados) */
   crystals: number; gear: GearState;
   /** moedas regionais e peças de mapa */
   coins: Coins; pieces: Pieces;
@@ -101,7 +98,7 @@ export interface PlayerShip extends ShipBase {
 }
 
 export interface PlayerInit {
-  accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[]; weapons: WeaponKey[]; weapon: WeaponKey; missions: MissionState; pvpKills: number;
+  accountId: number; name: string; color: string; model: ShipModelKey; fleet: ShipModelKey[]; missions: MissionState; pvpKills: number;
   gold: number; kills: number; deaths: number; xp: number;
   stock: Stock; upgrades: Upgrades;
   pearls?: number; skills?: SkillState; modules?: ModuleState;
@@ -222,8 +219,6 @@ export interface PendingHit {
   dmg: number; ammo: AmmoKey | 'foguete' | 'arpao';
   /** atributos do atirador no momento do disparo; sem eles (foguete) o tiro sempre acerta */
   att?: CombatStats;
-  /** morteiro: cai neste ponto e atinge a área (o alvo pode ter saído de lá) */
-  at?: Vec; splash?: number;
 }
 export interface Mine { id: number; owner: number; x: number; y: number; armT: number; life: number }
 

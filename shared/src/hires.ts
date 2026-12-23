@@ -18,10 +18,10 @@ export const HIRE = {
   max: 2,
 } as const;
 export const HIRES: Record<HireKey, HireDef> = {
-  artilheiro: { name: 'Artilheiro-chefe', icon: '💥', desc: 'Veterano das baterias: os canhões batem mais forte e acertam mais.', bonus: { dmg: 0.08, acc: 0.02 }, level: 2, gold: 6000, pearls: 4 },
-  navegador: { name: 'Navegador', icon: '🧭', desc: 'Conhece as correntes: o navio anda mais rápido e desvia melhor.', bonus: { speed: 0.08, dodge: 0.02 }, level: 2, gold: 5000, pearls: 3 },
-  contramestre: { name: 'Contramestre', icon: '🔧', desc: 'Toca a tripulação: reparo bem mais rápido e casco mais firme.', bonus: { repair: 0.2, hp: 0.05 }, level: 3, gold: 7000, pearls: 4 },
-  intendente: { name: 'Intendente', icon: '📦', desc: 'Cuida do porão: mais ouro e mais saque nas caçadas.', bonus: { gold: 0.1, loot: 0.06 }, level: 3, gold: 9000, pearls: 5 },
+  artilheiro: { name: 'Artilheiro-chefe', icon: '💥', desc: 'Veterano das baterias: os canhões batem mais forte e acertam mais.', bonus: { dmg: 0.08, acc: 0.02 }, level: 2, gold: 60000, pearls: 400 },
+  navegador: { name: 'Navegador', icon: '🧭', desc: 'Conhece as correntes: o navio anda mais rápido e desvia melhor.', bonus: { speed: 0.08, dodge: 0.02 }, level: 2, gold: 50000, pearls: 300 },
+  contramestre: { name: 'Contramestre', icon: '🔧', desc: 'Toca a tripulação: reparo bem mais rápido e casco mais firme.', bonus: { repair: 0.2, hp: 0.05 }, level: 3, gold: 70000, pearls: 400 },
+  intendente: { name: 'Intendente', icon: '📦', desc: 'Cuida do porão: mais ouro e mais saque nas caçadas.', bonus: { gold: 0.1, loot: 0.06 }, level: 3, gold: 90000, pearls: 500 },
 };
 export const HIRE_KEYS = Object.keys(HIRES) as HireKey[];
 export const isHireKey = (k: unknown): k is HireKey => typeof k === 'string' && Object.hasOwn(HIRES, k);

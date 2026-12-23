@@ -28,7 +28,7 @@ async function setup(repo = new SqliteRepo(':memory:')) {
     send: (p, m) => { if (m.type === 'notice') note(p, m.text); },
     broadcast: () => {},
     progress: (p) => ({ accountId: p.accountId, gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, stock: p.stock, upgrades: p.upgrades, color: p.color,
-      shipModel: p.model, fleet: p.fleet, missions: p.missions, pvpKills: p.pvpKills, weapons: p.weapons, weapon: p.weapon, sea: 'principal',
+      shipModel: p.model, fleet: p.fleet, missions: p.missions, pvpKills: p.pvpKills, sea: 'principal',
       pearls: p.pearls, skills: p.skills, modules: p.modules }),
     changed: () => {},
     fortOwner: (k, c, sh, tw, lvl) => world.setFortOwner(k, c, sh, tw, lvl),
@@ -42,7 +42,7 @@ async function setup(repo = new SqliteRepo(':memory:')) {
   const captain = async (name: string, level = 30, gold = 0) => {
     const r = await auth.register(name, 'navegar1');
     if (!r.ok) throw new Error(r.error);
-    const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, weapons: ['bronze'], weapon: 'bronze', color: '#fff', model: 'sloop', fleet: ['sloop'],
+    const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
       missions: { active: {}, done: doneFor(level) }, gold, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
     p.level = playerLevel(p.missions.done);
     online.set(p.accountId, p);
@@ -100,7 +100,7 @@ test('torre com níveis: sobe com o cofre, reforça o forte, volta ao 1 ao troca
   const a = await captain('Lia');
   const ca = await clanWith('TRR', a);
   clans.fortTaken('farol', ca);
-  raw(ca).gold = 5_000_000; raw(ca).pearls = 5_000;
+  raw(ca).gold = 50_000_000; raw(ca).pearls = 500_000;
   clans.upgradeTower(a, 'farol');
   assert.match(last(a), /Construa uma torre/);
   clans.buildTower(a, 'farol', 'defensiva');

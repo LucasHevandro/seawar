@@ -70,7 +70,7 @@ export abstract class Movimento extends Itens {
       const d = Math.hypot(s.destX - s.x, s.destY - s.y), player = s.kind === 'player';
       // o capitão navega sempre na mesma velocidade, na curva e na chegada; só as criaturas e navios do mar freiam ao chegar
       const arrive = player ? 1 : clamp(d / 110, 0.15, 1);
-      const sp = s.speed * (s.slowT > 0 ? 0.45 : 1) * arrive * patchMul(this.map, s); // algas prendem, o degelo empurra
+      const sp = s.speed * (s.slowT > 0 ? s.slowTo : 1) * arrive * patchMul(this.map, s); // algas prendem, o degelo empurra
       if (player && d <= Math.max(12, sp * DT)) { s.x = s.destX; s.y = s.destY; s.destX = s.destY = null; s.vx = s.vy = 0; } // para no ponto, sem passar dele
       else if (d < 12) { s.destX = s.destY = null; }
       else {

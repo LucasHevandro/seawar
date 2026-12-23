@@ -1,7 +1,7 @@
 // Grupos de caça, regras de combate entre capitães e a divisão das recompensas.
 import {
   withArticle,
-  BOARD, BOSS_SHARE_MIN, CRYSTAL, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_STOCK, MODULES, MODULE_KEYS, PARTY, PIRATE_MODULE, PIRATE_PEARL, PVP, RAID,
+  BOARD, BOSS_SHARE_MIN, CRYSTAL, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_STOCK, MODULES, MODULE_KEYS, PARTY, PIRATE_MODULE, PVP, RAID,
   REP, SEASON, SEASONS, SEA_KEYS, factionHunting, levelPath, missionDef, partyShare, playerLevel, pvpBlock, pvpReward, rankFor, repTier, seaName,
   splitReward, xpGoal, type DesignKey,
   type PartyMember,
@@ -197,7 +197,7 @@ export abstract class Grupo extends Equipar {
     // almirante: o módulo raro vai para quem mais bateu
     const top = def.admiral ? [...shares].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
     for (const [p, share] of shares) {
-      const g = Math.max(1, Math.round(gold * share * (1 + p.bonus.gold))), x = Math.max(1, Math.round(xp * share * (1 + p.bonus.xp)));
+      const g = Math.max(1, Math.round(gold * share * (1 + p.bonus.gold))), x = Math.max(1, Math.round(xp * share * (1 + p.bonus.xp + p.bat.xp)));
       const tax = this.shared.clanTax?.(p.accountId, g) ?? 0;
       p.gold += g - tax;
       const parts = [`${g - tax} de ouro${tax ? ` (+${tax} ao cofre do clã)` : ''}`, `${x} XP`];
@@ -209,7 +209,7 @@ export abstract class Grupo extends Equipar {
         p.stock[drop.item] += qty;
         parts.push(`${qty} ${STOCK_NAME[drop.item][qty === 1 ? 0 : 1]}`);
       }
-      if (def.pearls) parts.push(this.addPearls(p, Math.floor(rand(def.pearls[0], def.pearls[1] + 1))));
+      if (def.pearls) parts.push(this.addPearls(p, Math.max(1, Math.round(rand(def.pearls[0], def.pearls[1]) * share * mul)))); // também se dividem
       const coin = MAPS[def.sea ?? this.map.key].coin;
       const prey = def.element ? factionHunting(def.element) : null;
       const coinMul = (boarded ? 2 : 1) * (prey ? 1 + REP.coin[repTier(p.rep[prey] ?? 0)] : 1);
@@ -230,8 +230,7 @@ export abstract class Grupo extends Equipar {
           : p === looter && !def.fort && Math.random() < (def.pirate ? GEM.pirate : GEM.creature(def.power)) ? this.randomGem(p, 1) : null;
         if (gem) parts.push(gem);
       }
-      if (p === looter && def.pirate && !def.admiral) { // pirata comum: às vezes uma pérola ou um módulo
-        if (Math.random() < PIRATE_PEARL * (boarded ? 2 : 1)) parts.push(this.addPearls(p, 1));
+      if (p === looter && def.pirate && !def.admiral) { // pirata comum: às vezes um módulo
         if (Math.random() < PIRATE_MODULE * (boarded ? 2 : 1)) {
           const common = MODULE_KEYS.filter((k) => !MODULES[k].rare), got = this.addModule(p, common[Math.floor(Math.random() * common.length)]!);
           if (got) parts.push(got);
@@ -269,8 +268,7 @@ export abstract class Grupo extends Equipar {
     const rank = rankFor(s.level, s.xp), won = rank - s.rank;
     if (won) {
       s.rank = rank;
-      this.refreshStats(s);
-      if (won > 0) this.ev.notify(s, `Posto ${rank}! ${won === 1 ? '1 ponto' : `${won} pontos`} de habilidade e casco mais resistente (${s.maxHp}).`, 'good');
+      if (won > 0) this.ev.notify(s, `Posto ${rank}! ${won === 1 ? '1 ponto' : `${won} pontos`} de habilidade para gastar.`, 'good');
     }
     this.checkPath(s, !hadGoal && s.xp >= goal);
   }

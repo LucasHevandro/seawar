@@ -8,7 +8,7 @@ export const MARKET = {
   maxListings: 8,
   /** parte do preço que fica com o mercado */
   tax: 0.05,
-  maxPrice: 10_000_000,
+  maxPrice: 100_000_000,
   /** dias até o anúncio vencer e os itens voltarem */
   days: 7,
   /** anúncios por página da lista */

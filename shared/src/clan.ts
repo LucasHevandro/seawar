@@ -6,7 +6,7 @@ import type { Bonus, BonusKey } from './progression.ts';
 
 export const CLAN = {
   /** fundar um clã */
-  foundLevel: 2, foundGold: 5000,
+  foundLevel: 2, foundGold: 50000,
   maxMembers: 25,
   /** segundos que um convite (de capitão ou de diplomacia) fica valendo */
   inviteTtl: 120, proposalTtl: 300,
@@ -17,7 +17,7 @@ export const CLAN = {
   maxPacts: 5,
   motdMax: 140,
   /** saldo máximo do cofre */
-  maxGold: 10_000_000, maxPearls: 99_999,
+  maxGold: 100000000, maxPearls: 9999900,
 } as const;
 
 export type ClanRank = 'lider' | 'oficial' | 'membro';
@@ -69,20 +69,20 @@ export interface FortDef {
   income: { gold: number; pearls: number };
 }
 export const FORTS: Record<FortKey, FortDef> = {
-  farol: { name: 'Forte do Farol', sea: 'principal', monster: 'forte_farol', at: { x: 7315, y: 4315 }, income: { gold: 400, pearls: 1 } },
-  recife: { name: 'Forte do Recife', sea: 'principal', monster: 'forte_farol', at: { x: 2130, y: 5610 }, income: { gold: 400, pearls: 1 } },
-  sentinela: { name: 'Forte da Sentinela', sea: 'principal', monster: 'forte_farol', at: { x: 6515, y: 6300 }, income: { gold: 400, pearls: 1 } },
-  correntes: { name: 'Forte das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 5546, y: 1602 }, income: { gold: 750, pearls: 2 } },
-  coral: { name: 'Forte do Coral', sea: 'correntes', monster: 'forte_correntes', at: { x: 1838, y: 5588 }, income: { gold: 750, pearls: 2 } },
-  tormenta: { name: 'Forte da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 5357, y: 5357 }, income: { gold: 1200, pearls: 3 } },
-  rochedo: { name: 'Forte do Rochedo Negro', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 1490, y: 2166 }, income: { gold: 1200, pearls: 3 } },
-  cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5583, y: 5471 }, income: { gold: 1800, pearls: 4 } },
-  basalto: { name: 'Forte de Basalto', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 1716, y: 1940 }, income: { gold: 1800, pearls: 4 } },
-  caldeira: { name: 'Forte da Caldeira', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5496, y: 1706 }, income: { gold: 1800, pearls: 4 } },
-  miragens: { name: 'Forte das Miragens', sea: 'miragens', monster: 'forte_miragens', at: { x: 5471, y: 5357 }, income: { gold: 2800, pearls: 6 } },
-  oasis: { name: 'Forte do Oásis', sea: 'miragens', monster: 'forte_miragens', at: { x: 1612, y: 1838 }, income: { gold: 2800, pearls: 6 } },
-  eclipse: { name: 'Forte do Eclipse', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 5372, y: 1858 }, income: { gold: 4200, pearls: 9 } },
-  penumbra: { name: 'Forte da Penumbra', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 1736, y: 5362 }, income: { gold: 4200, pearls: 9 } },
+  farol: { name: 'Forte do Farol', sea: 'principal', monster: 'forte_farol', at: { x: 7315, y: 4315 }, income: { gold: 4000, pearls: 100 } },
+  recife: { name: 'Forte do Recife', sea: 'principal', monster: 'forte_farol', at: { x: 2130, y: 5610 }, income: { gold: 4000, pearls: 100 } },
+  sentinela: { name: 'Forte da Sentinela', sea: 'principal', monster: 'forte_farol', at: { x: 6515, y: 6300 }, income: { gold: 4000, pearls: 100 } },
+  correntes: { name: 'Forte das Correntes', sea: 'correntes', monster: 'forte_correntes', at: { x: 5546, y: 1602 }, income: { gold: 7500, pearls: 200 } },
+  coral: { name: 'Forte do Coral', sea: 'correntes', monster: 'forte_correntes', at: { x: 1838, y: 5588 }, income: { gold: 7500, pearls: 200 } },
+  tormenta: { name: 'Forte da Tormenta', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 5357, y: 5357 }, income: { gold: 12000, pearls: 300 } },
+  rochedo: { name: 'Forte do Rochedo Negro', sea: 'tormenta', monster: 'forte_tormenta', at: { x: 1490, y: 2166 }, income: { gold: 12000, pearls: 300 } },
+  cinzas: { name: 'Forte das Cinzas', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5583, y: 5471 }, income: { gold: 18000, pearls: 400 } },
+  basalto: { name: 'Forte de Basalto', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 1716, y: 1940 }, income: { gold: 18000, pearls: 400 } },
+  caldeira: { name: 'Forte da Caldeira', sea: 'cinzas', monster: 'forte_cinzas', at: { x: 5496, y: 1706 }, income: { gold: 18000, pearls: 400 } },
+  miragens: { name: 'Forte das Miragens', sea: 'miragens', monster: 'forte_miragens', at: { x: 5471, y: 5357 }, income: { gold: 28000, pearls: 600 } },
+  oasis: { name: 'Forte do Oásis', sea: 'miragens', monster: 'forte_miragens', at: { x: 1612, y: 1838 }, income: { gold: 28000, pearls: 600 } },
+  eclipse: { name: 'Forte do Eclipse', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 5372, y: 1858 }, income: { gold: 42000, pearls: 900 } },
+  penumbra: { name: 'Forte da Penumbra', sea: 'eclipse', monster: 'forte_eclipse', at: { x: 1736, y: 5362 }, income: { gold: 42000, pearls: 900 } },
 };
 export const FORT_KEYS = Object.keys(FORTS) as FortKey[];
 export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && Object.hasOwn(FORTS, v);
@@ -134,7 +134,7 @@ export const taxCap = (forts: number) => Math.min(TAX.max, TAX.base + TAX.perFor
 
 // ---------- frota mercenária ----------
 /** Contratada com o cofre: navios que escoltam quem contratou e atiram no alvo dele. */
-export const MERC = { ships: 3, minutes: 10, gold: 60_000, pearls: 20, clanLevel: 3, follow: 160, cooldown: 120 } as const;
+export const MERC = { ships: 3, minutes: 10, gold: 600000, pearls: 2000, clanLevel: 3, follow: 160, cooldown: 120 } as const;
 
 /** Preço de uma torre, pago do cofre: cresce com a renda do forte. */
 export const towerCost = (k: FortKey) => ({ gold: FORTS[k].income.gold * 25, pearls: FORTS[k].income.pearls * 5 });
@@ -170,15 +170,15 @@ export interface PerkDef {
 export const PERK_MAX = 3;
 export const PERKS: Record<PerkKey, PerkDef> = {
   tesouro: { name: 'Tesouro comum', icon: '💰', desc: 'Mais ouro nas caçadas para todos os membros.', stat: 'gold', per: 0.03,
-    level: [2, 5, 8], cost: [{ gold: 15000, pearls: 5 }, { gold: 45000, pearls: 15 }, { gold: 120000, pearls: 40 }] },
+    level: [2, 5, 8], cost: [{ gold: 150000, pearls: 500 }, { gold: 450000, pearls: 1500 }, { gold: 1200000, pearls: 4000 }] },
   saber: { name: 'Diário de bordo', icon: '📘', desc: 'Mais experiência para todos os membros.', stat: 'xp', per: 0.03,
-    level: [2, 5, 8], cost: [{ gold: 15000, pearls: 5 }, { gold: 45000, pearls: 15 }, { gold: 120000, pearls: 40 }] },
+    level: [2, 5, 8], cost: [{ gold: 150000, pearls: 500 }, { gold: 450000, pearls: 1500 }, { gold: 1200000, pearls: 4000 }] },
   carpinteiros: { name: 'Carpinteiros', icon: '🔨', desc: 'Reparo mais rápido para todos os membros.', stat: 'repair', per: 0.08,
-    level: [1, 4, 7], cost: [{ gold: 8000, pearls: 2 }, { gold: 30000, pearls: 10 }, { gold: 90000, pearls: 30 }] },
+    level: [1, 4, 7], cost: [{ gold: 80000, pearls: 200 }, { gold: 300000, pearls: 1000 }, { gold: 900000, pearls: 3000 }] },
   artilheiros: { name: 'Escola de artilheiros', icon: '🎯', desc: 'Mais acerto dos canhões para todos os membros.', stat: 'acc', per: 0.01,
-    level: [3, 6, 9], cost: [{ gold: 25000, pearls: 8 }, { gold: 70000, pearls: 25 }, { gold: 160000, pearls: 60 }] },
+    level: [3, 6, 9], cost: [{ gold: 250000, pearls: 800 }, { gold: 700000, pearls: 2500 }, { gold: 1600000, pearls: 6000 }] },
   saqueadores: { name: 'Faro de saqueador', icon: '🧭', desc: 'Mais chance de saque para todos os membros.', stat: 'loot', per: 0.04,
-    level: [3, 6, 10], cost: [{ gold: 25000, pearls: 8 }, { gold: 70000, pearls: 25 }, { gold: 200000, pearls: 80 }] },
+    level: [3, 6, 10], cost: [{ gold: 250000, pearls: 800 }, { gold: 700000, pearls: 2500 }, { gold: 2000000, pearls: 8000 }] },
 };
 export const PERK_KEYS = Object.keys(PERKS) as PerkKey[];
 export const isPerkKey = (v: unknown): v is PerkKey => typeof v === 'string' && Object.hasOwn(PERKS, v);
