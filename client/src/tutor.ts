@@ -63,7 +63,7 @@ function hint(step: TutorStep, me: MeSnap): Hint {
       const [k, n] = list[0] ?? [];
       if (!k) return { text: `Você está sem missão: abra Missões (${key('missions')}) e aceite uma.`, glow: open('win-missoes') ? [`#missionsBody [data-m="accept"]`] : ['#menu [data-open="missoes"]'] };
       const g = missionDef(k).goal;
-      return { ...(g.kind === 'kill' ? hunt(me) : {}), text: `Continue a missão: ${n} de ${g.count}. O quadro de missões ao lado mostra quanto falta.` };
+      return g.kind === 'kill' ? { ...hunt(me), text: `Continue a missão: ${n} de ${g.count}. A seta aponta a próxima criatura.` } : { text: `Continue a missão: ${n} de ${g.count}. A janela Missões diz o que falta.` };
     }
   }
 }

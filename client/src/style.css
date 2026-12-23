@@ -1440,6 +1440,8 @@ body.pop-open #buffs, body.pop-open #edgeGo { visibility: hidden; }
 #tutor button[data-tu] { display: block; margin-left: auto; padding: 3px 12px; font: inherit; font-size: 12px; color: #ecdfc4; background: #241a11; border: 1px solid #6b5334; border-radius: 2px; cursor: pointer; }
 #tutor button[data-tu]:hover { border-color: var(--gold); color: #fff; }
 body.in-run #tutor, body:not(.playing) #tutorArrow { display: none; }
+/* em tela pequena não cabem os dois: o roteiro já diz quanto falta da missão */
+@media (max-width: 1060px), (max-height: 760px) { #tutor:not([hidden]) ~ #missionPanel { display: none; } }
 #tutorArrow { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
 #tutorArrow[hidden] { display: none; }
 #tutorArrow i { position: absolute; left: -15px; top: -34px; width: 30px; height: 30px; background: #ffd980; clip-path: polygon(35% 0, 65% 0, 65% 50%, 100% 50%, 50% 100%, 0 50%, 35% 50%); filter: drop-shadow(0 0 1px #000); animation: tutBob .7s ease-in-out infinite alternate; }
