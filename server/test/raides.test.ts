@@ -128,7 +128,7 @@ test('Fenda: cada onda vencida paga selos, e o baú também', () => {
   for (const m of wave()) hit(world, m, 1e7, p);
   ticks(world, 4);
   assert.equal(p.coins.selo, BONUS_MAPS.fenda.waveCoin!.n);
-  assert.equal(BONUS_MAPS.fenda.chest.coins?.key, 'selo');
+  assert.ok(BONUS_MAPS.fenda.chest.coins?.some((c) => c.key === 'selo'));
 });
 
 test('Loja da Fenda: os selos valem em qualquer mar; as moedas dos mares, só no mar delas', () => {

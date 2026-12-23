@@ -181,7 +181,7 @@ export abstract class Combate extends Grupo {
     }
     let warded = 0; // nos capitães, a Couraça segura parte
     if (target.kind === 'player') {
-      const a = absorb(amount, target.ward);
+      const a = absorb(amount, target.ward, ammo && isAmmoKey(ammo) ? AMMO[ammo].siege : 0);
       warded = a.ward; target.ward -= a.ward; amount = a.hp;
     }
     target.hp -= amount;

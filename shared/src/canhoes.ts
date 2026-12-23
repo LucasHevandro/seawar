@@ -2,7 +2,7 @@
 import { SHIP_KEYS, SHIP_MODELS, type ShipModelKey } from './constants.ts';
 import { mulPrice, type Price } from './precos.ts';
 
-export type CannonKey = 'ferro' | 'almirante' | 'relampago' | 'quebramar';
+export type CannonKey = 'ferro' | 'almirante' | 'relampago' | 'quebramar' | 'soberano';
 export interface CannonStats {
   /** dano da peça, somado ao da bala */
   dmg: number;
@@ -22,8 +22,12 @@ export interface CannonDef extends CannonStats {
   price: Price; up: Price;
   /** sucata de cada melhoria e a que uma peça rende ao ser desmanchada em cada nível */
   upScrap: number[]; melt: number[];
+  /** plantas da Fenda que cada melhoria gasta, e o nível de capitão para as duas últimas */
+  plans?: number; lateLevel?: number;
   /** alcance a mais, em células */
   range?: number;
+  /** sobrecarga: dano a mais na salva de elite depois de `OVERLOAD.every` salvas de elite, com a bateria toda deste tipo */
+  over?: number;
   /** o que cada nível soma */
   per: CannonStats;
   /** experiência a mais com a bateria toda deste tipo */
@@ -42,10 +46,15 @@ export const CANNONS: Record<CannonKey, CannonDef> = {
   quebramar: { name: 'Canhão quebra-mar', desc: 'Peça de cerco, de cano longo: atira de mais longe e rasga qualquer costado.', icon: '🌊', tier: 4, level: 20, price: { dobrao: 120 }, up: { dobrao: 48 }, upScrap: [75, 150, 225, 300, 375], melt: [50, 75, 100, 125, 150, 175], range: 1,
     dmg: 95, elite: 1.65, cooldown: 4.6, acc: 0.06, crit: 0.16, critDmg: 0.45,
     per: { dmg: 9, elite: 0.08, cooldown: -0.12, acc: 0.01, crit: 0.02, critDmg: 0.05 } },
+  soberano: { name: 'Canhão soberano', desc: 'O maior canhão dos mares. Alcança mais longe e entra em sobrecarga: depois de 10 salvas de elite, a seguinte sai com 25% a mais de dano. Cada melhoria pede uma planta da Fenda Vulcânica.', icon: '👑', tier: 5, level: 32, price: { dobrao: 350 }, up: { dobrao: 140 }, upScrap: [135, 270, 405, 540, 675], melt: [90, 135, 180, 225, 270, 315], range: 2, over: 0.25, plans: 1, lateLevel: 35,
+    dmg: 130, elite: 2, cooldown: 4, acc: 0.08, crit: 0.2, critDmg: 0.6,
+    per: { dmg: 12, elite: 0.1, cooldown: -0.1, acc: 0.012, crit: 0.025, critDmg: 0.06 } },
 };
 export const CANNON_KEYS = Object.keys(CANNONS) as CannonKey[];
 export const isCannonKey = (k: unknown): k is CannonKey => typeof k === 'string' && Object.hasOwn(CANNONS, k);
 export const CANNON_MAX_LEVEL = 5;
+/** Sobrecarga: depois de tantas salvas com munição de elite, a seguinte sai mais forte. */
+export const OVERLOAD = { every: 10 } as const;
 /** Todo capitão tem ao menos estes: a bateria da chalupa. */
 export const START_CANNONS = 20;
 /** Teto de peças de cada tipo (o maior navio, com todos os slots). */
@@ -114,23 +123,25 @@ export function cannonAt(k: CannonKey, lvl: number): CannonStats {
   return { dmg: v('dmg'), elite: v('elite'), cooldown: v('cooldown'), acc: v('acc'), crit: v('crit'), critDmg: v('critDmg') };
 }
 /** Preço de levar todos os canhões deste tipo ao nível seguinte (null = já no máximo). */
-export const cannonUpCost = (k: CannonKey, cur: number): Price | null => (cur >= CANNON_MAX_LEVEL ? null : { ...mulPrice(CANNONS[k].up, cur + 1), sucata: CANNONS[k].upScrap[cur]! });
+export const cannonUpCost = (k: CannonKey, cur: number): Price | null => (cur >= CANNON_MAX_LEVEL ? null : { ...mulPrice(CANNONS[k].up, cur + 1), sucata: CANNONS[k].upScrap[cur]!, ...(CANNONS[k].plans ? { planta: CANNONS[k].plans } : {}) });
+/** Nível de capitão que a próxima melhoria pede (0 = nenhum): as duas últimas dos canhões de fim de jogo. */
+export const cannonUpLevel = (k: CannonKey, cur: number) => (cur >= CANNON_MAX_LEVEL - 2 ? CANNONS[k].lateLevel ?? 0 : 0);
 /** Peças deste tipo que dá para desmanchar: as que não estão no navio (as 20 de ferro da chalupa ficam sempre). */
 export const meltable = (c: CannonState, ship: ShipModelKey, k: CannonKey) =>
   Math.max(0, Math.min(spareCannons(c, ship, k), (c.own[k] ?? 0) - (k === 'ferro' ? START_CANNONS : 0)));
 
 /** A bateria inteira vista como uma peça só: `n` canhões com a média dos atributos. */
-export interface Battery extends CannonStats { n: number; xp: number; /** alcance a mais, em células */ range: number }
+export interface Battery extends CannonStats { n: number; xp: number; /** alcance a mais, em células */ range: number; /** dano a mais na salva em sobrecarga */ over: number }
 export function batteryOf(c: CannonState, levels: CannonLevels, ship: ShipModelKey): Battery {
   const fit = fitCannons(c, ship, c.fit[ship]), n = countCannons(fit);
-  const sum: Battery = { n, dmg: 0, elite: 0, cooldown: 0, acc: 0, crit: 0, critDmg: 0, xp: 0, range: 0 };
+  const sum: Battery = { n, dmg: 0, elite: 0, cooldown: 0, acc: 0, crit: 0, critDmg: 0, xp: 0, range: 0, over: 0 };
   if (!n) return { ...sum, elite: 1, cooldown: CANNONS.ferro.cooldown };
   for (const k of CANNON_KEYS) {
     const share = (fit[k] ?? 0) / n;
     if (!share) continue;
     const s = cannonAt(k, levels[k] ?? 0);
     for (const a of ['dmg', 'elite', 'cooldown', 'acc', 'crit', 'critDmg'] as const) sum[a] += s[a] * share;
-    sum.xp += (CANNONS[k].xp ?? 0) * share; sum.range += (CANNONS[k].range ?? 0) * share;
+    sum.xp += (CANNONS[k].xp ?? 0) * share; sum.range += (CANNONS[k].range ?? 0) * share; sum.over += (CANNONS[k].over ?? 0) * share;
   }
   return sum;
 }

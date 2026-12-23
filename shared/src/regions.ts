@@ -6,14 +6,16 @@ import type { BonusMapKey } from './bonus.ts';
 import type { DesignKey } from './trophies.ts';
 
 export type CoinKey = 'obsidiana' | 'ambar' | 'estilha' | 'selo' | 'ficha' | 'insignia'
-  | 'floco' | 'concha' | 'medalha' | 'vela' | 'dobrao' | 'sucata';
+  | 'floco' | 'concha' | 'medalha' | 'vela' | 'dobrao' | 'sucata' | 'planta';
 export interface CoinDef { /** moeda da progressão: compra em toda a loja, não tem mercado próprio */ main?: true; name: [string, string]; sea: MapKey; icon: string; desc: string; /** mercado em todos os mares, com este nome */ anyPort?: true; shop?: string;
   /** moeda de temporada: o mercado só abre na temporada e a sobra vira ouro depois */ season?: true }
 export const COINS: Record<CoinKey, CoinDef> = {
   dobrao: { name: ['dobrão', 'dobrões'], sea: 'tormenta', icon: '◉', main: true,
-    desc: 'Ouro pesado de guerra. Vem dos piratas da Tormenta em diante, dos almirantes e do Cemitério de Naufrágios. Paga cascos grandes, canhões quebra-mar, lanternas e o fim dos talentos e dos slots.' },
+    desc: 'Ouro pesado de guerra. Vem dos piratas da Tormenta em diante, dos almirantes, do Cemitério de Naufrágios e da Fenda Vulcânica. Paga cascos grandes, canhões quebra-mar e soberanos, balas de cinza viva, lanternas, gemas do nível 8 ao 10 e o fim dos talentos e dos slots.' },
   sucata: { name: ['sucata', 'sucatas'], sea: 'principal', icon: '⚙', main: true,
     desc: 'Bronze e ferro para subir o nível dos canhões. Vem dos navios piratas e do desmanche de canhões guardados.' },
+  planta: { name: ['planta de canhão', 'plantas de canhão'], sea: 'fenda', icon: '▤', main: true,
+    desc: 'Desenho de fundição achado no baú da Fenda Vulcânica. Cada melhoria dos canhões soberanos gasta uma.' },
   obsidiana: { name: ['obsidiana', 'obsidianas'], sea: 'cinzas', icon: '◆',
     desc: 'Lasca de vidro vulcânico. Só as criaturas do Mar das Cinzas soltam, e só o Mercado das Cinzas aceita.' },
   ambar: { name: ['âmbar', 'âmbares'], sea: 'miragens', icon: '⬢',
@@ -39,7 +41,7 @@ export const COIN_KEYS = Object.keys(COINS) as CoinKey[];
 export const isCoinKey = (k: unknown): k is CoinKey => typeof k === 'string' && Object.hasOwn(COINS, k);
 export const MAX_COINS = 999_999;
 export type Coins = Record<CoinKey, number>;
-export const NO_COINS: Coins = { obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0, dobrao: 0, sucata: 0 };
+export const NO_COINS: Coins = { obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0, dobrao: 0, sucata: 0, planta: 0 };
 export function normalizeCoins(raw: unknown): Coins {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...NO_COINS };
   for (const k of COIN_KEYS) out[k] = Math.max(0, Math.min(MAX_COINS, Math.floor(Number(r[k]) || 0)));
@@ -65,7 +67,7 @@ export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
   kits: { name: 'Caixa de reparo', desc: '2 kits de reparo.', coin: 'obsidiana', price: 12, give: { stock: { kit: 2 } } },
   escudos: { name: 'Escudos de basalto', desc: '2 escudos.', coin: 'obsidiana', price: 20, give: { stock: { escudo: 2 } } },
   presas: { name: 'Balas de presa', desc: '800 balas de presa (munição de elite contra criaturas).', coin: 'obsidiana', price: 30, give: { stock: { presa: 800 } } },
-  peca_fenda: { name: 'Peça da Fenda Vulcânica', desc: 'Uma peça do mapa da Fenda Vulcânica.', coin: 'obsidiana', price: 35, give: { pieces: { fenda: 1 } } },
+  peca_fenda: { name: '5 cartas náuticas', desc: 'Abrem o Cemitério de Naufrágios e a Fenda Vulcânica.', coin: 'obsidiana', price: 35, give: { pieces: { naufragios: 5 } } },
   ambar_cristais: { name: 'Baú de cristais', desc: '10 cristais.', coin: 'ambar', price: 30, give: { crystals: 10 } },
   ambar_perolas: { name: 'Colar de pérolas', desc: '300 pérolas.', coin: 'ambar', price: 75, give: { pearls: 300 } },
   ambar_polvora: { name: 'Barril de pólvora fina', desc: '60 cargas de pólvora fina.', coin: 'ambar', price: 25, give: { stock: { polvora: 60 } } },
@@ -80,7 +82,7 @@ export const REGION_SHOP: Record<RegionOfferKey, RegionOffer> = {
   selo_abismo: { name: 'Peça da Garganta Abissal', desc: 'Uma peça do mapa de grupo da Garganta Abissal.', coin: 'selo', price: 20, give: { pieces: { abismo: 1 } } },
   ficha_bilhetes: { name: 'Bilhetes das Brumas', desc: '2 bilhetes das Brumas.', coin: 'ficha', price: 8, give: { stock: { bilhete: 2 } } },
   ficha_foguetes: { name: 'Fogos de festa', desc: '20 foguetes.', coin: 'ficha', price: 6, give: { stock: { foguete: 20 } } },
-  ficha_gemas: { name: 'Peças de mapa', desc: '2 peças do Cemitério de Naufrágios.', coin: 'ficha', price: 10, give: { pieces: { naufragios: 2 } } },
+  ficha_gemas: { name: '2 cartas náuticas', desc: 'Abrem o Cemitério de Naufrágios e a Fenda Vulcânica.', coin: 'ficha', price: 10, give: { pieces: { naufragios: 2 } } },
   ficha_perolas: { name: 'Pérolas de festa', desc: '300 pérolas.', coin: 'ficha', price: 15, give: { pearls: 300 } },
   floco_design: { name: 'Design: Lanternas Geladas', desc: 'Casco branco com lanternas azuis (Oficina, aba Designs).', coin: 'floco', price: 90, give: { design: 'lanternas_geladas' } },
   floco_geada: { name: '3000 balas de geada', desc: 'Munição de gelo (fere mais as criaturas de fogo).', coin: 'floco', price: 25, give: { stock: { geada: 3000 } } },

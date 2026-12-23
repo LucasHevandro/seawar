@@ -3,7 +3,7 @@ import type { Spot } from '../../db/repo.ts';
 import {
   BONUS_MAPS, BOSS_RESPAWN, FORTS, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_ACH, NO_COINS, NO_COOLDOWNS, NO_MODULES, NO_PIECES,
   NO_SKILLS, RAID, RESPAWN_HP, SHIP_MODELS, WRECK, achDef, addBonus, batteryOf, bestBattery, bonusOf, cloneAch, cloneCrew, cloneDesigns, cloneGear, cloneModules, cloneSkills, cloneWorkshop,
-  hireBonus, isBonusKey, cloneMissions, newGear, newWorkshop, playerLevel, rankFor, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type TestGoal, type CoinKey,
+  hireBonus, isBonusKey, missing, priceText, type Price, cloneMissions, newGear, newWorkshop, playerLevel, rankFor, shipStats, splitReward, trophyBonus, workshopBonus, type BonusDef, type TestGoal, type CoinKey,
   type FortKey, type MapDef, type ModuleState, type MonsterDef, type MonsterKey, type RunSnap, type ShipSnap, type SkillState,
 } from '@seawar/shared';
 import { dist, clamp, rand, newShared, type Vec, type ShipBase, type PlayerShip, type PlayerInit, type NpcShip, type Ship, type WorldEvents, type PendingHit, type Mine, type SharedState, type Fort } from './comum.ts';
@@ -120,7 +120,7 @@ export abstract class Base {
       stock: { ...p.stock }, upgrades: { ...p.upgrades }, itemCd: { ...NO_COOLDOWNS }, shieldT: 0, smokeT: 0, passives: new Set(), partyId: null,
       gold: p.gold, kills: p.kills, deaths: p.deaths, xp: p.xp, level, rank, pvpKills: p.pvpKills,
       pearls: p.pearls ?? 0, skills, modules, bonus, crystals: p.crystals ?? 0, gear,
-      coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, bonusCd: null, regatta: null,
+      coins: { ...NO_COINS, ...p.coins }, pieces: { ...NO_PIECES, ...p.pieces }, heat: 0, bonusCd: null, regatta: null,
       ach: cloneAch(p.ach ?? NO_ACH), hires: { ...p.hires }, rep: { ...p.rep }, trophies: [...(p.trophies ?? [])], crew: cloneCrew(p.crew ?? {}),
       designs: cloneDesigns(p.designs ?? { owned: [], on: null }), ws: p.workshop ? cloneWorkshop(p.workshop) : newWorkshop(), div: null, clanId: p.clanId ?? null, clanTag: p.clanTag ?? null,
     };
@@ -159,6 +159,15 @@ export abstract class Base {
   clanChanged(s: PlayerShip) { this.refreshStats(s); }
   /** Bônus de fora do navio: benefícios do clã e oficiais contratados. */
   extraBonus(s: PlayerShip) { return addBonus(addBonus(addBonus(this.shared.clanBonus(s.clanId), hireBonus(s.hires)), workshopBonus(s.ws)), trophyBonus(s.trophies)); }
+
+  // ---------- pagamento ----------
+  /** Cobra um preço em qualquer mistura de moedas: tudo ou nada, com aviso do que falta. */
+  protected pay(s: PlayerShip, p: Price): boolean {
+    const lack = missing(p, { gold: s.gold, pearls: s.pearls, dobrao: s.coins.dobrao, sucata: s.coins.sucata, planta: s.coins.planta });
+    if (lack) { this.ev.notify(s, `Não dá para pagar: faltam ${priceText(lack)}.`, 'bad'); return false; }
+    s.gold -= p.gold ?? 0; s.pearls -= p.pearls ?? 0; s.coins.dobrao -= p.dobrao ?? 0; s.coins.sucata -= p.sucata ?? 0; s.coins.planta -= p.planta ?? 0;
+    return true;
+  }
 
   // ---------- oficiais contratados ----------
   /** relógio real em ms (os testes trocam): contratos vencem por ele */

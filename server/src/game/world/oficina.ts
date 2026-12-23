@@ -1,7 +1,7 @@
 // Oficina do navio, conquistas, oficiais, troféus, expedições, designs e o Caldeirão.
 import {
-  ACH_KEYS, BONUS_MAPS, CAPTAINS, CAULDRON, CAULDRON_ELITE, CREW, DECK, DECKS, DESIGNS, EXPEDITIONS, GEM, GEM_KEYS, HIRE, HIRES, MAX_PIECES, MAX_STOCK,
-  PETS, PIECES, PIECE_MAPS, TROPHIES, achDef, bonusName, cauldronCost, gemId, gemName, isAchKey, isCaptainKey, isDeckKey, isDesignKey, isExpeditionKey,
+  ACH_KEYS, BONUS_MAPS, CAPTAINS, CAULDRON, CAULDRON_ELITE, CREW, DECK, DECKS, DESIGNS, EXPEDITIONS, GEM, GEMS, GEM_KEYS, GEM_SLOTS, gemFusePrice, mulPrice, HIRE, HIRES, MAX_PIECES, MAX_STOCK,
+  PETS, PIECES, PIECE_KINDS, TROPHIES, achDef, bonusName, cauldronCost, gemId, gemName, isAchKey, isCaptainKey, isDeckKey, isDesignKey, isExpeditionKey,
   isGemKey, isHireKey, isPetKey, isPieceKey, isTrophyKey, parseGem, pieceUpCost, piecesNeeded, priceWith, rollCauldron, shelvesFor, slotUpCost, swapDesign,
   tripHours, trophyUnlocked, type AchMeasure, type AchStat, type CauldronPrize, type CauldronPrizeKey, type DesignKey, type GemId, type GemKey,
   type Hires,
@@ -19,7 +19,7 @@ export abstract class Oficina extends Tesouros {
     return `gema ${gemName(id)}`;
   }
   protected randomGem(p: PlayerShip, lvl: number) { return this.addGem(p, GEM_KEYS[Math.floor(Math.random() * GEM_KEYS.length)]!, lvl); }
-  commandWorkshop(s: PlayerShip, msg: { action: string; deck?: unknown; slot?: unknown; piece?: unknown; gem?: unknown; id?: unknown; where?: unknown; pet?: unknown }) {
+  commandWorkshop(s: PlayerShip, msg: { action: string; deck?: unknown; slot?: unknown; piece?: unknown; gem?: unknown; id?: unknown; n?: unknown; pet?: unknown }) {
     if (s.dead) return;
     const w = s.ws, no = (t: string) => { this.ev.notify(s, t, 'bad'); };
     const done = (t?: string) => { this.refreshStats(s); if (t) this.ev.notify(s, t, 'good'); this.ev.progress(s); };
@@ -73,11 +73,12 @@ export abstract class Oficina extends Tesouros {
       }
       case 'gemBuy': {
         if (!isGemKey(msg.gem)) return;
-        if (s.pearls < GEM.pearls) return no(`Uma gema custa ${GEM.pearls} pérolas.`);
-        const got = this.addGem(s, msg.gem, 1);
-        if (!got) return no('Você já tem gemas demais dessa.');
-        s.pearls -= GEM.pearls;
-        return done(`Você comprou: ${got}.`);
+        const id = gemId(msg.gem, 1), n = msg.n === undefined ? 1 : Number(msg.n), have = w.bag[id] ?? 0;
+        if (!GEM.packs.includes(n)) return;
+        if (have + n > GEM.maxBag) return no('Você já tem gemas demais dessa.');
+        if (!this.pay(s, { pearls: GEM.pearls * n })) return;
+        w.bag[id] = have + n;
+        return done(`Você comprou: ${n}× ${gemName(id)}.`);
       }
       case 'gemFuse': {
         const g = parseGem(msg.id);
@@ -86,25 +87,26 @@ export abstract class Oficina extends Tesouros {
         if (g.lvl >= GEM.maxLevel) return no('Essa gema já está no nível máximo.');
         if (g.lvl >= GEM.highLevel && s.level < GEM.highPlayer) return no(`Gemas acima do nível ${GEM.highLevel} pedem capitão nível ${GEM.highPlayer}.`);
         if ((w.bag[id] ?? 0) < GEM.fuse) return no(`Fundir pede ${GEM.fuse} gemas iguais guardadas.`);
-        const price = GEM.fuseGold(g.lvl);
-        if (s.gold < price) return no(`Ouro insuficiente: fundir custa ${price}.`);
-        const next = gemId(g.k, g.lvl + 1);
-        if ((w.bag[next] ?? 0) >= GEM.maxBag) return no('Você já tem gemas demais do nível seguinte.');
-        s.gold -= price;
-        w.bag[id] = (w.bag[id] ?? 0) - GEM.fuse;
+        const next = gemId(g.k, g.lvl + 1), want = msg.n === undefined ? 1 : Math.floor(Number(msg.n));
+        if (!(want >= 1)) return;
+        const n = Math.min(want, Math.floor(w.bag[id]! / GEM.fuse), GEM.maxBag - (w.bag[next] ?? 0)); // várias de uma vez
+        if (n < 1) return no('Você já tem gemas demais do nível seguinte.');
+        if (!this.pay(s, mulPrice(gemFusePrice(g.lvl), n))) return;
+        w.bag[id] = w.bag[id]! - GEM.fuse * n;
         if (!w.bag[id]) delete w.bag[id];
-        w.bag[next] = (w.bag[next] ?? 0) + 1;
-        return done(`Fundiu ${GEM.fuse} gemas: ${gemName(next)}.`);
+        w.bag[next] = (w.bag[next] ?? 0) + n;
+        return done(`Fundiu ${GEM.fuse * n} gemas: ${n}× ${gemName(next)}.`);
       }
       case 'gemFit': case 'gemUnfit': {
-        const arr = msg.where === 'pet' ? w.pet : msg.where === 'ship' ? w.ship : null;
-        if (!arr || !(slot >= 0 && slot < arr.length)) return;
+        const arr = w.ship, type = GEM.slots[slot];
+        if (!type) return;
         const back = (id: GemId | null) => { if (id) w.bag[id] = (w.bag[id] ?? 0) + 1; };
         if (msg.action === 'gemUnfit') { back(arr[slot]!); arr[slot] = null; return done(); }
         const g = parseGem(msg.id);
         if (!g) return;
         const id = gemId(g.k, g.lvl);
         if (!w.bag[id]) return no('Essa gema não está guardada.');
+        if (GEMS[g.k].slot !== type) return no(`${GEMS[g.k].name} só cabe em encaixe de ${GEM_SLOTS[GEMS[g.k].slot]}.`);
         w.bag[id]! -= 1;
         if (!w.bag[id]) delete w.bag[id];
         back(arr[slot]!);
@@ -202,7 +204,7 @@ export abstract class Oficina extends Tesouros {
         s.stock[a] += q; return `${q} ${STOCK_NAME[a][1]}`;
       }
       case 'peca': {
-        const open = PIECE_MAPS.filter((m) => s.level >= BONUS_MAPS[m].minLevel && s.pieces[m] < MAX_PIECES);
+        const open = PIECE_KINDS.filter((m) => s.level >= BONUS_MAPS[m].minLevel && s.pieces[m] < MAX_PIECES);
         if (!open.length) { s.crystals += 4; return '4 cristais (nenhum mapa bônus aberto para o seu nível)'; }
         const m = open[Math.floor(Math.random() * open.length)]!; s.pieces[m]++;
         return `${m === 'naufragios' ? '1 carta náutica' : `1 peça ${bonusName(m, 'do')}`} (${s.pieces[m]}/${piecesNeeded(m)})`;
@@ -272,7 +274,10 @@ export abstract class Oficina extends Tesouros {
         const q = Math.min(r([it.min, it.max], loot), MAX_STOCK - s.stock[it.item]);
         if (q > 0) { s.stock[it.item] += q; parts.push(`${q} ${STOCK_NAME[it.item][q === 1 ? 0 : 1]}`); }
       }
-      if (e.piece && Math.random() < e.piece.chance * loot && s.pieces[e.piece.map] < MAX_PIECES) { s.pieces[e.piece.map]++; parts.push(`1 peça ${bonusName(e.piece.map, 'do')}`); }
+      if (e.piece && Math.random() < e.piece.chance * loot) {
+        const { map, n } = e.piece, got = Math.min(n, MAX_PIECES - s.pieces[map]);
+        if (got > 0) { s.pieces[map] += got; parts.push(map === 'naufragios' ? `${got} cartas náuticas` : `${got} peças ${bonusName(map, 'do')}`); }
+      }
       if (e.gem && Math.random() < e.gem * loot) { const g = this.randomGem(s, 2); if (g) parts.push(g); }
       delete m.trip;
       if (m.lvl < CREW.maxLevel) {

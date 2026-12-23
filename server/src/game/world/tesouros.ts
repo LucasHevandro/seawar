@@ -1,7 +1,7 @@
 // O que boia no mar (baús, brilhos, destroços), criaturas de evento e a Regata das Boias.
 import {
   withArticle,
-  BONUS_MAPS, CARTAS, FESTA, FORT_PERKS, GLINT, LEAGUE, MAX_PIECES, MAX_STOCK, MEDAL_ICON, PEARL_RACE, PIECE_MAPS, REGATTA, WRECK, courseLength, fmtRace,
+  BONUS_MAPS, CARTAS, FESTA, FORT_PERKS, GLINT, LEAGUE, MAX_PIECES, MAX_STOCK, MEDAL_ICON, PEARL_RACE, PIECE_KINDS, REGATTA, WRECK, courseLength, fmtRace,
   piecesNeeded, regattaCourse, regattaMedal, regattaTimes, seaName, seasonKey, type MonsterKey, type StockKey,
 } from '@seawar/shared';
 import { DT, STOCK_NAME, dist, rand, type Vec, type PlayerShip, type NpcShip } from './comum.ts';
@@ -85,11 +85,11 @@ export abstract class Tesouros extends Base {
     this.ev.progress(s);
   }
   protected glintReward(s: PlayerShip, fort: boolean) {
-    const open = PIECE_MAPS.filter((k) => s.level >= BONUS_MAPS[k].minLevel && s.pieces[k] < MAX_PIECES);
+    const open = PIECE_KINDS.filter((k) => s.level >= BONUS_MAPS[k].minLevel && s.pieces[k] < MAX_PIECES);
     if (!open.length) {
       const g = Math.floor(rand(GLINT.gold[0], GLINT.gold[1] + 1) * (fort ? 1 + FORT_PERKS.glintGold : 1));
       s.gold += g;
-      const next = Math.min(...PIECE_MAPS.map((k) => BONUS_MAPS[k].minLevel));
+      const next = Math.min(...PIECE_KINDS.map((k) => BONUS_MAPS[k].minLevel));
       this.ev.notify(s, `O brilho era só um punhado de moedas: ${g} de ouro. Peças de mapa aparecem a partir do nível ${next}.`, 'good');
     } else {
       const k = open[Math.floor(Math.random() * open.length)]!, need = piecesNeeded(k);

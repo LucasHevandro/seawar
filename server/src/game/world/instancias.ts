@@ -1,6 +1,6 @@
 // Passagens entre mares e mapas bônus: Coração das Brumas, raides e arenas.
 import {
-  BONUS_MAPS, BONUS_RULES, CARTAS, DESIGN_DROP, LEAGUE, MAPS, MAX_STOCK, RAID, arrivalAt, bonusName, passageAt, seaBlock, seaName, type BonusMapKey,
+  BONUS_MAPS, BONUS_RULES, CARTAS, DESIGN_DROP, LEAGUE, MAPS, MAX_STOCK, RAID, arrivalAt, bonusName, passageAt, pieceOf, seaBlock, seaName, type BonusMapKey,
   type DesignKey, type RunSnap,
 } from '@seawar/shared';
 import { DT, STOCK_NAME, cap, dist, rand, type PlayerShip } from './comum.ts';
@@ -35,8 +35,8 @@ export abstract class Instancias extends Inimigos {
     }
     if ('ticket' in def.cost) {
       if (s.stock.bilhete <= 0) return 'Você precisa de um Bilhete das Brumas (à venda na loja).';
-    } else if (s.pieces[key] < def.cost.pieces) {
-      return key === 'naufragios' ? `Faltam cartas náuticas: você tem ${s.pieces[key]}/${def.cost.pieces}. Elas vêm da caça nos mares de nível ${CARTAS.minLevel} em diante e dos brilhos.`
+    } else if (s.pieces[pieceOf(key)] < def.cost.pieces) {
+      return pieceOf(key) === 'naufragios' ? `Faltam cartas náuticas: você tem ${s.pieces.naufragios}/${def.cost.pieces}. Elas vêm da caça nos mares de nível ${CARTAS.minLevel} em diante e dos brilhos.`
         : `Faltam peças: você tem ${s.pieces[key]}/${def.cost.pieces} do mapa ${bonusName(key, 'do')}. Elas vêm dos brilhos no mar.`;
     }
     return null;
@@ -52,7 +52,7 @@ export abstract class Instancias extends Inimigos {
       if (!ready(m)) this.ev.notify(m, `${s.name} abriu ${bonusName(key)}, mas só entra quem está no mesmo mar, fora de combate, e tem nível ${def.minLevel}+.`, 'bad');
     }
     if ('ticket' in def.cost) s.stock.bilhete--;
-    else s.pieces[key] -= def.cost.pieces;
+    else s.pieces[pieceOf(key)] -= def.cost.pieces;
     this.ev.progress(s);
     return crew;
   }
@@ -203,7 +203,7 @@ export abstract class Instancias extends Inimigos {
       parts.push(this.addPearls(p, Math.floor(rand(c.pearls[0], c.pearls[1] + 1))));
       parts.push(this.addCrystals(p, c.crystals));
       for (const [lvl, chance] of c.gems ?? [[2, 1], [1, 1]]) { const gem = Math.random() < chance ? this.randomGem(p, lvl) : null; if (gem) parts.push(gem); }
-      if (c.coins) parts.push(this.addCoins(p, c.coins.key, Math.floor(rand(c.coins.n[0], c.coins.n[1] + 1))));
+      for (const { key, n } of c.coins ?? []) parts.push(this.addCoins(p, key, Math.floor(rand(n[0], n[1] + 1))));
       const dz: DesignKey | null = def.key === 'abismo' ? 'abismo' : def.key === 'fenda' ? 'brasa' : null;
       if (dz && Math.random() < DESIGN_DROP[dz as keyof typeof DESIGN_DROP]) { const got = this.addDesign(p, dz); if (got) parts.push(got); }
       this.ev.notify(p, `${def.win} Baú: ${parts.join(', ')}.`, 'good');

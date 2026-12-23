@@ -4,7 +4,7 @@
 //   base → tesouros → oficina → loja → grupo → combate → itens → movimento → inimigos → instancias → World
 // Uma camada usa livremente as de baixo; do que precisa das de cima, só o que `Base` declara como abstract.
 import {
-  AMMO, BOSS_RESPAWN, FORT_PERKS, HARPOON, MAPS, PASSIVE, RAID, REP, REPAIR, USE_KEYS, WARD, elementMul, reloadOf, salvoDmg, factionHunting,
+  AMMO, BOSS_RESPAWN, OVERLOAD, FORT_PERKS, HARPOON, MAPS, PASSIVE, RAID, REP, REPAIR, USE_KEYS, WARD, elementMul, reloadOf, salvoDmg, factionHunting,
   isBeast, repTier, seaName, splitReward,
 } from '@seawar/shared';
 import { DT, SPECIAL_AMMO_NAME, dist, rand, type PlayerShip } from './world/comum.ts';
@@ -120,6 +120,10 @@ export class World extends Instancias {
       const att = { ...this.combatOf(s), guns };
       let dmg = salvoDmg({ ...s.bat, n: guns }, a);
       if (a.wood && t.kind === 'npc' && t.def.pirate) dmg *= 1 + a.wood;
+      if (a.siege && t.kind === 'npc' && t.def.admiral) dmg *= 1 + a.siege;
+      if (a.elite && s.bat.over > 0) { // canhões soberanos: a cada dez salvas de elite, a seguinte vai em sobrecarga
+        if (s.heat >= OVERLOAD.every) { dmg *= 1 + s.bat.over; s.heat = 0; } else s.heat++;
+      }
       if (t.kind === 'npc' && t.def.element) {
         dmg *= elementMul(a.element, t.def.element); // munição elemental contra o elemento da criatura
         const f = factionHunting(t.def.element);

@@ -1,8 +1,8 @@
 # Mudanças
 
-## Em preparação — a nova progressão (etapas 1 a 3 de 6)
+## Em preparação — a nova progressão (etapas 1 a 4 de 6)
 
-Três primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+Quatro primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
 
 ### Níveis
 - 40 níveis no lugar dos 8, com a curva de experiência do GDD (46,7 milhões até o último). O posto saiu da tela.
@@ -24,14 +24,18 @@ Três primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de 
 - Moedas novas: dobrão (piratas da Tormenta em diante, almirantes e Cemitério) e sucata.
 - Até 100 slots de canhão extras; os últimos 35 em dobrões.
 - Cemitério de Naufrágios refeito: solo, 15 cartas náuticas para entrar, 12 ondas em 25 minutos e baú com pérolas, dobrões e gemas.
+- Canhão soberano (nível 32, 350 dobrões por peça): alcança mais longe e, a cada dez salvas de elite, a seguinte sai em sobrecarga, com 25% a mais de dano. Cada melhoria gasta uma planta da Fenda Vulcânica; as duas últimas pedem o nível 35.
+- Gemas do nível 1 ao 10, com encaixes por tipo em cada design: dois de ataque (rubi, esmeralda, topázio), dois de defesa (água-marinha, ametista) e um especial (granada, opala). A fusão custa ouro até o nível 4, pérolas do 5 ao 7 e dobrões do 8 ao 10, e dá para fundir e comprar várias de uma vez. Os encaixes do mascote saíram.
+- Inimigos da Tormenta soltam gemas de nível 2 e os das Cinzas, de nível 3.
+- Fenda Vulcânica refeita: 30 cartas náuticas, 15 ondas de criaturas e piratas em 40 minutos, e baú com 32 mil pérolas, 650 dobrões, uma planta e gemas de nível 5 ou 6.
 - A forja de pontos, as folhas de habilidade e as extensões antigas saíram.
 
 ### Combate
 - Cada canhão é uma peça: compra-se, encaixa-se e guarda-se um a um, e todos disparam juntos. O dano da salva é a soma de canhão e bala, peça por peça.
-- Quatro tipos por enquanto: ferro (o inicial), almirante (nível 5), relâmpago e quebra-mar. Cada tipo sobe até o nível 5, e a melhoria vale para todas as peças iguais.
+- Cinco tipos: ferro (o inicial), almirante (nível 5), relâmpago, quebra-mar e soberano. Cada tipo sobe até o nível 5, e a melhoria vale para todas as peças iguais.
 - Fórmula nova: acerto menos esquiva entre 15% e 100%, dano extra menos prevenção entre 25% e 250%, crítico por bala e recarga vinda dos canhões, nunca abaixo de 2 s.
 - As seis armas antigas (longo, morteiro, sentinela, estandarte, cometa e a de bronze) saíram, com a postura de cerco e o Grito de Guerra.
-- Brasa e geada passam a ser munição de elite, paga em pérolas.
+- Brasa e geada passam a ser munição de elite, paga em pérolas. A bala de cinza viva, a mais forte, custa dobrões e fere mais os almirantes e a Couraça.
 
 ### Navios e inimigos
 - Cascos com vida, Couraça e slots de canhão próprios (de 20 na chalupa ao galeão). O nível não dá casco.
@@ -42,6 +46,7 @@ Três primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de 
 - A conversão é automática: saldos e estoques acompanham a escala nova, as armas compradas voltam em moeda e cada navio recebe a bateria completa de canhões de ferro.
 
 - A melhor folha de habilidades vira talentos (habilidade cheia = 10 pontos); cada ponto que sobrava vira 300 pérolas e os cristais da forja voltam. Extensões antigas viram pérolas e cristais, e o ouro dos encaixes extras volta, com os encaixes mantidos.
+- As gemas encaixadas vão para os encaixes do tipo delas; as que não cabem e as do mascote voltam para a bolsa. Cada peça da Fenda vira 5 cartas náuticas.
 - Os níveis 1 a 8 viram 1, 10, 15, 20, 25, 30, 35 e 40, com os testes de antes já vencidos e a mesma fração da barra. Quem estava num mar que fechou volta para o Mar do Farol.
 
 ### Bastidores

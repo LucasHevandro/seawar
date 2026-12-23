@@ -2,7 +2,7 @@
 import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, LEAGUE, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_CRYSTALS, MAX_EXT, MAX_MODULES,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, MODULES, REGION_SHOP, REP, SEASON, SEASONS,
-  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, UPGRADES, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, missing, mulPrice, parseExt, priceText, skillCost, skillSlots, skillText,
+  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, UPGRADES, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, priceText, skillCost, skillSlots, skillText,
   fittedCount, isRegionOfferKey, isCannonKey, missionBlock, missionDef, modSlots, priceWith, repTier, seasonOfCoin, shipStats,
   upgradeMax, type ExtId, type Price, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey, type ModuleKey,
   type ShipModelKey, type SkillKey, type StockKey, type UpgradeKey, type CannonKey,
@@ -20,12 +20,11 @@ export abstract class Loja extends Oficina {
     if (!(n >= 1 && n <= MAX_PACKS_PER_BUY)) return;
     const qty = Math.min(item.pack * n, MAX_STOCK - s.stock[key]);
     if (qty <= 0) { this.ev.notify(s, 'O porão está cheio desse item.', 'bad'); return; }
-    if (item.pearls) { // munição de elite: em pérolas, por pacote inteiro
-      const packs = Math.ceil(qty / item.pack), price = item.price * packs;
-      if (s.pearls < price) { this.ev.notify(s, `Pérolas insuficientes: custa ${price}.`, 'bad'); return; }
-      s.pearls -= price;
+    if (item.pearls || item.dobrao) { // munição de elite: em pérolas ou dobrões, por pacote inteiro
+      const price = item.price * Math.ceil(qty / item.pack), cost = item.dobrao ? { dobrao: price } : { pearls: price };
+      if (!this.pay(s, cost)) return;
       s.stock[key] += qty;
-      this.ev.notify(s, `Comprou ${qty}× ${item.name} por ${price} pérola${price === 1 ? '' : 's'}.`, 'good');
+      this.ev.notify(s, `Comprou ${qty}× ${item.name} por ${priceText(cost)}.`, 'good');
       this.ev.progress(s);
       return;
     }
@@ -49,15 +48,6 @@ export abstract class Loja extends Oficina {
     this.refreshStats(s);
     this.ev.notify(s, `${def.name}: nível ${lvl + 1}.`, 'good');
     this.ev.progress(s);
-  }
-
-  // ---------- pagamento ----------
-  /** Cobra um preço em qualquer mistura de moedas: tudo ou nada, com aviso do que falta. */
-  protected pay(s: PlayerShip, p: Price): boolean {
-    const lack = missing(p, { gold: s.gold, pearls: s.pearls, dobrao: s.coins.dobrao, sucata: s.coins.sucata });
-    if (lack) { this.ev.notify(s, `Não dá para pagar: faltam ${priceText(lack)}.`, 'bad'); return false; }
-    s.gold -= p.gold ?? 0; s.pearls -= p.pearls ?? 0; s.coins.dobrao -= p.dobrao ?? 0; s.coins.sucata -= p.sucata ?? 0;
-    return true;
   }
 
   // ---------- talentos ----------
@@ -117,6 +107,7 @@ export abstract class Loja extends Oficina {
       const d = CANNONS[k], cur = g.wl[k] ?? 0, price = cannonUpCost(k, cur);
       if (!g.cn.own[k]) return no(`Você ainda não tem: ${d.name}.`);
       if (price == null) return no(`${d.name} já está no nível máximo (${CANNON_MAX_LEVEL}).`);
+      if (s.level < cannonUpLevel(k, cur)) return no(`O nível ${cur + 1} do ${d.name} pede capitão nível ${cannonUpLevel(k, cur)}.`);
       if (!this.pay(s, price)) return;
       g.wl[k] = cur + 1;
       this.refreshStats(s);

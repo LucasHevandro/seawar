@@ -48,7 +48,7 @@ test('loja: munição de elite custa pérolas, o resto custa ouro', () => {
   assert.ok(elite.pearls);
   p.pearls = 1;
   world.commandBuy(p, 'peconha', 1);
-  assert.match(notices.at(-1)!, /Pérolas insuficientes/);
+  assert.match(notices.at(-1)!, /faltam \d+ pérolas/);
   p.pearls = 10_000; p.gold = 100_000;
   const gold = p.gold;
   world.commandBuy(p, 'peconha', 2);

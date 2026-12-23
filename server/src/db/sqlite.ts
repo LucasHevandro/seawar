@@ -109,6 +109,37 @@ function builds30(db: sqlite.DatabaseSync) {
   }
 }
 
+/** Encaixe de cada gema (0 ataque, 1 defesa, 2 especial) e o tipo de cada um dos cinco encaixes do design. */
+const GEMAS31: Record<string, number> = { rubi: 0, esmeralda: 0, topazio: 0, agua_marinha: 1, ametista: 1, granada: 2 };
+const TIPOS31 = [0, 0, 1, 1, 2];
+/**
+ * Migração 31: os encaixes de gema ganham tipo e os do mascote saem. Cada design fica com as gemas mais fortes que cabem nos tipos;
+ * as outras voltam para a bolsa. Cada peça da Fenda Vulcânica vira 5 cartas náuticas (6 peças abriam o mapa, agora são 30 cartas).
+ */
+function gemas31(db: sqlite.DatabaseSync) {
+  const set = db.prepare('UPDATE progress SET workshop = ?, designs = ?, pieces = ? WHERE account_id = ?');
+  const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>, num = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
+  for (const r of db.prepare('SELECT account_id, workshop, designs, pieces FROM progress').all() as Row[]) {
+    const w = obj(parseJson(r.workshop)), d = obj(parseJson(r.designs)), pc = obj(parseJson(r.pieces)), bag = { ...obj(w.bag) };
+    const read = (list: unknown) => (Array.isArray(list) ? list : []).filter((id): id is string => typeof id === 'string' && Object.hasOwn(GEMAS31, id.split(':')[0]!) && Number(id.split(':')[1]) >= 1);
+    const back = (id: string) => { bag[id] = num(bag[id]) + 1; };
+    const sort = (list: unknown) => {
+      const out: (string | null)[] = TIPOS31.map(() => null);
+      for (const id of read(list).sort((a, b) => Number(b.split(':')[1]) - Number(a.split(':')[1]))) {
+        const i = TIPOS31.findIndex((t, j) => !out[j] && t === GEMAS31[id.split(':')[0]!]);
+        if (i < 0) back(id); else out[i] = id;
+      }
+      return out;
+    };
+    const ship = sort(w.ship);
+    read(w.pet).forEach(back);
+    const { pet: _p, ...rest } = w, gems = Object.fromEntries(Object.entries(obj(d.gems)).map(([k, list]) => [k, sort(list)]));
+    const { fenda, ...maps } = pc;
+    set.run(JSON.stringify({ ...rest, ship, bag }), JSON.stringify({ ...d, ...(d.gems ? { gems } : {}) }),
+      JSON.stringify({ ...maps, ...(num(fenda) ? { naufragios: num(pc.naufragios) + 5 * num(fenda) } : {}) }), Number(r.account_id));
+  }
+}
+
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** Curva de experiência de antes da versão 26 (60 níveis). Só para as migrações: não muda mais. */
 const oldXp = (lvl: number) => Math.round(100 * Math.pow(lvl - 1, 1.5));
@@ -330,6 +361,8 @@ const MIGRATIONS: (string | ((db: sqlite.DatabaseSync) => void))[] = [
   niveis29,
   // 30: talentos e extensões do GDD no lugar da árvore de pontos e das peças antigas
   builds30,
+  // 31: gemas por tipo de encaixe e a Fenda aberta com cartas náuticas
+  gemas31,
 ];
 
 /** Ponto salvo, ou null se faltar ou estiver estragado. */

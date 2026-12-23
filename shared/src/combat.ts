@@ -1,7 +1,7 @@
 // Combate: cada canhão da salva rola acerto contra a esquiva e crítico; o dano do atacante enfrenta a
 // prevenção do alvo, e a Couraça (barra azul) amortece o que passa.
 import { UPGRADES, reloadOf, salvoDmg, type AmmoDef, type Upgrades } from './constants.ts';
-import type { Battery } from './canhoes.ts';
+import { OVERLOAD, type Battery } from './canhoes.ts';
 import type { MonsterDef } from './monsters.ts';
 import type { Bonus } from './progression.ts';
 
@@ -55,7 +55,8 @@ export const dmgMul = (dmg: number, dr: number) => clamp(1 + dmg - dr, COMBAT.mi
 
 /** Dano médio por segundo contra um alvo: o que as contas de balanceamento usam. */
 export function expectedDps(att: CombatStats, bat: Battery, ammo: AmmoDef, target: Pick<CombatStats, 'dodge' | 'dr'>, reload = 0) {
-  return salvoDmg(bat, ammo) * hitChance(att.acc, target.dodge) * dmgMul(att.dmg, target.dr) * (1 + att.crit * (att.critMul - 1)) / reloadOf(bat, reload);
+  const over = ammo.elite ? 1 + bat.over / (OVERLOAD.every + 1) : 1;
+  return salvoDmg(bat, ammo) * over * hitChance(att.acc, target.dodge) * dmgMul(att.dmg, target.dr) * (1 + att.crit * (att.critMul - 1)) / reloadOf(bat, reload);
 }
 
 export interface SalvoResult { dmg: number; hits: number; crits: number; guns: number }
@@ -78,8 +79,8 @@ export function rollSalvo(total: number, att: Pick<CombatStats, 'acc' | 'crit' |
   return { dmg, hits, crits, guns };
 }
 
-/** Divide o dano entre Couraça e casco. */
-export function absorb(amount: number, ward: number) {
-  const toWard = Math.min(ward, amount * WARD.absorb);
-  return { ward: toWard, hp: amount - toWard };
+/** Divide o dano entre Couraça e casco. `wear` é o desgaste a mais que a bala causa na Couraça (0,15 = +15%). */
+export function absorb(amount: number, ward: number, wear = 0) {
+  const toWard = Math.min(ward, amount * WARD.absorb * (1 + wear));
+  return { ward: toWard, hp: amount - toWard / (1 + wear) };
 }

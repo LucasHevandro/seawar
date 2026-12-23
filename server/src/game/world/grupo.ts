@@ -233,8 +233,8 @@ export abstract class Grupo extends Equipar {
       if (splitReward(def)) parts.push(this.addCrystals(p, Math.floor(rand(CRYSTAL.boss[0], CRYSTAL.boss[1] + 1))));
       else if (p === looter && !def.fort && Math.random() < (def.pirate ? CRYSTAL.pirate * (boarded ? 2 : 1) : CRYSTAL.creature(def.power))) parts.push(this.addCrystals(p, 1));
       { // gemas: chefões e almirantes dão uma a cada um; o resto, às vezes, a quem saqueia
-        const gem = splitReward(def) ? this.randomGem(p, Math.random() < 0.3 ? 2 : 1)
-          : p === looter && !def.fort && Math.random() < (def.pirate ? GEM.pirate : GEM.creature(def.power)) ? this.randomGem(p, 1) : null;
+        const gem = splitReward(def) ? this.randomGem(p, GEM.drop(def.power) + (Math.random() < GEM.bossUp ? 1 : 0))
+          : p === looter && !def.fort && Math.random() < (def.pirate ? GEM.pirate : GEM.creature(def.power)) ? this.randomGem(p, GEM.drop(def.power)) : null;
         if (gem) parts.push(gem);
       }
       if (p === looter && def.pirate && !def.admiral) { // pirata comum: às vezes um módulo

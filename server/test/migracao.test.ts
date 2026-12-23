@@ -1,4 +1,4 @@
-// Migrações 26, 28, 29 e 30: contas dos 60 níveis antigos passam pelos 8 e chegam aos 40, e a economia sobe de escala, sem perder nada.
+// Migrações 26 e 28 a 31: contas dos 60 níveis antigos passam pelos 8 e chegam aos 40, e a economia sobe de escala, sem perder nada.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -78,6 +78,29 @@ test('migração 30: a melhor folha vira talentos, pontos livres e peças antiga
   assert.deepEqual(a!.modules.pre!.map((p) => [p.n, p.ext]), [['Predefinição 1', {}], ['Caça', {}]]);
   assert.deepEqual([b!.gold, b!.pearls, b!.skills], [100, 50 + 15 * 300, { ranks: {} }]);
   assert.equal(c!.gold, 100);
+  await repo.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('migração 31: gemas vão para encaixes do tipo delas, as que sobram voltam à bolsa, e peças da Fenda viram cartas', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seawar-m31-')), file = path.join(dir, 'velho.db');
+  const { START_STOCK, NO_UPGRADES } = await import('@seawar/shared');
+  const first = new SqliteRepo(file), ids: number[] = [];
+  for (const n of ['Gemas', 'Lixo']) ids.push((await first.createAccount(n, 'x', { gold: 100, kills: 0, deaths: 0, xp: 0, pvpKills: 0, color: '#fff', shipModel: 'sloop', fleet: ['sloop'], stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES },
+    missions: { active: {}, done: [], tests: 0 }, sea: 'principal', pearls: 50, skills: { ranks: {} }, modules: { owned: {}, fit: {} }, crystals: 1 } as never)).id);
+  await first.close();
+  const db = new DatabaseSync(file), set = db.prepare('UPDATE progress SET workshop = ?, designs = ?, pieces = ? WHERE account_id = ?');
+  set.run(JSON.stringify({ bag: { 'rubi:1': 2 }, ship: ['rubi:1', 'rubi:4', 'topazio:2', 'granada:3', 'granada:6'], pet: ['ametista:2', 'rubi:1'], pets: ['gato'], on: 'gato' }),
+    JSON.stringify({ owned: ['brasa'], on: 'brasa', gems: { padrao: ['agua_marinha:1', 'agua_marinha:2', 'agua_marinha:3', null, 'esmeralda:1'] } }), JSON.stringify({ naufragios: 4, fenda: 6, abismo: 1 }), ids[0]!);
+  set.run('lixo', '[]', 'null', ids[1]!);
+  db.prepare('UPDATE schema_version SET version = 30').run();
+  db.close();
+  const repo = new SqliteRepo(file), [a, b] = await Promise.all(ids.map((i) => repo.getProgress(i)));
+  assert.deepEqual(a!.workshop!.ship, ['rubi:4', 'topazio:2', null, null, 'granada:6']);
+  assert.deepEqual(a!.designs!.gems, { padrao: ['esmeralda:1', null, 'agua_marinha:3', 'agua_marinha:2', null] });
+  assert.deepEqual(a!.workshop!.bag, { 'rubi:1': 4, 'granada:3': 1, 'ametista:2': 1, 'agua_marinha:1': 1 });
+  assert.deepEqual([a!.pieces, a!.workshop!.on], [{ coracao: 0, naufragios: 34, fenda: 0, abismo: 1 }, 'gato']);
+  assert.equal(b!.gold, 100);
   await repo.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });

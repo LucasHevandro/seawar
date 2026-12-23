@@ -3,7 +3,7 @@
 import {
   AVATARS, AVATAR_KEYS, BONUS_KEYS, BONUS_MAPS, COINS, COIN_KEYS, DECKS, DECK_KEYS, DESIGNS, DESIGN_KEYS, DIVISIONS, EQUIP_CATS, EQUIP_KEYS, EXTENSIONS, EXTRA_SLOTS, EXT_KEYS, GEM, GEMS,
   MODULES, MODULE_KEYS, PETS, PIECES, PIECE_KEYS, PLAIN, PRESET_MAX, PRESET_NAME_MAX, RENAME_WAIT, TESTS, SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, STOCK_KEYS, UPGRADES, WARD, AMMO, CANNONS, CANNON_KEYS, HARPOON, achDef,
-  bonusOf, cannonAt, cannonSlots, plainSalvo, reloadOf, salvoDmg, spareCannons, bonusText, divisionOf, extSlots, extraSlotCost, gemName, modSlots, parseGem, pieceEffective, playerCombat, presetsOf, priceWith, shipStats, addPrice, countExt, extBonus, extKinds, extName, extStats, parseExt, spareExt, EXT_IDS, EXT_MAX_LEVEL, type Price,
+  bonusOf, cannonAt, cannonSlots, plainSalvo, reloadOf, salvoDmg, spareCannons, bonusText, divisionOf, extSlots, extraSlotCost, gemName, gemStat, GEM_SLOTS, modSlots, parseGem, pieceEffective, playerCombat, presetsOf, priceWith, shipStats, addPrice, countExt, extBonus, extKinds, extName, extStats, parseExt, spareExt, EXT_IDS, EXT_MAX_LEVEL, type Price,
   type AmmoKey, type AvatarKey, type Bonus, type BonusKey, type DesignKey, type EquipCat, type GemId, type ShipModelKey, type StockKey,
 } from '@seawar/shared';
 import { TAU, drawShipBody } from './art.ts';
@@ -57,7 +57,7 @@ const btn = (cls: string, data: string, label: string, off = false) => `<button 
 const options = (list: [string, string][], on: string) => list.map(([k, n]) => `<option value="${k}" ${k === on ? 'selected' : ''}>${n}</option>`).join('');
 const findBox = (id: string, v: string, hint: string) => `<label class="nv-find">🔍<input id="${id}" maxlength="30" value="${esc(v)}" placeholder="${hint}" autocomplete="off"><button data-clear="${id}" title="Limpar a busca">✕</button></label>`;
 const gemDot = (id: GemId) => { const g = parseGem(id)!; return `<span class="gem" style="background:${GEMS[g.k].color}"><i>${g.lvl}</i></span>`; };
-const gemInfo = (id: GemId) => { const g = parseGem(id)!; return bonusText(GEMS[g.k].stat, GEMS[g.k].per * GEM.mul[g.lvl]!); };
+const gemInfo = (id: GemId) => { const g = parseGem(id)!; const b = gemStat(id); return `${bonusText(b.stat, b.v)} · ${GEM_SLOTS[GEMS[g.k].slot]}`; };
 const cur = () => ($('win-navio').dataset.tab ?? 'navio') as Tab;
 
 // ---------- peças por categoria ----------
@@ -72,7 +72,7 @@ function pieces(cat: EquipCat): Piece[] {
       const p = PIECES[k], i = w.fit[p.deck].indexOf(k), l = i >= 0 ? pieceEffective(w, p.deck, i) : w.pieces[k]!;
       return { id: k, name: p.name, desc: `${DECKS[p.deck].name}, nível ${w.pieces[k]}. ${bonusText(p.stat, p.per * l)}`, icon: DECKS[p.deck].icon, worn: i >= 0 ? 1 : 0, stored: i >= 0 ? 0 : 1 };
     });
-    case 'gemas': return [...new Set([...Object.keys(w.bag), ...w.ship.filter(Boolean)])].filter((id) => parseGem(id)).sort().map((id) => ({ id: id!, name: gemName(id as GemId), desc: gemInfo(id as GemId), icon: gemDot(id as GemId), worn: count(w.ship, id!), stored: w.bag[id as GemId] ?? 0 }));
+    case 'gemas': return [...new Set([...Object.keys(w.bag), ...w.ship.filter(Boolean)])].filter((id) => parseGem(id)).sort((a, b) => { const x = parseGem(a)!, y = parseGem(b)!; return x.k.localeCompare(y.k) || x.lvl - y.lvl; }).map((id) => ({ id: id!, name: gemName(id as GemId), desc: gemInfo(id as GemId), icon: gemDot(id as GemId), worn: count(w.ship, id!), stored: w.bag[id as GemId] ?? 0 }));
     case 'mascote': return w.pets.map((k) => ({ id: k, name: PETS[k].name, desc: `${PETS[k].desc} ${bonuses(PETS[k].bonus)}`, icon: PETS[k].icon, worn: w.on === k ? 1 : 0, stored: w.on === k ? 0 : 1 }));
   }
 }
@@ -80,7 +80,7 @@ function pieces(cat: EquipCat): Piece[] {
 function capacity(cat: EquipCat): [number, number] {
   const me = state.me!, worn = pieces(cat).reduce((n, p) => n + p.worn, 0);
   return [worn, cat === 'canhoes' ? cannonSlots(me.gear.cn, me.model) : cat === 'extensoes' ? extSlots(me.gear, me.model) : cat === 'modulos' ? modSlots(me.mods, me.model)
-    : cat === 'conves' ? DECK_KEYS.reduce((n, d) => n + me.ws.slots[d].filter((l) => l > 0).length, 0) : cat === 'gemas' ? GEM.shipSlots : 1];
+    : cat === 'conves' ? DECK_KEYS.reduce((n, d) => n + me.ws.slots[d].filter((l) => l > 0).length, 0) : cat === 'gemas' ? GEM.slots.length : 1];
 }
 const CAT_ICON: Record<EquipCat, string> = { canhoes: '💥', extensoes: '⛓', modulos: '⚙', conves: '🔭', gemas: '💎', mascote: '🦜' };
 
@@ -140,7 +140,7 @@ function overviewHtml() {
     ${btn('blue wide', 'data-act="access"', 'Editar dados de acesso')}</section></div>`;
 }
 const gemsOf = (k: DesignKey | null) => { const me = state.me!; return k === me.dsn.on ? me.ws.ship : me.dsn.gems?.[k ?? PLAIN] ?? []; };
-const gemRow = (k: DesignKey | null) => `<span class="nv-gems">${Array.from({ length: GEM.shipSlots }, (_, i) => { const id = gemsOf(k)[i]; return id ? `<i style="--g:${GEMS[parseGem(id)!.k].color}" title="${gemName(id)}: ${gemInfo(id)}"></i>` : '<i title="Encaixe de gema vazio"></i>'; }).join('')}</span>`;
+const gemRow = (k: DesignKey | null) => `<span class="nv-gems">${GEM.slots.map((slot, i) => { const id = gemsOf(k)[i]; return id ? `<i style="--g:${GEMS[parseGem(id)!.k].color}" title="${gemName(id)}: ${gemInfo(id)}"></i>` : `<i title="Encaixe vazio: ${GEM_SLOTS[slot]}"></i>`; }).join('')}</span>`;
 function designsHtml() {
   const me = state.me!, d = me.dsn, fav = d.fav ?? [], name = (k: DesignKey | null) => (k ? DESIGNS[k].name : 'Original');
   let list: (DesignKey | null)[] = [...[...d.owned].reverse(), null];
@@ -228,7 +228,7 @@ function things(): Thing[] {
   for (const k of me.dsn.owned) out.push({ kind: 'designs', name: DESIGNS[k].name, desc: DESIGNS[k].desc, icon: `<span class="design-swatch" style="--dz:${DESIGNS[k].tint};--dg:${DESIGNS[k].glow}"></span>`, n: 1 });
   for (const k of COIN_KEYS) if (me.co[k] > 0) out.push({ kind: 'moedas', name: COINS[k].name[1].replace(/^./, (c) => c.toUpperCase()), desc: COINS[k].desc, icon: `<span class="obsidian coin-${k}"></span>`, n: me.co[k] });
   if (me.cr > 0) out.push({ kind: 'moedas', name: 'Cristais', desc: 'Sobem de nível os encaixes e as peças dos conveses.', icon: '<span class="crystal"></span>', n: me.cr });
-  for (const k of BONUS_KEYS) if ((me.pc[k] ?? 0) > 0) out.push({ kind: 'moedas', name: BONUS_MAPS[k].solo ? 'Cartas náuticas' : `Peças de mapa: ${BONUS_MAPS[k].name}`, desc: BONUS_MAPS[k].solo ? 'Quinze delas abrem o Cemitério de Naufrágios pela barra.' : 'Junte todas para abrir o mapa pela barra.', icon: BONUS_MAPS[k].icon, n: me.pc[k]! });
+  for (const k of BONUS_KEYS) if ((me.pc[k] ?? 0) > 0) out.push({ kind: 'moedas', name: BONUS_MAPS[k].solo ? 'Cartas náuticas' : `Peças de mapa: ${BONUS_MAPS[k].name}`, desc: BONUS_MAPS[k].solo ? 'Abrem pela barra o Cemitério de Naufrágios (15) e a Fenda Vulcânica (30).' : 'Junte todas para abrir o mapa pela barra.', icon: BONUS_MAPS[k].icon, n: me.pc[k]! });
   return out;
 }
 function depotHtml() {

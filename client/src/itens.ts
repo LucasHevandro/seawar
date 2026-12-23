@@ -2,7 +2,7 @@
 // e o estado de cada um agora: quantidade, recarga, em uso ou indisponível. A barra, os atalhos e
 // os menus suspensos leem daqui, por isso mostram sempre a mesma coisa.
 import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, CARTAS, CAULDRON, FROST, HARPOON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
-  SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, piecesNeeded, pvpBlock,
+  SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, pieceOf, piecesNeeded, pvpBlock,
   type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type Battery } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
@@ -41,6 +41,7 @@ export const AMMO_LOOK: Record<AmmoKey, { name: string; ball: string; desc: stri
   sangria:  { name: 'Bala sangradora', ball: 'ball-blood', desc: `Elite: mais dano que o ferro, e ${Math.round(AMMO.sangria.drain! * 100)}% do dano causado volta como casco. Compre com pérolas.` },
   presa:    { name: 'Bala de presa', ball: 'ball-fang', desc: `Elite: ${Math.round((AMMO.presa.beast! - 1) * 100)}% a mais de dano em criaturas. Compre com pérolas.` },
   geada:    { name: 'Bala de geada', ball: 'ball-frost', desc: `Elite. Gelo ❄️: tira ${Math.round((1 - AMMO.geada.slowTo!) * 100)}% da velocidade do alvo por ${AMMO.geada.slow}s. Muito mais dano em criaturas de fogo, menos nas de gelo.` },
+  cinza:    { name: 'Bala de cinza viva', ball: 'ball-ash', desc: `Elite: a mais forte. ${Math.round(AMMO.cinza.siege! * 100)}% a mais de dano contra almirantes e contra a Couraça de outros capitães. Compre com dobrões.` },
   centelha: { name: 'Bala de centelha', ball: 'ball-spark', desc: 'Raio ⚡: muito mais dano em criaturas de terra, menos nas de raio. Voa mais rápido.' },
   lastro:   { name: 'Bala de lastro', ball: 'ball-stone', desc: 'Terra ⛰️: muito mais dano em criaturas de raio, menos nas de terra.' },
 };
@@ -88,8 +89,8 @@ export const ITEMS: ItemDef[] = [
     use: () => send({ type: 'bonus', action: 'enter' }) },
   ...PIECE_MAPS.map((k): ItemDef => {
     const d = BONUS_MAPS[k];
-    return { id: `map:${k}`, name: d.name, pop: 'diversos', short: d.solo ? 'Expedição solo' : d.minCrew ? 'Mapa de grupo' : 'Mapa de peças', icon: emoji(d.icon),
-      desc: k === 'naufragios' ? `Expedição só sua, mesmo em grupo. Custa ${piecesNeeded(k)} cartas náuticas, que vêm da caça nos mares de nível ${CARTAS.minLevel} em diante e dos brilhos dourados. São ${d.waves.length} ondas e um baú com pérolas, dobrões, munição de elite e gemas. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.` : `${d.minCrew ? `Mapa de grupo: pede ${d.minCrew} capitães do grupo neste mar, fora de combate. As criaturas miram quem mais as fere, e o kit de reparo conserta também os companheiros perto. ` : ''}Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, é só abrir: ${d.waves.length} ondas e um baú no fim${d.waveCoin ? `, mais ${d.waveCoin.n} selos da Fenda por onda` : ''}. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
+    return { id: `map:${k}`, name: d.name, pop: 'diversos', short: d.solo ? 'Expedição solo' : k === 'fenda' ? 'Expedição do grupo' : d.minCrew ? 'Mapa de grupo' : 'Mapa de peças', icon: emoji(d.icon),
+      desc: k === 'fenda' ? `Expedição de alto risco para você e o seu grupo que estiver neste mar. Quem abre paga ${piecesNeeded(k)} cartas náuticas, as mesmas do Cemitério de Naufrágios. São ${d.waves.length} ondas, de criaturas e de piratas: leve arpões e munição de elite. O baú tem pérolas, dobrões, uma planta de canhão soberano e gemas de nível 5 ou 6, e cada onda paga ${d.waveCoin!.n} selos da Fenda. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.` : k === 'naufragios' ? `Expedição só sua, mesmo em grupo. Custa ${piecesNeeded(k)} cartas náuticas, que vêm da caça nos mares de nível ${CARTAS.minLevel} em diante e dos brilhos dourados. São ${d.waves.length} ondas e um baú com pérolas, dobrões, munição de elite e gemas. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.` : `${d.minCrew ? `Mapa de grupo: pede ${d.minCrew} capitães do grupo neste mar, fora de combate. As criaturas miram quem mais as fere, e o kit de reparo conserta também os companheiros perto. ` : ''}Mapa montado com ${piecesNeeded(k)} peças, que vêm dos brilhos dourados no mar (e dos mercados). Com o mapa completo, é só abrir: ${d.waves.length} ondas e um baú no fim${d.waveCoin ? `, mais ${d.waveCoin.n} selos da Fenda por onda` : ''}. Nível ${d.minLevel}+, ${d.timeLimit / 60} minutos, partida em ${BONUS_RULES.countdown}s.`,
       use: () => send({ type: 'bonus', action: 'enter', key: k }) };
   }),
   { id: 'map:motim', name: MAPS.motim.name, pop: 'diversos', short: 'Raide com combate livre', icon: emoji('🏅'),
@@ -172,7 +173,7 @@ export function stateOf(id: string): ItemState {
     const away = !MAPS[state.mapKey].persistent; // já está numa expedição
     if (key === 'sair') { st.off = !away || dead; return st; }
     const busy = dead || away || me.combat > 0 || !!me.bc;
-    if (isBonusKey(key) && key !== 'coracao') { const need = piecesNeeded(key); st.qty = `${me.pc[key]}/${need}`; st.off = me.pc[key] < need || me.lvl < BONUS_MAPS[key].minLevel || busy; return st; }
+    if (isBonusKey(key) && key !== 'coracao') { const need = piecesNeeded(key); const have = me.pc[pieceOf(key)]; st.qty = `${have}/${need}`; st.off = have < need || me.lvl < BONUS_MAPS[key].minLevel || busy; return st; }
     st.off = stock(key === 'motim' ? 'medalhao' : 'bilhete') <= 0 || me.lvl < (key === 'motim' ? MAPS.motim.minLevel : BONUS.minLevel) || busy;
     return st;
   }

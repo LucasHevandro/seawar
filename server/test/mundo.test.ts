@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BONUS_MAPS, BONUS_RULES, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REGION_SHOP, START_STOCK, TICK_RATE,
+  BONUS_MAPS, BONUS_RULES, GLINT, MAPS, MAX_PIECES, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REGION_SHOP, START_STOCK, TICK_RATE,
   piecesNeeded, seaBlock, type BonusMapKey, type MapKey,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -70,8 +70,9 @@ test('obsidiana: só as criaturas das Cinzas soltam; o mercado só abre naquele 
   world.commandRegion(p, 'cristais');
   assert.equal(p.crystals, cr + REGION_SHOP.cristais.give.crystals!);
   assert.equal(p.coins.obsidiana, 100 - REGION_SHOP.cristais.price);
+  const charts = p.pieces.naufragios; // a caça já pode ter dado uma
   world.commandRegion(p, 'peca_fenda');
-  assert.equal(p.pieces.fenda, 1);
+  assert.equal(p.pieces.naufragios, charts + 5);
   p.coins.obsidiana = 1;
   world.commandRegion(p, 'perola');
   assert.match(notices.at(-1)!, /Faltam/);
@@ -175,8 +176,9 @@ test('Cemitério de Naufrágios: ondas de piratas, o Capitão Afogado no fim e b
   assert.ok(exits.includes(a));
 });
 
-test('Fenda Vulcânica: o baú paga obsidiana; sair pede contagem', () => {
+test('Fenda Vulcânica: 15 ondas e um baú com pérolas, dobrões, planta e gemas; sair pede contagem', () => {
   const { world, notices, exits, inst } = setup('cinzas');
+  assert.equal(BONUS_MAPS.fenda.waves.length, 15);
   const a = captain(world, 35);
   const sea = inst('fenda');
   world.detach(a.id); sea.attach(a); sea.startRun([a]);
@@ -192,14 +194,15 @@ test('Fenda Vulcânica: o baú paga obsidiana; sair pede contagem', () => {
   const b = captain(world, 35), sea2 = inst('fenda');
   world.detach(b.id); sea2.attach(b); sea2.startRun([b]);
   b.hp = b.maxHp = 1e6;
-  const coins = b.coins.obsidiana;
   for (let w = 1; w <= BONUS_MAPS.fenda.waves.length; w++) {
-    for (let i = 0; i < 15 * TICK_RATE && sea2.runSnap()!.st !== 'onda'; i++) sea2.tick();
+    for (let i = 0; i < 25 * TICK_RATE && sea2.runSnap()!.st !== 'onda'; i++) sea2.tick();
     for (const m of [...sea2.ships.values()].filter((o): o is NpcShip => o.kind === 'npc')) { m.hp = 1; hit(sea2, m, 5, b.id); }
     ticks(sea2, 4);
   }
   assert.equal(sea2.runSnap()!.st, 'vitoria');
-  assert.ok(b.coins.obsidiana >= coins + BONUS_MAPS.fenda.chest.coins!.n[0]);
+  assert.ok(b.coins.dobrao >= 650 && b.pearls >= 32_000);
+  assert.equal(b.coins.planta, 1);
+  assert.ok(Object.keys(b.ws.bag).some((id) => id.endsWith(':5')), 'gema de nível 5 no baú');
 });
 
 test('moedas e peças ficam salvas', async () => {
@@ -209,15 +212,15 @@ test('moedas e peças ficam salvas', async () => {
   assert.ok(reg.ok);
   if (!reg.ok) return;
   const p = (await repo.getProgress(reg.account.id))!;
-  assert.deepEqual(p.coins, { dobrao: 0, sucata: 0, obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0 });
+  assert.deepEqual(p.coins, { dobrao: 0, sucata: 0, obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0, planta: 0 });
   assert.equal(p.pieces?.naufragios, 0);
-  await repo.saveProgress({ ...p, coins: { dobrao: 9, sucata: 8, obsidiana: 42, ambar: 3, estilha: 0, selo: 7, ficha: 2, insignia: 4, floco: 0, concha: 0, medalha: 0, vela: 0 }, pieces: { coracao: 0, naufragios: 5, fenda: 2, abismo: 1 } });
+  await repo.saveProgress({ ...p, coins: { dobrao: 9, sucata: 8, obsidiana: 42, ambar: 3, estilha: 0, selo: 7, ficha: 2, insignia: 4, floco: 0, concha: 0, medalha: 0, vela: 0, planta: 3 }, pieces: { coracao: 0, naufragios: 5, fenda: 0, abismo: 1 } });
   const q = (await repo.getProgress(reg.account.id))!;
   assert.equal(q.coins?.obsidiana, 42);
-  assert.deepEqual(q.pieces, { coracao: 0, naufragios: 5, fenda: 2, abismo: 1 });
+  assert.deepEqual(q.pieces, { coracao: 0, naufragios: 5, fenda: 0, abismo: 1 });
   await repo.saveProgress({ ...q, coins: { obsidiana: -3 } as never, pieces: { naufragios: 1e9 } as never });
   const r = (await repo.getProgress(reg.account.id))!;
   assert.equal(r.coins?.obsidiana, 0);
-  assert.equal(r.pieces?.naufragios, 99);
+  assert.equal(r.pieces?.naufragios, MAX_PIECES);
   await repo.close();
 });

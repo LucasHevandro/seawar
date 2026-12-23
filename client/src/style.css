@@ -124,6 +124,7 @@
   .ball-fang { background: radial-gradient(circle at 35% 30%, #fffaf0, #d8c08a 55%, #6b5428 90%); box-shadow: 0 0 10px #e0c58a, 0 3px 4px #000a; outline: 2px dotted #fff4; outline-offset: 1px; }
   .ball-frost { background: radial-gradient(circle at 38% 32%, #ece4d0, #a8e4ff 45%, #2c7fb8 85%); box-shadow: 0 0 10px #8fd8ff, 0 3px 4px #000a; }
   .ball-spark { background: radial-gradient(circle at 40% 35%, #fffde0, #c9ad5e 45%, #b88a0a 85%); box-shadow: 0 0 12px #c9ad5e, 0 3px 4px #000a; }
+  .ball-ash { background: radial-gradient(circle at 40% 34%, #ffd9a8, #8a4a3a 30%, #4a444e 60%, #1c191f 90%); box-shadow: 0 0 10px #e0703a, 0 3px 4px #000a; }
   .ball-stone { background: radial-gradient(circle at 38% 30%, #e8d4b0, #9a7448 50%, #4a3418 88%); box-shadow: 0 0 6px #b8905a, 0 3px 4px #000a; }
   .ball-fire { background: radial-gradient(circle at 40% 35%, #fff2a8, #ff9a2e 45%, #b8340b 80%); box-shadow: 0 0 12px #ff7a1a, 0 3px 4px #000a; }
 
@@ -387,9 +388,10 @@ body.in-run #missionPanel { display: none; }
 .of-pieces { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
 .of-piece { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
 .of-piece .shop-btn { margin-left: auto; font-size: 11px; }
-.of-gems { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.of-gems { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .of-gem { background: #00000033; border: 1px solid #ece4d022; border-radius: 2px; padding: 5px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; min-height: 44px; }
-.of-buy { display: flex; flex-wrap: wrap; gap: 6px; }
+.of-gem em { font-style: normal; font-size: 11px; opacity: .75; }
+.of-buy { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; } .of-buy > div { display: flex; align-items: center; gap: 6px; } .of-buy > div > span:nth-child(2) { flex: 1; font-size: 12px; } .of-buy small { display: block; opacity: .8; }
 .gem { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 2px; transform: rotate(45deg) scale(.85);
   font: bold 10px Georgia, serif; color: #fff; text-shadow: 0 0 2px #000; box-shadow: inset 0 0 4px #ece4d088, 0 0 3px #0008; }
 .gem i { transform: rotate(-45deg); font-style: normal; }
@@ -1426,5 +1428,6 @@ body.pop-open #buffs, body.pop-open #edgeGo { visibility: hidden; }
 .shop-row[data-gun] .shop-buy, .shop-row[data-ext] .shop-buy { display: grid; grid-template-columns: repeat(2, minmax(72px, auto)); }
 .shop-info > small[data-stats]:not(.have):not(.rare) { display: block; overflow: visible; }
 .obsidian.coin-dobrao, #resBar .obsidian.coin-dobrao { background: linear-gradient(135deg, #fff0b8, #c98a1c 50%, #5a3206); border: 0; border-radius: 50%; clip-path: circle(50%); transform: none; }
+#resBar .obsidian.coin-planta, .obsidian.coin-planta { background: repeating-linear-gradient(0deg, #2f5f86 0 2px, #7fb2d8 2px 3px); border-color: #cfe6f7; border-radius: 1px; transform: none; }
 #resBar .obsidian.coin-sucata { background: linear-gradient(135deg, #d8b48a, #8a5a34 50%, #35200f); border-color: #b98a5c; }
 .nv-values .stat > b { white-space: normal; text-align: right; }

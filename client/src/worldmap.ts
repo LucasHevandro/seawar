@@ -2,7 +2,7 @@
 import { esc } from './dom.ts';
 import {
   TESTS, admiralQuota, BONUS_KEYS, BONUS_MAPS, BONUS_RULES, COINS, FORTS, FORT_KEYS, MAPS, MONSTERS, MONSTER_KEYS, PATCH, SEA_KEYS, TOWERS,
-  passageSide, piecesNeeded, seaBlock, type MapKey, type MeSnap,
+  passageSide, pieceOf, piecesNeeded, seaBlock, type MapKey, type MeSnap,
 } from '@seawar/shared';
 import { clanState } from './clan.ts';
 import { seaSeal } from './minimap.ts';
@@ -103,11 +103,11 @@ function sheet(me: MeSnap, k: MapKey) {
 // ---------- mapas bônus ----------
 function bonus(me: MeSnap) {
   return `<div class="wm-bonus">${BONUS_KEYS.map((k) => {
-    const d = BONUS_MAPS[k], ticket = 'ticket' in d.cost, need = ticket ? 1 : piecesNeeded(k), have = ticket ? me.stock.bilhete : me.pc[k] ?? 0, shut = me.lvl < d.minLevel;
+    const d = BONUS_MAPS[k], ticket = 'ticket' in d.cost, need = ticket ? 1 : piecesNeeded(k), have = ticket ? me.stock.bilhete : me.pc[pieceOf(k)], shut = me.lvl < d.minLevel;
     return `<article class="${shut ? 'shut' : ''}"><img src="${seaSeal(k)}" alt=""><div><h4>${d.icon} ${d.name}</h4>
       <p>${d.solo ? 'Solo · ' : ''}${d.waves.length} ondas · ${d.timeLimit / 60} min · ${shut ? `🔒 nível ${d.minLevel}` : `nível ${d.minLevel}+`}</p>
       <div class="wm-pc"><i style="width:${Math.min(100, have / need * 100)}%"></i></div>
-      <small>${ticket ? `Bilhete das Brumas: você tem <b>${have}</b>` : `${d.solo ? 'Cartas náuticas' : 'Peças do mapa'}: <b>${have}/${need}</b>`}${have >= need && !shut ? ' · pronto para abrir' : ''}</small></div></article>`;
+      <small>${ticket ? `Bilhete das Brumas: você tem <b>${have}</b>` : `${pieceOf(k) === 'naufragios' ? 'Cartas náuticas' : 'Peças do mapa'}: <b>${have}/${need}</b>`}${have >= need && !shut ? ' · pronto para abrir' : ''}</small></div></article>`;
   }).join('')}</div>
-  <p class="wm-note">As peças vêm dos brilhos dourados no mar (pontos amarelos no minimapa); as cartas náuticas, também da caça nos mares de nível 10 em diante. Com o mapa completo, abra na barra, em Outros itens: a partida leva ${BONUS_RULES.countdown}s, e sair também.</p>`;
+  <p class="wm-note">As peças vêm dos brilhos dourados no mar (pontos amarelos no minimapa); as cartas náuticas, que abrem o Cemitério e a Fenda, também da caça nos mares de nível 10 em diante. Com o mapa completo, abra na barra, em Outros itens: a partida leva ${BONUS_RULES.countdown}s, e sair também.</p>`;
 }

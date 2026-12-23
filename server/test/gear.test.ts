@@ -85,6 +85,35 @@ test('canhões novos: relâmpago em pérolas, quebra-mar em dobrões e com alcan
   assert.deepEqual([p.gear.cn.fit.sloop, p.bat.range], [{ quebramar: 20 }, 1]);
 });
 
+test('canhão soberano: plantas nas melhorias, nível 35 para as duas últimas e sobrecarga na 11ª salva de elite', () => {
+  const { world, notices } = setup();
+  const p = captain(world);
+  p.gear.cn = { own: { ferro: 20, soberano: 20 }, fit: { sloop: { soberano: 20 } } };
+  p.coins = { ...p.coins, dobrao: 1e5, sucata: 1e5, planta: 0 };
+  world.commandGear(p, { action: 'cannonUp', key: 'soberano' });
+  assert.match(notices.at(-1)!, /faltam 1 planta de canhão/);
+  p.coins.planta = 9; p.level = 34;
+  for (let i = 0; i < 4; i++) world.commandGear(p, { action: 'cannonUp', key: 'soberano' });
+  assert.match(notices.at(-1)!, /pede capitão nível 35/);
+  assert.deepEqual([p.gear.wl.soberano, p.coins.planta, p.coins.dobrao], [3, 6, 1e5 - 140 * 6]);
+  p.level = 35;
+  for (let i = 0; i < 2; i++) world.commandGear(p, { action: 'cannonUp', key: 'soberano' });
+  assert.equal(p.gear.wl.soberano, 5);
+  assert.deepEqual([p.bat.range, p.bat.over], [2, 0.25]);
+
+  const shots: number[] = [], w = world as unknown as { fire: (s: unknown, t: unknown, a: unknown, dmg: number) => void };
+  w.fire = (s, _t, _a, dmg) => { if (s === p) shots.push(Math.round(dmg)); };
+  const foe = world.spawnMonster('corsario', { x: p.x + 150, y: p.y });
+  p.stock.peconha = 1e4; p.ammo = 'peconha'; p.targetId = foe.id; p.attacking = true;
+  for (let i = 0; i < 12; i++) { foe.x = p.x + 150; foe.y = p.y; p.cooldown = 0; world.tick(); }
+  assert.equal(shots.length, 12);
+  assert.ok(Math.abs(shots[10]! - shots[0]! * 1.25) <= 1, 'a 11ª sai 25% mais forte');
+  assert.ok(shots.every((d, i) => i === 10 || d === shots[0]), 'as outras não');
+  // bala comum não esquenta os canhões
+  p.ammo = 'ferro'; const heat = p.heat; p.cooldown = 0; world.tick();
+  assert.equal(p.heat, heat);
+});
+
 test('extensões: valores inteiros somam, percentuais são a média, e misturar dilui', () => {
   const near = (a: number | undefined, b: number) => assert.ok(Math.abs((a ?? 0) - b) < 1e-9, `${a} ≠ ${b}`);
   // exemplo do GDD: 30 vigas de nível 5 dão 24% de prevenção; com 20 outras peças, a média cai

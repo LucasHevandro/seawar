@@ -18,7 +18,7 @@ import { t } from './i18n.ts';
 import { DIVISIONS, divisionOf, type ChatChannel } from '@seawar/shared';
 import { canAttack, monsterOf } from './render.ts';
 import { BOARD, PETS as PET_DEFS } from '@seawar/shared';
-import { TOWERS } from '@seawar/shared';
+import { OVERLOAD, TOWERS } from '@seawar/shared';
 import { MAPS, MONSTERS, PVP, isBeast, SHIP_MODELS, pvpBlock, shipStats, playerCombat, WARD, isMonsterKey, type AmmoKey } from '@seawar/shared';
 import { brief, toast, updateBonusCountdown, updateEdge, updateDock } from './hud.ts';
 import { openMissions, renderMissions, updateMissionTracker } from './missions.ts';
@@ -37,6 +37,7 @@ const AMMO_INFO: Record<AmmoKey, { label: string; icon: string; desc: string }> 
   sangria:  { label: 'Sangradora', icon: 'ball-blood', desc: 'Elite: parte do dano volta como casco.' },
   presa:    { label: 'Presa', icon: 'ball-fang', desc: 'Elite: dano extra em criaturas.' },
   geada:    { label: 'Geada', icon: 'ball-frost', desc: 'Gelo: forte contra fogo.' },
+  cinza:    { label: 'Cinza viva', icon: 'ball-ash', desc: 'Elite: forte contra almirantes e Couraça.' },
   centelha: { label: 'Centelha', icon: 'ball-spark', desc: 'Raio: forte contra terra.' },
   lastro:   { label: 'Lastro', icon: 'ball-stone', desc: 'Terra: forte contra raio.' },
 };
@@ -173,6 +174,7 @@ function updateBuffs(mine: { sh?: 1; sm?: 1; sl: 0 | 1; br: 0 | 1; pz?: 1; fz?: 
   for (const [k, end] of Object.entries(me.hi) as [HireKey, number][]) if (end > now) out.push({ i: HIRES[k].icon, t: HIRES[k].name, c: leftTxt(end - now) });
   if (me.ws.on) out.push({ i: PETS[me.ws.on].icon, t: `${PETS[me.ws.on].name} a bordo` });
   for (const k of me.pv) out.push({ i: k === 'polvora' ? '⚫' : '🔩', t: k === 'polvora' ? 'Pólvora fina ligada' : 'Placas de blindagem ligadas', c: String(me.stock[k]) });
+  if (me.ov != null) out.push(me.ov >= OVERLOAD.every ? { i: '👑', t: 'Sobrecarga pronta: a próxima salva de elite sai mais forte', c: '⚡' } : { i: '👑', t: 'Sobrecarga: salvas de elite até a próxima salva mais forte', c: `${me.ov}/${OVERLOAD.every}` });
   const perks = clanState.clan ? (Object.entries(clanState.clan.perks) as [PerkKey, number][]).filter(([, n]) => n > 0) : [];
   if (perks.length) out.push({ i: '🏴', t: 'Benefícios do clã: ' + perks.map(([k, n]) => `${PERKS[k].name} (${bonusText(PERKS[k].stat, PERKS[k].per * n)})`).join(', ') });
   const ev = leagueState.events.active;

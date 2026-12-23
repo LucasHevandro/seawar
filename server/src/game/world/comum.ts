@@ -77,6 +77,8 @@ export interface PlayerShip extends ShipBase {
   crystals: number; gear: GearState;
   /** moedas regionais e peças de mapa */
   coins: Coins; pieces: Pieces;
+  /** salvas de elite acumuladas para a sobrecarga dos canhões soberanos */
+  heat: number;
   /** conquistas (contadores, feitas, título) e oficiais contratados (fim do contrato, ms) */
   ach: AchState; hires: Hires;
   /** reputação com as facções elementais */
@@ -120,7 +122,7 @@ export const USE_NAME: Record<UseKey, { one: string; plural: string }> = {
   sino: { one: 'Sino das Marés', plural: 'sinos das marés' },
 };
 export const SPECIAL_AMMO_NAME: Record<Exclude<AmmoKey, 'ferro'>, string> = { corrente: 'balas de corrente', brasa: 'balas de brasa', peconha: 'balas de peçonha', sangria: 'balas sangradoras', presa: 'balas de presa',
-  geada: 'balas de geada', centelha: 'balas de centelha', lastro: 'balas de lastro' };
+  geada: 'balas de geada', cinza: 'balas de cinza viva', centelha: 'balas de centelha', lastro: 'balas de lastro' };
 export interface NpcShip extends ShipBase {
   kind: 'npc';
   type: MonsterKey;
@@ -158,7 +160,7 @@ export const STOCK_NAME: Record<StockKey, [string, string]> = {
   peconha: ['bala de peçonha', 'balas de peçonha'],
   sangria: ['bala sangradora', 'balas sangradoras'],
   presa: ['bala de presa', 'balas de presa'],
-  geada: ['bala de geada', 'balas de geada'],
+  geada: ['bala de geada', 'balas de geada'], cinza: ['bala de cinza viva', 'balas de cinza viva'],
   centelha: ['bala de centelha', 'balas de centelha'],
   lastro: ['bala de lastro', 'balas de lastro'],
   amuleto: ['amuleto de coral', 'amuletos de coral'],

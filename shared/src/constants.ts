@@ -25,7 +25,7 @@ export const ISLANDS: readonly Circle[] = [
   { x: 2920, y: 8200, r: 170 }, { x: 5570, y: 480, r: 110 }, { x: 8190, y: 2530, r: 180 }, { x: 4520, y: 3010, r: 230 }, { x: 6080, y: 8110, r: 260 }, { x: 8290, y: 5830, r: 200 },
 ];
 
-export type AmmoKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'centelha' | 'lastro';
+export type AmmoKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'cinza' | 'centelha' | 'lastro';
 
 export interface AmmoDef {
   /** dano da bala, somado ao do canhão; cada canhão gasta uma por salva */
@@ -36,7 +36,9 @@ export interface AmmoDef {
   slow?: number; slowTo?: number;
   /** dano a mais contra navios piratas */
   wood?: number;
-  /** munição de elite (comprada com pérolas): o canhão multiplica o dano dela */
+  /** dano a mais contra a Couraça dos capitães e contra almirantes */
+  siege?: number;
+  /** munição de elite (comprada com pérolas ou dobrões): o canhão multiplica o dano dela */
   elite?: true;
   /** peçonha: segundos de veneno e, a cada um, a fração do golpe que ele repete; segue mesmo fora do alcance */
   poison?: number; poisonPart?: number;
@@ -56,6 +58,7 @@ export const AMMO: Record<AmmoKey, AmmoDef> = {
   peconha:  { dmg: 80, range: 380, speed: 650, elite: true, poison: 4, poisonPart: 0.05 },
   sangria:  { dmg: 70, range: 380, speed: 650, elite: true, drain: 0.1 },
   presa:    { dmg: 70, range: 380, speed: 650, elite: true, beast: 1.5 },
+  cinza:    { dmg: 95, range: 380, speed: 650, elite: true, siege: 0.15 },
   // elementais (Mar das Cinzas em diante)
   centelha: { dmg: 40, range: 380, speed: 760, element: 'raio' },
   lastro:   { dmg: 40, range: 340, speed: 560, element: 'terra' },
@@ -130,19 +133,19 @@ export const REPAIR = {
 
 // ---------- Loja ----------
 /** Itens com estoque. O ferro é infinito e não entra aqui. */
-export type StockKey = 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
+export type StockKey = 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'cinza' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
   | 'amuleto' | 'fumaca' | 'gelo' | 'sino' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'medalhao';
-export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'peconha', 'sangria', 'presa', 'geada', 'centelha', 'lastro', 'kit', 'mina', 'foguete', 'escudo',
+export const STOCK_KEYS: StockKey[] = ['corrente', 'brasa', 'peconha', 'sangria', 'presa', 'geada', 'cinza', 'centelha', 'lastro', 'kit', 'mina', 'foguete', 'escudo',
   'amuleto', 'fumaca', 'gelo', 'sino', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao', 'medalhao'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 999_999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
-export const START_STOCK: Stock = { corrente: 1200, brasa: 800, peconha: 0, sangria: 0, presa: 0, geada: 0, centelha: 0, lastro: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
+export const START_STOCK: Stock = { corrente: 1200, brasa: 800, peconha: 0, sangria: 0, presa: 0, geada: 0, cinza: 0, centelha: 0, lastro: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
   amuleto: 0, fumaca: 0, gelo: 0, sino: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30, medalhao: 0 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
-/** `pearls`: o preço é em pérolas (munição de elite), sem desconto de Pechincha. */
-export interface ShopItem { key: StockKey; name: string; desc: string; pack: number; price: number; pearls?: true; group: 'municao' | 'elite' | 'combate' | 'tripulacao' | 'outros' }
+/** `pearls` e `dobrao`: o preço é em pérolas ou dobrões (munição de elite), sem desconto. */
+export interface ShopItem { key: StockKey; name: string; desc: string; pack: number; price: number; pearls?: true; dobrao?: true; group: 'municao' | 'elite' | 'combate' | 'tripulacao' | 'outros' }
 export const SHOP_ITEMS: ShopItem[] = [
   { key: 'corrente', group: 'municao', name: 'Balas de corrente', desc: 'Rasgam as velas: o alvo perde mais da metade da velocidade por alguns segundos.', pack: 1000, price: 4000 },
   { key: 'centelha', group: 'municao', name: 'Balas de centelha', desc: 'Elemento raio: muito mais dano em criaturas de terra, menos nas de raio. Voam mais rápido.', pack: 1000, price: 5000 },
@@ -153,6 +156,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'peconha', group: 'elite', name: 'Balas de peçonha', desc: 'Mais dano que o ferro e envenenam: o alvo segue perdendo casco mesmo fora do alcance.', pack: 1000, price: 700, pearls: true },
   { key: 'sangria', group: 'elite', name: 'Balas sangradoras', desc: 'Mais dano que o ferro, e parte do dano causado volta como casco para você.', pack: 1000, price: 700, pearls: true },
   { key: 'presa', group: 'elite', name: 'Balas de presa', desc: 'Serrilhadas para caça: 50% a mais de dano em criaturas (em navios valem como ferro reforçado).', pack: 1000, price: 450, pearls: true },
+  { key: 'cinza', group: 'elite', name: 'Balas de cinza viva', desc: 'A mais forte das de elite: 15% a mais de dano contra almirantes e contra a Couraça de outros capitães.', pack: 1000, price: 18, dobrao: true },
   { key: 'polvora', group: 'combate', name: 'Pólvora fina', desc: 'Item passivo: ligada na barra, gasta 1 por salva e dá mais dano e acerto aos canhões.', pack: 50, price: 1200 },
   { key: 'placa', group: 'combate', name: 'Placas de blindagem', desc: 'Item passivo: ligadas na barra, gastam 1 por golpe recebido e seguram parte do dano.', pack: 25, price: 1400 },
   { key: 'kit', group: 'combate', name: 'Kit de reparo', desc: 'Recupera parte do casco na hora, mesmo em combate.', pack: 1, price: 350 },

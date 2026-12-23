@@ -41,7 +41,8 @@ export const TESTS: readonly AscensionTest[] = [
   { level: 30, name: 'O olho da tempestade', desc: 'Ajude a derrubar o Almirante Tempestade, no Mar da Tormenta.',
     goals: [{ kind: 'sink', monster: 'alm_tormenta', count: 1 }], reward: { gold: 400_000, pearls: 12_000 } },
   { level: 35, name: 'O que o mar devolve', desc: 'Corsários Afogados e Titãs de Obsidiana dominam o Mar das Cinzas. Mostre que as cinzas são suas.',
-    goals: [{ kind: 'sink', monster: 'naufrago', count: 30 }, { kind: 'sink', monster: 'tita', count: 5 }], reward: { gold: 600_000, pearls: 18_000 } },
+    goals: [{ kind: 'sink', monster: 'naufrago', count: 30 }, { kind: 'sink', monster: 'tita', count: 5 }], reward: { gold: 600_000, pearls: 18_000 },
+    extra: 'melhorias 4 e 5 dos canhões soberanos' },
   { level: 40, name: 'Soberano dos Sete Mares', desc: 'Ajude a derrubar o Almirante Brasa-Viva, no Mar das Cinzas.',
     goals: [{ kind: 'sink', monster: 'alm_cinzas', count: 1 }], reward: { gold: 1_000_000, pearls: 30_000 }, extra: 'título Soberano dos Sete Mares' },
 ];

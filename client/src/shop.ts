@@ -8,7 +8,7 @@ import { canPay, discounted, lackText, payOk, priceHtml, walletHtml } from './ca
 import { t } from './i18n.ts';
 import { extraBonus } from './career.ts';
 import {
-  CANNONS, CANNON_KEYS, CANNON_MAX_LEVEL, cannonAt, cannonUpCost, cannonSlots, countCannons, type CannonKey, SEASONS,
+  CANNONS, CANNON_KEYS, CANNON_MAX_LEVEL, cannonAt, cannonUpCost, cannonUpLevel, cannonSlots, countCannons, type CannonKey, SEASONS,
   SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, UPGRADES, UPGRADE_KEYS, upgradeMax,
   type ShipModelKey, type ShopItem, type StockKey, type UpgradeKey,
 } from '@seawar/shared';
@@ -30,6 +30,7 @@ const ITEM_ICON: Record<StockKey, string> = {
   sangria: '<span class="ball ball-blood"></span>',
   presa: '<span class="ball ball-fang"></span>',
   geada: '<span class="ball ball-frost"></span>',
+  cinza: '<span class="ball ball-ash"></span>',
   centelha: '<span class="ball ball-spark"></span>',
   lastro: '<span class="ball ball-stone"></span>',
   amuleto: '<span class="shop-emoji">🔷</span>',
@@ -55,7 +56,7 @@ const ICON_SCALE = 0.4;
 
 const coin = (n: number) => `<span class="coin"></span> ${n.toLocaleString('pt-BR')}`;
 const GROUP_TITLE: Record<ShopItem['group'], string> = { municao: 'Munição', elite: 'Munição de elite', combate: 'Itens de combate', tripulacao: 'Tripulação de abordagem', outros: 'Expedições' };
-const cost = (it: ShopItem, packs: number) => it.pearls ? pearl(it.price * packs) : coin(it.price * packs);
+const cost = (it: ShopItem, packs: number) => it.dobrao ? priceHtml({ dobrao: it.price * packs }) : it.pearls ? pearl(it.price * packs) : coin(it.price * packs);
 /** nível da extensão mostrado em cada linha da loja */
 const extLvl: Record<ExtKey, number> = { vigas: 1, reliquia: 1, velame: 1, lanternas: 1, arpoador: 1 };
 const bonusList = (b: object) => (Object.entries(b) as [BonusKey, number][]).map(([k, v]) => bonusText(k, v)).join(', ');
@@ -100,7 +101,7 @@ export function renderShop() {
         </div>`; }).join('')}</div>`).join('')}
     </div></section>
     <section data-scat="suprimentos">
-    ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas. Escolha em Munição, na barra de baixo.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: força do nível + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
+    ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas (a de cinza viva, com dobrões). Escolha em Munição, na barra de baixo.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: força do nível + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
       <div class="shop-row" data-stock="${it.key}">
         <div class="shop-ico">${ITEM_ICON[it.key]}</div>
         <div class="shop-info"><b>${it.name}</b><small>${it.desc}</small><small class="have">No porão: <b data-have></b></small></div>
@@ -274,6 +275,7 @@ export function updateShop() {
     const row = document.querySelector<HTMLElement>(`#shopBody [data-stock="${it.key}"]`)!;
     row.querySelector('[data-have]')!.textContent = String(me.stock[it.key]);
     row.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
+      if (it.dobrao) { const p = { dobrao: it.price * Number(b.dataset.buy) }; b.disabled = !canPay(p); b.title = lackText(p); return; }
       if (it.pearls) { // munição de elite: pérolas, sem desconto
         const price = it.price * Number(b.dataset.buy);
         b.disabled = me.pearls < price;
@@ -343,11 +345,11 @@ export function updateShop() {
       b.disabled = locked || !canPay(price);
       b.title = locked ? '' : lackText(price);
     });
-    const ub = row.querySelector<HTMLButtonElement>('[data-gunup]')!;
+    const ub = row.querySelector<HTMLButtonElement>('[data-gunup]')!, late = cannonUpLevel(k, wl);
     ub.hidden = !have;
     ub.innerHTML = up == null ? `Nível ${wl} · máximo` : `Nível ${wl + 1}/${CANNON_MAX_LEVEL}<span>${priceHtml(up)}</span>`;
-    ub.disabled = up == null || !canPay(up);
-    ub.title = up == null ? '' : lackText(up);
+    ub.disabled = up == null || me.lvl < late || !canPay(up);
+    ub.title = up == null ? '' : me.lvl < late ? `Requer nível ${late}` : lackText(up);
     const mb = row.querySelector<HTMLButtonElement>('[data-gunmelt]')!, spare = meltable(me.gear.cn, me.model, k);
     mb.hidden = !spare;
     mb.innerHTML = `Desmanchar ${spare}<span>${priceHtml({ sucata: spare * d.melt[wl]! })}</span>`;

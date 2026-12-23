@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  AMMO, CANNON_KEYS, CANNON_MAX_LEVEL, HARPOON, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_KEYS, SHIP_MODELS, batteryOf, cannonAt, cannonSlotCost, dmgMul, expectedDps, hitChance,
+  AMMO, BONUS_MAPS, absorb, CANNON_KEYS, CANNON_MAX_LEVEL, HARPOON, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_KEYS, SHIP_MODELS, batteryOf, cannonAt, cannonSlotCost, dmgMul, expectedDps, hitChance,
   isBeast, monsterCombat, xpStep, EXTRA_SLOTS, SKILL_KEYS, addPrice, extSlotCost, mulPrice, skillCost, skillPointCost, newCannons, plainSalvo, playerCombat, reloadOf, salvoDmg, type AmmoKey, type Battery, type CannonKey, type MonsterKey, type ShipModelKey,
 } from '@seawar/shared';
 
@@ -35,7 +35,7 @@ test('cada navio novo, com a mesma peça, abate mais depressa que o anterior', (
 const typical = (lvl: number): [ShipModelKey, Battery] => {
   const [ship, k, up]: [ShipModelKey, CannonKey, number] = lvl < 5 ? ['sloop', 'ferro', lvl - 1] : lvl < 12 ? ['escuna', lvl < 8 ? 'ferro' : 'almirante', lvl < 8 ? 5 : lvl - 8]
     : lvl < 15 ? ['bergantim', 'almirante', Math.min(5, lvl - 9)] : lvl < 22 ? ['bergantim', 'relampago', Math.min(5, lvl - 15)]
-      : lvl < 32 ? ['fragata', lvl < 26 ? 'relampago' : 'quebramar', lvl < 26 ? 5 : Math.min(5, lvl - 26)] : ['galeao', 'quebramar', Math.min(5, lvl - 29)];
+      : lvl < 32 ? ['fragata', lvl < 26 ? 'relampago' : 'quebramar', lvl < 26 ? 5 : Math.min(5, lvl - 26)] : lvl < 38 ? ['galeao', 'quebramar', Math.min(5, lvl - 29)] : ['galeao', 'soberano', Math.min(5, lvl - 37)];
   return [ship, full(ship, k, up)];
 };
 const CAMPAIGN = ['principal', 'brumas', 'correntes', 'tormenta', 'cinzas'];
@@ -84,6 +84,20 @@ test('talentos e encaixes: preços e totais da planilha', () => {
   assert.deepEqual([extSlotCost(1), extSlotCost(36)], [{ pearls: 120 }, { dobrao: 20 }]);
   assert.deepEqual(EXTRA_SLOTS.ext.cost.reduce(addPrice, {}), { pearls: 20_670, dobrao: 1575 });
   assert.equal(EXTRA_SLOTS.gun.cost.reduce(addPrice, {}).dobrao, 3100);
+});
+
+test('canhão soberano e bala de cinza viva: valores da planilha', () => {
+  assert.deepEqual(cannonAt('soberano', 0), { dmg: 130, elite: 2, cooldown: 4, acc: 0.08, crit: 0.2, critDmg: 0.6 });
+  assert.deepEqual(cannonAt('soberano', 5), { dmg: 190, elite: 2.5, cooldown: 3.5, acc: 0.14, crit: 0.325, critDmg: 0.9 });
+  assert.deepEqual(absorb(100, 1000, AMMO.cinza.siege), { ward: 69, hp: 100 - 69 / 1.15 }); // a Couraça gasta mais, o casco recebe os mesmos 40
+  assert.equal(Math.round(absorb(100, 23, AMMO.cinza.siege).hp), 80);
+});
+
+/** Minutos de uma expedição com esta bateria: a luta e as pausas entre as ondas. */
+const trip = (k: 'naufragios' | 'fenda', bat: Battery) => BONUS_MAPS[k].waves.reduce((t, w) => t + (BONUS_MAPS[k].pause ?? 8) + w.monsters.reduce((s, [m, n]) => s + n * killTime(bat, m, 'geada'), 0), 0) / 60;
+test('Fenda: não cabe no tempo com o navio simples do nível 25, e cabe com folga no fim de jogo', () => {
+  assert.ok(trip('fenda', typical(25)[1]) > BONUS_MAPS.fenda.timeLimit / 60);
+  assert.ok(trip('fenda', full('galeao', 'quebramar', 5)) < BONUS_MAPS.fenda.timeLimit / 60);
 });
 
 test('fórmula do GDD: salva, limites de acerto e de dano, recarga mínima', () => {

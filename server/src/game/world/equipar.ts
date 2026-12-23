@@ -1,9 +1,9 @@
 // Janela do navio: equipar e guardar por categoria, encaixes extras, predefinições completas e o perfil.
 import {
-  DECKS, DECK_KEYS, DESIGNS, EQUIP_CATS, EXTRA_SLOTS, GEMS, MODULES, PETS, PIECES, PRESET_MAX, PRESET_NAME_MAX, SHIP_MODELS,
+  DECKS, DECK_KEYS, DESIGNS, EQUIP_CATS, EXTRA_SLOTS, GEMS, GEM_SLOTS, MODULES, PETS, PIECES, PRESET_MAX, PRESET_NAME_MAX, SHIP_MODELS,
   bestBattery, cannonSlots, countCannons, fitCannons, isCannonKey, spareCannons,
   addPrice, countExt, extSlots, extraSlotCost, fillExt, fitExt, isExtId, spareExt, fittedCount, isAvatarKey, isDesignKey, isEquipCat, isModuleKey, isPetKey, isPieceKey, modSlots,
-  parseGem, presetsOf, swapDesign, type CannonCount, type EquipCat, type EquipPreset, type GemId, type ModuleKey, type PetKey, type PieceKey,
+  gemFreeSlot, parseGem, presetsOf, swapDesign, type CannonCount, type EquipCat, type EquipPreset, type GemId, type ModuleKey, type PetKey, type PieceKey,
 } from '@seawar/shared';
 import type { PlayerShip } from './comum.ts';
 import { Loja } from './loja.ts';
@@ -32,9 +32,11 @@ export abstract class Equipar extends Loja {
       case 'gemas': {
         const g = parseGem(id), k = id as GemId;
         if (!g || !ws.bag[k]) return none;
-        const err = into(ws.ship, k);
-        if (!err && !(ws.bag[k]! -= 1)) delete ws.bag[k];
-        return err;
+        const i = gemFreeSlot(ws.ship, k);
+        if (i < 0) return `Sem encaixe de ${GEM_SLOTS[GEMS[g.k].slot]} livre: tire uma gema dele primeiro.`;
+        ws.ship[i] = k;
+        if (!(ws.bag[k]! -= 1)) delete ws.bag[k];
+        return null;
       }
       case 'conves': {
         if (!isPieceKey(id) || !ws.pieces[id]) return none;
@@ -69,7 +71,7 @@ export abstract class Equipar extends Loja {
     const by = <T extends string>(ks: T[], v: (k: T) => number) => [...ks].sort((a, b) => v(b) - v(a));
     const ws = s.ws;
     if (cat === 'modulos') return by(Object.keys(s.modules.owned) as ModuleKey[], (k) => sum(MODULES[k].bonus));
-    if (cat === 'gemas') return by(Object.keys(ws.bag) as GemId[], (id) => { const g = parseGem(id)!; return g.lvl * 100 + GEMS[g.k].per; });
+    if (cat === 'gemas') return by(Object.keys(ws.bag) as GemId[], (id) => parseGem(id)!.lvl);
     if (cat === 'conves') return by(Object.keys(ws.pieces) as PieceKey[], (k) => ws.pieces[k]!);
     if (cat === 'mascote') return ws.on ? [] : by([...ws.pets] as PetKey[], (k) => sum(PETS[k].bonus));
     return [];

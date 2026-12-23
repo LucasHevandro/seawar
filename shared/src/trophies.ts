@@ -4,7 +4,7 @@ import type { Bonus } from './progression.ts';
 import type { StockKey } from './constants.ts';
 import type { CoinKey } from './regions.ts';
 import type { BonusMapKey } from './bonus.ts';
-import { GEM, gemId, parseGem, type GemId, type Workshop } from './workshop.ts';
+import { normalizeGems, type GemId, type Workshop } from './workshop.ts';
 import { isAvatarKey, type AvatarKey } from './perfil.ts';
 
 // ---------- troféus ----------
@@ -57,7 +57,7 @@ export interface ExpeditionDef {
   gold: [number, number]; pearls?: [number, number]; crystals?: [number, number];
   coin?: { key: CoinKey; n: [number, number] };
   items?: { item: StockKey; min: number; max: number }[];
-  piece?: { map: BonusMapKey; chance: number };
+  piece?: { map: BonusMapKey; chance: number; n: number };
   gem?: number;
   /** experiência do capitão contratado */
   xp: number;
@@ -65,9 +65,9 @@ export interface ExpeditionDef {
 export const EXPEDITIONS: Record<ExpeditionKey, ExpeditionDef> = {
   costa: { name: 'Rota da Costa', icon: '🏝️', hours: 1, level: 1, capLevel: 1, gold: [20000, 40000], items: [{ item: 'kit', min: 1, max: 2 }], xp: 10 },
   recifes: { name: 'Recifes Distantes', icon: '🪸', hours: 4, level: 15, capLevel: 2, gold: [60000, 90000], pearls: [100, 300], crystals: [2, 4], xp: 30,
-    piece: { map: 'naufragios', chance: 0.4 } },
+    piece: { map: 'naufragios', chance: 0.4, n: 2 } },
   cinzas: { name: 'Travessia das Cinzas', icon: '🌋', hours: 8, level: 30, capLevel: 4, gold: [100000, 150000], pearls: [200, 400], coin: { key: 'obsidiana', n: [15, 25] }, xp: 60,
-    piece: { map: 'fenda', chance: 0.5 } },
+    piece: { map: 'naufragios', chance: 0.5, n: 5 } },
   eclipse: { name: 'Rota do Eclipse', icon: '🌑', hours: 12, level: 40, capLevel: 7, gold: [200000, 300000], pearls: [400, 700], coin: { key: 'estilha', n: [15, 25] }, gem: 0.5, xp: 100 },
 };
 export const EXPEDITION_KEYS = Object.keys(EXPEDITIONS) as ExpeditionKey[];
@@ -141,7 +141,7 @@ export function normalizeDesigns(raw: unknown): DesignState {
   const src = (o.gems && typeof o.gems === 'object' ? o.gems : {}) as Record<string, unknown>;
   for (const k of [PLAIN, ...DESIGN_KEYS] as const) {
     if (k === (out.on ?? PLAIN) || !Array.isArray(src[k])) continue;
-    const list = Array.from({ length: GEM.shipSlots }, (_, i) => { const g = parseGem((src[k] as unknown[])[i]); return g ? gemId(g.k, g.lvl) : null; });
+    const list = normalizeGems(src[k]);
     if (list.some(Boolean)) (out.gems ??= {})[k] = list;
   }
   return out;
@@ -151,7 +151,7 @@ export function swapDesign(d: DesignState, w: Workshop, to: DesignKey | null) {
   if (d.on === to) return;
   const gems = { ...d.gems }, old = d.on ?? PLAIN, now = to ?? PLAIN;
   if (w.ship.some(Boolean)) gems[old] = w.ship; else delete gems[old];
-  w.ship = Array.from({ length: GEM.shipSlots }, (_, i) => gems[now]?.[i] ?? null);
+  w.ship = normalizeGems(gems[now]);
   delete gems[now];
   if (Object.keys(gems).length) d.gems = gems; else delete d.gems;
   d.on = to;

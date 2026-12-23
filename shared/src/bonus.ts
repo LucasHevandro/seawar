@@ -14,7 +14,7 @@ export interface BonusChest {
   xp: [number, number];
   pearls: [number, number];
   crystals: number;
-  coins?: { key: CoinKey; n: [number, number] };
+  coins?: { key: CoinKey; n: [number, number] }[];
   /** nível de cada gema do baú e a chance dela (padrão: uma 2 e uma 1) */
   gems?: [level: number, chance: number][];
   items: { item: StockKey; chance: number; min: number; max: number }[];
@@ -30,7 +30,8 @@ export interface BonusDef {
   /** nível mínimo para entrar (de cada capitão que entra) */
   minLevel: number;
   /** o que abre a expedição: um bilhete do estoque ou um mapa completo de peças */
-  cost: { ticket: 'bilhete' } | { pieces: number };
+  /** `from`: paga com as peças de outro mapa (a Fenda usa as cartas náuticas do Cemitério) */
+  cost: { ticket: 'bilhete' } | { pieces: number; from?: BonusMapKey };
   /** tempo total da expedição, em segundos */
   timeLimit: number;
   waves: BonusWave[];
@@ -103,7 +104,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Capitão Afogado', monsters: [['afogado', 1]] },
     ],
     chest: {
-      gold: [50000, 70000], xp: [30000, 40000], pearls: [12000, 12000], crystals: 5, coins: { key: 'dobrao', n: [80, 80] }, gems: [[2, 1], [3, 1], [4, 0.35]],
+      gold: [50000, 70000], xp: [30000, 40000], pearls: [12000, 12000], crystals: 5, coins: [{ key: 'dobrao', n: [80, 80] }], gems: [[2, 1], [3, 1], [4, 0.35]],
       items: [
         { item: 'geada', chance: 1, min: 1500, max: 2500 },
         { item: 'peconha', chance: 1, min: 800, max: 1200 },
@@ -115,21 +116,33 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
     },
   },
   fenda: {
-    key: 'fenda', name: 'Fenda Vulcânica', g: 'f', icon: '🌋', minLevel: 25, cost: { pieces: 6 }, timeLimit: 15 * 60,
-    win: 'A Fenda esfria!', waveCoin: { key: 'selo', n: 3 },
+    key: 'fenda', name: 'Fenda Vulcânica', g: 'f', icon: '🌋', minLevel: 25, cost: { pieces: 30, from: 'naufragios' }, timeLimit: 40 * 60,
+    win: 'A Fenda esfria!', pause: 14, waveCoin: { key: 'selo', n: 2 },
     waves: [
-      { name: 'Fumaça no horizonte', monsters: [['trovao', 4]] },
-      { name: 'Cinzas que respiram', monsters: [['cinzenta', 3]] },
-      { name: 'Rio de lava', monsters: [['devoradora', 2], ['vulcanica', 1]] },
-      { name: 'O chão treme', monsters: [['colosso', 2], ['vulcanica', 1]] },
-      { name: 'O Senhor da Fenda', monsters: [['tita', 1], ['senhor_fenda', 1]] },
+      { name: 'Fumaça no horizonte', monsters: [['trovao', 3]] },
+      { name: 'Saqueadores de cinza', monsters: [['incendiario', 2]] },
+      { name: 'Cinzas que respiram', monsters: [['cinzenta', 2]] },
+      { name: 'Água que ferve', monsters: [['devoradora', 2]] },
+      { name: 'Comboio em chamas', monsters: [['incendiario', 3]] },
+      { name: 'Rio de lava', monsters: [['vulcanica', 2]] },
+      { name: 'O chão treme', monsters: [['colosso', 2]] },
+      { name: 'Os que queimaram', monsters: [['naufrago', 1], ['incendiario', 1]] },
+      { name: 'Relâmpago na fumaça', monsters: [['trovao', 3], ['cinzenta', 1]] },
+      { name: 'Garganta de fogo', monsters: [['vulcanica', 2], ['devoradora', 1]] },
+      { name: 'Velas de brasa', monsters: [['naufrago', 1], ['trovao', 1]] },
+      { name: 'Pele de obsidiana', monsters: [['tita', 1], ['cinzenta', 1]] },
+      { name: 'A última frota', monsters: [['naufrago', 1], ['incendiario', 2]] },
+      { name: 'Guarda da Fenda', monsters: [['tita', 1], ['colosso', 1]] },
+      { name: 'O Senhor da Fenda', monsters: [['senhor_fenda', 1], ['vulcanica', 1]] },
     ],
     chest: {
-      gold: [120000, 160000], xp: [90000, 120000], pearls: [4000, 6000], crystals: 9, coins: { key: 'selo', n: [15, 25] },
+      gold: [160000, 200000], xp: [120000, 150000], pearls: [32000, 32000], crystals: 9, gems: [[5, 1], [6, 0.5]],
+      coins: [{ key: 'dobrao', n: [650, 650] }, { key: 'planta', n: [1, 1] }, { key: 'selo', n: [10, 15] }],
       items: [
+        { item: 'cinza', chance: 1, min: 1500, max: 2500 },
         { item: 'kit', chance: 1, min: 2, max: 3 },
         { item: 'escudo', chance: 1, min: 1, max: 2 },
-        { item: 'presa', chance: 0.5, min: 400, max: 800 },
+        { item: 'arpao', chance: 1, min: 30, max: 50 },
         { item: 'amuleto', chance: 0.5, min: 2, max: 4 },
       ],
     },
@@ -145,7 +158,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'A Rainha do Abismo', monsters: [['rainha_abismo', 1], ['cinzenta', 3]] },
     ],
     chest: {
-      gold: [250000, 320000], xp: [180000, 230000], pearls: [9000, 12000], crystals: 14, coins: { key: 'selo', n: [25, 35] },
+      gold: [250000, 320000], xp: [180000, 230000], pearls: [9000, 12000], crystals: 14, coins: [{ key: 'selo', n: [25, 35] }],
       items: [
         { item: 'kit', chance: 1, min: 3, max: 4 },
         { item: 'escudo', chance: 1, min: 2, max: 3 },
@@ -160,8 +173,12 @@ const ART = { m: { o: 'o', do: 'do', no: 'no' }, f: { o: 'a', do: 'da', no: 'na'
 export const bonusName = (k: BonusMapKey, prep: 'o' | 'do' | 'no' = 'o') => `${ART[BONUS_MAPS[k].g][prep]} ${BONUS_MAPS[k].name}`;
 export const BONUS_KEYS = Object.keys(BONUS_MAPS) as BonusMapKey[];
 export const isBonusKey = (k: unknown): k is BonusMapKey => typeof k === 'string' && Object.hasOwn(BONUS_MAPS, k);
-/** Mapas montados com peças (os que aparecem nos brilhos). */
+/** Mapas que se abrem com peças. */
 export const PIECE_MAPS = BONUS_KEYS.filter((k) => 'pieces' in BONUS_MAPS[k].cost);
+/** De qual mapa são as peças que abrem este. */
+export const pieceOf = (k: BonusMapKey): BonusMapKey => { const c = BONUS_MAPS[k].cost; return ('pieces' in c && c.from) || k; };
+/** Tipos de peça que existem no jogo. */
+export const PIECE_KINDS = PIECE_MAPS.filter((k) => pieceOf(k) === k);
 export const piecesNeeded = (k: BonusMapKey) => { const c = BONUS_MAPS[k].cost; return 'pieces' in c ? c.pieces : 0; };
 
 /** Coração das Brumas (atalho: as regras comuns e o mapa do bilhete). */
@@ -169,11 +186,11 @@ export const BONUS = { ...BONUS_RULES, ...BONUS_MAPS.coracao };
 
 // ---------- peças de mapa ----------
 export type Pieces = Record<BonusMapKey, number>;
-export const MAX_PIECES = 99;
+export const MAX_PIECES = 300;
 export const NO_PIECES: Pieces = { coracao: 0, naufragios: 0, fenda: 0, abismo: 0 };
 export function normalizePieces(raw: unknown): Pieces {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...NO_PIECES };
-  for (const k of PIECE_MAPS) out[k] = Math.max(0, Math.min(MAX_PIECES, Math.floor(Number(r[k]) || 0)));
+  for (const k of PIECE_KINDS) out[k] = Math.max(0, Math.min(MAX_PIECES, Math.floor(Number(r[k]) || 0)));
   return out;
 }
 
@@ -190,7 +207,7 @@ export const GLINT = {
 } as const;
 
 /**
- * Cartas náuticas: as peças do mapa do Cemitério de Naufrágios. Vêm da caça nos mares de nível 10 em diante e de parte dos
+ * Cartas náuticas: abrem o Cemitério de Naufrágios (15) e a Fenda Vulcânica (30). Vêm da caça nos mares de nível 10 em diante e de parte dos
  * brilhos; a meta é uma entrada por hora de caça.
  */
 export const CARTAS = { minLevel: 10, hunt: 0.1, glint: 0.3 } as const;

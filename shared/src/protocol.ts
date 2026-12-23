@@ -73,10 +73,10 @@ export type ClientMsg =
   | { type: 'oficina'; action: 'pieceBuy' | 'pieceUp'; piece: PieceKey }
   | { type: 'oficina'; action: 'pieceFit'; deck: DeckKey; slot: number; piece: PieceKey }
   | { type: 'oficina'; action: 'pieceUnfit'; deck: DeckKey; slot: number }
-  | { type: 'oficina'; action: 'gemBuy'; gem: GemKey }
-  | { type: 'oficina'; action: 'gemFuse'; id: GemId }
-  | { type: 'oficina'; action: 'gemFit'; where: 'ship' | 'pet'; slot: number; id: GemId }
-  | { type: 'oficina'; action: 'gemUnfit'; where: 'ship' | 'pet'; slot: number }
+  | { type: 'oficina'; action: 'gemBuy'; gem: GemKey; n?: number }
+  | { type: 'oficina'; action: 'gemFuse'; id: GemId; n?: number }
+  | { type: 'oficina'; action: 'gemFit'; slot: number; id: GemId }
+  | { type: 'oficina'; action: 'gemUnfit'; slot: number }
   | { type: 'oficina'; action: 'petBuy' | 'petUse'; pet: PetKey }
   | { type: 'oficina'; action: 'petOff' }
   | { type: 'cross' }                               // encostado na borda: viaja para o mar vizinho
@@ -214,6 +214,7 @@ export interface MeSnap {
   pv: PassiveKey[];      // itens passivos ligados
   cr: number;            // cristais
   gear: GearState;       // níveis dos canhões e extensões
+  ov?: number;           // sobrecarga: salvas de elite acumuladas (só com canhões soberanos)
   rx: number;            // alcance a mais dos canhões e talentos, somado ao da munição
   bp: number;            // valor de abordagem (nível + marujos + sabres)
 }

@@ -42,19 +42,19 @@ test('equipar: na armazenagem fica o que a conta tem menos o que está no navio 
 test('encher usa as melhores peças; limpar guarda tudo, sem perder gema nem reparar o casco', () => {
   const { world, p } = setup();
   p.modules.owned = { chapa_cobre: 1, leme_bronze: 1 };
-  p.ws.bag = { 'rubi:1': 4, 'rubi:3': 2 };
+  p.ws.bag = { 'rubi:1': 4, 'rubi:3': 1, 'ametista:2': 1, 'granada:10': 1, 'opala:2': 1 };
   p.ws.pets = ['papagaio'];
   p.ws.pieces = {}; p.gear.ext.owned = { vigas1: 1 };
   p.hp = p.maxHp / 2;
   for (const cat of ['modulos', 'gemas', 'mascote', 'extensoes']) world.commandEquip(p, { action: 'fill', cat });
   assert.equal(p.modules.fit.sloop!.filter(Boolean).length, MODULE_SLOTS.sloop);
-  assert.deepEqual(p.ws.ship, ['rubi:3', 'rubi:3', 'rubi:1', 'rubi:1', 'rubi:1']);
-  assert.deepEqual(p.ws.bag, { 'rubi:1': 1 });
+  assert.deepEqual(p.ws.ship, ['rubi:3', 'rubi:1', 'ametista:2', null, 'granada:10']);
+  assert.deepEqual(p.ws.bag, { 'rubi:1': 3, 'opala:2': 1 });
   assert.equal(p.ws.on, 'papagaio');
   for (let i = 0; i < 5; i++) { world.commandEquip(p, { action: 'clearAll' }); world.commandEquip(p, { action: 'fill', cat: 'extensoes' }); }
   assert.ok(Math.abs(p.hp / p.maxHp - 0.5) < 0.02, 'equipar não conserta o navio');
   world.commandEquip(p, { action: 'clearAll' });
-  assert.deepEqual(p.ws.bag, { 'rubi:1': 4, 'rubi:3': 2 });
+  assert.deepEqual(p.ws.bag, { 'rubi:1': 4, 'rubi:3': 1, 'ametista:2': 1, 'granada:10': 1, 'opala:2': 1 });
   assert.equal(p.ws.on, null);
   assert.equal(p.bat.n, 0, 'limpar tudo guarda também os canhões');
   p.combatT = 5;
@@ -152,7 +152,7 @@ test('cada design tem as próprias gemas, e nenhuma se perde nem se copia', () =
   const dmg = p.bonus.dmg;
   world.commandDesign(p, 'festa');
   assert.ok(p.bonus.dmg < dmg);
-  assert.equal(p.ws.ship.length, GEM.shipSlots);
+  assert.equal(p.ws.ship.length, GEM.slots.length);
   assert.equal(p.designs.gems?.padrao?.[0], 'rubi:2');
   assert.deepEqual(normalizeDesigns(JSON.parse(JSON.stringify(p.designs))), p.designs);
   world.commandDesign(p, 'motim'); world.commandDesign(p, null);
