@@ -112,12 +112,16 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `corsario`, `saqueador`, `alm_farol`… | os 21 navios piratas e almirantes, uma folha por chave de `MONSTERS`, com `lazy: true`: 24 direções × 6 quadros, sem máscara de cor | comprimento da chalupa × `scale` |
 | `forte` | forte de clã sem torre construída: um torreão velho sobre um rochedo, parado. Uma direção, 6 quadros (a bandeira tremula), com `mask` na bandeira para a cor do clã dono | base de ~90 px de diâmetro no tamanho 1 (o jogo amplia de 1,6 a 2,2) |
 | `forte_ofensiva_1` … `_5`, `forte_defensiva_1` … `_5`, `forte_neutra_1` … `_5` | o forte com cada torre, nos cinco níveis: bateria de canhões, muralha com cantoneiras e feitoria. Cresce e ganha ferro (3) e ouro (5). O jogo muda a cor da pedra em cada mar (`FORT_STONE` em `client/src/ilhas.ts`) | igual ao `forte` |
+| `dz_<design>_<navio>` e `dz_<design>_<navio>_icon.webp` | os 15 designs de navio, um desenho para cada um dos cinco cascos, com a miniatura. 24 direções × 4 quadros, sem máscara, `lazy: true`. Modelos em `client/tools/designs.js` | igual ao navio |
+| `proa_<figura>_<navio>` e `proa_<figura>_<navio>_d` | a figura de proa sozinha (leão, serpente ou dama), já recortada pelo casco que a esconde; o jogo a desenha por cima do navio. 32 direções no casco comum; 24 (`_d`) nos navios com design | igual ao navio |
 | `island_0` … `island_7` | as 8 ilhas, na ordem de `ISLANDS` em `shared/src/constants.ts` (Mar do Farol) | raio do campo `r` de cada ilha |
 | `ilha_<mar>_<tamanho><n>` | ilhas dos outros mares e das expedições. Tamanho `p`, `m` ou `g` (raio 60, 88 ou 114) e `n` de 1 a 3 nos mares, 1 a 2 nas expedições. Quem escolhe o desenho de cada ilha é `islandArt`, em `client/src/ilhas.ts`; os modelos estão em `client/tools/lugares.js` | o raio do tamanho; o jogo ajusta até ±25% para o raio `r` da ilha |
 
 O **tamanho no mundo importa**: as colisões das ilhas usam o raio `r` do servidor. Uma ilha desenhada muito maior ou menor que `r` fica estranha, porque o navio para "no meio da areia" ou "longe da praia".
 
 Para um **navio novo**, acrescente o modelo em `SHIP_MODELS` (`shared/src/constants.ts`), a entrada no manifesto e a miniatura `<chave>_icon.webp`. Enquanto o sprite não existir, o jogo desenha a chalupa ampliada pelo campo `scale` do modelo.
+
+Um **design novo** é uma linha em `LISTA`, em `client/tools/designs.js`, com a mesma chave de `DESIGNS` (`shared/src/trophies.ts`). Clique em **Gerar só designs e figuras de proa**, ou abra `bake.html?so=liga` para refazer só um (`so=proa` refaz as figuras).
 
 Uma **criatura nova** precisa de uma folha com a mesma chave de `MONSTERS`; um teste do cliente avisa se faltar. Os modelos provisórios ficam em `client/tools/criaturas.js`: acrescente uma linha em `CRIATURAS`, escolhendo a família (serpe, tartaruga, cetáceo, colosso…) e as cores, e clique em **Gerar só criaturas e piratas** (ou abra `bake.html?so=orca,corsario` para refazer só algumas) no `bake.html`, que não mexe nas outras artes. Depois de colocar arte final numa criatura, não use mais esse botão. Os **navios piratas** seguem a mesma regra: o visual de cada frota (madeira, velas, emblema, enfeites) fica em `client/tools/piratas.js`, e o casco vem do campo `sprite` de `MONSTERS`.
 

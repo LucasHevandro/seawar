@@ -1450,3 +1450,6 @@ body.in-run #tutor, body:not(.playing) #tutorArrow { display: none; }
 .tut-glow { outline: 3px solid #ffd980 !important; outline-offset: 1px; animation: tutGlow .7s ease-in-out infinite alternate !important; }
 @keyframes tutGlow { from { outline-offset: 0; } to { outline-offset: 4px; filter: brightness(1.25); } }
 @media (prefers-reduced-motion: reduce) { #tutorArrow i, .tut-glow { animation: none !important; } }
+
+/* miniatura do design */
+.design-pic { width: 100%; height: 100%; object-fit: contain; display: block; }

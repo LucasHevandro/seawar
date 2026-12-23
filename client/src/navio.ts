@@ -16,7 +16,8 @@ import { send } from './net.ts';
 import { showOptions } from './options.ts';
 import { portrait } from './retratos.ts';
 import { canPay, lackText, payOk, priceHtml } from './carteira.ts';
-import { Sprites } from './sprites.ts';
+import { designIcon, drawCaptainShip } from './navios.ts';
+import type { RigKey } from '@seawar/shared';
 import { state } from './state.ts';
 import { openWindow } from './ui.ts';
 
@@ -220,7 +221,7 @@ function things(): Thing[] {
     if (n > 0) out.push({ kind: k in AMMO_LOOK || k in HARPOONS ? 'municao' : 'itens', name: shop?.name ?? it?.name ?? k, desc: shop?.desc ?? it?.short ?? '', icon: it?.icon ?? EXTRA_ICON[k] ?? '📦', n });
   }
   for (const c of EQUIP_KEYS) for (const p of pieces(c)) out.push({ kind: isRigSlot(c) ? 'aparelho' : c, name: p.name, desc: p.desc, icon: p.icon, n: p.stored + p.worn });
-  for (const k of me.dsn.owned) out.push({ kind: 'designs', name: DESIGNS[k].name, desc: DESIGNS[k].desc, icon: `<span class="design-swatch" style="--dz:${DESIGNS[k].tint};--dg:${DESIGNS[k].glow}"></span>`, n: 1 });
+  for (const k of me.dsn.owned) out.push({ kind: 'designs', name: DESIGNS[k].name, desc: DESIGNS[k].desc, icon: `<img class="design-pic" src="${designIcon(k, me.model)}" alt="">`, n: 1 });
   for (const k of COIN_KEYS) if (me.co[k] > 0) out.push({ kind: 'moedas', name: COINS[k].name[1].replace(/^./, (c) => c.toUpperCase()), desc: COINS[k].desc, icon: `<span class="obsidian coin-${k}"></span>`, n: me.co[k] });
   for (const k of BONUS_KEYS) if ((me.pc[k] ?? 0) > 0) out.push({ kind: 'moedas', name: BONUS_MAPS[k].solo ? 'Cartas náuticas' : `Peças de mapa: ${BONUS_MAPS[k].name}`, desc: BONUS_MAPS[k].solo ? 'Abrem pela barra o Cemitério de Naufrágios (15) e a Fenda Vulcânica (30).' : 'Junte todas para abrir o mapa pela barra.', icon: BONUS_MAPS[k].icon, n: me.pc[k]! });
   return out;
@@ -260,25 +261,32 @@ function applyFind() {
 
 // ---------- desenhos ----------
 /** Navio parado num quadro, com o design. `size`: largura que ele deve ocupar. */
-function drawShip(g: CanvasRenderingContext2D, model: ShipModelKey, dz: DesignKey | null, x: number, y: number, size: number, time: number, angle = 0.55) {
+function drawShip(g: CanvasRenderingContext2D, model: ShipModelKey, dz: DesignKey | null, x: number, y: number, size: number, time: number, angle = 0.55, pr: RigKey | null = state.me?.gear.rig.fit[model]?.proa ?? null) {
   const d = dz ? DESIGNS[dz] : null, color = state.ships.get(state.myId ?? -1)?.info.c ?? '#c0392b', scale = size / (190 * SHIP_MODELS[model].scale);
   if (d) {
     const glow = g.createRadialGradient(x, y, 4, x, y, size * 0.5);
     glow.addColorStop(0, d.glow + '77'); glow.addColorStop(1, d.glow + '00');
     g.fillStyle = glow; g.beginPath(); g.ellipse(x, y, size * 0.52, size * 0.3, 0, 0, TAU); g.fill();
   }
-  if (Sprites.has(model) && Sprites.draw(g, model, x, y, { angle, time, tint: d?.tint ?? color, scale, filter: d?.filter })) return true;
+  if (drawCaptainShip(g, { m: model, dz, pr, c: color }, x, y, { angle, time, scale })) return true;
   g.save(); g.translate(x, y); g.scale(size / 95, size / 95); g.rotate(angle); if (d) g.filter = d.filter;
   drawShipBody(g, { c: d?.tint ?? color }, time, 0); g.restore();
   return false;
 }
 let undone = 0;
+const icons = new Map<string, HTMLImageElement>();
 /** Miniaturas: pintadas uma vez; as que esperam a arte chegar são refeitas. */
 function thumbs() {
   undone = 0;
   document.querySelectorAll<HTMLCanvasElement>('#shipBody canvas[data-dz]').forEach((c) => {
-    const g = c.getContext('2d')!; g.clearRect(0, 0, c.width, c.height);
-    if (!drawShip(g, (c.dataset.model ?? state.me!.model) as ShipModelKey, (c.dataset.dz || null) as DesignKey | null, c.width / 2, c.height * 0.62, c.width * 0.86, 0)) undone++;
+    const g = c.getContext('2d')!, model = (c.dataset.model ?? state.me!.model) as ShipModelKey, dz = (c.dataset.dz || null) as DesignKey | null; g.clearRect(0, 0, c.width, c.height);
+    if (dz) { // miniatura pronta: abrir a coleção não baixa as folhas inteiras
+      const src = designIcon(dz, model), img = icons.get(src) ?? Object.assign(new Image(), { src }); icons.set(src, img);
+      if (!img.complete || !img.naturalWidth) { undone++; return; }
+      const e = Math.min(c.width * 0.94 / img.naturalWidth, c.height * 0.94 / img.naturalHeight), w = img.naturalWidth * e, h = img.naturalHeight * e;
+      g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h); return;
+    }
+    if (!drawShip(g, model, null, c.width / 2, c.height * 0.62, c.width * 0.86, 0)) undone++;
   });
 }
 const fit = (c: HTMLCanvasElement) => { const w = c.clientWidth, h = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } const g = c.getContext('2d')!; g.setTransform(r, 0, 0, r, 0, 0); return { g, w, h }; };

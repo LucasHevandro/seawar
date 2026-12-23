@@ -8,6 +8,7 @@ import {
 import { canPay, lackText, payOk, priceHtml } from './carteira.ts';
 import { send } from './net.ts';
 import { state } from './state.ts';
+import { designIcon } from './navios.ts';
 import { pearlOk } from './settings.ts';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -24,7 +25,7 @@ let lastKey = '';
 export function renderOficina(force = false) {
   const me = state.me;
   if (!me || $('win-oficina').hidden) return;
-  const key = JSON.stringify([tab, me.ws, me.gold, me.pearls, me.lvl, me.dsn, me.co.dobrao]);
+  const key = JSON.stringify([tab, me.ws, me.gold, me.pearls, me.lvl, me.dsn, me.co.dobrao, me.model]);
   if (!force && key === lastKey) return;
   lastKey = key;
   const tabs: [Tab, string][] = [['gemas', 'Gemas'], ['mascotes', 'Mascotes'], ['designs', 'Designs']];
@@ -70,7 +71,7 @@ function designsHtml() {
     <div class="shop-buy"><button class="shop-btn${dsn.on ? '' : ' on'}" data-design="">${dsn.on ? 'Usar' : 'Em uso'}</button></div></div>
   ${DESIGN_KEYS.map((k: DesignKey) => {
     const d = DESIGNS[k], has = dsn.owned.includes(k), on = dsn.on === k;
-    return `<div class="shop-row${on ? ' done' : ''}${has ? '' : ' locked'}"><div class="shop-ico"><span class="design-swatch" style="--dz:${d.tint};--dg:${d.glow}"></span></div>
+    return `<div class="shop-row${on ? ' done' : ''}${has ? '' : ' locked'}"><div class="shop-ico"><img class="design-pic" src="${designIcon(k, me.model)}" alt=""></div>
       <div class="shop-info"><b>${d.name}</b><small>${d.desc}</small><small class="have">${has ? 'Na coleção' : `Vem de: ${d.from}`}</small></div>
       <div class="shop-buy">${has ? `<button class="shop-btn${on ? ' on' : ''}" data-design="${k}">${on ? 'Em uso' : 'Usar'}</button>` : '<small class="cl-need">não tem</small>'}</div></div>`;
   }).join('')}`;

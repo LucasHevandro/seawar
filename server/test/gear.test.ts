@@ -207,6 +207,7 @@ test('aparelho: comprar, subir de nível, trocar fora de combate e guardar na pr
   assert.equal(p.gear.rig.fit.sloop!.velas, undefined);
   world.commandPreset(p, 'use', 0);
   assert.equal(p.gear.rig.fit.sloop!.proa, 'leao');
+  assert.equal(world.pack(p).pr, 'leao', 'os outros capitães veem a figura de proa');
   // tirar e pôr o núcleo não repara o casco
   p.hp = Math.round(p.maxHp / 2);
   world.commandEquip(p, { action: 'clear', cat: 'nucleo' });

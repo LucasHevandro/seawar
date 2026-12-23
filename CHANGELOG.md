@@ -12,6 +12,11 @@
 - A peça é comprada uma vez, serve a toda a frota e vai do nível 1 (capitão 10, 2.000 pérolas) ao 5 (capitão 38, 600 dobrões). Fica na aba "Proa, velas e núcleo" da loja.
 - A troca é na janela do navio, fora de combate, e as predefinições guardam as três.
 
+### Designs de navio
+- Os 15 designs ganharam desenho próprio em cada um dos cinco navios, em vez do casco recolorido: velas pintadas com emblema, madeira, lampiões, bandeirolas, gelo, chapas de cobre ou espuma, conforme o design.
+- A figura de proa equipada aparece na proa do navio, para todos os capitães.
+- A coleção, o depósito e a oficina mostram a miniatura de cada design no navio em uso.
+
 ### Ilhas e fortes
 - Cada mar ganhou as suas ilhas: faróis em ruína nas Brumas, coqueirais e vilas de pescadores nas Correntes, agulhas negras com neve na Tormenta, vulcões nas Cinzas, atóis no Sargaço, geleiras no Degelo, dunas e oásis nas Miragens e um império afundado no Eclipse. A Baía do Motim e as quatro expedições também.
 - Os fortes de clã mudam de desenho com a torre construída (canhões, muralha ou feitoria) e crescem a cada nível, com ferro no 3 e ouro no 5. Sem torre, são um torreão velho. A bandeira continua na cor do clã, e a pedra acompanha o mar.

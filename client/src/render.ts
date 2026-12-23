@@ -10,6 +10,7 @@ import { t } from './i18n.ts';
 import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, BOARD, DESIGNS, SEASONS, TOWERS, PETS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef } from '@seawar/shared';
 import { Sprites } from './sprites.ts';
 import { drawMinimap } from './minimap.ts';
+import { CAPTAIN_ART, artOf, drawCaptainShip } from './navios.ts';
 import { moveTutorArrow } from './tutor.ts';
 import { FORT_STONE, ISLAND_KEYS, fortArt, islandArt, type IslandArt } from './ilhas.ts';
 import { cam, canvas, clampCam, moveCam, ctx, groundBegin, proj, renderPos, state, toScreen, type ShipView } from './state.ts';
@@ -201,7 +202,8 @@ let foeTimer = 0;
 function preloadFoes() {
   clearTimeout(foeTimer); // ao entrar no jogo o mar pode mudar logo em seguida
   foeTimer = window.setTimeout(() => {
-    const near = new Set([...state.ships.values()].map((s) => s.info.m));
+    const near = new Set([...state.ships.values()].map((s) => s.info.m)), worn = new Set([...state.ships.values()].flatMap((s) => (s.info.k ? [] : artOf(s.info))));
+    for (const k of CAPTAIN_ART) if (!worn.has(k)) Sprites.release(k);
     for (const [key, def] of Object.entries(MONSTERS)) {
       if (def.fort) continue;
       if (def.count > 0 && (def.sea ?? 'principal') === state.mapKey) Sprites.has(key);
@@ -371,7 +373,7 @@ function drawHull(info: ShipSnap, pos: { x: number; y: number; a: number }, now:
     g.addColorStop(0, dz.glow + '88'); g.addColorStop(1, dz.glow + '00');
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(sc.x, sc.y, 64, 34, 0, 0, TAU); ctx.fill();
   }
-  if (Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: dz ? dz.tint : info.c, phase: seed % 1, scale, filter })) {
+  if (!info.k ? drawCaptainShip(ctx, own ? info : { ...info, m: 'sloop' }, sc.x, sc.y, { angle: pos.a, time: now, phase: seed % 1, scale }) : Sprites.draw(ctx, model, sc.x, sc.y, { angle: pos.a, time: now, tint: dz ? dz.tint : info.c, phase: seed % 1, scale, filter })) {
     if (info.br) { // em chamas: brilho alaranjado tremulando
       const c = toScreen(pos.x, pos.y, 30), grd = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, 55);
       grd.addColorStop(0, `rgba(255,120,30,${0.35 + Math.sin(now / 70) * 0.12})`); grd.addColorStop(1, 'rgba(255,80,0,0)');

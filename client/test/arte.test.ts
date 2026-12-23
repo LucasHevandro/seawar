@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MAPS, MAP_KEYS, MONSTERS } from '@seawar/shared';
+import { DESIGN_KEYS, MAPS, MAP_KEYS, MONSTERS } from '@seawar/shared';
+import { CAPTAIN_ART } from '../src/navios.ts';
 import { FORT_ART_KEYS, ISLAND_KEYS, islandArt } from '../src/ilhas.ts';
 
 const dir = new URL('../public/assets/', import.meta.url);
@@ -29,6 +30,11 @@ test('cada ilha tem desenho próprio, perto do tamanho em que aparece', () => {
 test('cada torre de forte tem desenho em todos os níveis, com a bandeira pintável', () => {
   for (const k of FORT_ART_KEYS) assert.ok(sprites[k]?.lazy && sprites[k].mask, `falta a arte de ${k}`);
   assert.equal(FORT_ART_KEYS.length, 16);
+});
+test('cada design tem desenho próprio nos cinco cascos, e cada figura de proa também', () => {
+  assert.equal(CAPTAIN_ART.length, 5 * (DESIGN_KEYS.length + 3 * 2));
+  for (const k of CAPTAIN_ART) assert.ok(sprites[k]?.lazy, `falta a arte de ${k}: gere em tools/bake.html`);
+  for (const k of CAPTAIN_ART.filter((x) => x.startsWith('dz_'))) assert.ok(fs.existsSync(new URL(`${k}_icon.webp`, dir)), `falta a miniatura de ${k}`);
 });
 test('todo arquivo citado existe e nenhuma folha sobra', () => {
   const cited = new Set(Object.values(sprites).flatMap((s) => [s.image, ...(s.mask ? [s.mask] : [])]));

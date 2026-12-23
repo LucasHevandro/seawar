@@ -7,7 +7,7 @@ const TAU = Math.PI * 2, { sin, cos, PI } = Math;
 const ACIMA = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)];
 
 // ===== Emblemas: desenhos simples no centro da vela (g centrado, raio ~50) =====
-const EMBLEMAS = {
+export const EMBLEMAS = {
   ganchos(g) { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 34, -38); g.lineTo(-s * 12, 14); g.arc(-s * 24, 20, 15, s > 0 ? 0 : PI, s > 0 ? PI : 0, false); g.stroke(); } },
   garras(g) { for (const x of [-30, 0, 30]) { g.beginPath(); g.moveTo(x + 14, -44); g.quadraticCurveTo(x + 9, 6, x - 14, 46); g.quadraticCurveTo(x - 6, 0, x + 3, -42); g.fill(); } },
   elos(g) { for (const [x, y] of [[-27, 0], [0, 0], [27, 0]]) { g.beginPath(); g.ellipse(x, y, 19, 11, 0, 0, TAU); g.stroke(); } g.beginPath(); g.moveTo(0, 14); g.lineTo(0, 44); g.moveTo(-18, 30); g.quadraticCurveTo(0, 52, 18, 30); g.stroke(); },

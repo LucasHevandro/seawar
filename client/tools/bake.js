@@ -5,6 +5,7 @@ import { ISLANDS as islands, MONSTERS } from '@seawar/shared';
 import { CRIATURAS } from './criaturas.js';
 import { PIRATAS, enfeites, velaPirata } from './piratas.js';
 import { ILHAS, forte } from './lugares.js';
+import { DESIGN_LOOKS, FIGURA_KEYS, enfeitesDesign, figuraDeProa, velaDesign } from './designs.js';
 import { FORT_ART_KEYS, ISLAND_KEYS, ISLAND_SIZES } from '../src/ilhas.ts';
 
 // ===== Convenções (as mesmas do ASSETS.md) =====
@@ -202,7 +203,7 @@ const hullTex = (c) => { if (!tinted.has(c)) tinted.set(c, planks(c, 'rgba(8,5,3
 function junkBattens(top, x, y, w, h, wood) { for (let i = 0; i <= 4; i++) { const b = cyl(0.55, 0.55, w + 2, wood, 5); b.rotation.x = Math.PI / 2; b.position.set(x + 4.6 * Math.sin(Math.PI * i / 4) + 0.6, y - h / 2 + h * i / 4, 0); top.add(b); } }
 
 /** `look`: visual pirata (piratas.js); sem ele, o navio do jogador, com as partes pintáveis. */
-function buildShip(phase, spec = SHIP_SPECS.sloop, look = null) {
+function buildShip(phase, spec = SHIP_SPECS.sloop, look = null, figura = null) {
   const P = phase * TAU, L = spec.len, W = spec.wid, C = spec.castle;
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
@@ -267,7 +268,7 @@ function buildShip(phase, spec = SHIP_SPECS.sloop, look = null) {
       const stripeRows = k === 0 ? [5, 6] : [];
       const junk = look?.estilo === 'junco';
       if (junk) junkBattens(rig, 1.4, 7 + y, w, h, wood);
-      const sail = mesh(sailGeo(w, h, 6.5 * billow, stripeRows), look ? Array(2).fill(velaPirata(look, k < 2, mi + k)) : sailMat);
+      const sail = mesh(sailGeo(w, h, 6.5 * billow, stripeRows), look ? Array(2).fill((look.design ? velaDesign : velaPirata)(look, k < 2, mi + k)) : sailMat);
       sail.position.set(1.4, 7 + y, 0); rig.add(sail);
     });
   }
@@ -301,6 +302,8 @@ function buildShip(phase, spec = SHIP_SPECS.sloop, look = null) {
   const flag = mesh(fg, look ? std({ color: look.bandeira, side: THREE.DoubleSide, roughness: 0.9 }) : paintable({ side: THREE.DoubleSide, roughness: 0.9 }), true);
   flag.position.set(tallest.x, 7 + tallest.h + 3, 0); top.add(flag);
   if (look) enfeites(top, look, phase, { bow, stern, W, L, masts, cx, cLen, cH });
+  if (look?.design) enfeitesDesign(top, look, phase, { bow, stern, W, L, masts });
+  if (figura) top.add(figuraDeProa(figura, { bow, W }));
   return root;
 }
 
@@ -411,13 +414,13 @@ function lumToAlpha(canvas) {
   return canvas;
 }
 
-async function bakeDirectional({ build, frameW, frameH, anchorX, anchorY, directions, frames, mask, shadowExtent, fill }) {
+async function bakeDirectional({ build, frameW, frameH, anchorX, anchorY, directions, frames, mask, shadowExtent, fill, semSombra }) {
   const sheet = document.createElement('canvas'); sheet.width = frameW * frames; sheet.height = frameH * directions;
   const sg = sheet.getContext('2d');
   let mSheet, mg;
   if (mask) { mSheet = document.createElement('canvas'); mSheet.width = sheet.width; mSheet.height = sheet.height; mg = mSheet.getContext('2d'); }
   const scene = makeScene(shadowExtent, fill), cam = makeCamera(frameW, frameH, anchorX, anchorY);
-  const catcher = scene.children.find((o) => o.userData.shadowCatcher);
+  const catcher = scene.children.find((o) => o.userData.shadowCatcher); if (semSombra) catcher.visible = false;
   for (let f = 0; f < frames; f++) {
     const model = build(f / frames);
     scene.add(model);
@@ -523,6 +526,59 @@ window.provaCriaturas = async (keys = ENEMIES, s = 1.3, dirs = [0, 3, 6, 15], f 
   });
   c.id = 'prova'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:9;width:' + Math.min(1600, c.width) + 'px'; document.getElementById('prova')?.remove(); document.body.append(c); return [c.width, c.height];
 };
+// ===== Designs e figuras de proa =====
+const DESIGN_KEYS = Object.keys(DESIGN_LOOKS), HULLS = Object.keys(SHIP_SPECS);
+/** Casco que só tapa: some da imagem, mas esconde o que está atrás dele. */
+const TAPA = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, clippingPlanes: WATER });
+/** Só a figura de proa, recortada pelo próprio navio. */
+function soFigura(f, spec, key, look) {
+  const root = buildShip(f, spec, look, key), dentro = new Set();
+  root.traverse((o) => { if (o.userData.figura) o.traverse((x) => dentro.add(x)); });
+  root.traverse((o) => { if (dentro.has(o)) return; if (o.isLineSegments) o.visible = false; else if (o.isMesh) { o.material = o.geometry.groups.length ? [TAPA, TAPA] : TAPA; o.castShadow = false; } });
+  return root;
+}
+async function bakeFiguras(sprites) {
+  for (const hull of HULLS) for (const key of FIGURA_KEYS) for (const sufixo of ['', '_d']) { // _d: navio com design (24 direções e velas braceadas)
+    const spec = SHIP_SPECS[hull], look = sufixo ? DESIGN_LOOKS.elite_marfim : null, nome = `proa_${key}_${hull}${sufixo}`, F = SHIP_FRAME[hull];
+    const def = { frameW: Math.round(224 * F), frameH: Math.round(216 * F), anchorX: Math.round(112 * F), anchorY: Math.round(128 * F), directions: sufixo ? 24 : 32, frames: 4 };
+    const r = await bakeDirectional({ ...def, build: (f) => soFigura(f, spec, key, look), shadowExtent: 160 * F, fill: CREATURE_FILL, semSombra: true });
+    await save(`${nome}.webp`, await toBlob(poucaTransparencia(r.sheet), false, 0.8));
+    sprites[nome] = { type: 'directional', image: `${nome}.webp`, ...def, fps: 3, scale: 1, lazy: true };
+  }
+}
+async function bakeDesigns(sprites, only = DESIGN_KEYS) {
+  for (const k of only) for (const hull of HULLS) {
+    const spec = SHIP_SPECS[hull], build = (f) => buildShip(f, spec, DESIGN_LOOKS[k]), nome = `dz_${k}_${hull}`;
+    const def = { ...creatureFrame(build, 1), directions: 24, frames: 4 };
+    const r = await bakeDirectional({ ...def, build, shadowExtent: def.frameW * 0.75, fill: 1.1 });
+    await save(`${nome}.webp`, await toBlob(poucaTransparencia(r.sheet), false, 0.74));
+    const c = cropToContent(r.sheet, 0, 2 * def.frameH, def.frameW, def.frameH, 2), m = document.createElement('canvas'), e = Math.min(1, 150 / c.width); m.width = Math.round(c.width * e); m.height = Math.round(c.height * e);
+    m.getContext('2d').drawImage(c, 0, 0, m.width, m.height); await save(`${nome}_icon.webp`, await toBlob(m, false, 0.85));
+    sprites[nome] = { type: 'directional', image: `${nome}.webp`, ...def, fps: 3, scale: 1, lazy: true };
+  }
+}
+/** Só para olhar: designs (e a figura de proa) num casco, em algumas direções. */
+window.provaDesigns = (keys = DESIGN_KEYS, hull = 'sloop', dirs = [2, 8, 20], s = 1, figura = null) => {
+  const spec = SHIP_SPECS[hull], cw = Math.round(200 * spec.len * s), ch = Math.round(185 * spec.len * s), cols = Math.max(1, Math.floor(1560 / (cw * dirs.length))), c = document.createElement('canvas');
+  c.width = cw * dirs.length * cols; c.height = ch * Math.ceil(keys.length / cols); const g = c.getContext('2d'); g.fillStyle = '#2c5560'; g.fillRect(0, 0, c.width, c.height);
+  keys.forEach((k, n) => {
+    const x = n % cols * cw * dirs.length, y = Math.floor(n / cols) * ch, scene = makeScene(260, 1.1), m = buildShip(0.15, spec, DESIGN_LOOKS[k] ?? null, DESIGN_LOOKS[k] ? figura : k); m.scale.setScalar(s); scene.add(m);
+    dirs.forEach((d, i) => { turn(m, d / 24 * TAU); g.drawImage(grab(scene, makeCamera(cw, ch, cw / 2, ch * 0.68), cw, ch), x + i * cw, y); });
+    g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText(k, x + 6, y + 16);
+  });
+  c.id = 'prova'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:9;width:' + c.width + 'px'; document.getElementById('prova')?.remove(); document.body.append(c); return [c.width, c.height];
+};
+document.getElementById('designs').onclick = async (e) => {
+  e.target.disabled = true; statusEl.textContent = '';
+  try {
+    const m = await (await fetch('/assets/manifest.json', { cache: 'no-store' })).json(), so = new URLSearchParams(location.search).get('so')?.split(',');
+    if (!so || so.includes('proa')) await bakeFiguras(m.sprites);
+    await bakeDesigns(m.sprites, so?.filter((k) => k !== 'proa')); m.version = Date.now();
+    await save('manifest.json', new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }));
+    say('\nPronto. Recarregue o jogo para ver os designs.');
+  } catch (err) { say('✘ ' + err.message); console.error(err); }
+  e.target.disabled = false;
+};
 // ===== Ilhas dos outros mares e fortes =====
 /** Modelo de um lugar pela chave: ilha_<mar>_<tamanho><n>, forte ou forte_<torre>_<nível>. `f`: fase da bandeira. */
 function placeModel(key, f = 0) {
@@ -604,6 +660,7 @@ document.getElementById('go').onclick = async (e) => {
     await bakeCreatures(sprites);
 
     await bakePlaces(sprites);
+    await bakeFiguras(sprites); await bakeDesigns(sprites);
 
     say('Renderizando as ilhas do Mar do Farol…');
     for (let i = 0; i < islands.length; i++) {

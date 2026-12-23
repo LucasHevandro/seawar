@@ -116,6 +116,7 @@ export interface ShipSnap {
   br: 0 | 1;       // em chamas
   c?: string;      // cor do jogador
   dz?: DesignKey;  // design do navio
+  pr?: RigKey;     // figura de proa no navio
   mc?: 1;          // navio mercenário de clã
   twl?: number;    // nível da torre do forte
   lv?: number;     // nível (criatura ou capitão)
