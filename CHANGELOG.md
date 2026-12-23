@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — criaturas com desenho próprio
+## 0.8.0 — criaturas com desenho próprio
 
 - As 31 criaturas ganharam desenho próprio, em vez da mesma serpente recolorida: serpes com cristas e chifres diferentes, enguia, hidra de três cabeças, água-viva, tartarugas, orca, narval, baleia, polvos, escaravelho, fera vulcânica, colossos de pedra e os soberanos.
 - Cada desenho só é baixado no mar em que a criatura vive e sai da memória quando o capitão muda de mar.
