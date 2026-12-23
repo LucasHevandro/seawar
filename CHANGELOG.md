@@ -1,7 +1,13 @@
 # Mudanças
 
-## Em preparação — ilhas e fortes com desenho próprio
+## Em preparação — aparelho do navio, ilhas e fortes com desenho próprio
 
+### Figura de proa, velas e núcleo
+- Três encaixes novos em cada navio, com três peças à escolha para cada um: Leão de bronze (dano), Serpente talhada (arpão) ou Dama da Fortuna (ouro e pérolas); Pano de corso (velocidade), Pano de tempestade (esquiva) ou Gávea de vigia (acerto); Núcleo de brasa (dano crítico), de maré (Couraça) ou de ferro (casco).
+- A peça é comprada uma vez, serve a toda a frota e vai do nível 1 (capitão 10, 2.000 pérolas) ao 5 (capitão 38, 600 dobrões). Fica na aba "Proa, velas e núcleo" da loja.
+- A troca é na janela do navio, fora de combate, e as predefinições guardam as três.
+
+### Ilhas e fortes
 - Cada mar ganhou as suas ilhas: faróis em ruína nas Brumas, coqueirais e vilas de pescadores nas Correntes, agulhas negras com neve na Tormenta, vulcões nas Cinzas, atóis no Sargaço, geleiras no Degelo, dunas e oásis nas Miragens e um império afundado no Eclipse. A Baía do Motim e as quatro expedições também.
 - Os fortes de clã mudam de desenho com a torre construída (canhões, muralha ou feitoria) e crescem a cada nível, com ferro no 3 e ouro no 5. Sem torre, são um torreão velho. A bandeira continua na cor do clã, e a pedra acompanha o mar.
 - As ilhas só são baixadas no mar em que o capitão está e saem da memória quando ele muda de mar.

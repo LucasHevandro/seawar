@@ -1,6 +1,7 @@
 // Janela da loja: suprimentos (munição especial, kits), canhões, extensões e estaleiro.
 // O servidor confere tudo (ouro, limites); aqui só mostramos e enviamos o pedido.
 import { bonusOf, bonusText, priceWith, type BonusKey,
+  RIGS, RIG_KEYS, RIG_MAX_LEVEL, RIG_SLOTS, RIG_SLOT_KEYS, rigNext, rigStats, type RigKey,
   EXTENSIONS, EXT_KEYS, EXT_MAX_LEVEL, extId, extPrice, extStats, extUpPrice, meltable, mulPrice, type ExtKey,
   COINS, COIN_KEYS, MAPS, REGION_SHOP, REGION_OFFER_KEYS, type CoinKey, type RegionOfferKey } from '@seawar/shared';
 import { pearl } from './progress.ts';
@@ -69,9 +70,9 @@ export const regionCoin = (k: CoinKey, n: number) => `<span class="obsidian coin
 const hereCoin = () => MAPS[state.mapKey].coin ?? null;
 
 /** Categorias da loja (coluna da esquerda); a busca procura em todas. */
-type ShopCat = 'suprimentos' | 'navios' | 'canhoes' | 'pecas' | 'especiais';
+type ShopCat = 'suprimentos' | 'navios' | 'canhoes' | 'pecas' | 'aparelho' | 'especiais';
 const CATS: [ShopCat, string, string][] = [
-  ['suprimentos', '📦', 'Suprimentos'], ['navios', '⛵', 'Navios'], ['canhoes', '💥', 'Canhões'], ['pecas', '🔩', 'Extensões'], ['especiais', '💎', 'Moedas especiais'],
+  ['suprimentos', '📦', 'Suprimentos'], ['navios', '⛵', 'Navios'], ['canhoes', '💥', 'Canhões'], ['pecas', '🔩', 'Extensões'], ['aparelho', '🪂', 'Proa, velas e núcleo'], ['especiais', '💎', 'Moedas especiais'],
 ];
 let shopCat: ShopCat = 'suprimentos';
 function showCat(query = '') {
@@ -150,6 +151,16 @@ export function renderShop() {
           <small data-stats></small><small class="have">Você tem: <b data-have></b></small></div>
         <div class="shop-buy"><button class="shop-btn" data-extbuy="1"></button><button class="shop-btn" data-extbuy="10"></button><button class="shop-btn up" data-extup></button></div>
       </div>`; }).join('')}
+    </section>
+    <section data-scat="aparelho">
+    <p class="shop-note">Cada navio leva uma figura de proa, uma vela e um núcleo. A peça comprada serve a toda a frota e sobe até o nível ${RIG_MAX_LEVEL}. Troque em Navio › Equipamento.</p>
+    ${RIG_SLOT_KEYS.map((slot) => `<h4>${RIG_SLOTS[slot]}</h4>${RIG_KEYS.filter((k) => RIGS[k].slot === slot).map((k) => { const d = RIGS[k]; return `
+      <div class="shop-row" data-rig="${k}">
+        <div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>
+        <div class="shop-info"><b>${d.name}</b><small>${d.desc}</small><small data-stats></small>
+          <div class="pips" title="Nível da peça">${'<i></i>'.repeat(RIG_MAX_LEVEL)}</div></div>
+        <div class="shop-buy"><button class="shop-btn" data-rigup="${k}"></button></div>
+      </div>`; }).join('')}`).join('')}
     </section></div></div>`;
   body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
     const key = b.closest<HTMLElement>('[data-stock]')!.dataset.stock as StockKey;
@@ -188,6 +199,12 @@ export function renderShop() {
     b.onclick = () => {
       const k = b.closest<HTMLElement>('[data-ext]')!.dataset.ext as ExtKey, n = upCount(k), up = extUpPrice(k, extLvl[k]);
       if (n && up && payOk(mulPrice(up, n), t(EXTENSIONS[k].name))) send({ type: 'gear', action: 'extUp', key: extId(k, extLvl[k]), n });
+    };
+  });
+  body.querySelectorAll<HTMLButtonElement>('[data-rigup]').forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.rigup as RigKey, next = rigNext(state.me!.gear.rig.own[k] ?? 0);
+      if (next && payOk(next.price, t(RIGS[k].name))) send({ type: 'gear', action: 'rigUp', key: k });
     };
   });
   body.querySelectorAll<HTMLButtonElement>('[data-gunmelt]').forEach((b) => {
@@ -283,6 +300,22 @@ export function updateShop() {
     const ub = row.querySelector<HTMLButtonElement>('[data-extup]')!, n = upCount(k);
     ub.hidden = !have || !up;
     if (up && have) { ub.innerHTML = `${Math.max(1, n)}× → nível ${lvl + 1}<span>${priceHtml(mulPrice(up, Math.max(1, n)))}</span>`; ub.disabled = n < 1; ub.title = n < 1 ? lackText(up) : 'Sobe quantas peças o seu dinheiro alcança'; }
+  }
+  for (const k of RIG_KEYS) {
+    const row = document.querySelector<HTMLElement>(`#shopBody [data-rig="${k}"]`);
+    if (!row) continue;
+    const lvl = me.gear.rig.own[k] ?? 0, next = rigNext(lvl), locked = !!next && me.lvl < next.level, on = me.gear.rig.fit[me.model]?.[RIGS[k].slot] === k;
+    row.classList.toggle('locked', locked && !lvl);
+    row.querySelectorAll('.pips i').forEach((p, i) => p.classList.toggle('on', i < lvl));
+    const box = row.querySelector<HTMLElement>('[data-stats]')!, id = `${lvl}${on}`;
+    if (box.dataset.k !== id) {
+      box.dataset.k = id;
+      box.innerHTML = `${lvl ? `<b>${on ? 'No navio:' : 'Guardada:'}</b> ${bonusList(rigStats(k, lvl))}. ` : ''}${next ? `<b>Nível ${lvl + 1}:</b> ${bonusList(rigStats(k, lvl + 1))}.` : ''}`;
+    }
+    const b = row.querySelector<HTMLButtonElement>('[data-rigup]')!;
+    b.innerHTML = !next ? 'Nível máximo' : locked ? `🔒 Nível ${next.level}` : `${lvl ? `Subir ao nível ${lvl + 1}` : 'Comprar'}<span>${priceHtml(next.price)}</span>`;
+    b.disabled = !next || locked || !canPay(next.price);
+    b.title = !next || locked ? '' : lackText(next.price);
   }
   const room = document.getElementById('gunRoom'), fitted = countCannons(me.gear.cn.fit[me.model]), slots = cannonSlots(me.gear.cn, me.model);
   if (room) room.textContent = `Seu navio: ${fitted} de ${slots} slots com canhão.`;

@@ -1,6 +1,7 @@
 // O capitão fora do convés: retratos, troca de nome, categorias do equipamento e encaixes extras.
 import { EXT_SLOTS_EXTRA, extSlotCost } from './gear.ts';
 import { CANNON_SLOTS_EXTRA, cannonSlotCost } from './canhoes.ts';
+import { RIG_SLOTS, type RigSlot } from './aparelho.ts';
 import { addPrice, type Price } from './precos.ts';
 
 // ---------- retratos ----------
@@ -17,10 +18,13 @@ export const RENAME_WAIT = 30 * 86_400_000;
 
 // ---------- equipamento naval ----------
 /** Categorias da janela do navio. `loadout`: entram no equipar tudo, tirar tudo e limpar. */
-export type EquipCat = 'canhoes' | 'extensoes' | 'gemas' | 'mascote';
+export type EquipCat = 'canhoes' | 'extensoes' | RigSlot | 'gemas' | 'mascote';
 export const EQUIP_CATS: Record<EquipCat, { name: string; loadout: boolean }> = {
   canhoes: { name: 'Canhões', loadout: true },
   extensoes: { name: 'Extensões', loadout: true },
+  proa: { name: RIG_SLOTS.proa, loadout: true },
+  velas: { name: RIG_SLOTS.velas, loadout: true },
+  nucleo: { name: RIG_SLOTS.nucleo, loadout: true },
   gemas: { name: 'Gemas do design', loadout: true },
   mascote: { name: 'Mascote', loadout: true },
 };

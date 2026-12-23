@@ -2,7 +2,7 @@
 import {
   COINS, DESIGNS, ELEMENTS, EXTENSIONS, FACTIONS, MAPS, MAX_ACTIVE_MISSIONS, MAX_COINS, MAX_EXT,
   MAX_PACKS_PER_BUY, MAX_PEARLS, MAX_PIECES, MAX_STOCK, REGION_SHOP, REP, SEASON, SEASONS,
-  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, priceText, skillCost, skillSlots, skillText,
+  SEASON_COINS, SHIP_MODELS, SHOP_ITEMS, SKILLS, SKILL_MAX, CANNONS, CANNON_MAX_LEVEL, MAX_CANNONS, batteryOf, bestBattery, bonusOf, cannonSlots, cannonUpCost, cannonUpLevel, countCannons, coinName, cutPrice, extId, extName, extPrice, extUpPrice, fitCannons, meltable, mulPrice, parseExt, RIGS, RIG_STEPS, isRigKey, rigNext, priceText, skillCost, skillSlots, skillText,
   DAILY, SEA_NAMES, dailyCards, dailyDone, dailyGoals, dailyPearls, dailyText, dayKey, newDaily, type DailyGoal, isRegionOfferKey, isCannonKey, missionBlock, missionDef, priceWith, repTier, seasonOfCoin, shipStats,
   type ExtId, type BonusMapKey, type CoinKey, type FactionKey, type MissionKey,
   type ShipModelKey, type SkillKey, type StockKey, type CannonKey,
@@ -101,6 +101,17 @@ export abstract class Loja extends Oficina {
       }
       this.refreshStats(s);
       this.ev.notify(s, `Melhorou ${q}× ${EXTENSIONS[p.k].name} para o nível ${p.lvl + 1}.`, 'good');
+    } else if (msg.action === 'rigUp') {
+      if (!isRigKey(k)) return;
+      const d = RIGS[k], cur = g.rig.own[k] ?? 0, next = rigNext(cur);
+      if (!next) return no(`${d.name} já está no nível máximo (${RIG_STEPS.length}).`);
+      if (s.level < next.level) return no(`O nível ${cur + 1} de ${d.name} pede capitão nível ${next.level}.`);
+      if (!this.pay(s, next.price)) return;
+      g.rig.own[k] = cur + 1;
+      const fit = (g.rig.fit[s.model] ??= {});
+      if (!cur) fit[d.slot] ??= k; // a peça nova já entra se o encaixe está vazio
+      this.refreshStats(s);
+      this.ev.notify(s, cur ? `${d.name} subiu para o nível ${cur + 1}.` : fit[d.slot] === k ? `Você comprou: ${d.name}. Já está no navio.` : `Você comprou: ${d.name}. Troque em Navio › Equipamento.`, 'good');
     } else return;
     this.ev.progress(s);
   }

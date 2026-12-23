@@ -3,7 +3,7 @@
 import {
   AVATARS, AVATAR_KEYS, BONUS_KEYS, BONUS_MAPS, COINS, COIN_KEYS, DESIGNS, DESIGN_KEYS, DIVISIONS, EQUIP_CATS, EQUIP_KEYS, EXTENSIONS, EXTRA_SLOTS, EXT_KEYS, GEM, GEMS,
   PETS, PLAIN, PRESET_MAX, PRESET_NAME_MAX, RENAME_WAIT, TESTS, SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, STOCK_KEYS, WARD, AMMO, CANNONS, CANNON_KEYS, HARPOON, HARPOONS, achDef,
-  bonusOf, cannonAt, cannonSlots, plainSalvo, reloadOf, salvoDmg, spareCannons, bonusText, eliteLevel, extSlots, extraSlotCost, gemName, gemStat, GEM_SLOTS, parseGem, playerCombat, presetsOf, shipStats, addPrice, countExt, extBonus, extKinds, extName, extStats, parseExt, spareExt, EXT_IDS, EXT_MAX_LEVEL, type Price,
+  bonusOf, cannonAt, cannonSlots, plainSalvo, reloadOf, salvoDmg, spareCannons, bonusText, eliteLevel, extSlots, extraSlotCost, gemName, gemStat, GEM_SLOTS, parseGem, playerCombat, presetsOf, shipStats, addPrice, countExt, RIGS, RIG_KEYS, isRigSlot, rigStats, extBonus, extKinds, extName, extStats, parseExt, spareExt, EXT_IDS, EXT_MAX_LEVEL, type Price,
   type AmmoKey, type AvatarKey, type Bonus, type BonusKey, type DesignKey, type EquipCat, type GemId, type ShipModelKey, type StockKey,
 } from '@seawar/shared';
 import { TAU, drawShipBody } from './art.ts';
@@ -29,9 +29,9 @@ const bonuses = (b: Partial<Bonus>) => (Object.entries(b) as [BonusKey, number][
 type Tab = 'navio' | 'equipamento' | 'deposito' | 'propulsor';
 const HELP: Record<Tab, string> = {
   navio: 'Seu retrato, seu nome e o design do navio. Cada design guarda as próprias gemas: ao trocar de design, as gemas dele passam a valer.',
-  equipamento: 'Clique numa peça da armazenagem para pôr no navio, e numa equipada para guardar. As setas enchem ou esvaziam a categoria. Os valores mudam na hora. Só fora de combate.',
+  equipamento: 'Clique numa peça da armazenagem para pôr no navio, e numa equipada para guardar. Figura de proa, velas e núcleo têm um encaixe cada: a peça nova troca de lugar com a outra. As setas enchem ou esvaziam a categoria. Os valores mudam na hora. Só fora de combate.',
   deposito: 'Tudo o que é seu, guardado ou em uso. Procure pelo nome, filtre por tipo e ordene como quiser.',
-  propulsor: 'De onde vem a velocidade do navio e como aumentá-la: extensões, talentos e a escolha do casco.',
+  propulsor: 'De onde vem a velocidade do navio e como aumentá-la: extensões, velas, talentos e a escolha do casco.',
 };
 const HELP_PRE = 'Predefinições: cada uma guarda navio, canhões, peças, mascote e design. O que você muda no navio vale para a predefinição ativa. As gemas são do design: valem em toda predefinição que o usa.';
 
@@ -66,6 +66,7 @@ function pieces(cat: EquipCat): Piece[] {
   switch (cat) {
     case 'canhoes': return CANNON_KEYS.filter((k) => me.gear.cn.own[k]).map((k) => { const d = CANNONS[k], a = cannonAt(k, me.gear.wl[k] ?? 0); return { id: k, name: d.name, desc: `Nível ${me.gear.wl[k] ?? 0}: dano ${a.dmg}, recarga ${String(a.cooldown).replace('.', ',')}s, crítico ${pct(a.crit)}`, icon: d.icon, worn: me.gear.cn.fit[me.model]?.[k] ?? 0, stored: spareCannons(me.gear.cn, me.model, k) }; });
     case 'extensoes': return EXT_IDS.filter((id) => me.gear.ext.owned[id]).map((id) => { const p = parseExt(id)!, s = extStats(p.k, p.lvl); return { id, name: extName(id), desc: `${[bonuses(s.flat), `na média: ${bonuses(s.pct)}`].filter(Boolean).join(' · ')}`, icon: `${EXTENSIONS[p.k].icon}<sup>${p.lvl}</sup>`, worn: me.gear.ext.fit[me.model]?.[id] ?? 0, stored: spareExt(me.gear, me.model, id) }; });
+    case 'proa': case 'velas': case 'nucleo': return RIG_KEYS.filter((k) => RIGS[k].slot === cat && me.gear.rig.own[k]).map((k) => { const lvl = me.gear.rig.own[k]!, on = me.gear.rig.fit[me.model]?.[cat] === k; return { id: k, name: `${RIGS[k].name} nível ${lvl}`, desc: bonuses(rigStats(k, lvl)), icon: `${RIGS[k].icon}<sup>${lvl}</sup>`, worn: on ? 1 : 0, stored: on ? 0 : 1 }; });
     case 'gemas': return [...new Set([...Object.keys(w.bag), ...w.ship.filter(Boolean)])].filter((id) => parseGem(id)).sort((a, b) => { const x = parseGem(a)!, y = parseGem(b)!; return x.k.localeCompare(y.k) || x.lvl - y.lvl; }).map((id) => ({ id: id!, name: gemName(id as GemId), desc: gemInfo(id as GemId), icon: gemDot(id as GemId), worn: count(w.ship, id!), stored: w.bag[id as GemId] ?? 0 }));
     case 'mascote': return w.pets.map((k) => ({ id: k, name: PETS[k].name, desc: PETS[k].desc, icon: PETS[k].icon, worn: w.on === k ? 1 : 0, stored: w.on === k ? 0 : 1 }));
   }
@@ -75,7 +76,7 @@ function capacity(cat: EquipCat): [number, number] {
   const me = state.me!, worn = pieces(cat).reduce((n, p) => n + p.worn, 0);
   return [worn, cat === 'canhoes' ? cannonSlots(me.gear.cn, me.model) : cat === 'extensoes' ? extSlots(me.gear, me.model) : cat === 'gemas' ? GEM.slots.length : 1];
 }
-const CAT_ICON: Record<EquipCat, string> = { canhoes: '💥', extensoes: '⛓', gemas: '💎', mascote: '🦜' };
+const CAT_ICON: Record<EquipCat, string> = { canhoes: '💥', extensoes: '⛓', proa: '🗿', velas: '🪂', nucleo: '⚛', gemas: '💎', mascote: '🦜' };
 
 // ---------- quadro ----------
 export function renderNavio(force = false) {
@@ -181,7 +182,7 @@ function valuesHtml() {
   };
   const cd = reloadOf(bat, b.cooldown), mul = 1 + cb.dmg, harpoon = HARPOON.salvos * HARPOONS[me.harp].dmg * plainSalvo(bat) * (1 + b.harpoon) * mul, html = `<div class="nv-values" data-keep="val">
     ${row('Recarga', cd, `${cd.toFixed(1).replace('.', ',')} s`, `Com ${AMMO_LOOK[me.ammo].name}`, true)}${row('Alcance', am.range + me.rx, String(am.range + me.rx), 'Munição, canhões e o talento Vista da gávea')}${row('Velocidade', st.speed, String(st.speed))}
-    ${row('Canhões', bat.n, `${bat.n}/${cannonSlots(me.gear.cn, me.model)}`, 'Canhões equipados e slots do navio')}${row('Dano por salva', salvo * mul, brief(salvo * mul), `Com ${AMMO_LOOK[me.ammo].name}, se todos os canhões acertarem`)}${row('Dano extra', cb.dmg, `+${pct(cb.dmg)}`, 'Talentos, extensões, gemas e conquistas; menos a prevenção do alvo')}${row('Dano do arpão', harpoon, brief(harpoon), `Com ${HARPOON_LOOK[me.harp].name}`)}
+    ${row('Canhões', bat.n, `${bat.n}/${cannonSlots(me.gear.cn, me.model)}`, 'Canhões equipados e slots do navio')}${row('Dano por salva', salvo * mul, brief(salvo * mul), `Com ${AMMO_LOOK[me.ammo].name}, se todos os canhões acertarem`)}${row('Dano extra', cb.dmg, `+${pct(cb.dmg)}`, 'Talentos, peças do navio, gemas e conquistas; menos a prevenção do alvo')}${row('Dano do arpão', harpoon, brief(harpoon), `Com ${HARPOON_LOOK[me.harp].name}`)}
     ${row('Impedimento de dano', cb.dr, pct(cb.dr), 'Parte de todo dano recebido que o casco ignora')}${row('Casco', st.maxHp, fmt(st.maxHp))}${row('Couraça', st.maxWard, fmt(st.maxWard), `Segura ${pct(WARD.absorb)} de cada dano enquanto durar; volta sozinha fora de combate`)}
     ${row('Acerto', cb.acc, pct(cb.acc), 'Chance de cada bala acertar, antes da esquiva do alvo')}${row('Esquiva', cb.dodge, pct(cb.dodge), 'Chance de uma bala inimiga errar você')}${row('Crítico', cb.crit, `${pct(cb.crit)} · +${pct(cb.critMul - 1)}`, 'Chance de cada bala que acerta ser crítica, e quanto ela multiplica')}
     ${(['repair', 'board', 'gold', 'pearls', 'xp', 'loot'] as const).filter((k) => b[k] > 0 || before[k]).map((k) => row(t(bonusText(k, 0)).replace(/^\S+\s/, ''), b[k], `+${pct(b[k])}`)).join('')}
@@ -210,7 +211,7 @@ function slotsHtml() {
 
 // ---------- depósito ----------
 interface Thing { kind: string; name: string; desc: string; icon: string; n: number }
-const KINDS: [string, string][] = [['todos', 'Todos'], ['municao', 'Munição'], ['itens', 'Itens'], ['canhoes', 'Canhões'], ['extensoes', 'Extensões'], ['gemas', 'Gemas'], ['mascote', 'Mascotes'], ['designs', 'Designs'], ['moedas', 'Moedas e peças de mapa']];
+const KINDS: [string, string][] = [['todos', 'Todos'], ['municao', 'Munição'], ['itens', 'Itens'], ['canhoes', 'Canhões'], ['extensoes', 'Extensões'], ['aparelho', 'Aparelho do navio'], ['gemas', 'Gemas'], ['mascote', 'Mascotes'], ['designs', 'Designs'], ['moedas', 'Moedas e peças de mapa']];
 const EXTRA_ICON: Partial<Record<StockKey, string>> = { marujo: '👥', sabre: '🗡', medalhao: '🏅', bilhete: '🎫' };
 function things(): Thing[] {
   const me = state.me!, out: Thing[] = [];
@@ -218,7 +219,7 @@ function things(): Thing[] {
     const n = me.stock[k], shop = SHOP_ITEMS.find((i) => i.key === k), it = byId.get(`ammo:${k}`) ?? byId.get(`arp:${k}`) ?? byId.get(`item:${k}`) ?? byId.get(`pas:${k}`);
     if (n > 0) out.push({ kind: k in AMMO_LOOK || k in HARPOONS ? 'municao' : 'itens', name: shop?.name ?? it?.name ?? k, desc: shop?.desc ?? it?.short ?? '', icon: it?.icon ?? EXTRA_ICON[k] ?? '📦', n });
   }
-  for (const c of EQUIP_KEYS) for (const p of pieces(c)) out.push({ kind: c, name: p.name, desc: p.desc, icon: p.icon, n: p.stored + p.worn });
+  for (const c of EQUIP_KEYS) for (const p of pieces(c)) out.push({ kind: isRigSlot(c) ? 'aparelho' : c, name: p.name, desc: p.desc, icon: p.icon, n: p.stored + p.worn });
   for (const k of me.dsn.owned) out.push({ kind: 'designs', name: DESIGNS[k].name, desc: DESIGNS[k].desc, icon: `<span class="design-swatch" style="--dz:${DESIGNS[k].tint};--dg:${DESIGNS[k].glow}"></span>`, n: 1 });
   for (const k of COIN_KEYS) if (me.co[k] > 0) out.push({ kind: 'moedas', name: COINS[k].name[1].replace(/^./, (c) => c.toUpperCase()), desc: COINS[k].desc, icon: `<span class="obsidian coin-${k}"></span>`, n: me.co[k] });
   for (const k of BONUS_KEYS) if ((me.pc[k] ?? 0) > 0) out.push({ kind: 'moedas', name: BONUS_MAPS[k].solo ? 'Cartas náuticas' : `Peças de mapa: ${BONUS_MAPS[k].name}`, desc: BONUS_MAPS[k].solo ? 'Abrem pela barra o Cemitério de Naufrágios (15) e a Fenda Vulcânica (30).' : 'Junte todas para abrir o mapa pela barra.', icon: BONUS_MAPS[k].icon, n: me.pc[k]! });
@@ -237,9 +238,10 @@ function depotHtml() {
 function speedHtml(combat: boolean) {
   const me = state.me!, m = SHIP_MODELS[me.model], ex = extraBonus(), b = bonusOf(me.sk, me.model, me.gear, ex), st = shipStats(m, b), max = Math.max(...SHIP_KEYS.map((k) => SHIP_MODELS[k].speed)) * 1.6;
   const row = (n: string, v: number, tip: string) => `<div class="stat" title="${tip}"><span>${n}</span><b>${v < 0 ? '−' : '+'}${Math.round(Math.abs(m.speed * v))} <small>(${(v * 100).toFixed(1).replace('.0', '')}%)</small></b></div>`;
-  const better = [...EXT_KEYS.filter((k) => EXTENSIONS[k].flat.knots).map((k) => ({ ...EXTENSIONS[k], gives: `${bonusText('knots', extStats(k, 1).flat.knots!)} a ${bonusText('knots', extStats(k, EXT_MAX_LEVEL).flat.knots!)}` }))];
+  const better = [...EXT_KEYS.filter((k) => EXTENSIONS[k].flat.knots).map((k) => ({ ...EXTENSIONS[k], gives: `${bonusText('knots', extStats(k, 1).flat.knots!)} a ${bonusText('knots', extStats(k, EXT_MAX_LEVEL).flat.knots!)}` })),
+    ...RIG_KEYS.filter((k) => RIGS[k].stats.knots).map((k) => ({ ...RIGS[k], gives: `${bonusText('knots', rigStats(k, 1).knots!)} a ${bonusText('knots', rigStats(k, 5).knots!)}` }))];
   return `<div class="nv-cols two"><section><h4>Força das velas</h4><div class="nv-speed"><b>${st.speed}</b><small>de velocidade</small></div><div class="nv-prog"><i style="width:${Math.min(100, (st.speed / max) * 100)}%"></i></div>
-      <div class="stat"><span>Casco: ${m.name}</span><b>${m.speed}</b></div><div class="stat" title="Extensões do navio e o talento Vento em popa"><span>Extensões e talentos</span><b>+${+b.knots.toFixed(1)}</b></div>${row('Outros bônus', b.speed, 'Fortes do clã neste mar e benefícios do clã')}
+      <div class="stat"><span>Casco: ${m.name}</span><b>${m.speed}</b></div><div class="stat" title="Extensões, velas e o talento Vento em popa"><span>Peças e talentos</span><b>+${+b.knots.toFixed(1)}</b></div>${row('Outros bônus', b.speed, 'Fortes do clã neste mar e benefícios do clã')}
       <h5>Peças que dão velocidade</h5><div class="nv-list">${better.map((d) => `<div title="${d.desc}"><span>${d.icon}</span> <b>${d.name}</b> <small>${d.gives}</small></div>`).join('')}</div>${btn('wide', 'data-go="equipamento"', 'Abrir equipamento naval')}</section>
     <section><h4>Trocar de casco</h4><div class="nv-fleet" data-keep="fl">${SHIP_KEYS.map((k: ShipModelKey) => {
       const d = SHIP_MODELS[k], has = me.fleet.includes(k), on = k === me.model, sp = shipStats(d, bonusOf(me.sk, k, me.gear, ex)).speed;

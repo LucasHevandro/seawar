@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   CANNONS, CANNON_MAX_LEVEL, EXT_SLOTS, EXT_SLOTS_EXTRA, CENTER, MONSTERS, SHIP_MODELS, START_STOCK, TICK_RATE,
-  countExt, extBonus, extKinds, extPrice, extStats, extUpPrice, normalizeGear,
+  countExt, extBonus, extKinds, extPrice, extStats, extUpPrice, normalizeGear, normalizePresets, RIG_KEYS, RIG_STEPS, RIGS, newRig, normalizeRig, rigNext, rigStats,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
@@ -165,12 +165,68 @@ test('equipamento salvo no banco e corrigido ao carregar', async () => {
   assert.ok(r.ok);
   const p = (await repo.getProgress(r.account.id))!;
   assert.deepEqual(p.gear!.cn, { own: { ferro: 20 }, fit: { sloop: { ferro: 20 } } }, 'todo capitão começa com 20 canhões');
-  const gear = { wl: { ferro: 3 }, cn: { own: { ferro: 25, almirante: 2 }, fit: { sloop: { ferro: 19, almirante: 2 } }, x: 1 }, ext: { x: 2, t: 3, owned: { vigas2: 4 }, fit: { sloop: { vigas2: 4 } } } };
+  const gear = { wl: { ferro: 3 }, cn: { own: { ferro: 25, almirante: 2 }, fit: { sloop: { ferro: 19, almirante: 2 } }, x: 1 }, ext: { x: 2, t: 3, owned: { vigas2: 4 }, fit: { sloop: { vigas2: 4 } } }, rig: { own: { brasa: 2 }, fit: { sloop: { nucleo: 'brasa' as const } } } };
   await repo.saveProgress({ ...p, gear });
   const back = (await repo.getProgress(r.account.id))!;
   assert.deepEqual(back.gear, gear);
   // lixo: nível acima do máximo, peça encaixada sem ter, encaixes demais
   assert.deepEqual(normalizeGear({ wl: { ferro: 99, xyz: 2, bronze: 3 }, cn: { own: { ferro: 3, xyz: 9, almirante: 'x' }, fit: { sloop: { ferro: 500, almirante: 4 }, barco: {} }, x: -4 }, ext: { x: 999, owned: { vigas1: 2, vela_latina: 1, vigas9: 5 }, fit: { sloop: { vigas1: 50, velame1: 2 }, barco: {} } } }),
-    { wl: { ferro: CANNON_MAX_LEVEL }, cn: { own: { ferro: 20 }, fit: { sloop: { ferro: 20 } } }, ext: { x: EXT_SLOTS_EXTRA, owned: { vigas1: 2 }, fit: { sloop: { vigas1: 2 } } } });
+    { wl: { ferro: CANNON_MAX_LEVEL }, cn: { own: { ferro: 20 }, fit: { sloop: { ferro: 20 } } }, ext: { x: EXT_SLOTS_EXTRA, owned: { vigas1: 2 }, fit: { sloop: { vigas1: 2 } } }, rig: newRig() });
   assert.equal(countExt(normalizeGear({ ext: { owned: { vigas1: 200 }, fit: { sloop: { vigas1: 200 } } } }).ext.fit.sloop), EXT_SLOTS.sloop);
+});
+
+test('aparelho: a tabela aprovada, os passos de preço e o que vem estragado do banco', () => {
+  assert.deepEqual([rigStats('leao', 1), rigStats('leao', 5), rigStats('ferro', 1), rigStats('mare', 5)], [{ dmg: 0.012 }, { dmg: 0.06 }, { hull: 1700 }, { shield: 20_000 }]);
+  assert.deepEqual([rigNext(0), rigNext(4), rigNext(5)], [{ level: 10, price: { pearls: 2000 } }, { level: 38, price: { dobrao: 600 } }, null]);
+  for (const k of RIG_KEYS) for (const v of Object.values(RIGS[k].stats)) assert.ok(v.every((x, i) => !i || x > v[i - 1]!), k);
+  assert.deepEqual(normalizeRig({ own: { leao: 9, serpente: -1, constructor: 3, brasa: 'x' }, fit: { sloop: { proa: 'leao', velas: 'leao', nucleo: 'brasa' }, nada: { proa: 'leao' } } }), { own: { leao: 5 }, fit: { sloop: { proa: 'leao' } } });
+  for (const x of [null, 1, 'x', [], { own: null, fit: null }]) assert.deepEqual(normalizeRig(x), newRig());
+  assert.deepEqual(normalizePresets({ on: 0, pre: [{ n: 'A', ext: {}, rig: { proa: 'leao', velas: 'leao', x: 'mare' } }] }).pre![0]!.rig, { proa: 'leao' });
+});
+
+test('aparelho: comprar, subir de nível, trocar fora de combate e guardar na predefinição', () => {
+  const { world, notices } = setup();
+  const p = captain(world, 60), dmg = p.bonus.dmg; // nível 40
+  const up = (key: unknown) => world.commandGear(p, { action: 'rigUp', key });
+  p.pearls = 1999; up('leao');
+  assert.match(notices.at(-1)!, /faltam 1 pérola/);
+  assert.deepEqual(p.gear.rig, newRig());
+  p.pearls = 35_000; p.coins.dobrao = 800;
+  for (let i = 0; i < 6; i++) up('leao');
+  assert.match(notices.at(-1)!, /já está no nível máximo/);
+  assert.deepEqual([p.gear.rig.own.leao, p.pearls, p.coins.dobrao, p.gear.rig.fit.sloop], [RIG_STEPS.length, 0, 0, { proa: 'leao' }]);
+  assert.ok(Math.abs(p.bonus.dmg - dmg - 0.06) < 1e-9);
+  // a segunda figura de proa fica guardada; trocar tira a outra
+  p.pearls = 4000; up('serpente'); up('ferro');
+  assert.deepEqual(p.gear.rig.fit.sloop, { proa: 'leao', nucleo: 'ferro' });
+  world.commandPreset(p, 'new');
+  world.commandEquip(p, { action: 'add', cat: 'proa', id: 'serpente' });
+  assert.deepEqual([p.gear.rig.fit.sloop!.proa, p.bonus.dmg, p.gear.rig.own], ['serpente', dmg, { leao: 5, serpente: 1, ferro: 1 }]);
+  world.commandEquip(p, { action: 'add', cat: 'velas', id: 'leao' }); // encaixe errado
+  world.commandEquip(p, { action: 'add', cat: 'velas', id: 'corso' }); // não tem
+  assert.equal(p.gear.rig.fit.sloop!.velas, undefined);
+  world.commandPreset(p, 'use', 0);
+  assert.equal(p.gear.rig.fit.sloop!.proa, 'leao');
+  // tirar e pôr o núcleo não repara o casco
+  p.hp = Math.round(p.maxHp / 2);
+  world.commandEquip(p, { action: 'clear', cat: 'nucleo' });
+  world.commandEquip(p, { action: 'fill', cat: 'nucleo' });
+  assert.ok(Math.abs(p.hp / p.maxHp - 0.5) < 0.001 && p.gear.rig.fit.sloop!.nucleo === 'ferro');
+  world.commandEquip(p, { action: 'fill', cat: 'proa' });
+  assert.equal(p.gear.rig.fit.sloop!.proa, 'leao', 'encher não troca o que já está no navio');
+  p.combatT = 5;
+  world.commandEquip(p, { action: 'remove', cat: 'proa', id: 'leao' });
+  assert.match(notices.at(-1)!, /Em combate/);
+  assert.equal(p.gear.rig.fit.sloop!.proa, 'leao');
+  p.combatT = 0;
+  // cada navio tem os seus encaixes, e a mesma peça serve aos dois
+  world.commandSwitchShip(p, 'bergantim');
+  assert.equal(p.bonus.dmg, dmg);
+  world.commandEquip(p, { action: 'add', cat: 'proa', id: 'leao' });
+  assert.ok(p.bonus.dmg > dmg);
+  world.commandEquip(p, { action: 'clearAll' });
+  assert.deepEqual(p.gear.rig.fit, { sloop: { proa: 'leao', nucleo: 'ferro' }, bergantim: {} });
+  const low = captain(world, 4); low.pearls = 9999;
+  world.commandGear(low, { action: 'rigUp', key: 'leao' });
+  assert.match(notices.at(-1)!, /pede capitão nível 10/);
 });

@@ -90,6 +90,12 @@ const P: Record<string, string> = {
   pata: '<ellipse cx="12" cy="16" rx="4.2" ry="3.6"/><ellipse cx="6.3" cy="10.5" rx="1.7" ry="2.2"/><ellipse cx="9.6" cy="6.6" rx="1.7" ry="2.3"/><ellipse cx="14.4" cy="6.6" rx="1.7" ry="2.3"/><ellipse cx="17.7" cy="10.5" rx="1.7" ry="2.2"/>',
   arvore: '<path d="M12 21v-7M12 14l-3-2.5M12 15.5l3-2.5"/><path d="M12 3a5 5 0 0 1 4.8 3.6A4 4 0 0 1 16 14.4H8a4 4 0 0 1-.8-7.8A5 5 0 0 1 12 3z"/>',
   sair: '<path d="M14 4H5v16h9M10 12h10.5M16.5 7.5L21 12l-4.5 4.5"/>',
+  leao: '<circle cx="12" cy="11.5" r="4.8"/><path d="M12 2.5l2 2.2 3-.9.6 3 3 .8-1 3 2 2.4-2.4 2 .4 3-3.1.3-1.5 2.7-3-1.2-3 1.2-1.5-2.7-3.1-.3.4-3-2.4-2 2-2.4-1-3 3-.8.6-3 3 .9z"/><path d="M10 10.6h.01M14 10.6h.01M12 12.2v1.3M10.2 14.2c1 .8 2.6.8 3.6 0"/>',
+  dama: '<circle cx="13" cy="5" r="2.4"/><path d="M10.8 4.5C8.5 5.5 8.8 9 7 10.5M13 7.4c-2.5 1-3 3.6-2 6s.5 4.2-2 5.4M15 7.5c1.6 1.8 1.4 4 .4 6-1.2 2.4-2.4 4.2-6.4 5.3"/><path d="M9 18.8c-2 .2-3.6 1-4.5 2.2M9 18.8c.4 1.200 1.500 2 3 2.200M15.500 9l4-1.500"/>',
+  redemoinho: '<path d="M4 5h16M6 9h12.500M8.500 13h8M10.500 17h4.500M12 21h1.500"/><path d="M20 5c1 2-.500 3.500-1.500 4M4 5c-.500 2 .800 3.400 2 4M18.500 9c.300 2-.800 3.300-2 4M6 9c0 2 1.200 3.300 2.500 4M16.500 13c0 1.800-.500 3-1.500 4M8.500 13c.200 1.800.900 3 2 4"/>',
+  proa: '<path d="M3 20c6 0 10-3 13-9l3-6"/><path d="M3 13c4 0 7-1.500 9.500-5"/><circle cx="18.500" cy="5" r="2.300"/><path d="M16 11l-3.500-3M20.500 6.500l1.500 1"/>',
+  velas: '<path d="M12 2.500v19M5 5h14M4 13h16"/><path d="M6 5c1.500 2.500 1.500 5.500 0 8M18 5c1.500 2.500 1.500 5.500 0 8M5.500 13c1.300 2 1.300 4 0 6h13c1.300-2 1.300-4 0-6"/>',
+  nucleo: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3l7.800 4.500v9L12 21l-7.800-4.500v-9z"/><path d="M12 3v5.800M19.800 16.500l-5-2.900M4.200 16.500l5-2.900"/>',
   olho: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
 };
 
@@ -99,6 +105,7 @@ export const icon = (name: keyof typeof P) => svg(P[name] ?? P.circulo!);
 
 /** Emoji → ícone desenhado (sem os seletores de variação). */
 const BY_EMOJI: Record<string, string> = {
+  '🦁': 'leao', '🧜': 'dama', '🌪': 'redemoinho', '🗿': 'proa', '🪂': 'velas', '⚛': 'nucleo',
   '🚪': 'sair', '⚓': 'ancora', '⛵': 'veleiro', '🚢': 'veleiro', '☠': 'caveira', '💀': 'caveira', '🏴‍☠': 'bandeira', '🏴': 'bandeira', '🏳': 'bandeira',
   '🔒': 'cadeado', '🔓': 'aberto', '⚔': 'espadas', '🗡': 'espadas', '📜': 'pergaminho', '🛡': 'escudo', '🏅': 'medalha', '🎖': 'medalha',
   '⚖': 'balanca', '❄': 'floco', '🏰': 'forte', '🏯': 'torre', '💥': 'canhao', '⚙': 'engrenagem', '📖': 'livro', '🔥': 'chama', '🔩': 'parafuso',

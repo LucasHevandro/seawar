@@ -16,6 +16,7 @@ import type { CaptainKey, CrewState, DesignKey, DesignState, ExpeditionKey } fro
 import type { PresetState, SkillKey, SkillState } from './progression.ts';
 import type { CannonKey } from './canhoes.ts';
 import type { ExtId, GearState } from './gear.ts';
+import type { RigKey } from './aparelho.ts';
 import type { MissionKey, MissionState } from './missions.ts';
 import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, PassiveKey, ShipModelKey, UseKey, Stock, StockKey } from './constants.ts';
 
@@ -38,6 +39,7 @@ export type ClientMsg =
   | { type: 'gear'; action: 'cannonUp'; key: CannonKey }          // sobe o nível de todos os canhões do tipo
   | { type: 'gear'; action: 'cannonMelt'; key: CannonKey; n: number } // desmancha canhões guardados em sucata
   | { type: 'gear'; action: 'extBuy' | 'extUp'; key: ExtId; n: number } // compra extensões ou sobe um nível delas
+  | { type: 'gear'; action: 'rigUp'; key: RigKey } // compra uma peça do aparelho ou sobe um nível dela
   | { type: 'preset'; action: 'new'; name?: string }                       // predefinição nova, com o que está no navio
   | { type: 'preset'; action: 'use' | 'delete'; slot: number }              // usar: só fora de combate
   | { type: 'preset'; action: 'rename'; slot: number; name: string }

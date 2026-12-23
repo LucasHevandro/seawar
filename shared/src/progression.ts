@@ -3,6 +3,7 @@
 import { isShipKey, type ShipModelKey } from './constants.ts';
 import { CANNON_KEYS, MAX_CANNONS, type CannonCount } from './canhoes.ts';
 import { EXT_IDS, MAX_EXT, extBonus, type ExtCount, type GearState } from './gear.ts';
+import { RIGS, isRigKey, isRigSlot, rigBonus, type RigFit } from './aparelho.ts';
 import { addPrice, type Price } from './precos.ts';
 import { isPetKey, type PetKey } from './workshop.ts';
 import { isDesignKey, type DesignKey } from './trophies.ts';
@@ -106,7 +107,7 @@ export function normalizeSkills(raw: unknown): SkillState {
 
 // ---------- predefinições ----------
 /** Predefinição: o navio inteiro, de uma vez. O que falta (guardada por versões antigas) fica como está ao trocar. */
-export interface EquipPreset { n: string; ship?: ShipModelKey; /** canhões de cada tipo */ cn?: CannonCount; ext: ExtCount; pet?: PetKey | null; dsn?: DesignKey | null }
+export interface EquipPreset { n: string; ship?: ShipModelKey; /** canhões de cada tipo */ cn?: CannonCount; ext: ExtCount; /** figura de proa, velas e núcleo */ rig?: RigFit; pet?: PetKey | null; dsn?: DesignKey | null }
 export interface PresetState {
   /** a ativa vale pelo que está no navio agora e só é guardada ao trocar para outra */
   pre?: EquipPreset[];
@@ -127,6 +128,7 @@ export function normalizePresets(raw: unknown): PresetState {
     n: String(p.n ?? '').replace(/\s+/g, ' ').trim().slice(0, PRESET_NAME_MAX) || `Predefinição ${i + 1}`,
     ...(isShipKey(p.ship) ? { ship: p.ship } : {}), ...(p.cn && typeof p.cn === 'object' ? { cn: counts(p.cn, CANNON_KEYS, MAX_CANNONS) } : {}),
     ext: counts(p.ext, EXT_IDS, MAX_EXT),
+    ...(p.rig && typeof p.rig === 'object' ? { rig: Object.fromEntries(Object.entries(p.rig).filter(([slot, k]) => isRigSlot(slot) && isRigKey(k) && RIGS[k].slot === slot)) } : {}),
     ...(p.pet === null || isPetKey(p.pet) ? { pet: p.pet } : {}), ...(p.dsn === null || isDesignKey(p.dsn) ? { dsn: p.dsn } : {}),
   }));
   if (!pre.length) return {};
@@ -142,11 +144,11 @@ export function addBonus(a: Partial<Bonus>, b: Partial<Bonus>): Partial<Bonus> {
   for (const [k, v] of Object.entries(b) as [BonusKey, number][]) out[k] = (out[k] ?? 0) + v;
   return out;
 }
-/** Soma talentos, extensões e `extra` (gemas, conquistas, liga, clã e fortes), com os tetos. */
+/** Soma talentos, extensões, aparelho e `extra` (gemas, conquistas, liga, clã e fortes), com os tetos. */
 export function bonusOf(skills: SkillState, ship: ShipModelKey, gear?: GearState, extra?: Partial<Bonus>): Bonus {
   const b = { ...NO_BONUS };
   for (const k of SKILL_KEYS) { const r = skills.ranks[k] ?? 0; if (r) for (const stat of SKILLS[k].stats) b[stat] += +(SKILLS[k].per * r).toFixed(4); }
-  if (gear) for (const [stat, v] of Object.entries(extBonus(gear.ext.fit[ship])) as [BonusKey, number][]) b[stat] += v;
+  if (gear) for (const from of [extBonus(gear.ext.fit[ship]), rigBonus(gear.rig, ship)]) for (const [stat, v] of Object.entries(from) as [BonusKey, number][]) b[stat] += v;
   if (extra) for (const [stat, v] of Object.entries(extra) as [BonusKey, number][]) b[stat] += v;
   for (const [k, cap] of Object.entries(BONUS_CAP) as [BonusKey, number][]) b[k] = Math.min(b[k], cap);
   return b;

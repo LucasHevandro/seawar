@@ -3,7 +3,7 @@ import {
   DESIGNS, EQUIP_CATS, EXTRA_SLOTS, GEMS, GEM_SLOTS, PETS, PRESET_MAX, PRESET_NAME_MAX, SHIP_MODELS,
   bestBattery, cannonSlots, countCannons, fitCannons, isCannonKey, spareCannons,
   addPrice, countExt, extSlots, extraSlotCost, fillExt, fitExt, isExtId, spareExt, isAvatarKey, isDesignKey, isEquipCat, isPetKey,
-  gemFreeSlot, parseGem, presetsOf, swapDesign, type CannonCount, type EquipCat, type EquipPreset, type GemId, type PetKey,
+  RIGS, RIG_SLOT_KEYS, bestRig, fitRig, isRigKey, isRigSlot, gemFreeSlot, parseGem, presetsOf, swapDesign, type CannonCount, type EquipCat, type EquipPreset, type GemId, type PetKey,
 } from '@seawar/shared';
 import type { PlayerShip } from './comum.ts';
 import { Loja } from './loja.ts';
@@ -31,6 +31,10 @@ export abstract class Equipar extends Loja {
         return null;
       }
       case 'mascote': if (!isPetKey(id) || !ws.pets.includes(id)) return none; ws.on = id; return null;
+      case 'proa': case 'velas': case 'nucleo': // encaixe único: a peça nova toma o lugar da outra
+        if (!isRigKey(id) || RIGS[id].slot !== cat || !s.gear.rig.own[id]) return none;
+        (s.gear.rig.fit[s.model] ??= {})[cat] = id;
+        return null;
       case 'canhoes': case 'extensoes': return null; // vão por quantidade (equipCount)
     }
   }
@@ -40,10 +44,11 @@ export abstract class Equipar extends Loja {
     const ws = s.ws;
     if (cat === 'gemas') { if (out(ws.ship)) ws.bag[id as GemId] = (ws.bag[id as GemId] ?? 0) + 1; }
     else if (cat === 'mascote') { if (ws.on === id) ws.on = null; }
+    else if (isRigSlot(cat)) { const fit = s.gear.rig.fit[s.model]; if (fit?.[cat] === id) delete fit![cat]; }
   }
   /** Tudo o que está equipado na categoria. */
   private worn(s: PlayerShip, cat: EquipCat): unknown[] {
-    const list = cat === 'gemas' ? s.ws.ship : cat === 'mascote' ? [s.ws.on] : [];
+    const list = cat === 'gemas' ? s.ws.ship : cat === 'mascote' ? [s.ws.on] : isRigSlot(cat) ? [s.gear.rig.fit[s.model]?.[cat]] : [];
     return [...list].filter(Boolean);
   }
   /** O que o capitão tem na categoria, das melhores peças às mais simples. */
@@ -51,6 +56,7 @@ export abstract class Equipar extends Loja {
     const ws = s.ws;
     if (cat === 'gemas') return (Object.keys(ws.bag) as GemId[]).sort((a, b) => parseGem(b)!.lvl - parseGem(a)!.lvl);
     if (cat === 'mascote') return ws.on ? [] : [...ws.pets] as PetKey[];
+    if (isRigSlot(cat)) { const k = bestRig(s.gear.rig, cat); return k && !s.gear.rig.fit[s.model]?.[cat] ? [k] : []; }
     return [];
   }
 
@@ -115,7 +121,7 @@ export abstract class Equipar extends Loja {
       if (err) { this.ev.notify(s, err, 'bad'); return; }
     } else if (msg.action === 'remove') this.takeOff(s, cat, msg.id);
     else if (msg.action === 'clear') for (const id of this.worn(s, cat)) this.takeOff(s, cat, id);
-    else for (const id of this.best(s, cat)) while (!this.putOn(s, cat, id) && cat !== 'mascote'); // enche até faltar peça ou encaixe
+    else for (const id of this.best(s, cat)) while (!this.putOn(s, cat, id) && cat === 'gemas'); // enche até faltar peça ou encaixe
     this.refit(s, hp, ward);
   }
 
@@ -134,7 +140,7 @@ export abstract class Equipar extends Loja {
   // ---------- predefinições ----------
   /** O navio como está agora: modelo, canhões, peças, mascote e design (as gemas acompanham o design). */
   private capture(s: PlayerShip, n: string): EquipPreset {
-    return { n, ship: s.model, cn: { ...s.gear.cn.fit[s.model] }, ext: { ...s.gear.ext.fit[s.model] }, pet: s.ws.on, dsn: s.designs.on };
+    return { n, ship: s.model, cn: { ...s.gear.cn.fit[s.model] }, ext: { ...s.gear.ext.fit[s.model] }, rig: { ...s.gear.rig.fit[s.model] }, pet: s.ws.on, dsn: s.designs.on };
   }
   /** Veste uma predefinição. O que ela não diz fica como está; devolve o que faltou. */
   private wear(s: PlayerShip, p: EquipPreset) {
@@ -144,6 +150,7 @@ export abstract class Equipar extends Loja {
     const hp = s.hp / s.maxHp, ward = s.maxWard ? s.ward / s.maxWard : 0;
     s.gear.ext.fit[s.model] = fitExt(s.gear, s.model, p.ext);
     if (countExt(s.gear.ext.fit[s.model]) < countExt(p.ext)) miss.push('extensões');
+    if (p.rig) { const fit = s.gear.rig.fit[s.model] = fitRig(s.gear.rig, p.rig); for (const slot of RIG_SLOT_KEYS) if (p.rig[slot] && !fit[slot]) miss.push(RIGS[p.rig[slot]!].name); }
     if (p.pet !== undefined) { if (!p.pet || s.ws.pets.includes(p.pet)) s.ws.on = p.pet; else miss.push(PETS[p.pet].name); }
     if (p.dsn !== undefined) { if (!p.dsn || s.designs.owned.includes(p.dsn)) swapDesign(s.designs, s.ws, p.dsn); else miss.push(DESIGNS[p.dsn].name); }
     this.refit(s, hp, ward);

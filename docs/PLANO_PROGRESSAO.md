@@ -132,6 +132,7 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 - **Arte das criaturas: publicada na 0.8.0.** As 31 têm folha própria, gerada por `client/tools/criaturas.js` (veja `ASSETS.md`).
 - **Arte dos piratas e almirantes: publicada na 0.9.0.** Os 21 têm folha própria, gerada por `client/tools/piratas.js`.
 - **Arte das ilhas e dos fortes: feita, ainda não publicada.** Modelos em `client/tools/lugares.js`; a escolha do desenho está em `client/src/ilhas.ts`.
+- **Figura de proa, velas e núcleo: feitos, ainda não publicados.** O GDD só cita os nomes; peças, valores e preços são nossos, aprovados em 23/12/2026, e estão em `shared/src/aparelho.ts`. Na simulação, três peças de nível 5 dão perto de 15% de vantagem entre dois navios iguais. Ainda não aparecem no casco.
 
 ## 7. Decisões tomadas
 
