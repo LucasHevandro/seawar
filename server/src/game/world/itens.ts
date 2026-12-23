@@ -50,8 +50,10 @@ export abstract class Itens extends Combate {
     if (!m) return no('Nenhum companheiro de grupo ou de clã avariado por perto.');
     const flight = dist(s, m) / MEND.speed;
     m.mendT = MEND.fresh;
+    const was = m.hp;
     m.hp = Math.min(m.maxHp, m.hp + this.mendOf(s, m));
     if (m.combatT > 0) { s.combatT = Math.max(s.combatT, REPAIR.combatLock); this.stopRepair(s, 'Reparo interrompido: você entrou no combate.'); } // ajudar quem luta é lutar
+    this.ev.notify(s, `Remendo no casco de ${m.name}: +${Math.round(m.hp - was)}.`, 'good');
     this.ev.near(s, { type: 'mend', from: s.id, to: m.id, x1: s.x, y1: s.y, x2: m.x, y2: m.y, flight });
     this.ev.notify(m, `${s.name} consertou o seu casco.`, 'good');
     return true;

@@ -17,6 +17,8 @@ test('frases com campos, listas e ícones', () => {
   assert.equal(en('🔨 Reparo'), '🔨 Repair');
   assert.equal(en('12.500'), '12.500');
   assert.equal(en('Barba_Ruiva'), 'Barba_Ruiva');
+  assert.equal(en('Benefícios do clã: Tesouro comum (+3% ouro das caçadas)'), 'Clan perks: Shared treasure (+3% hunting gold)');
+  assert.equal(en('+9% ouro das caçadas, +9% pérolas das caçadas.'), '+9% hunting gold, +9% pearls from hunts.');
 });
 
 test('cada tradução tem os mesmos campos do original', () => {

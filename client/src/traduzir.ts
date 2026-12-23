@@ -81,6 +81,8 @@ export function makeTranslator(dict: Record<string, string>) {
     };
     const items = listed(' · ');
     if (items !== null) return items;
+    const note = /^(.+) \(([^()]+)\)$/.exec(s); // "Tesouro comum (+3% ouro das caçadas)"
+    if (note) { const x = core(note[1]!, depth), y = core(note[2]!, depth); if (x !== null || y !== null) return `${x ?? note[1]} (${y ?? note[2]})`; }
     // sinal em volta: "(Nível 3)"
     const w = /^([^\p{L}\p{N}]*)([\s\S]*?)([^\p{L}\p{N}]*)$/u.exec(s);
     if (w && (w[1] || w[3]) && w[2]) { const r = core(w[2], depth); if (r !== null) return w[1] + r + w[3]; }
