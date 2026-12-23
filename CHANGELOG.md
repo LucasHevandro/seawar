@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — passe da temporada, maestria dos mares, mascotes com desenho próprio e mais facilidade para se localizar
+## 0.11.0 — passe da temporada, maestria dos mares, mascotes com desenho próprio e mais facilidade para se localizar
 
 ### Para se localizar no mar
 - **Objetivo em destaque:** uma missão por vez fica marcada na lista ao lado da carta, com a dica do que fazer. Clicar em outra missão troca o destaque. Sem missão, a lista sugere a próxima, com o botão Aceitar.

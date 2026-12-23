@@ -134,8 +134,8 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 - **Arte das ilhas e dos fortes: publicada na 0.10.0.** Modelos em `client/tools/lugares.js`; a escolha do desenho está em `client/src/ilhas.ts`.
 - **Figura de proa, velas e núcleo: publicados na 0.10.0.** O GDD só cita os nomes; peças, valores e preços são nossos, aprovados em 23/12/2026, e estão em `shared/src/aparelho.ts`. Na simulação, três peças de nível 5 dão perto de 15% de vantagem entre dois navios iguais. A figura de proa aparece no casco.
 - **Canhão de reparo, abordagem de almirantes e capitães, e história: publicados na 0.10.0.** As regras e os valores são nossos: `MEND` (`shared/src/constants.ts`), `BOARD` (`shared/src/hunt.ts`) e `shared/src/historia.ts`.
-- **Passe da temporada (em preparação).** Os documentos citam missões e passes de evento sem dar números: metas, pontos e prêmios são estimativas, em `shared/src/passe.ts`.
-- **Maestria dos mares (em preparação).** Evolução depois do nível 40, em `shared/src/maestria.ts`. Não vem dos documentos, que param no 40. Não dá slots, porque o total de slots das conquistas é o da planilha. O ritmo (2.200 pontos por mar, umas 30 a 40 horas com a bateria cheia de soberanos) é estimativa, a rever com capitães de verdade nesses mares.
+- **Passe da temporada (0.11.0).** Os documentos citam missões e passes de evento sem dar números: metas, pontos e prêmios são estimativas, em `shared/src/passe.ts`.
+- **Maestria dos mares (0.11.0).** Evolução depois do nível 40, em `shared/src/maestria.ts`. Não vem dos documentos, que param no 40. Não dá slots, porque o total de slots das conquistas é o da planilha. O ritmo (2.200 pontos por mar, umas 30 a 40 horas com a bateria cheia de soberanos) é estimativa, a rever com capitães de verdade nesses mares.
 
 ## 7. Decisões tomadas
 
