@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — saída do jogo e atualizações
+## 0.10.1 — saída do jogo e atualizações
 
 - Sair do jogo encerra o login: para voltar, é preciso entrar de novo com a conta. Fechar a aba também encerra; recarregar a página no meio do jogo, não.
 - O botão Fechar fecha a aba quando o navegador permite. Quando não permite, o jogo se encerra e diz como fechá-la.
