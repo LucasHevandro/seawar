@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6,6 +7,12 @@ export const ROOT = path.resolve(here, '..', '..');
 
 // "npm start" passa --production (funciona igual no Windows e no Linux, sem depender de NODE_ENV).
 const production = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
+
+/** Identidade do cliente compilado (client/vite.config.ts a grava junto do build). Vazia = não confere a versão. */
+function clientBuild() {
+  if (!production) return '';
+  try { return String((JSON.parse(fs.readFileSync(path.join(ROOT, 'client', 'dist', 'build.json'), 'utf8')) as { id?: string }).id ?? ''); } catch { return ''; }
+}
 
 export const config = {
   // Em produção, a hospedagem costuma definir PORT. Em dev o Vite repassa para a 3000
@@ -17,6 +24,7 @@ export const config = {
   dbFile: process.env.DB_FILE || path.join(ROOT, 'data', 'seawar.db'),
   /** Build do cliente servido em produção (npm run build). */
   clientDist: path.join(ROOT, 'client', 'dist'),
+  clientBuild: clientBuild(),
   /** Onde a ferramenta de sprites grava (somente desenvolvimento). */
   assetsDir: path.join(ROOT, 'client', 'public', 'assets'),
   /** Pasta das cópias de segurança e quantas guardar. */

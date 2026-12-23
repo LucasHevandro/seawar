@@ -1,4 +1,5 @@
-// Tela de entrada: login e criação de conta. O token fica no localStorage.
+// Tela de entrada: login e criação de conta. O token vale só para esta aba (sessionStorage):
+// recarregar a página não pede a senha de novo; sair do jogo ou fechar a aba, sim.
 import { PASSWORD_MIN, type AuthResponse } from '@seawar/shared';
 import { applyLang, t } from './i18n.ts';
 import { saveSettings, settings } from './settings.ts';
@@ -6,13 +7,14 @@ import { saveSettings, settings } from './settings.ts';
 const TOKEN_KEY = 'seawar.token';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+localStorage.removeItem(TOKEN_KEY); // até a 0.10.0 o login ficava guardado no navegador
+export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
+export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY);
 
 export async function logout() {
   const token = getToken();
   clearToken();
-  if (token) await fetch('/api/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+  if (token) await fetch('/api/logout', { method: 'POST', keepalive: true, headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
 }
 
 type Mode = 'login' | 'register' | 'recover';
@@ -75,7 +77,7 @@ export function showLogin(message = ''): Promise<string> {
         });
         const data = (await r.json().catch(() => ({ ok: false, error: `Servidor indisponível (${r.status}).` }))) as AuthResponse;
         if (!data.ok) { showError(data.error); return; }
-        localStorage.setItem(TOKEN_KEY, data.token);
+        sessionStorage.setItem(TOKEN_KEY, data.token);
         $<HTMLInputElement>('password').value = ''; $<HTMLInputElement>('recCode').value = '';
         if (data.recovery) await showRecovery(data.recovery);
         setMode('login');

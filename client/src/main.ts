@@ -15,6 +15,7 @@ import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
 import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx, telePillar, missSplash, wardBubble } from './fx.ts';
 import { connect, disconnect, send } from './net.ts';
+import { hideWaiting, initUpdate, justUpdated, showWaiting, updateTo } from './update.ts';
 import { cancelLeave, checkLeave, initLeave, requestLeave, showLeft } from './leave.ts';
 import { BODY_LIFT, frame, prepareWorldArt, resize, sinking, sizeOf } from './render.ts';
 import { combatLog, underAttack } from './ui.ts';
@@ -217,7 +218,8 @@ function handle(m: ServerMsg) {
       break;
     case 'announce': sys(m.text, m.kind === 'boss' ? 'bad' : 'good'); toast(m.text, m.kind === 'boss' ? 'bad' : 'good'); break;
     case 'auth_error': clearToken(); kickedReason = m.reason; break;
-    case 'kicked': kickedReason = m.reason; break;
+    case 'kicked': if (m.build) { outdated = m.build; break; } kickedReason = m.reason; break;
+    case 'restart': restarting = true; showWaiting(true); break;
     case 'renamed': { // a barra e os conjuntos ficam guardados pelo nome do capitão
       for (const k of ['quickbar', 'conjuntos']) { const v = localStorage.getItem(`seawar.${k}.${state.myName.toLowerCase()}`); if (v != null) localStorage.setItem(`seawar.${k}.${m.name.toLowerCase()}`, v); }
       Object.assign(state, { myName: m.name, acc: m.acc }); nameChanged(); break;
@@ -227,9 +229,18 @@ function handle(m: ServerMsg) {
 
 // ---------- sessão ----------
 let kickedReason = '';
-let retry = 0;
+let retry = 0, lostAt = 0;
+/** o servidor avisou que vai reiniciar, e a versão publicada quando ela não é a desta página */
+let restarting = false, outdated = '';
+/** por quanto tempo tentar voltar sozinho (uma publicação leva um ou dois minutos) */
+const GIVE_UP = 5 * 60_000;
 /** saiu pelo botão: não reconecta sozinho, mostra a janela final */
 let parted = false;
+function entered() {
+  retry = lostAt = 0; restarting = false;
+  const v = justUpdated();
+  if (v) { const text = `Jogo atualizado para a versão ${v}.`; toast(text, 'good'); sys(text, 'good'); }
+}
 async function start(message = '') {
   let token = getToken();
   if (!token || message) token = await showLogin(message);
@@ -237,16 +248,18 @@ async function start(message = '') {
   parted = false;
   clearChat();
   connect(token, {
-    onMessage: (m) => { if (m.type === 'welcome') retry = 0; handle(m); },
+    onMessage: (m) => { handle(m); if (m.type === 'welcome') entered(); },
     onClose: (code) => {
       state.myId = null; state.me = null; state.ships.clear();
       document.body.classList.remove('playing');
       cancelLeave(); // caiu no meio da contagem
-      if (parted) { retry = 0; showLeft(); return; }
-      if (code === 4003 || code === 4004 || kickedReason) { start(kickedReason || 'Sessão encerrada.'); return; }
-      // queda de rede: tenta voltar sozinho algumas vezes
-      if (++retry <= 5) { setTimeout(() => start(), 1000 * retry); return; }
-      retry = 0; start('Não foi possível conectar ao servidor.');
+      if (outdated) { updateTo(outdated); return; }
+      if (parted) { retry = lostAt = 0; restarting = false; hideWaiting(); showLeft(); return; }
+      if (code === 4003 || code === 4004 || kickedReason) { retry = lostAt = 0; restarting = false; hideWaiting(); start(kickedReason || 'Sessão encerrada.'); return; }
+      // queda de rede ou atualização: tenta voltar sozinho, sem todos baterem na porta no mesmo instante
+      lostAt ||= Date.now(); retry++;
+      if (Date.now() - lostAt < GIVE_UP) { showWaiting(restarting); setTimeout(() => start(), Math.min(1000 * retry, 4000) + Math.random() * 1000); return; }
+      retry = lostAt = 0; restarting = false; hideWaiting(); start('Não foi possível conectar ao servidor.');
     },
   });
 }
@@ -384,11 +397,14 @@ onSettings(() => { refreshQuickKeys(); renderOptions(); });
 initUi(() => requestLeave('conta'));
 initLeave({
   leave: async (kind) => {
-    if (kind === 'conta') await logout(); else parted = true;
+    // sai do mar antes de encerrar o login: senão o servidor derrubaria a conexão como sessão perdida
+    if (kind === 'sair') parted = true; else kickedReason = 'Você saiu da conta.';
     disconnect();
+    await logout();
   },
   reconnect: () => void start(),
 });
+initUpdate();
 initParty();
 initClan();
 initCareer();

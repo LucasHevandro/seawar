@@ -1,5 +1,6 @@
 // Conexão WebSocket com o servidor de jogo (/ws).
 import type { ClientMsg, ServerMsg } from '@seawar/shared';
+import { BUILD } from './update.ts';
 
 let ws: WebSocket | null = null;
 let handlers: NetHandlers | null = null;
@@ -12,7 +13,7 @@ export interface NetHandlers {
 export function connect(token: string, h: NetHandlers) {
   handlers = h;
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => send({ type: 'auth', token });
+  ws.onopen = () => send({ type: 'auth', token, build: BUILD });
   ws.onmessage = (ev) => h.onMessage(JSON.parse(ev.data as string) as ServerMsg);
   ws.onclose = (ev) => h.onClose(ev.code);
 }

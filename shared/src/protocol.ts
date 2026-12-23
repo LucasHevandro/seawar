@@ -25,7 +25,7 @@ import type { AmmoDef, AmmoKey, Circle, ItemCooldowns, PassiveKey, ShipModelKey,
 export type ChatChannel = 'mapa' | 'grupo' | 'cla' | 'privado';
 
 export type ClientMsg =
-  | { type: 'auth'; token: string }                 // primeira mensagem obrigatória
+  | { type: 'auth'; token: string; build?: string }                 // primeira mensagem obrigatória
   | { type: 'move'; x: number; y: number }
   | { type: 'target'; id: number | null }
   | { type: 'stop' }                              // para o navio onde está (ao começar a sair do jogo)
@@ -240,7 +240,8 @@ export interface AccountInfo { id: number; since: number; rename: number }
 export type ServerMsg =
   | Welcome
   | { type: 'auth_error'; reason: string }
-  | { type: 'kicked'; reason: string }
+  | { type: 'kicked'; reason: string; build?: string } // build: a página é de outra versão, e esta é a publicada
+  | { type: 'restart' }                              // o servidor vai reiniciar (atualização)
   | { type: 'renamed'; name: string; acc: AccountInfo }
   /** t: relógio do jogo no servidor (ms simulados), para o cliente mover tudo no ritmo certo */
   | { type: 'snap'; t: number; ships: ShipWire[]; me: MeDelta; mines: MineSnap[]; /** outros capitães na carta */

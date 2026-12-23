@@ -320,10 +320,19 @@
   <div id="left" role="dialog" aria-modal="true" aria-labelledby="leftTitle" hidden>
     <div class="panel">
       <img src="/brand/emblema.svg" alt="" width="72" height="72">
-      <h3 id="leftTitle">Você saiu do jogo</h3s>
-        <p id="leftNote" aria-live="polite"></p>
-        <div><button id="reconnectBtn" class="btn-gold">Reconectar</button><button id="closeBtn"
-            class="btn-gold">Fechar</button></div>
+      <h3 id="leftTitle">Você saiu do jogo</h3>
+      <p id="leftNote" aria-live="polite"></p>
+      <div><button id="reconnectBtn" class="btn-gold">Entrar de novo</button><button id="closeBtn" class="btn-gold">Fechar</button></div>
+    </div>
+  </div>
+  <!-- servidor reiniciando ou versão nova: cobre o jogo até ele voltar -->
+  <div id="updating" role="alertdialog" aria-modal="true" aria-labelledby="updTitle" aria-describedby="updText" hidden>
+    <div class="panel">
+      <img src="/brand/emblema.svg" alt="" width="72" height="72">
+      <h3 id="updTitle"></h3>
+      <p id="updText" aria-live="polite"></p>
+      <div id="updWait" class="upd-wait"><i></i></div>
+      <div><button id="updBtn" class="btn-gold" hidden>Atualizar agora</button></div>
     </div>
   </div>
 

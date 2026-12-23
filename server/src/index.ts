@@ -35,6 +35,7 @@ async function shutdown() {
   if (stopping) return;
   stopping = true;
   console.log('Salvando progresso e desligando…');
+  game.announceRestart();
   stopClock(); clearInterval(saveTimer); clearInterval(cleanupTimer); clearInterval(backupTimer);
   http.close();
   try { await game.flushAll(); } finally { await repo.close(); process.exit(0); }

@@ -1,4 +1,4 @@
-// Sair do jogo: contagem que dá para cancelar, desconexão e a janela final (reconectar ou fechar a página).
+// Sair do jogo: contagem que dá para cancelar, desconexão e a janela final (entrar de novo ou fechar a página).
 import { toast } from './hud.ts';
 import { t } from './i18n.ts';
 import { send } from './net.ts';
@@ -7,7 +7,7 @@ import { state } from './state.ts';
 const SECONDS = 10;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** 'sair' termina na janela de reconectar; 'conta' também esquece o login e volta à tela de entrada. */
+/** 'sair' termina na janela de despedida; 'conta' volta direto à tela de entrada. As duas encerram o login. */
 export type LeaveKind = 'sair' | 'conta';
 let timer = 0;
 let hooks: { leave(kind: LeaveKind): void; reconnect(): void };
@@ -48,7 +48,9 @@ export function cancelLeave() {
 }
 
 export function showLeft() {
-  $('leftNote').textContent = t('Seu progresso está salvo.');
+  $('leftNote').textContent = t('Seu progresso está salvo. Para voltar ao mar, entre de novo com a sua conta.');
+  $('leftTitle').textContent = t('Você saiu do jogo');
+  $('closeBtn').hidden = false;
   $('left').hidden = false;
   $('reconnectBtn').focus();
 }
@@ -60,7 +62,11 @@ export function initLeave(h: typeof hooks) {
   $('reconnectBtn').onclick = () => { $('left').hidden = true; hooks.reconnect(); };
   $('closeBtn').onclick = () => {
     window.close();
-    // o navegador só deixa a página fechar abas que ela mesma abriu; nas outras, avisa o jogador
-    setTimeout(() => { $('leftNote').textContent = t('O navegador não deixou o jogo fechar esta aba. Você já está desconectado: pode fechá-la.'); }, 300);
+    // o navegador não deixa a página fechar uma aba que o jogador abriu: aí o jogo se encerra e diz como fechá-la
+    setTimeout(() => {
+      $('leftTitle').textContent = t('Até a próxima, capitão!');
+      $('leftNote').textContent = t('O jogo foi encerrado. O navegador só deixa você mesmo fechar esta aba: aperte Ctrl + W ou o ✕ dela.');
+      $('closeBtn').hidden = true;
+    }, 300);
   };
 }

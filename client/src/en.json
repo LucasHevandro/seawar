@@ -2744,5 +2744,20 @@
 "O farol acende. Inácia deixa Olavo subir a escada e girar a lente pela primeira vez. Dizem que, em noite limpa, a luz chega até as Cinzas.": "The lighthouse lights up. Inácia lets Olavo climb the stairs and turn the lens for the first time. They say that on a clear night the light reaches all the way to the Ashes.",
 "Remendo no casco de {}: +{}.": "Patched {}'s hull: +{}.",
 "+{}% ouro das caçadas, +{}% pérolas das caçadas": "+{}% hunting gold, +{}% pearls from hunts",
-"+{}% ouro das caçadas, +{}% pérolas das caçadas.": "+{}% hunting gold, +{}% pearls from hunts."
+"+{}% ouro das caçadas, +{}% pérolas das caçadas.": "+{}% hunting gold, +{}% pearls from hunts.",
+"Atualização do jogo": "Game update",
+"Uma versão nova está sendo instalada. Seu progresso está salvo e o jogo volta sozinho em instantes.": "A new version is being installed. Your progress is saved and the game will be back on its own in a moment.",
+"Conexão perdida": "Connection lost",
+"Tentando voltar ao mar…": "Trying to get back to sea…",
+"Atualize para continuar": "Update to continue",
+"Há uma versão nova do jogo e esta página não conseguiu carregá-la sozinha.": "There is a new version of the game and this page could not load it on its own.",
+"Versão nova pronta. Recarregando a página…": "New version ready. Reloading the page…",
+"Atualizar agora": "Update now",
+"Jogo atualizado para a versão {}.": "Game updated to version {}.",
+"O jogo foi atualizado. Recarregue a página (F5) para continuar.": "The game has been updated. Reload the page (F5) to continue.",
+"Seu progresso está salvo. Para voltar ao mar, entre de novo com a sua conta.": "Your progress is saved. To get back to sea, sign in again with your account.",
+"Entrar de novo": "Sign in again",
+"Você saiu da conta.": "You signed out.",
+"Até a próxima, capitão!": "Until next time, captain!",
+"O jogo foi encerrado. O navegador só deixa você mesmo fechar esta aba: aperte Ctrl + W ou o ✕ dela.": "The game has ended. The browser only lets you close this tab yourself: press Ctrl + W or its ✕."
 }

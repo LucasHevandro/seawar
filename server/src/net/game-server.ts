@@ -104,6 +104,9 @@ export class GameServer {
   /** eventos agendados */
   readonly events: EventService;
 
+  /** Versão publicada do cliente: página de outra versão não entra (vazia = aceita qualquer uma). */
+  clientBuild = config.clientBuild;
+
   constructor(private repo: Repo, private auth: AuthService) {
     for (const k of SEA_KEYS) this.seas.set(k, this.makeWorld(MAPS[k], true));
     this.world = this.seas.get('principal')!;
@@ -298,6 +301,9 @@ export class GameServer {
   }
 
   /** Ao desligar: grava todos os conectados, mesmo sem mudança de progresso, para guardar onde cada um está. */
+  /** Avisa todos os conectados (também quem está na entrada) que o servidor vai reiniciar. */
+  announceRestart() { for (const c of this.conns) this.send(c.ws, { type: 'restart' }); }
+
   async flushAll() {
     for (const s of this.seaOf.keys()) this.dirty.add(s);
     for (let i = 0; i < 3; i++) {
@@ -351,7 +357,7 @@ export class GameServer {
       if (!c.ship) {
         if (msg.type !== 'auth' || c.authing) return;
         c.authing = true;
-        this.authenticate(c, msg.token)
+        this.authenticate(c, msg.token, msg.build)
           .catch((e) => { console.error('[entrada]', e); ws.close(4500); })
           .finally(() => clearTimeout(authTimer));
         return;
@@ -400,7 +406,11 @@ export class GameServer {
     void this.inOrder(s.accountId, () => this.saveLeaving(s, home));
   }
 
-  private async authenticate(c: Conn, token: unknown) {
+  private async authenticate(c: Conn, token: unknown, build: unknown) {
+    if (this.clientBuild && build !== this.clientBuild) { // página aberta antes da atualização
+      this.send(c.ws, { type: 'kicked', reason: 'O jogo foi atualizado. Recarregue a página (F5) para continuar.', build: this.clientBuild });
+      c.ws.close(4010); return;
+    }
     const account = await this.auth.accountForToken(token);
     if (!account) { this.send(c.ws, { type: 'auth_error', reason: 'Sessão inválida ou expirada. Entre de novo.' }); c.ws.close(4003); return; }
     c.session = this.auth.sessionId(String(token));

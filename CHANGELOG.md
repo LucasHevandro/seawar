@@ -1,5 +1,12 @@
 # Mudanças
 
+## Em preparação — saída do jogo e atualizações
+
+- Sair do jogo encerra o login: para voltar, é preciso entrar de novo com a conta. Fechar a aba também encerra; recarregar a página no meio do jogo, não.
+- O botão Fechar fecha a aba quando o navegador permite. Quando não permite, o jogo se encerra e diz como fechá-la.
+- Atualização publicada: quem está jogando vê o aviso, espera o servidor voltar e a página se recarrega sozinha, já na versão nova e no mesmo ponto do mar. Se a recarga não trouxer a versão nova, o jogo trava até o jogador atualizar.
+- Queda de conexão: o jogo tenta voltar sozinho por 5 minutos (antes eram 15 segundos), com a tela dizendo o que acontece.
+
 ## 0.10.0 — história, abordagem de capitães, canhão de reparo e aparelho do navio
 
 ### Primeiros passos
