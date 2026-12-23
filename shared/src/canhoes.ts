@@ -28,7 +28,7 @@ export const CANNONS: Record<CannonKey, CannonDef> = {
   ferro: { name: 'Canhão de ferro', desc: 'Peça simples e barata. A chalupa já vem com 20.', icon: '💥', tier: 1, level: 1, price: 2500, upGold: 1000,
     dmg: 25, elite: 1, cooldown: 7, acc: 0, crit: 0.05, critDmg: 0.2,
     per: { dmg: 2, elite: 0.02, cooldown: -0.1, acc: 0.005, crit: 0.01, critDmg: 0.02 } },
-  almirante: { name: 'Canhão de almirante', desc: 'Mais dano, mira melhor e recarga mais curta. Com a bateria toda deles, a caça rende 5% a mais de experiência.', icon: '⚜️', tier: 2, level: 2, price: 15000, upGold: 6000, xp: 0.05,
+  almirante: { name: 'Canhão de almirante', desc: 'Mais dano, mira melhor e recarga mais curta. Com a bateria toda deles, a caça rende 5% a mais de experiência.', icon: '⚜️', tier: 2, level: 5, price: 15000, upGold: 6000, xp: 0.05,
     dmg: 45, elite: 1.1, cooldown: 6.4, acc: 0.02, crit: 0.08, critDmg: 0.25,
     per: { dmg: 4, elite: 0.03, cooldown: -0.1, acc: 0.005, crit: 0.01, critDmg: 0.03 } },
 };

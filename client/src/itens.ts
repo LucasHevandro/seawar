@@ -61,7 +61,7 @@ export function myBattery(): Battery {
 export const ITEMS: ItemDef[] = [
   { id: 'act:attack', name: 'Atacar', desc: `Começa a atirar no alvo ({attack} ataca e para): canhões contra navios, arpão contra monstros. Só vale com o alvo dentro do alcance; o navio não se aproxima sozinho.`, icon: ICON.attack, pop: null, use: () => send({ type: 'attack', on: true }) },
   { id: 'act:stop', name: 'Parar ataque', desc: 'Para de disparar, mantendo o alvo ({attack}).', icon: ICON.stop, pop: null, use: () => send({ type: 'attack', on: false }) },
-  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco e a até ${BOARD.range} de distância. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (posto + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
+  { id: 'act:board', name: 'Abordar', desc: `Lança os ganchos no navio pirata alvo ({board}). Ele precisa estar com menos de ${Math.round(BOARD.hpFrac * 100)}% do casco e a até ${BOARD.range} de distância. ${BOARD.time}s de luta no convés. A chance vem do valor de abordagem (força do nível + marujos + sabres; cada navio leva um limite de marujos) contra a defesa do pirata. Vencendo, o navio é seu com ${Math.round((BOARD.bonus - 1) * 100)}% a mais de ouro e saque em dobro; perdendo, o casco sofre. Alguns marujos caem em toda abordagem. Almirantes não se rendem.`,
     icon: emoji('🏴‍☠️'), pop: null, use: () => send({ type: 'board' }) },
   { id: 'act:repair', name: 'Reparar', desc: `Para o navio e recupera ${Math.round(REPAIR.ratePerSec * 100)}% do casco por segundo. Só fora de combate; clicar de novo interrompe ({repair}).`, icon: ICON.repair, pop: null, use: () => send({ type: 'repair' }) },
   ...AMMO_KEYS.map((k): ItemDef => ({
@@ -83,7 +83,7 @@ export const ITEMS: ItemDef[] = [
     short: k === 'polvora' ? 'Mais dano e acerto por salva' : 'Segura parte de cada golpe',
     use: () => send({ type: 'passive', item: k, on: !state.me?.pv.includes(k) }),
   })),
-  { id: 'map:bilhete', name: 'Mar das Brumas', pop: 'diversos', short: 'Expedição do grupo', icon: emoji('🌫️'),
+  { id: 'map:bilhete', name: 'Coração das Brumas', pop: 'diversos', short: 'Expedição do grupo', icon: emoji('🌫️'),
     desc: `Use um Bilhete das Brumas para abrir uma expedição só sua (e do seu grupo que estiver neste mar, fora de combate): ${BONUS.waves.length} ondas de criaturas e um baú no fim. Nível ${BONUS.minLevel}+, ${BONUS.timeLimit / 60} minutos. A partida leva ${BONUS_RULES.countdown}s. Afundar lá dentro leva você de volta ao mar aberto.`,
     use: () => send({ type: 'bonus', action: 'enter' }) },
   ...PIECE_MAPS.map((k): ItemDef => {
@@ -172,7 +172,7 @@ export function stateOf(id: string): ItemState {
     const away = !MAPS[state.mapKey].persistent; // já está numa expedição
     if (key === 'sair') { st.off = !away || dead; return st; }
     const busy = dead || away || me.combat > 0 || !!me.bc;
-    if (isBonusKey(key) && key !== 'brumas') { const need = piecesNeeded(key); st.qty = `${me.pc[key]}/${need}`; st.off = me.pc[key] < need || me.lvl < BONUS_MAPS[key].minLevel || busy; return st; }
+    if (isBonusKey(key) && key !== 'coracao') { const need = piecesNeeded(key); st.qty = `${me.pc[key]}/${need}`; st.off = me.pc[key] < need || me.lvl < BONUS_MAPS[key].minLevel || busy; return st; }
     st.off = stock(key === 'motim' ? 'medalhao' : 'bilhete') <= 0 || me.lvl < (key === 'motim' ? MAPS.motim.minLevel : BONUS.minLevel) || busy;
     return st;
   }

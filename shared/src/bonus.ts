@@ -1,5 +1,5 @@
 // Mapas bônus em instância. O grupo entra junto, enfrenta ondas de
-// criaturas e, vencendo a última, abre o baú. O Mar das Brumas pede um bilhete;
+// criaturas e, vencendo a última, abre o baú. O Coração das Brumas pede um bilhete;
 // os outros pedem um mapa completo, montado com peças achadas nos brilhos do mar.
 import type { StockKey } from './constants.ts';
 import type { MonsterKey } from './monsters.ts';
@@ -7,7 +7,7 @@ import type { CoinKey } from './regions.ts';
 
 export interface BonusWave { name: string; monsters: [MonsterKey, number][] }
 
-export type BonusMapKey = 'brumas' | 'naufragios' | 'fenda' | 'abismo';
+export type BonusMapKey = 'coracao' | 'naufragios' | 'fenda' | 'abismo';
 
 export interface BonusChest {
   gold: [number, number];
@@ -58,8 +58,8 @@ export const BONUS_RULES = {
 } as const;
 
 export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
-  brumas: {
-    key: 'brumas', name: 'Mar das Brumas', g: 'm', icon: '🌫️', minLevel: 2, cost: { ticket: 'bilhete' }, timeLimit: 8 * 60,
+  coracao: {
+    key: 'coracao', name: 'Coração das Brumas', g: 'm', icon: '🌫️', minLevel: 5, cost: { ticket: 'bilhete' }, timeLimit: 8 * 60,
     win: 'As Brumas se abrem!',
     waves: [
       { name: 'Vultos na névoa', monsters: [['serpe', 4]] },
@@ -69,7 +69,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Guardião das Brumas', monsters: [['brasa', 1], ['guardiao', 1]] },
     ],
     chest: {
-      gold: [3000, 4500], xp: [350, 500], pearls: [100, 200], crystals: 3,
+      gold: [8000, 12000], xp: [2500, 3500], pearls: [200, 300], crystals: 3,
       items: [
         { item: 'foguete', chance: 1, min: 4, max: 6 },
         { item: 'mina', chance: 1, min: 2, max: 3 },
@@ -80,7 +80,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
     },
   },
   naufragios: {
-    key: 'naufragios', name: 'Cemitério de Naufrágios', g: 'm', icon: '☠', minLevel: 3, cost: { pieces: 6 }, timeLimit: 9 * 60,
+    key: 'naufragios', name: 'Cemitério de Naufrágios', g: 'm', icon: '☠', minLevel: 10, cost: { pieces: 6 }, timeLimit: 15 * 60,
     win: 'O Cemitério se cala!',
     waves: [
       { name: 'Velas rasgadas', monsters: [['corsario', 4]] },
@@ -90,7 +90,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Capitão Afogado', monsters: [['bucaneiro', 1], ['afogado', 1]] },
     ],
     chest: {
-      gold: [7000, 10000], xp: [800, 1000], pearls: [200, 300], crystals: 5,
+      gold: [25000, 35000], xp: [12000, 16000], pearls: [700, 1000], crystals: 5,
       items: [
         { item: 'arpao', chance: 1, min: 20, max: 35 },
         { item: 'mina', chance: 1, min: 2, max: 4 },
@@ -101,7 +101,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
     },
   },
   fenda: {
-    key: 'fenda', name: 'Fenda Vulcânica', g: 'f', icon: '🌋', minLevel: 6, cost: { pieces: 6 }, timeLimit: 10 * 60,
+    key: 'fenda', name: 'Fenda Vulcânica', g: 'f', icon: '🌋', minLevel: 25, cost: { pieces: 6 }, timeLimit: 15 * 60,
     win: 'A Fenda esfria!', waveCoin: { key: 'selo', n: 3 },
     waves: [
       { name: 'Fumaça no horizonte', monsters: [['trovao', 4]] },
@@ -111,7 +111,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'O Senhor da Fenda', monsters: [['tita', 1], ['senhor_fenda', 1]] },
     ],
     chest: {
-      gold: [20000, 28000], xp: [2000, 2500], pearls: [400, 600], crystals: 9, coins: { key: 'selo', n: [15, 25] },
+      gold: [120000, 160000], xp: [90000, 120000], pearls: [4000, 6000], crystals: 9, coins: { key: 'selo', n: [15, 25] },
       items: [
         { item: 'kit', chance: 1, min: 2, max: 3 },
         { item: 'escudo', chance: 1, min: 1, max: 2 },
@@ -121,7 +121,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
     },
   },
   abismo: {
-    key: 'abismo', name: 'Garganta Abissal', g: 'f', icon: '🌀', minLevel: 6, cost: { pieces: 8 }, timeLimit: 12 * 60,
+    key: 'abismo', name: 'Garganta Abissal', g: 'f', icon: '🌀', minLevel: 30, cost: { pieces: 8 }, timeLimit: 15 * 60,
     win: 'A Garganta se fecha!', minCrew: 3, waveCoin: { key: 'selo', n: 4 },
     waves: [
       { name: 'Olhos no escuro', monsters: [['cinzenta', 4], ['devoradora', 2]] },
@@ -131,7 +131,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
       { name: 'A Rainha do Abismo', monsters: [['rainha_abismo', 1], ['cinzenta', 3]] },
     ],
     chest: {
-      gold: [40000, 52000], xp: [4000, 5000], pearls: [700, 1000], crystals: 14, coins: { key: 'selo', n: [25, 35] },
+      gold: [250000, 320000], xp: [180000, 230000], pearls: [9000, 12000], crystals: 14, coins: { key: 'selo', n: [25, 35] },
       items: [
         { item: 'kit', chance: 1, min: 3, max: 4 },
         { item: 'escudo', chance: 1, min: 2, max: 3 },
@@ -142,7 +142,7 @@ export const BONUS_MAPS: Record<BonusMapKey, BonusDef> = {
   },
 };
 const ART = { m: { o: 'o', do: 'do', no: 'no' }, f: { o: 'a', do: 'da', no: 'na' } } as const;
-/** "o Mar das Brumas", "da Fenda Vulcânica", "no Cemitério de Naufrágios"… */
+/** "o Coração das Brumas", "da Fenda Vulcânica", "no Cemitério de Naufrágios"… */
 export const bonusName = (k: BonusMapKey, prep: 'o' | 'do' | 'no' = 'o') => `${ART[BONUS_MAPS[k].g][prep]} ${BONUS_MAPS[k].name}`;
 export const BONUS_KEYS = Object.keys(BONUS_MAPS) as BonusMapKey[];
 export const isBonusKey = (k: unknown): k is BonusMapKey => typeof k === 'string' && Object.hasOwn(BONUS_MAPS, k);
@@ -150,13 +150,13 @@ export const isBonusKey = (k: unknown): k is BonusMapKey => typeof k === 'string
 export const PIECE_MAPS = BONUS_KEYS.filter((k) => 'pieces' in BONUS_MAPS[k].cost);
 export const piecesNeeded = (k: BonusMapKey) => { const c = BONUS_MAPS[k].cost; return 'pieces' in c ? c.pieces : 0; };
 
-/** Mar das Brumas (atalho: as regras comuns e o mapa do bilhete). */
-export const BONUS = { ...BONUS_RULES, ...BONUS_MAPS.brumas };
+/** Coração das Brumas (atalho: as regras comuns e o mapa do bilhete). */
+export const BONUS = { ...BONUS_RULES, ...BONUS_MAPS.coracao };
 
 // ---------- peças de mapa ----------
 export type Pieces = Record<BonusMapKey, number>;
 export const MAX_PIECES = 99;
-export const NO_PIECES: Pieces = { brumas: 0, naufragios: 0, fenda: 0, abismo: 0 };
+export const NO_PIECES: Pieces = { coracao: 0, naufragios: 0, fenda: 0, abismo: 0 };
 export function normalizePieces(raw: unknown): Pieces {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out = { ...NO_PIECES };
   for (const k of PIECE_MAPS) out[k] = Math.max(0, Math.min(MAX_PIECES, Math.floor(Number(r[k]) || 0)));
@@ -181,7 +181,7 @@ export const WRECK = {
   pickup: 80,
   respawn: [60, 120] as [number, number],
   /** ouro: base mais tanto por nível mínimo do mar */
-  gold: [1200, 2600] as [number, number], goldPerLevel: 1100,
+  gold: [1200, 2600] as [number, number], goldPerLevel: 220,
   /** chance de cada achado */
   kit: 0.35, marujo: 0.3, ammo: 0.3,
 } as const;

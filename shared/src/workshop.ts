@@ -21,7 +21,7 @@ export const DECK = {
   slotGold: [15000, 30000, 50000, 80000, 120000, 180000, 260000, 360000],
   slotCrystals: [0, 1, 2, 3, 5, 7, 9, 12],
   /** nível do capitão para o encaixe chegar ao nível n+1 */
-  slotLevel: (n: number) => n + 1,
+  slotLevel: (n: number) => (n ? n * 5 : 1),
   /** peça nova (nível 1) e subir a peça do nível n ao n+1 */
   pieceGold: 25000,
   pieceUpGold: [0, 12000, 24000, 40000, 65000, 95000, 140000, 200000],
@@ -88,6 +88,8 @@ export const GEM = {
   mul: [0, 1, 2, 3.5, 5.5, 8, 11],
   /** fundir 3 gemas iguais do nível n dá uma do nível n+1 */
   fuse: 3,
+  /** fundir para passar deste nível pede capitão do nível `highPlayer` (Teste de Ascensão) */
+  highLevel: 3, highPlayer: 15,
   fuseGold: (n: number) => 4000 * n * n,
   /** encaixes: em cada design do navio e no mascote */
   shipSlots: 5,
@@ -114,10 +116,10 @@ export const gemName = (id: GemId) => { const g = parseGem(id)!; return `${GEMS[
 // ---------- mascotes ----------
 export type PetKey = 'papagaio' | 'macaco' | 'gato' | 'tartaruga';
 export const PETS: Record<PetKey, { name: string; icon: string; desc: string; bonus: Partial<Bonus>; pearls: number; level: number }> = {
-  papagaio: { name: 'Papagaio falador', icon: '🦜', desc: 'Repete tudo o que ouve no convés: o capitão aprende mais.', bonus: { xp: 0.03 }, pearls: 2000, level: 2 },
-  macaco: { name: 'Macaco gatuno', icon: '🐒', desc: 'Some no porão do inimigo e volta com alguma coisa.', bonus: { loot: 0.04 }, pearls: 2500, level: 2 },
-  gato: { name: 'Gato do porão', icon: '🐈', desc: 'Guarda a carga dos ratos: as caçadas rendem mais ouro.', bonus: { gold: 0.03 }, pearls: 2500, level: 2 },
-  tartaruga: { name: 'Tartaruga anciã', icon: '🐢', desc: 'Dá sorte ao casco que a carrega.', bonus: { hp: 0.03 }, pearls: 3000, level: 3 },
+  papagaio: { name: 'Papagaio falador', icon: '🦜', desc: 'Repete tudo o que ouve no convés: o capitão aprende mais.', bonus: { xp: 0.03 }, pearls: 2000, level: 5 },
+  macaco: { name: 'Macaco gatuno', icon: '🐒', desc: 'Some no porão do inimigo e volta com alguma coisa.', bonus: { loot: 0.04 }, pearls: 2500, level: 5 },
+  gato: { name: 'Gato do porão', icon: '🐈', desc: 'Guarda a carga dos ratos: as caçadas rendem mais ouro.', bonus: { gold: 0.03 }, pearls: 2500, level: 5 },
+  tartaruga: { name: 'Tartaruga anciã', icon: '🐢', desc: 'Dá sorte ao casco que a carrega.', bonus: { hp: 0.03 }, pearls: 3000, level: 15 },
 };
 export const PET_KEYS = Object.keys(PETS) as PetKey[];
 export const isPetKey = (k: unknown): k is PetKey => typeof k === 'string' && Object.hasOwn(PETS, k);

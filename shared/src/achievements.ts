@@ -25,10 +25,10 @@ export const ACHIEVEMENTS = {
   expedicoes_2: { name: 'Desbravador', desc: 'Vença 20 expedições em mapas bônus.', icon: '🗺️', measure: 'expedicoes', goal: 20, pearls: 1000, title: 'Desbravador' },
   pvp_1: { name: 'Primeiro duelo', desc: 'Afunde 10 capitães (com recompensa).', icon: '⚔', measure: 'pvp', goal: 10, pearls: 300 },
   pvp_2: { name: 'Lobo do mar', desc: 'Afunde 100 capitães (com recompensa).', icon: '⚔', measure: 'pvp', goal: 100, pearls: 1200, title: 'Lobo do Mar' },
-  nivel_1: { name: 'Marinheiro', desc: 'Chegue ao nível 2.', icon: '⚓', measure: 'nivel', goal: 2, pearls: 200 },
-  nivel_2: { name: 'Veterano', desc: 'Chegue ao nível 5.', icon: '⚓', measure: 'nivel', goal: 5, pearls: 800, title: 'Veterano' },
-  nivel_3: { name: 'Lenda dos mares', desc: 'Chegue ao nível 7.', icon: '👑', measure: 'nivel', goal: 7, pearls: 2000, title: 'Lenda dos Mares' },
-  nivel_4: { name: 'Senhor do Eclipse', desc: 'Chegue ao nível 8.', icon: '🌑', measure: 'nivel', goal: 8, pearls: 4000, title: 'Senhor do Eclipse' },
+  nivel_1: { name: 'Marinheiro', desc: 'Chegue ao nível 5.', icon: '⚓', measure: 'nivel', goal: 5, pearls: 200 },
+  nivel_2: { name: 'Veterano', desc: 'Chegue ao nível 20.', icon: '⚓', measure: 'nivel', goal: 20, pearls: 800, title: 'Veterano' },
+  nivel_3: { name: 'Lenda dos mares', desc: 'Chegue ao nível 30.', icon: '👑', measure: 'nivel', goal: 30, pearls: 2000, title: 'Lenda dos Mares' },
+  nivel_4: { name: 'Soberano dos Sete Mares', desc: 'Chegue ao nível 40.', icon: '🌑', measure: 'nivel', goal: 40, pearls: 4000, title: 'Soberano dos Sete Mares' },
 } satisfies Record<string, AchDef>;
 export type AchKey = keyof typeof ACHIEVEMENTS;
 export const ACH_KEYS = Object.keys(ACHIEVEMENTS) as AchKey[];

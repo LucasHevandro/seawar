@@ -6,7 +6,7 @@ import type { Bonus, BonusKey } from './progression.ts';
 
 export const CLAN = {
   /** fundar um clã */
-  foundLevel: 2, foundGold: 50000,
+  foundLevel: 5, foundGold: 50000,
   maxMembers: 25,
   /** segundos que um convite (de capitão ou de diplomacia) fica valendo */
   inviteTtl: 120, proposalTtl: 300,
@@ -88,6 +88,8 @@ export const FORT_KEYS = Object.keys(FORTS) as FortKey[];
 export const isFortKey = (v: unknown): v is FortKey => typeof v === 'string' && Object.hasOwn(FORTS, v);
 
 export const FORT = {
+  /** nível do capitão para atacar um forte (Teste de Ascensão) */
+  level: 15,
   /** segundos de trégua depois de trocar de dono (não leva dano) */
   shield: 1800,
   /** de quanto em quanto tempo (segundos, relógio real) o forte paga o dono */
@@ -95,7 +97,7 @@ export const FORT = {
   /** sem levar dano por este tempo, o forte se reconstrói aos poucos (fração do casco por segundo) */
   regenDelay: 20, regen: 0.01,
   /** XP para cada capitão do clã vencedor que ajudou a derrubar */
-  captureXp: 300,
+  captureXp: 20_000,
 } as const;
 
 // ---------- torres ----------
@@ -147,7 +149,7 @@ export const CLAN_XP = {
   /** parte da experiência de cada membro que vai para o clã */
   share: 0.1,
   /** XP total do clã para chegar a cada nível (nível 1 = 0) */
-  levels: [0, 4000, 12000, 28000, 55000, 95000, 150000, 230000, 340000, 500000],
+  levels: [0, 400_000, 1_200_000, 2_800_000, 5_500_000, 9_500_000, 15_000_000, 23_000_000, 34_000_000, 50_000_000],
 } as const;
 export const CLAN_MAX_LEVEL = CLAN_XP.levels.length;
 export function clanLevel(xp: number) {

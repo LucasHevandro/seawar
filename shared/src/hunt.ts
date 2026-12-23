@@ -1,4 +1,5 @@
 // Caça de verdade: arpão (só contra criaturas), frotas piratas, almirantes e abordagem.
+import type { MapKey } from './maps.ts';
 
 /** Arpão: a única arma contra monstros (e não fere navios). Gasta 1 do estoque por tiro. */
 export const HARPOON = {
@@ -42,7 +43,7 @@ export function boardCrew(marujos: number, sabres: number, crewCap: number) {
   const crew = Math.max(0, Math.min(marujos, crewCap));
   return { crew, sabres: Math.max(0, Math.min(sabres, crew)) };
 }
-/** Valor de abordagem: posto do capitão + marujos + sabres (marujo armado luta por dois). */
+/** Valor de abordagem: força do nível do capitão + marujos + sabres (marujo armado luta por dois). */
 export const boardPower = (captainRank: number, crew: number, sabres: number) => captainRank + crew + sabres;
 /** Defesa do convés pirata. */
 export const boardDefense = (piratePower: number) => BOARD.defBase + piratePower * BOARD.defPerLevel;
@@ -50,7 +51,6 @@ export const boardDefense = (piratePower: number) => BOARD.defBase + piratePower
 export const boardChance = (power: number, defense: number, bonus = 0) =>
   Math.max(BOARD.min, Math.min(BOARD.max, power / Math.max(1, power + defense) + bonus));
 
-/** Almirante: aparece depois de `quota` navios piratas afundados no mesmo mar, com escolta. */
 /** Baía do Motim: o Capitão Motineiro vem depois de RAID.quota amotinados; o superchefe, a cada bossEvery segundos. */
 export const RAID = {
   quota: 100,
@@ -59,8 +59,14 @@ export const RAID = {
   medalDrop: 0.15,
 } as const;
 
+/** Almirante: aparece depois de tantos navios piratas afundados no mar dele (veja admiralQuota), com escolta. */
 export const ADMIRAL = {
-  quota: 25,
+  /** no primeiro mar com almirante a cota é menor */
+  quota: 50, firstQuota: 25,
+  /** quem dá o último disparo leva a mais esta fração do prêmio inteiro */
+  lastShot: 0.15,
   /** navios piratas que vêm junto */
   escort: 3,
 } as const;
+/** Navios piratas afundados para o almirante deste mar aparecer. */
+export const admiralQuota = (sea: MapKey) => (sea === 'motim' ? RAID.quota : sea === 'brumas' ? ADMIRAL.firstQuota : ADMIRAL.quota);

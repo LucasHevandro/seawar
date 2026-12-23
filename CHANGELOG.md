@@ -1,23 +1,38 @@
 # Mudanças
 
-## Em preparação — a nova progressão (etapa 1 de 6)
+## Em preparação — a nova progressão (etapas 1 e 2 de 6)
 
-Primeira etapa do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+Duas primeiras etapas do plano em `docs/PLANO_PROGRESSAO.md`. Muda a escala de tudo; só vai ao ar quando o conjunto estiver equilibrado.
+
+### Níveis
+- 40 níveis no lugar dos 8, com a curva de experiência do GDD (46,7 milhões até o último). O posto saiu da tela.
+- A cada 5 níveis a barra enche e trava até o capitão vencer um Teste de Ascensão: afundar inimigos, recolher brilhos, ajudar a derrubar um almirante ou vencer uma expedição. O prêmio cai na hora e o nível sobe onde o navio estiver.
+- Cada nível rende um ponto de habilidade e cada teste, mais 3. As missões viraram Campanha e Desafios e não travam mais o nível; as missões piratas de nível acabaram.
+- Exigências de nível de canhões, peças, oficiais, mascotes, clã, fortes, estantes e gemas passaram para a escala nova.
+
+### Mares
+- Cinco mares na campanha: Farol (1), Brumas (5), Correntes (10), Tormenta (20) e Cinzas (30). O Mar das Brumas agora é permanente, entre o Farol e as Correntes; a expedição de antes virou o Coração das Brumas.
+- Sargaço, Degelo, Miragens e Eclipse ficam para depois do nível 40; a Baía do Motim abre no 25.
+- Farol e Brumas são de paz; das Correntes em diante o combate entre capitães é livre.
+- Inimigos novos: Serpe da Névoa, Caçador de Recompensas, Incendiário da Tormenta e Corsário Afogado. O nível de cada inimigo aparece junto do nome.
+- O almirante surge a cada 50 piratas afundados no mar (25 nas Brumas). Quem dá o último disparo recebe 15% a mais do prêmio, e o almirante ferido não se cura.
 
 ### Combate
 - Cada canhão é uma peça: compra-se, encaixa-se e guarda-se um a um, e todos disparam juntos. O dano da salva é a soma de canhão e bala, peça por peça.
-- Dois tipos por enquanto: canhão de ferro (o inicial) e canhão de almirante (nível 2). Cada tipo sobe até o nível 5 com ouro, e a melhoria vale para todas as peças iguais.
+- Dois tipos por enquanto: canhão de ferro (o inicial) e canhão de almirante (nível 5). Cada tipo sobe até o nível 5 com ouro, e a melhoria vale para todas as peças iguais.
 - Fórmula nova: acerto menos esquiva entre 15% e 100%, dano extra menos prevenção entre 25% e 250%, crítico por bala e recarga vinda dos canhões, nunca abaixo de 2 s.
 - As seis armas antigas (longo, morteiro, sentinela, estandarte, cometa e a de bronze) saíram, com a postura de cerco e o Grito de Guerra.
 - Brasa e geada passam a ser munição de elite, paga em pérolas.
 
 ### Navios e inimigos
-- Cascos com vida, Couraça e slots de canhão próprios (de 20 na chalupa ao galeão). O posto não dá mais casco.
+- Cascos com vida, Couraça e slots de canhão próprios (de 20 na chalupa ao galeão). O nível não dá casco.
 - Até 65 slots de canhão extras, válidos em todos os navios: os 20 primeiros em ouro, os outros em pérolas.
 - Vida, dano e prêmios de criaturas, piratas, almirantes e chefões refeitos. Ouro, pérolas e munição estão numa escala maior.
 
 ### Contas
 - A conversão é automática: saldos e estoques acompanham a escala nova, as armas compradas voltam em moeda e cada navio recebe a bateria completa de canhões de ferro.
+
+- Os níveis 1 a 8 viram 1, 10, 15, 20, 25, 30, 35 e 40, com os testes de antes já vencidos e a mesma fração da barra. Quem estava num mar que fechou volta para o Mar do Farol.
 
 ### Bastidores
 - `server/test/balanco.test.ts` simula os combates e acusa quando o tempo para afundar sai da meta.

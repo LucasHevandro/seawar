@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   CANNONS, CANNON_MAX_LEVEL, CRYSTAL, EXTENSIONS, EXT_SLOTS, FORGE, CENTER, MONSTERS, NO_UPGRADES, SHIP_MODELS, START_STOCK, TICK_RATE,
-  cannonUpCost, forgeCost, normalizeGear, skillPoints, xpForRank,
+  cannonUpCost, forgeCost, normalizeGear, skillPoints,
 } from '@seawar/shared';
-import { doneFor } from './niveis.ts';
+import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type PlayerShip } from '../src/game/world.ts';
@@ -21,7 +21,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, level = 20) => {
   const p = w.addPlayer({ accountId: acc++, name: 'Armeiro', pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop', 'bergantim'],
-    missions: { active: {}, done: doneFor(level) }, gold: 500_000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 500_000, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, { x: CENTER.x, y: CENTER.y });
   return p;
 };
@@ -77,13 +77,13 @@ test('extensões: compra, encaixe por navio e bônus no navio em uso', () => {
   // nível mínimo
   const low = captain(world, 2); low.crystals = 10;
   world.commandGear(low, { action: 'extBuy', key: 'vela_estai' });
-  assert.match(notices.at(-1)!, /pede capitão nível 3/);
+  assert.match(notices.at(-1)!, /pede capitão nível 15/);
 });
 
 test('forja: cristais viram pontos de habilidade extras, até o limite', () => {
   const { world, notices } = setup();
   const p = captain(world, 5);
-  p.crystals = 1000;
+  p.crystals = 1000; p.rank = 5; // 4 pontos
   for (let i = 0; i < 4; i++) world.commandSkill(p, 'learn', 'canhoneiro');
   world.commandSkill(p, 'learn', 'canhoneiro');
   assert.match(notices.at(-1)!, /Sem pontos livres/);

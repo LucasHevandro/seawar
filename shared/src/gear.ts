@@ -28,12 +28,12 @@ export interface ExtDef {
 }
 export const EXTENSIONS: Record<ExtKey, ExtDef> = {
   vela_latina:     { name: 'Vela latina',        icon: '⛵', desc: 'Vela triangular extra: pega vento de través.', bonus: { speed: 0.05 }, gold: 9000, crystals: 0, level: 1 },
-  vela_estai:      { name: 'Velas de estai',     icon: '🪁', desc: 'Jogo de velas entre os mastros.', bonus: { speed: 0.08 }, gold: 26000, crystals: 3, level: 3 },
+  vela_estai:      { name: 'Velas de estai',     icon: '🪁', desc: 'Jogo de velas entre os mastros.', bonus: { speed: 0.08 }, gold: 26000, crystals: 3, level: 15 },
   viga_carvalho:   { name: 'Vigas de carvalho',  icon: '🪵', desc: 'Cavername reforçado.', bonus: { hp: 0.06 }, gold: 9000, crystals: 0, level: 1 },
-  viga_ferro:      { name: 'Vigas de ferro',     icon: '🔩', desc: 'Cavername de ferro batido.', bonus: { hp: 0.1 }, gold: 26000, crystals: 3, level: 3 },
+  viga_ferro:      { name: 'Vigas de ferro',     icon: '🔩', desc: 'Cavername de ferro batido.', bonus: { hp: 0.1 }, gold: 26000, crystals: 3, level: 15 },
   escudo_proa:     { name: 'Escudo de proa',     icon: '🛡️', desc: 'Chapas que seguram o primeiro impacto.', bonus: { ward: 0.1 }, gold: 12000, crystals: 0, level: 1 },
-  corrente_ancora: { name: 'Correntes de costado', icon: '⛓️', desc: 'Correntes penduradas no costado amortecem as balas.', bonus: { dr: 0.03 }, gold: 18000, crystals: 1, level: 2 },
-  costado_liso:    { name: 'Costado liso',       icon: '💨', desc: 'Casco raspado e encerado: mais difícil de acertar.', bonus: { dodge: 0.02 }, gold: 20000, crystals: 2, level: 2 },
+  corrente_ancora: { name: 'Correntes de costado', icon: '⛓️', desc: 'Correntes penduradas no costado amortecem as balas.', bonus: { dr: 0.03 }, gold: 18000, crystals: 1, level: 5 },
+  costado_liso:    { name: 'Costado liso',       icon: '💨', desc: 'Casco raspado e encerado: mais difícil de acertar.', bonus: { dodge: 0.02 }, gold: 20000, crystals: 2, level: 5 },
   oficina_bordo:   { name: 'Oficina de bordo',   icon: '🧰', desc: 'Carpinteiros e madeira sobressalente.', bonus: { repair: 0.3 }, gold: 8000, crystals: 0, level: 1 },
 };
 export const EXT_KEYS = Object.keys(EXTENSIONS) as ExtKey[];

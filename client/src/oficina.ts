@@ -62,15 +62,15 @@ function gemsHtml(w: Workshop) {
     <button class="shop-btn" data-gemunfit="${where}" data-slot="${i}" >Tirar</button>` : '<small>vazio</small>'}</div>`;
   const free = (arr: (GemId | null)[]) => arr.findIndex((x) => !x);
   const bag = (Object.entries(w.bag) as [GemId, number][]).filter(([, n]) => n > 0).sort(([a], [b]) => a.localeCompare(b)).map(([id, n]) => {
-    const g = parseGem(id)!, fuse = g.lvl < GEM.maxLevel && n >= GEM.fuse;
+    const g = parseGem(id)!, shut = g.lvl >= GEM.highLevel && me.lvl < GEM.highPlayer, fuse = g.lvl < GEM.maxLevel && n >= GEM.fuse && !shut;
     return `<div class="shop-row"><div class="shop-ico">${gemDot(id)}</div><div class="shop-info"><b>${gemName(id)} ×${n}</b><small>${gemText(id)}</small></div>
       <div class="shop-buy">
         <button class="shop-btn" data-gemfit="ship" data-id="${id}" ${free(w.ship) >= 0 ? '' : 'disabled'}>No navio</button>
         <button class="shop-btn" data-gemfit="pet" data-id="${id}" ${free(w.pet) >= 0 ? '' : 'disabled'}>No mascote</button>
-        <button class="shop-btn" data-gemfuse="${id}" ${fuse && me.gold >= GEM.fuseGold(g.lvl) ? '' : 'disabled'} title="${GEM.fuse} viram 1 do nível ${g.lvl + 1}">Fundir<span>${coin(GEM.fuseGold(g.lvl))}</span></button>
+        <button class="shop-btn" data-gemfuse="${id}" ${fuse && me.gold >= GEM.fuseGold(g.lvl) ? '' : 'disabled'} title="${shut ? `Pede capitão nível ${GEM.highPlayer}` : `${GEM.fuse} viram 1 do nível ${g.lvl + 1}`}">Fundir<span>${coin(GEM.fuseGold(g.lvl))}</span></button>
       </div></div>`;
   }).join('');
-  return `<p class="shop-note">Gemas caem de criaturas e piratas (às vezes), de chefões, almirantes e baús dos mapas bônus. ${GEM.fuse} gemas iguais se fundem numa do nível seguinte (até ${GEM.maxLevel}). As do mascote só valem com ele a bordo.</p>
+  return `<p class="shop-note">Gemas caem de criaturas e piratas (às vezes), de chefões, almirantes e baús dos mapas bônus. ${GEM.fuse} gemas iguais se fundem numa do nível seguinte (até ${GEM.maxLevel}; acima do ${GEM.highLevel}, só a partir do nível ${GEM.highPlayer} de capitão). As do mascote só valem com ele a bordo.</p>
     <h4>No design em uso (${me.dsn.on ? DESIGNS[me.dsn.on].name : 'Original'})</h4><div class="of-gems">${w.ship.map((id, i) => slot('ship', id, i)).join('')}</div>
     <h4>No mascote${w.on ? ` (${PETS[w.on].icon} ${PETS[w.on].name})` : ' (nenhum a bordo)'}</h4><div class="of-gems">${w.pet.map((id, i) => slot('pet', id, i)).join('')}</div>
     <h4>Guardadas</h4>${bag || '<p class="shop-note">Nenhuma gema guardada.</p>'}

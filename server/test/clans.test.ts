@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, CLAN, FORT, FORTS, CENTER, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, xpForRank, type ServerMsg,
+  AMMO, CLAN, FORT, FORTS, CENTER, NO_UPGRADES, START_STOCK, TICK_RATE, playerLevel, type ServerMsg,
   CLAN_XP, FORT_KEYS, ISLANDS, MAPS, MONSTERS, PERKS, TOWERS, clanLevel, towerCost,
 } from '@seawar/shared';
-import { doneFor } from './niveis.ts';
+import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { ClanService } from '../src/game/clans.ts';
@@ -49,8 +49,8 @@ async function setup(repo = new SqliteRepo(':memory:')) {
     const r = await auth.register(name, 'navegar1');
     if (!r.ok) throw new Error(r.error);
     const p = world.addPlayer({ accountId: r.account.id, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-      missions: { active: {}, done: doneFor(level) }, gold, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
-    p.level = playerLevel(p.missions.done);
+      missions: { active: {}, done: [], tests: testsAt(level) }, gold, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    p.level = playerLevel(p.xp, p.missions.tests);
     online.set(p.accountId, p);
     clans.onLogin(p);
     return p;
@@ -74,7 +74,7 @@ test('fundar clã: nível, ouro, nome e sigla; o custo e o clã ficam no banco',
   const { clans, captain, last } = env;
   const novato = await captain('Novato', 5, 99_999);
   await clans.create(novato, 'Lobos do Mar', 'LDM', 2);
-  assert.match(last(novato), /exige nível 2/);
+  assert.match(last(novato), /exige nível 5/);
   const ana = await captain('Ana', 12, 100);
   await clans.create(ana, 'Lobos do Mar', 'LDM', 2);
   assert.match(last(ana), /custa 50\.000 de ouro/);

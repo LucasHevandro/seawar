@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import {
   AMMO, EDGE, SEA_KEYS, arrivalAt, passageAt, passageSide, CENTER, PVP, pvpReward, MINE, ROCKET, SHIELD, USE_COOLDOWN, MAX_ACTIVE_MISSIONS, MISSIONS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_MODELS, normalizeMissions, REPAIR, REPAIR_KIT, SHOP_ITEMS, START_STOCK, TICK_RATE, UPGRADES,
   HARPOON, BOARD, ADMIRAL, boardChance, boardDefense, SKILLS, MODULES, MODULE_KEYS, MODULE_SLOTS, priceWith, respecCost, skillPoints, spentPoints,
-  FORTS, FORT_KEYS, PARTY, partyShare, CANNONS, plainSalvo, salvoDmg, dmgMul, MAPS, BONUS, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, levelPath, levelMissions, missionBlock, rankFor, topRank, xpGoal, respawnWait, PIRATE_MISSIONS, MAX_LEVEL, MAX_RANK, xpForRank,
+  FORTS, FORT_KEYS, PARTY, partyShare, CANNONS, plainSalvo, salvoDmg, dmgMul, MAPS, BONUS, BONUS_MAPS, playerLevel, homeSea, type MapKey, type MissionKey, COMBAT, WARD, bigCrit, withArticle, rollSalvo, hitChance, type ServerMsg, missionBlock, rankFor, respawnWait, MAX_LEVEL, TESTS, testsFor, xpAt, xpStep, xpCap, admiralQuota, isBeast, MISSION_KEYS,
   RESPAWN_HP,
 } from '@seawar/shared';
-import { doneAt, doneFor, levelOfXp, xpAt } from './niveis.ts';
+import { xpFor } from './niveis.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
 /** marca o alvo e manda atacar */
@@ -25,13 +25,13 @@ function setup(populate = false) {
   };
   const world = new World(ev, populate);
   world.rng = () => 0.5; // salvas previsíveis: todas as balas acertam, nenhuma é crítica
-  /** um Mar das Brumas ligado a este mundo (mesmos ids e grupos) */
-  const brumas = () => new World(ev, false, MAPS.brumas, world.shared);
+  /** uma expedição ao Coração das Brumas ligada a este mundo (mesmos ids e grupos) */
+  const brumas = () => new World(ev, false, MAPS.coracao, world.shared);
   return { world, progressed, notices, announces, sent, exits, brumas };
 }
 let nextAccount = 1;
 const player = (w: World, name = 'A', xp = 0) =>
-  w.addPlayer({ accountId: nextAccount++, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: doneAt(levelOfXp(xp)) }, gold: 0, kills: 0, deaths: 0, xp,
+  w.addPlayer({ accountId: nextAccount++, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'], missions: { active: {}, done: [], tests: testsFor(playerLevel(xp, TESTS.length)) }, gold: 0, kills: 0, deaths: 0, xp,
                 stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** Dois capitães num mar de combate livre, no alcance do ferro. */
@@ -42,17 +42,14 @@ function duel(w: World, level = 1) {
   return { a, b };
 }
 
-test('posto: vai de uma meta à outra, sem passar do teto do nível', () => {
-  assert.equal(rankFor(1, 0), 1);
-  for (let r = 2; r <= MAX_RANK; r++) {
-    assert.ok(xpForRank(r) > xpForRank(r - 1));
-    assert.equal(rankFor(MAX_LEVEL, xpForRank(r) - 1), r - 1);
-    assert.equal(rankFor(MAX_LEVEL, xpForRank(r)), r);
-  }
+test('níveis: a curva da planilha e os pontos que cada nível rende', () => {
+  assert.deepEqual([xpStep(1), xpStep(2), xpStep(5), xpStep(39)], [500, 2700, 25_800, 3_954_400]);
+  assert.equal(xpAt(MAX_LEVEL), 46_699_500); // total da planilha
   for (let l = 1; l <= MAX_LEVEL; l++) {
-    assert.equal(xpForRank(topRank(l)), xpGoal(l)); // a meta do nível é o último posto dele
-    assert.equal(rankFor(l, 1e9), topRank(l));
+    assert.equal(playerLevel(xpAt(l), TESTS.length), l);
+    if (l > 1) { assert.equal(playerLevel(xpAt(l) - 1, TESTS.length), l - 1); assert.equal(rankFor(l) - rankFor(l - 1), l % 5 ? 1 : 4); }
   }
+  assert.equal(rankFor(MAX_LEVEL), 64);
 });
 
 test('parar o ataque mantém o alvo mas não dispara', () => {
@@ -101,18 +98,17 @@ test('reparo termina com o casco cheio', () => {
   assert.match(notices.at(-1)!, /concluído/);
 });
 
-test('afundar dá XP e subir de posto dá ponto de habilidade, sem mexer no casco', () => {
+test('afundar dá XP e subir de nível dá ponto de habilidade, sem mexer no casco', () => {
   const { world, notices } = setup();
   const { a, b } = duel(world);
-  a.xp = xpForRank(2) - 10; b.hp = 3000; b.ward = 0;
+  a.xp = xpAt(2) - 10; b.hp = 3000; b.ward = 0;
   const hpBefore = a.maxHp;
   engage(world, a, b.id);
   for (let i = 0; i < 30 * TICK_RATE && !b.dead; i++) world.tick();
   assert.equal(b.dead, true);
-  assert.equal(a.rank, 2);
-  assert.equal(a.level, 1);
+  assert.deepEqual([a.level, a.rank], [2, 2]);
   assert.equal(a.maxHp, hpBefore);
-  assert.match(notices.join('|'), /Posto 2! 1 ponto de habilidade/);
+  assert.match(notices.join('|'), /Nível 2! 1 ponto de habilidade/);
   assert.equal(a.attacking, false); // alvo afundou: ataque desliga
 });
 
@@ -164,11 +160,11 @@ test('PvP: afundar outro capitão dá recompensa pelo posto dele, uma vez a cada
   assert.match(notices.join('|'), /Sem recompensa/);
 });
 
-test('PvP: o primeiro mar é de paz; do segundo em diante vale qualquer diferença de nível, em todo lugar', () => {
+test('PvP: Farol e Brumas são de paz; das Correntes em diante vale qualquer diferença de nível, em todo lugar', () => {
   const { world, notices } = setup();
   assert.equal(MAPS.principal.pvp, false);
-  for (const k of SEA_KEYS) if (k !== 'principal') assert.equal(MAPS[k].pvp, true, k);
-  const a = player(world, 'A', xpAt(8)), b = player(world, 'B', xpAt(8));
+  for (const k of SEA_KEYS) assert.equal(MAPS[k].pvp, MAPS[k].minLevel >= 10, k);
+  const a = player(world, 'A', xpAt(40)), b = player(world, 'B', xpAt(40));
   Object.assign(a, { x: 600, y: 1800 }); Object.assign(b, { x: 900, y: 1800 });
   world.commandTarget(a, b.id);
   assert.equal(notices.length, 0); // selecionar não dá bronca
@@ -178,16 +174,16 @@ test('PvP: o primeiro mar é de paz; do segundo em diante vale qualquer diferen�
 
   const sea = new World((world as unknown as { ev: WorldEvents }).ev, false, MAPS.correntes, world.shared);
   sea.rng = () => 0.5;
-  const forte = player(sea, 'Forte', xpAt(8)), novo = player(sea, 'Novo', xpAt(2));
+  const forte = player(sea, 'Forte', xpAt(40)), novo = player(sea, 'Novo', xpAt(10));
   Object.assign(forte, { x: 600, y: 1200 }); Object.assign(novo, { x: 600 + AMMO.ferro.range - 50, y: 1200 });
   engage(sea, forte, novo.id);
   ticks(sea, 1.5);
-  assert.ok(novo.hp < novo.maxHp, 'nível 8 contra nível 2');
+  assert.ok(novo.hp < novo.maxHp, 'nível 40 contra nível 10');
 });
 
 test('PvP: mina não fere capitães no mar de paz', () => {
   const { world } = setup();
-  const owner = player(world, 'Dono', xpForRank(5)), novato = player(world, 'Novato');
+  const owner = player(world, 'Dono', xpFor(5)), novato = player(world, 'Novato');
   Object.assign(owner, { x: 600, y: 1800, angle: 0 });
   world.commandUse(owner, 'mina');
   const m = world.mines[0]!;
@@ -518,9 +514,9 @@ test('estaleiro: comprar exige nível e ouro; troca só fora de combate e manté
   p.gold = brig.price * 2;
   world.commandBuyShip(p, 'bergantim'); // nível 1: recusado
   assert.equal(p.model, 'sloop');
-  assert.match(notices.at(-1)!, /requer nível 3/);
+  assert.match(notices.at(-1)!, /requer nível 12/);
 
-  p.xp = xpAt(brig.level); p.level = brig.level; p.rank = rankFor(p.level, p.xp);
+  p.xp = xpAt(brig.level); p.level = brig.level; p.rank = rankFor(p.level);
   p.gold = brig.price - 1;
   world.commandBuyShip(p, 'bergantim');
   assert.equal(p.model, 'sloop');
@@ -586,7 +582,7 @@ test('missões: aceitar em qualquer lugar, contar abates do tipo certo e receber
   assert.equal(p.gold, gold + MISSIONS.primeira_cacada.reward.gold);
   assert.equal(p.xp, xp + MISSIONS.primeira_cacada.reward.xp);
   assert.equal(p.stock.corrente, chain + 400);
-  assert.deepEqual(p.missions, { active: {}, done: ['primeira_cacada'] });
+  assert.deepEqual(p.missions, { active: {}, done: ['primeira_cacada'], tests: 0, prog: [] });
   world.commandMission(p, 'accept', 'primeira_cacada'); // jornada não repete
   assert.deepEqual(p.missions.active, {});
 
@@ -603,15 +599,16 @@ test('missões: aceitar em qualquer lugar, contar abates do tipo certo e receber
 
 test('missões: no máximo três ativas; dados do banco são corrigidos', () => {
   const { world } = setup();
-  const p = player(world, 'A', xpForRank(12));
+  const p = player(world, 'A', xpFor(12));
   Object.assign(p, { x: CENTER.x, y: CENTER.y });
   for (const k of ['primeira_cacada', 'mar_aberto', 'fogo_horizonte', 'lenda_leviata'] as const) world.commandMission(p, 'accept', k);
   assert.equal(Object.keys(p.missions.active).length, MAX_ACTIVE_MISSIONS);
   assert.equal(p.missions.active.lenda_leviata, undefined);
 
   assert.deepEqual(normalizeMissions({ active: { mar_aberto: 99, nada: 3, contrato_brasas: -2 }, done: ['primeira_cacada', 'contrato_brasas', 'x'] }),
-    { active: { mar_aberto: MISSIONS.mar_aberto.goal.count, contrato_brasas: 0 }, done: ['primeira_cacada'] });
-  assert.deepEqual(normalizeMissions('lixo'), { active: {}, done: [] });
+    { active: { mar_aberto: MISSIONS.mar_aberto.goal.count, contrato_brasas: 0 }, done: ['primeira_cacada'], tests: 0, prog: [] });
+  assert.deepEqual(normalizeMissions('lixo'), { active: {}, done: [], tests: 0, prog: [] });
+  assert.deepEqual(normalizeMissions({ tests: 99, prog: [3, 'x', 8] }), { active: {}, done: [], tests: 8, prog: [3, 0] });
 });
 
 // ---------- consumíveis ----------
@@ -674,7 +671,7 @@ test('escudo: metade do dano enquanto dura', () => {
 test('no Mar do Farol, criatura fraca ou forte aparece em qualquer parte do mapa', () => {
   const { world } = setup(true);
   const { w, h } = world.map;
-  for (const k of ['serpe', 'brasa'] as const) {
+  for (const k of ['serpe', 'abissal'] as const) {
     const quarters = new Set<string>(); let middle = 0, border = 0;
     for (let i = 0; i < 300; i++) {
       const p = world.freeSpot(1), d = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
@@ -781,8 +778,8 @@ test('canhões: comprar exige nível e ouro; os que cabem já vão para o navio'
   const p = player(world, 'A');
   p.gold = 1e6;
   world.commandBuyCannon(p, 'almirante', 1);
-  assert.match(notices.at(-1)!, /requer nível 2/);
-  p.level = 2; p.gold = CANNONS.almirante.price * 3 - 1;
+  assert.match(notices.at(-1)!, /requer nível 5/);
+  p.level = 5; p.gold = CANNONS.almirante.price * 3 - 1;
   world.commandBuyCannon(p, 'almirante', 3);
   assert.match(notices.at(-1)!, /faltam 1/);
   p.gold++;
@@ -985,48 +982,83 @@ test('redução de dano, luneta e couraça de cobre', () => {
 // ---------- mapas por nível ----------
 /** Capitão já adiantado, pelo posto. */
 function veteran(w: World, name: string, rank: number, done: MissionKey[] = []) {
-  const s = player(w, name, xpForRank(rank));
+  const s = player(w, name, xpFor(rank));
   s.missions.done = [...new Set([...s.missions.done, ...done])];
-  s.level = playerLevel(s.missions.done); s.rank = rankFor(s.level, s.xp);
+  s.level = playerLevel(s.xp, s.missions.tests); s.rank = rankFor(s.level);
   return s;
 }
 
-test('subir de nível: todas as missões, a meta de experiência e a missão pirata; o que passa da meta continua contando', () => {
+type Inner = { gainXp: (s: PlayerShip, n: number) => void; testStep: (s: PlayerShip, m: (g: { kind: string }) => boolean) => void; rewardMonster: (s: NpcShip, k?: PlayerShip) => void };
+const inner = (w: World) => w as unknown as Inner;
+
+test('subir de nível: a experiência sobe sozinha até a porta do teste, trava, e o teste abre a passagem', () => {
   const { world, notices } = setup();
-  const p = player(world, 'Grumete'), gain = (n: number) => (world as unknown as { gainXp: (s: PlayerShip, n: number) => void }).gainXp(p, n);
+  const p = player(world, 'Grumete');
   Object.assign(p, { x: CENTER.x, y: CENTER.y });
-  gain(xpGoal(1) + 5000);
-  assert.equal(p.xp, xpGoal(1) + 5000); // nada se perde
-  assert.equal(p.level, 1);
-  assert.equal(p.rank, topRank(1));
-  assert.match(notices.join('|'), /Meta de experiência do nível 1 alcançada/);
-  world.commandMission(p, 'accept', 'pirata_farol');
-  assert.match(notices.at(-1)!, /falta receber 3 missões do nível 1/);
-  const finish = (k: MissionKey) => { world.commandMission(p, 'accept', k); assert.equal(p.missions.active[k], 0, k); p.missions.active[k] = MISSIONS[k].goal.count; world.commandMission(p, 'claim', k); };
-  for (const k of levelMissions(1)) finish(k);
-  assert.equal(p.level, 1);
-  assert.equal(notices.filter((n) => /Missão pirata liberada/.test(n)).length, 1);
-  finish('pirata_farol');
-  assert.equal(p.level, 2);
-  assert.ok(p.rank > topRank(1), 'a experiência guardada já vale no nível novo');
-  assert.match(notices.join('|'), /Nível 2! O Mar das Correntes está aberto/);
-  assert.ok(p.pearls >= MISSIONS.pirata_farol.reward.pearls);
-  // sem a meta de experiência, as missões sozinhas não liberam
-  assert.match(missionBlock('pirata_correntes', 2, 0, [...doneAt(2), ...levelMissions(2)])!, /de experiência para a meta/);
+  inner(world).gainXp(p, xpAt(2));
+  assert.deepEqual([p.level, p.rank], [2, 2]);
+  const sink = () => { const c = world.spawnMonster('corsario', { x: p.x + 200, y: p.y }); inner(world).rewardMonster(c, p); world.removeShip(c.id); };
+  sink();
+  assert.equal(p.missions.prog?.[0] ?? 0, 0); // antes da barra encher, não conta
+  inner(world).gainXp(p, 1e9);
+  assert.deepEqual([p.level, p.xp, p.xp], [4, xpAt(5), xpCap(0)]);
+  assert.match(notices.at(-1)!, /Teste de Ascensão: Batismo de fogo! Afunde 10 × Corsário do Recife para chegar ao nível 5/);
+  for (let i = 0; i < 9; i++) sink();
+  assert.deepEqual([p.level, p.missions.prog], [4, [9]]);
+  const pearls = p.pearls;
+  sink();
+  assert.deepEqual([p.level, p.missions.tests, p.missions.prog], [5, 1, []]);
+  assert.ok(p.pearls >= pearls + TESTS[0]!.reward.pearls);
+  assert.match(notices.join('|'), /Nível 5! 4 pontos de habilidade\. Agora abertos: o Mar das Brumas, Escuna Ligeira/);
+  assert.ok(p.xp > xpAt(5), 'a experiência do último já vale no nível novo');
 });
 
-test('cada nível tem as suas missões, a missão pirata do mar dele e um mar novo', () => {
-  assert.equal(PIRATE_MISSIONS.length, MAX_LEVEL);
-  for (let l = 1; l <= MAX_LEVEL; l++) {
-    const sea = SEA_KEYS.find((k) => MAPS[k].grid && MAPS[k].minLevel === l)!;
-    assert.ok(sea, `mar do nível ${l}`);
-    assert.equal(levelMissions(l).length, 3);
-    const pirate = MISSIONS[levelPath(l, 0, []).pirate];
-    assert.deepEqual([pirate.level, pirate.goal.kind, (pirate.goal as { sea?: string }).sea], [l, 'pirate', sea]);
-    assert.ok(MONSTER_KEYS.some((k) => (MONSTERS[k].sea ?? 'principal') === sea && MONSTERS[k].pirate && MONSTERS[k].count > 0));
-    // dá para chegar ao mar passando só pelos já abertos
-    if (l > 1) assert.ok(MAPS[sea].passages.some((g) => MAPS[g.to].minLevel < l));
+test('teste com dois objetivos: os dois precisam ser cumpridos, e o progresso sobrevive ao banco', () => {
+  const { world } = setup(), p = player(world, 'Cartógrafo', xpAt(14));
+  inner(world).gainXp(p, 1e9);
+  assert.equal(p.level, 14);
+  for (let i = 0; i < 30; i++) inner(world).testStep(p, (g) => g.kind === 'glint');
+  assert.deepEqual([p.level, p.missions.prog], [14, [15, 0]]);
+  assert.deepEqual(normalizeMissions(JSON.parse(JSON.stringify(p.missions))), p.missions);
+  for (let i = 0; i < 20; i++) inner(world).testStep(p, (g) => g.kind === 'sink');
+  assert.equal(p.level, 15);
+});
+
+test('último disparo no almirante rende 15% a mais; almirante ferido não se cura', () => {
+  const { world, notices } = setup();
+  const a = player(world, 'A', xpAt(9)), b = player(world, 'B', xpAt(9));
+  const boss = world.spawnMonster('alm_farol', { x: a.x + 100, y: a.y });
+  const [gold, xp] = [boss.def.gold, boss.def.xp];
+  (boss as { def: NpcShip['def'] }).def = { ...boss.def, gold: [10_000, 10_000], xp: [1000, 1000] };
+  assert.ok(gold && xp);
+  hit(world, boss, 1000, a.id);
+  boss.calmT = 1e6; const hurt = boss.hp;
+  ticks(world, 2);
+  assert.equal(boss.hp, hurt);
+  boss.dmgBy.clear(); boss.dmgBy.set(a.id, 500); boss.dmgBy.set(b.id, 500);
+  const before = [a.gold, b.gold];
+  inner(world).rewardMonster(boss, b);
+  assert.deepEqual([a.gold - before[0]!, b.gold - before[1]!], [5000, 6500]);
+  assert.ok(notices.some((n) => /último disparo: \+15% do prêmio/.test(n)));
+});
+
+test('cada teste cabe no que o capitão já alcança, e cada mar tem inimigos do nível dele', () => {
+  assert.deepEqual(TESTS.map((t) => t.level), [5, 10, 15, 20, 25, 30, 35, 40]);
+  for (const t of TESTS) for (const g of t.goals) {
+    if (g.kind === 'sink') assert.ok(MAPS[MONSTERS[g.monster].sea ?? 'principal'].minLevel < t.level, t.name);
+    if (g.kind === 'bonus') assert.ok(BONUS_MAPS[g.map].minLevel < t.level, t.name);
   }
+  const seas: [MapKey, number, number][] = [['principal', 1, 4], ['brumas', 5, 9], ['correntes', 10, 19], ['tormenta', 20, 29], ['cinzas', 30, 40]];
+  for (const [sea, from, to] of seas) {
+    assert.equal(MAPS[sea].minLevel, from);
+    const live = MONSTER_KEYS.filter((k) => (MONSTERS[k].sea ?? 'principal') === sea && (MONSTERS[k].count > 0 || MONSTERS[k].admiral));
+    for (const k of live) assert.ok(MONSTERS[k].power >= from && MONSTERS[k].power <= to, k);
+    assert.ok(live.some((k) => isBeast(MONSTERS[k])) && live.some((k) => MONSTERS[k].pirate && !MONSTERS[k].admiral), sea);
+    if (from > 1) assert.ok(MAPS[sea].passages.some((g) => MAPS[g.to].minLevel < from), `${sea}: dá para chegar`);
+    assert.ok(MISSION_KEYS.some((k) => { const d = MISSIONS[k]; return d.level >= from && d.level <= to; }));
+  }
+  for (const k of SEA_KEYS) if (!seas.some(([s]) => s === k) && k !== 'motim') assert.equal(MAPS[k].minLevel, MAX_LEVEL, k);
+  assert.match(missionBlock('pirata_correntes', 11)!, /requer nível 12/);
 });
 
 test('missão pirata conta só os navios do mar dela', () => {
@@ -1062,9 +1094,9 @@ test('viagem: só pelo botão, encostado na borda, com nível e fora de combate'
   const trips: [string, MapKey, { x: number; y: number }][] = [];
   (world as unknown as { ev: { travel: unknown } }).ev.travel = (s: PlayerShip, to: MapKey, at: { x: number; y: number }) => trips.push([s.name, to, at]);
   const W = world.map.w, edge = { x: W - 60, y: 1200 }; // longe do marco: a borda leste inteira vale
-  const novato = player(world, 'Novato', xpForRank(6));
+  const novato = player(world, 'Novato', xpFor(6));
   Object.assign(novato, edge); world.commandCross(novato);
-  assert.match(notices.at(-1)!, /a partir do nível 2/);
+  assert.match(notices.at(-1)!, /a partir do nível 5/);
 
   const vet = veteran(world, 'Veterano', 12);
   Object.assign(vet, { ...edge, combatT: 3 }); world.commandCross(vet);
@@ -1078,8 +1110,8 @@ test('viagem: só pelo botão, encostado na borda, com nível e fora de combate'
   assert.equal(trips.length, 0);
   Object.assign(vet, edge); world.commandCross(vet);
   assert.equal(trips.length, 1);
-  const [who, to, at] = trips[0]!, sea = MAPS.correntes;
-  assert.deepEqual([who, to], ['Veterano', 'correntes']);
+  const [who, to, at] = trips[0]!, sea = MAPS.brumas;
+  assert.deepEqual([who, to], ['Veterano', 'brumas']);
   assert.ok(at.x > EDGE && at.x < 400, 'chega na borda oposta, fora do alcance do botão');
   assert.ok(Math.abs(at.y - 1200 / world.map.h * sea.h) < 1, 'na mesma altura');
   // o mar acaba na borda
@@ -1131,9 +1163,9 @@ test('fora do mar inicial o combate entre capitães vale em todo lugar', () => {
   engage(sea, a, b.id); sea.commandAttack(a, true);
   ticks(sea, 1);
   assert.ok(b.hp < b.maxHp || b.ward < b.maxWard);
-  assert.equal(homeSea('correntes', 2), 'correntes');
-  assert.equal(homeSea('correntes', 1), 'principal');
-  assert.equal(homeSea('brumas', 6), 'principal');
+  assert.equal(homeSea('correntes', 10), 'correntes');
+  assert.equal(homeSea('correntes', 9), 'principal');
+  assert.equal(homeSea('coracao', 40), 'principal');
 });
 
 // ---------- caça de verdade ----------
@@ -1207,10 +1239,12 @@ test('navios piratas: cada um nasce longe, segue a própria rota e reage sozinho
 
 test('cota de piratas afundados traz o almirante; recompensa dividida pelo dano e sem renascer', () => {
   const { world, announces, notices } = setup();
+  Object.assign(world, { map: MAPS.brumas });
   const a = strong(world, 'A'), b = strong(world, 'B');
   b.y = 1850;
   for (const p of [a, b]) p.missions.active.cabeca_almirante = 0;
-  world.pirateSunk = ADMIRAL.quota - 1;
+  assert.deepEqual([admiralQuota('brumas'), admiralQuota('correntes')], [25, 50]);
+  world.pirateSunk = admiralQuota('brumas') - 1;
   const [c] = world.spawnFleet('corsario', { x: 600 + 250, y: 1800 }, 1);
   c!.hp = 1;
   engage(world, a, c!.id);
@@ -1326,9 +1360,9 @@ test('contrato de piratas conta navios; "criaturas" não conta piratas', () => {
 // ---------- progressão profunda ----------
 const inPort = (p: PlayerShip) => Object.assign(p, { x: CENTER.x + 40, y: CENTER.y + 40 });
 
-test('árvore de habilidades: um ponto por posto, ramos liberados por pontos gastos', () => {
+test('árvore de habilidades: um ponto por nível, ramos liberados por pontos gastos', () => {
   const { world, notices } = setup();
-  const p = veteran(world, 'Sabio', 5, []); // 4 pontos
+  const p = veteran(world, 'Sabio', 4, []); p.rank = 5; // 4 pontos
   const hp0 = p.maxHp;
   world.commandSkill(p, 'learn', 'recarga_rapida');
   assert.match(notices.at(-1)!, /libera com 5 pontos/);

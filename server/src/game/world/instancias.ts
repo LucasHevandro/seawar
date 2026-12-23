@@ -1,4 +1,4 @@
-// Passagens entre mares e mapas bônus: Brumas, raides e arenas.
+// Passagens entre mares e mapas bônus: Coração das Brumas, raides e arenas.
 import {
   BONUS_MAPS, BONUS_RULES, DESIGN_DROP, LEAGUE, MAPS, MAX_STOCK, RAID, arrivalAt, bonusName, passageAt, seaBlock, seaName, type BonusMapKey,
   type DesignKey, type RunSnap,
@@ -42,7 +42,7 @@ export abstract class Instancias extends Inimigos {
   }
 
   /** O líder abre o mapa bônus: paga o bilhete ou as peças e devolve quem vai junto (o grupo que está neste mar). */
-  bonusCrew(s: PlayerShip, key: BonusMapKey = 'brumas'): PlayerShip[] | null {
+  bonusCrew(s: PlayerShip, key: BonusMapKey = 'coracao'): PlayerShip[] | null {
     const def = BONUS_MAPS[key], why = this.bonusBlock(s, key);
     if (why) { this.ev.notify(s, why, 'bad'); return null; }
     const ready = (m: PlayerShip) => m === s || (this.ships.get(m.id) === m && !m.dead && m.combatT <= 0 && m.level >= def.minLevel);
@@ -71,7 +71,7 @@ export abstract class Instancias extends Inimigos {
   }
 
   /** Pedido de entrar, sair (na expedição) ou cancelar a contagem. */
-  commandBonus(s: PlayerShip, action: 'enter' | 'leave' | 'cancel', key: BonusMapKey = 'brumas') {
+  commandBonus(s: PlayerShip, action: 'enter' | 'leave' | 'cancel', key: BonusMapKey = 'coracao') {
     if (action === 'cancel') {
       if (s.bonusCd) { s.bonusCd = null; this.ev.notify(s, 'Contagem cancelada.'); }
       return;
@@ -208,6 +208,7 @@ export abstract class Instancias extends Inimigos {
       this.ev.notify(p, `${def.win} Baú: ${parts.join(', ')}.`, 'good');
       this.ev.score?.(p, LEAGUE.brumas);
       this.bumpAch(p, 'expedicoes');
+      this.testStep(p, (g) => g.kind === 'bonus' && g.map === def.key);
       this.gainXp(p, xp);
       this.ev.progress(p);
     }

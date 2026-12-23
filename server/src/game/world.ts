@@ -36,7 +36,7 @@ export class World extends Instancias {
         else if (s.kind === 'player' && !this.map.persistent) {
           // afundou na instância: volta ao mar de onde veio (o mar principal o recebe já inteiro)
           s.respawnT = Infinity; // um aviso só, mesmo se a troca de mar demorar
-          this.ev.notify(s, 'Seu navio afundou nas Brumas. A corrente levou você de volta ao mar aberto.', 'bad');
+          this.ev.notify(s, 'Seu navio afundou na expedição. A corrente levou você de volta ao mar aberto.', 'bad');
           this.ev.exit?.(s);
         } else if (s.kind === 'player' && this.map.raid) {
           // afundou no raide: volta ao Mar do Farol e precisa de outro medalhão

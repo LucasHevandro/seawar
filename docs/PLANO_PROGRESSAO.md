@@ -120,6 +120,7 @@ A etapa 1 muda a escala de tudo, então o jogo só volta a ficar equilibrado ao 
 ### Andamento
 
 - **Etapa 1: feita no ramo `feat/mares-abertos`, sem publicar.** Ficou de fora, por depender das outras: a bala de ferro continua sem custo (o GDD cobra 2.500 de ouro por 1.000), a munição e as peças pagas em dobrões ou sucata, e a retirada de melhorias, módulos, conveses, oficiais e bônus de troféu (etapa 6). Os mares além do Farol e das Brumas foram só escalados; ganham números próprios na etapa 2.
+- **Etapa 2: feita no ramo `feat/mares-abertos`, sem publicar.** O teste do nível N é a porta entre N−1 e N. O casco dos piratas (menos o Corsário do Recife) e dos almirantes está abaixo da planilha, porque ela conta com os canhões T3 a T5; volta aos números dela quando eles entrarem. Também ficaram para as etapas seguintes as ondas do Cemitério de Naufrágios e da Fenda.
 
 ## 7. Decisões tomadas
 

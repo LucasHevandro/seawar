@@ -2,8 +2,8 @@
 import {
   withArticle,
   BOARD, BOSS_SHARE_MIN, CRYSTAL, DESIGN_DROP, FESTA, GEM, LEAGUE, MAPS, MAX_STOCK, MODULES, MODULE_KEYS, PARTY, PIRATE_MODULE, PVP, RAID,
-  REP, SEASON, SEASONS, SEA_KEYS, factionHunting, levelPath, missionDef, partyShare, playerLevel, pvpBlock, pvpReward, rankFor, repTier, seaName,
-  splitReward, xpGoal, type DesignKey,
+  REP, SEASON, SEASONS, SEA_KEYS, factionHunting, openTest, partyShare, playerLevel, pvpBlock, pvpReward, rankFor, repTier, seaName,
+  splitReward, testGoalText, testProgress, unlocksAt, xpCap, ADMIRAL, type TestGoal, type DesignKey,
   type PartyMember,
 } from '@seawar/shared';
 import { STOCK_NAME, cap, dist, rand, type Vec, type PlayerShip, type NpcShip, type Ship } from './comum.ts';
@@ -133,7 +133,7 @@ export abstract class Grupo extends Equipar {
       x: Math.round(m.x), y: Math.round(m.y), lead: m.id === party.leader ? 1 : 0, d: m.dead ? 1 : 0, ...(this.ships.get(m.id) === m ? {} : { o: 1 as const }) }));
   }
 
-  /** Abate de capitão: recompensa pelo posto da vítima, uma vez a cada PVP.repeatCooldown pelo mesmo adversário. */
+  /** Abate de capitão: recompensa pela força do nível da vítima, uma vez a cada PVP.repeatCooldown pelo mesmo adversário. */
   private pruneT = 0;
   /** Esquece os abates que já não contam para o intervalo (uma vez por minuto). */
   protected prunePvp() {
@@ -191,11 +191,12 @@ export abstract class Grupo extends Equipar {
         looter = who;
       }
     }
+    // almirante: o módulo raro vai para quem mais bateu, e o último disparo rende uma parte a mais do prêmio
+    const top = def.admiral ? [...shares].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
+    if (def.admiral && killer && present(killer.id)) shares.set(killer, (shares.get(killer) ?? 0) + ADMIRAL.lastShot);
     const mul = boarded ? BOARD.bonus : 1; // navio tomado: o porão inteiro
     const gold = Math.floor(rand(def.gold[0], def.gold[1] + 1) * mul * this.shared.goldMul);
     const xp = Math.floor(rand(def.xp[0], def.xp[1] + 1) * mul);
-    // almirante: o módulo raro vai para quem mais bateu
-    const top = def.admiral ? [...shares].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined;
     for (const [p, share] of shares) {
       const g = Math.max(1, Math.round(gold * share * (1 + p.bonus.gold))), x = Math.max(1, Math.round(xp * share * (1 + p.bonus.xp + p.bat.xp)));
       const tax = this.shared.clanTax?.(p.accountId, g) ?? 0;
@@ -246,10 +247,12 @@ export abstract class Grupo extends Equipar {
         const rare = MODULE_KEYS.filter((k) => MODULES[k].rare), got = this.addModule(p, rare[Math.floor(Math.random() * rare.length)]!);
         if (got) parts.push(got);
       }
+      if (def.admiral && p === killer) parts.push(`último disparo: +${Math.round(ADMIRAL.lastShot * 100)}% do prêmio`);
       this.ev.notify(p, `${p === looter || !looter ? (boarded && p === looter ? 'Porão tomado' : 'Saque') : 'Parte do grupo'}: ${parts.join(', ')}.`, 'good');
       this.missionProgress(p, s);
       if (!def.fort) this.bumpAch(p, def.admiral ? 'almirantes' : def.boss || def.event ? 'chefoes' : def.pirate ? 'piratas' : 'criaturas');
       this.ev.score?.(p, splitReward(def) ? LEAGUE.boss : LEAGUE.creature(def));
+      this.testStep(p, (g) => g.kind === 'sink' && g.monster === s.type);
       this.gainXp(p, x); // depois do saque, para o aviso de nível novo aparecer por último
       this.ev.progress(p);
     }
@@ -261,34 +264,44 @@ export abstract class Grupo extends Equipar {
     s.dmgBy.clear();
   }
 
+  /** Soma experiência e sobe de nível. Na porta de um Teste de Ascensão a barra trava: o que passar dela não conta. */
   protected gainXp(s: PlayerShip, amount: number) {
-    const goal = xpGoal(s.level), hadGoal = s.xp >= goal;
-    s.xp += amount;
+    const tests = s.missions.tests ?? 0, was = openTest(s.xp, tests);
+    s.xp = Math.min(s.xp + amount, xpCap(tests));
     if (s.clanId != null && amount > 0) this.ev.clanXp?.(s, amount);
-    const rank = rankFor(s.level, s.xp), won = rank - s.rank;
-    if (won) {
-      s.rank = rank;
-      if (won > 0) this.ev.notify(s, `Posto ${rank}! ${won === 1 ? '1 ponto' : `${won} pontos`} de habilidade para gastar.`, 'good');
+    this.levelUp(s);
+    const test = openTest(s.xp, tests);
+    if (test && !was) {
+      s.missions.prog = test.goals.map(() => 0);
+      this.ev.notify(s, `Teste de Ascensão: ${test.name}! ${test.goals.map(testGoalText).join(' e ')} para chegar ao nível ${test.level}.`, 'good');
     }
-    this.checkPath(s, !hadGoal && s.xp >= goal);
   }
 
-  /** Avisa quando a missão pirata do nível abre; na meta de experiência, diz o que ainda falta. */
-  protected checkPath(s: PlayerShip, reachedGoal = false) {
-    const p = levelPath(s.level, s.xp, s.missions.done), open = p.open && !s.missions.done.includes(p.pirate);
-    if (open && !s.pathOpen) this.ev.notify(s, `Missão pirata liberada! Pegue "${missionDef(p.pirate).name}" na janela de Missões.`, 'good');
-    else if (reachedGoal && p.missing.length) this.ev.notify(s, `Meta de experiência do nível ${s.level} alcançada! Para liberar a missão pirata, falta receber: ${p.missing.map((k) => missionDef(k).name).join(', ')}.`, 'good');
-    s.pathOpen = open;
+  /** Conta um passo do Teste de Ascensão aberto. Cumprido, paga o prêmio e sobe de nível na hora, onde o capitão estiver. */
+  protected testStep(s: PlayerShip, match: (g: TestGoal) => boolean) {
+    const test = openTest(s.xp, s.missions.tests);
+    if (!test) return;
+    const prog = testProgress(test, s.missions), before = prog.join();
+    test.goals.forEach((g, i) => { if (match(g)) prog[i] = Math.min(g.count, prog[i]! + 1); });
+    if (prog.join() === before) return;
+    s.missions.prog = prog;
+    if (test.goals.some((g, i) => prog[i]! < g.count)) return;
+    s.missions.tests = (s.missions.tests ?? 0) + 1; s.missions.prog = [];
+    s.gold += test.reward.gold;
+    this.ev.notify(s, `Teste de Ascensão vencido: ${test.name}! ${test.reward.gold} de ouro, ${this.addPearls(s, test.reward.pearls)}.`, 'good');
+    this.levelUp(s);
+    this.ev.progress(s);
   }
 
-  /** Recebeu a missão pirata: sobe de nível e o mar seguinte se abre. */
+  /** Nível novo pela experiência: pontos de habilidade e o que ele abre. */
   protected levelUp(s: PlayerShip) {
-    const level = playerLevel(s.missions.done);
-    if (level === s.level) return;
-    s.level = level; s.rank = rankFor(level, s.xp);
+    const level = playerLevel(s.xp, s.missions.tests), old = s.level;
+    if (level === old) return;
+    const points = rankFor(level) - s.rank, opens: string[] = [];
+    for (let l = old + 1; l <= level; l++) opens.push(...unlocksAt(l));
+    s.level = level; s.rank = rankFor(level);
     this.refreshStats(s);
-    const sea = SEA_KEYS.find((k) => MAPS[k].grid && MAPS[k].minLevel === level);
-    this.ev.notify(s, `Nível ${level}!${sea ? ` ${cap(seaName(sea, 'O'))} está aberto para você.` : ''}`, 'good');
+    this.ev.notify(s, `Nível ${level}! ${points === 1 ? '1 ponto' : `${points} pontos`} de habilidade.${opens.length ? ` Agora abertos: ${opens.join(', ')}.` : ''}`, 'good');
     this.checkAch(s);
   }
 }

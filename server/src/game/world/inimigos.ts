@@ -43,6 +43,7 @@ export abstract class Inimigos extends Movimento {
   fortWhy(att: PlayerShip, f: Fort): string | null {
     const name = FORTS[f.key].name;
     if (att.clanId == null) return 'Só capitães de clã atacam fortes.';
+    if (att.level < FORT.level) return `Atacar fortes pede nível ${FORT.level}.`;
     const rel = f.owner != null ? this.shared.clanRel(att.clanId, f.owner) : null;
     if (rel === 'mesmo') return `O ${name} é do seu clã.`;
     if (rel === 'alianca') return `O ${name} é de um clã aliado.`;
@@ -254,6 +255,7 @@ export abstract class Inimigos extends Movimento {
   }
   /** Sem levar tiro por um tempo, esquece quem atacou e recupera o casco (fora das expedições). */
   protected calmDown(s: NpcShip) {
+    if (s.def.admiral && !this.map.raid) return; // almirante ferido continua ferido e lembra quem o atacou: dá para vencê-lo em mais de uma investida
     if (!this.map.persistent || (s.hp >= s.maxHp && !s.dmgBy.size)) return;
     if ((s.calmT += DT) < CALM) return;
     s.dmgBy.clear();

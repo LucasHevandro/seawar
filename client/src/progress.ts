@@ -1,4 +1,4 @@
-// Aba Habilidades: a árvore (um ponto por posto), as folhas e a forja.
+// Aba Habilidades: a árvore (um ponto por nível, mais 3 por Teste de Ascensão), as folhas e a forja.
 // Só redesenha quando algo muda, para os cliques não se perderem entre um snapshot e outro.
 import {
   BRANCHES, BRANCH_KEYS, FORGE, SKILLS, SKILL_KEYS, SKILL_SHEETS, bonusText, branchPoints, forgeCost, respecCost, sheetRanks, skillBlock, skillPoints, spentPoints, type SkillKey,

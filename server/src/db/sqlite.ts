@@ -48,6 +48,29 @@ function canhoes28(db: sqlite.DatabaseSync) {
     ALTER TABLE progress DROP COLUMN weapon;`);
 }
 
+/** Missão pirata que fechava cada um dos 8 níveis da versão 26 e a experiência total com que cada um começava. */
+const PIRATAS29 = ['farol', 'correntes', 'sargaco', 'tormenta', 'degelo', 'cinzas', 'miragens'].map((k) => `pirata_${k}`);
+const META29 = [0, 3000, 13_000, 27_000, 57_000, 95_000, 140_000, 230_000, 380_000];
+/** Curva dos 40 níveis como era nesta migração: não muda mais. */
+const xp29 = (lvl: number) => { let t = 0; for (let n = 1; n < Math.min(40, lvl); n++) t += Math.round(5 * Math.pow(n, 2.45)) * 100; return t; };
+/**
+ * Migração 29: de 8 níveis para 40. O nível 1 continua 1 e os outros viram 10, 15, 20, 25, 30, 35 e 40, com os Testes de Ascensão até ali
+ * vencidos. O que o capitão já tinha andado no nível vira a mesma fração do caminho até a porta do teste seguinte.
+ */
+function niveis29(db: sqlite.DatabaseSync) {
+  const set = db.prepare('UPDATE progress SET xp = ?, missions = ? WHERE account_id = ?');
+  for (const r of db.prepare('SELECT account_id, xp, missions FROM progress').all() as Row[]) {
+    const raw = parseJson(r.missions), m = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+    const done = Array.isArray(m.done) ? m.done : [];
+    let old = 1;
+    while (old < 8 && done.includes(PIRATAS29[old - 1])) old++;
+    const from = old === 1 ? 1 : old * 5, gate = old === 1 ? 5 : from + 5, a = META29[old - 1]!, b = META29[old]!;
+    const part = Math.max(0, Math.min(1, ((Number(r.xp) || 0) - a) / (b - a)));
+    set.run(xp29(from) + Math.floor(part * (xp29(gate) - xp29(from))), JSON.stringify({ ...m, done, tests: old === 1 ? 0 : old, prog: [] }), Number(r.account_id));
+  }
+  db.exec('UPDATE clans SET xp = xp * 100;'); // o clã recebe parte da experiência dos membros, que mudou de escala
+}
+
 // Migrações em ordem. Nunca edite uma já publicada: acrescente uma nova.
 /** Curva de experiência de antes da versão 26 (60 níveis). Só para as migrações: não muda mais. */
 const oldXp = (lvl: number) => Math.round(100 * Math.pow(lvl - 1, 1.5));
@@ -265,6 +288,8 @@ const MIGRATIONS: (string | ((db: sqlite.DatabaseSync) => void))[] = [
   `ALTER TABLE accounts ADD COLUMN renamed_at INTEGER NOT NULL DEFAULT 0;`,
   // 28: canhões por peça e a escala nova da economia
   canhoes28,
+  // 29: 40 níveis, com Testes de Ascensão
+  niveis29,
 ];
 
 /** Ponto salvo, ou null se faltar ou estiver estragado. */
@@ -363,7 +388,7 @@ export class SqliteRepo implements Repo {
              ...fleetOf(r.fleet, r.ship_model), missions, color: String(r.color),
              ...(isMapKey(r.sea) && MAPS[r.sea].persistent ? { sea: r.sea, spot: toSpot(r.spot) } : { sea: 'principal' as const, spot: null }),
              pearls: Math.max(0, Math.min(MAX_PEARLS, Math.floor(Number(r.pearls) || 0))),
-             skills: normalizeSkills(parseJson(r.skills), rankFor(playerLevel(missions.done), Number(r.xp)), gear.forged),
+             skills: normalizeSkills(parseJson(r.skills), rankFor(playerLevel(Number(r.xp), missions.tests)), gear.forged),
              modules: normalizeModules(parseJson(r.modules)),
              crystals: Math.max(0, Math.min(MAX_CRYSTALS, Math.floor(Number(r.crystals) || 0))), gear,
              coins: normalizeCoins(parseJson(r.coins)), pieces: normalizePieces(parseJson(r.pieces)),

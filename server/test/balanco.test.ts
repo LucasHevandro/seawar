@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   AMMO, CANNON_KEYS, CANNON_MAX_LEVEL, HARPOON, MONSTERS, MONSTER_KEYS, NO_UPGRADES, SHIP_KEYS, SHIP_MODELS, batteryOf, cannonAt, cannonSlotCost, dmgMul, expectedDps, hitChance,
-  isBeast, monsterCombat, newCannons, plainSalvo, playerCombat, reloadOf, salvoDmg, type AmmoKey, type Battery, type CannonKey, type MonsterKey, type ShipModelKey,
+  isBeast, monsterCombat, xpStep, newCannons, plainSalvo, playerCombat, reloadOf, salvoDmg, type AmmoKey, type Battery, type CannonKey, type MonsterKey, type ShipModelKey,
 } from '@seawar/shared';
 
 const near = (got: number, want: number, tol: number, what: string) => assert.ok(Math.abs(got - want) <= want * tol, `${what}: ${got.toFixed(1)}, esperado ${want}`);
@@ -31,16 +31,37 @@ test('cada navio novo, com a mesma peça, abate mais depressa que o anterior', (
     ships.reduce((last, s) => { const t = killTime(full(s, 'ferro'), m); assert.ok(t < last * 0.75, `${m} com ${s}: ${t.toFixed(0)} s`); return t; }, Infinity);
 });
 
-test('piratas de cada mar caem em até 5 minutos com o navio e os canhões daquele ponto', () => {
-  const setup: [MonsterKey, ShipModelKey, number][] = [['saqueador', 'escuna', 5], ['bucaneiro', 'bergantim', 0], ['cacador', 'bergantim', 5], ['incendiario', 'fragata', 5]];
-  for (const [m, ship, lvl] of setup) {
-    const t = killTime(full(ship, m === 'saqueador' ? 'ferro' : 'almirante', lvl), m, m === 'saqueador' ? 'ferro' : 'geada');
-    assert.ok(t > 30 && t < 300, `${m} com ${ship}: ${t.toFixed(0)} s`);
-  }
+/** Navio e canhões de quem está no nível, sem contar habilidades nem melhorias. */
+const typical = (lvl: number): [ShipModelKey, Battery] => {
+  const [ship, k, up]: [ShipModelKey, CannonKey, number] = lvl < 5 ? ['sloop', 'ferro', lvl - 1] : lvl < 12 ? ['escuna', lvl < 8 ? 'ferro' : 'almirante', lvl < 8 ? 5 : lvl - 8]
+    : lvl < 22 ? ['bergantim', 'almirante', Math.min(5, lvl - 12)] : lvl < 32 ? ['fragata', 'almirante', 5] : ['galeao', 'almirante', 5];
+  return [ship, full(ship, k, up)];
+};
+const CAMPAIGN = ['principal', 'brumas', 'correntes', 'tormenta', 'cinzas'];
+const foes = MONSTER_KEYS.filter((k) => CAMPAIGN.includes(MONSTERS[k].sea ?? 'principal') && MONSTERS[k].count > 0);
+/** Quanto do casco e da Couraça o inimigo tira enquanto afunda. */
+const hurt = (m: MonsterKey, ship: ShipModelKey, t: number) => { const d = MONSTERS[m], s = SHIP_MODELS[ship]; return d.dmg / d.cooldown * hitChance(monsterCombat(d).acc, 0) * t / (s.hp + s.ward); };
+
+test('na campanha, todo inimigo comum cai em menos de 5 minutos com o navio do nível dele', () => {
+  for (const m of foes) { const [, bat] = typical(MONSTERS[m].power), t = killTime(bat, m, MONSTERS[m].power < 8 ? 'ferro' : 'geada'); assert.ok(t > 10 && t < 300, `${m}: ${t.toFixed(0)} s`); }
 });
 
-test('almirantes são luta de grupo: ninguém os derruba sozinho em menos de 4 minutos', () => {
-  for (const m of MONSTER_KEYS) if (MONSTERS[m].admiral) assert.ok(killTime(full('galeao', 'almirante', CANNON_MAX_LEVEL), m, 'geada') > 240, m);
+test('os piratas dos três primeiros mares são duelo ganho sozinho, e os primeiros níveis não demoram', () => {
+  for (const m of ['corsario', 'saqueador', 'bucaneiro'] as MonsterKey[]) {
+    const [ship, bat] = typical(MONSTERS[m].power), part = hurt(m, ship, killTime(bat, m, MONSTERS[m].power < 8 ? 'ferro' : 'geada'));
+    assert.ok(part < 0.8, `${m} tira ${Math.round(part * 100)}% do navio`);
+  }
+  // minutos de caça, com 15 s de navegação entre um alvo e outro, até a porta do primeiro teste
+  let min = 0;
+  for (let l = 1; l < 5; l++) {
+    const [, bat] = typical(l), rate = Math.max(...foes.filter((k) => MONSTERS[k].power <= l).map((k) => (MONSTERS[k].xp[0] + MONSTERS[k].xp[1]) / 2 / (killTime(bat, k) + 15)));
+    min += xpStep(l) / rate / 60;
+  }
+  assert.ok(min > 40 && min < 120, `${min.toFixed(0)} min até o nível 5`);
+});
+
+test('almirantes são luta de grupo: ninguém os derruba sozinho em menos de 8 minutos com o navio do nível', () => {
+  for (const m of MONSTER_KEYS) if (MONSTERS[m].admiral) assert.ok(killTime(typical(Math.min(40, MONSTERS[m].power))[1], m, 'geada') > 480, m);
 });
 
 test('canhões da planilha: valores nos níveis 0 e 5', () => {

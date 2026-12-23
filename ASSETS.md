@@ -108,11 +108,12 @@ No Blender, renderize uma segunda passada com os materiais pintáveis em branco 
 | `galeao` | Galeão de Guerra, 4 mastros, 2 fileiras de canhões | ~1,5× |
 | `<navio>_icon.webp` | miniatura do estaleiro: só um WebP, sem entrada no manifesto; navio de lado, proa para a direita, recortado no contorno | mesma escala do sprite |
 | `serpent` | todas as criaturas por enquanto: o jogo muda cor e tamanho por tipo (`MONSTERS` em `shared/src/monsters.ts`) | ~90 unidades |
-| `corsario`, `saqueador`, `bucaneiro`, `cacador`, `incendiario`, `afogado` | navios piratas (frotas). Sem arte, usam o sprite do modelo de navio (`sprite` em `MONSTERS`) escurecido | o tamanho do modelo de navio |
+| `corsario`, `saqueador`, `bucaneiro`, `cacador`, `incendiario`, `naufrago`, `afogado` | navios piratas (frotas). Sem arte, usam o sprite do modelo de navio (`sprite` em `MONSTERS`) escurecido | o tamanho do modelo de navio |
 | `alm_farol`, `alm_correntes`, `alm_tormenta`, `alm_cinzas` | naus capitânias dos almirantes piratas, maiores que a escolta | ~1,5–1,75× |
 | `forte` | forte de clã (torre de pedra numa ilha, parada). Um sprite serve a todos os mares; a bandeira deve aceitar a cor do clã dono (`tint`). Sem arte, o jogo desenha uma torre procedural | base de ~70 px de diâmetro, ~140 px com a bandeira |
 | `island_0` … `island_7` | as 8 ilhas, na ordem de `ISLANDS` em `server.js` | raio do campo `r` de cada ilha |
 | `brumas_island_0` … `brumas_island_7` | rochedos do Mar das Brumas, na ordem de `MAPS.brumas.islands` em `shared/src/maps.ts` (sem arte, usa o desenho procedural) | raio do campo `r` de cada rochedo |
+| `coracao_island_0` … `coracao_island_7` | rochedos do Coração das Brumas (mapa bônus), na ordem de `MAPS.coracao.islands` | raio do campo `r` de cada rochedo |
 | `correntes_island_0` … `correntes_island_7` | ilhas do Mar das Correntes (nível 10+), na ordem de `MAPS.correntes.islands` | raio do campo `r` de cada ilha |
 | `tormenta_island_0` … `tormenta_island_7` | ilhas do Mar da Tormenta (nível 20+), na ordem de `MAPS.tormenta.islands` | raio do campo `r` de cada ilha |
 | `cinzas_island_0` … `cinzas_island_7` | ilhas de basalto do Mar das Cinzas (nível 30+), na ordem de `MAPS.cinzas.islands` | raio do campo `r` de cada ilha |

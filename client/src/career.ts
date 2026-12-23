@@ -98,7 +98,7 @@ function trophiesHtml() {
       <div class="shop-buy">${!ok ? '<small class="cl-need">bloqueado</small>' : on ? `<button class="shop-btn on" data-trophy="${k}" data-on="0">Tirar da estante</button>`
         : `<button class="shop-btn" data-trophy="${k}" data-on="1" ${shelf.length < max ? '' : 'disabled'}>Pôr na estante</button>`}</div></div>`;
   }).join('');
-  return `<p class="shop-note">Marcos de longo prazo viram troféus. Cada troféu na estante dá um bônus permanente. ${max} estantes agora (mais uma no nível 7 e outra no 8).</p>
+  return `<p class="shop-note">Marcos de longo prazo viram troféus. Cada troféu na estante dá um bônus permanente. ${max} estantes agora (mais uma no nível 35 e outra no 40).</p>
     <div class="tr-shelf">${slots}</div>${rows}`;
 }
 

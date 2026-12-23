@@ -1,9 +1,10 @@
 // Barra de baixo: medidores (Couraça, casco, canhões e experiência), atalhos 1 a 0 em várias
 // páginas, fileira de comandos e os menus suspensos (munição, arpão, itens...) que abrem acima dela.
 import { play } from './audio.ts';
-import { BONUS_MAPS, HARPOON, PASSIVE_KEYS, SHIP_MODELS, reloadOf, bonusName, levelPath, passageAt, seaBlock, seaName, xpGoal, type AmmoKey, type PassiveKey } from '@seawar/shared';
+import { BONUS_MAPS, HARPOON, MAX_LEVEL, PASSIVE_KEYS, SHIP_MODELS, reloadOf, bonusName, openTest, passageAt, seaBlock, seaName, testGoalText, xpAt, type AmmoKey, type PassiveKey } from '@seawar/shared';
 import { send } from './net.ts';
 import { state } from './state.ts';
+import { xpPart } from './missions.ts';
 import { $live, live } from './dom.ts';
 import { icon } from './icons.ts';
 import { keyLabel, settings, type KeyAction } from './settings.ts';
@@ -284,14 +285,13 @@ export function updateDock() {
   $live('dHpText').textContent = `${brief(mine.hp)} / ${brief(mine.mhp)}`;
   live($('dHp').parentElement!).title = `Casco ${mine.hp} / ${mine.mhp}`;
 
-  const base = me.lvl > 1 ? xpGoal(me.lvl - 1) : 0, path = levelPath(me.lvl, me.xp, me.ms.done), ended = me.ms.done.includes(path.pirate);
-  const pct = Math.max(0, me.xp - base) / (path.goal - base);
-  bar('dXp', Math.min(1, pct));
+  const test = openTest(me.xp, me.ms.tests), ended = me.lvl >= MAX_LEVEL, from = xpAt(me.lvl), to = xpAt(me.lvl + 1);
+  bar('dXp', xpPart(me));
   $live('dLvl').textContent = `Nível ${me.lvl}`;
-  $live('dXpText').textContent = ended ? 'Jornada completa' : path.open ? 'Missão pirata liberada!' : path.xpOk ? `Missões ${path.need.length - path.missing.length}/${path.need.length}` : `${brief(me.xp)} / ${brief(path.goal)}`;
+  $live('dXpText').textContent = ended ? 'Nível máximo' : test ? 'Teste de Ascensão' : `${brief(me.xp - from)} / ${brief(to - from)}`;
   const xp = $('dXp').parentElement!;
-  live(xp).title = `Experiência: ${me.xp} · meta do nível ${me.lvl}: ${path.goal} (o que passar da meta continua contando)\nMissões do nível: ${path.need.length - path.missing.length} de ${path.need.length}\nPosto ${me.rk}: cada posto dá um ponto de habilidade`;
-  live(xp).cls('capped', path.open && !ended);
+  live(xp).title = ended ? `Experiência: ${me.xp}` : test ? `Barra cheia. Teste de Ascensão do nível ${test.level}: ${test.goals.map(testGoalText).join(' · ')}` : `Experiência no nível ${me.lvl}: ${me.xp - from} de ${to - from}\nCada nível rende um ponto de habilidade; cada Teste de Ascensão, mais 3`;
+  live(xp).cls('capped', !!test);
   $live('capLvl').textContent = String(me.lvl);
   if (lastLvl && me.lvl > lastLvl) { xp.classList.remove('up'); void xp.offsetWidth; xp.classList.add('up'); play('level'); }
   lastLvl = me.lvl;
@@ -309,7 +309,7 @@ export function updateDock() {
   const kb = document.querySelector<HTMLElement>('#mainbar [data-item="act:attack"]'), look = hunt ? 'arpao' : 'canhao';
   if (kb && kb.dataset.ico !== look) { kb.dataset.ico = look; kb.querySelector('.slot-ico')!.innerHTML = hunt ? icon('tridente') : ICON.attack; }
   const bb = document.querySelector<HTMLElement>('#mainbar [data-item="act:board"]'), crew = SHIP_MODELS[me.model].crew;
-  if (bb) live(bb).title = `Abordar (${keyLabel(settings.keys.board)}) · valor de abordagem ${me.bp}: posto ${me.rk} + ${Math.min(me.stock.marujo, crew)} marujos (de ${crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, crew)} sabres`;
+  if (bb) live(bb).title = `Abordar (${keyLabel(settings.keys.board)}) · valor de abordagem ${me.bp}: ${me.rk} do nível + ${Math.min(me.stock.marujo, crew)} marujos (de ${crew}) + ${Math.min(me.stock.sabre, me.stock.marujo, crew)} sabres`;
 
   for (const [p, m] of pops) if (itemsOf(p).map((i) => i.id).join() !== m.ids) { fillPop(p); placePops(); }
   // atalhos, comandos e cartões: tudo sai do mesmo estado

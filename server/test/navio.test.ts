@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  EXTRA_SLOTS, EXT_SLOTS, GEM, MAPS, MODULE_SLOTS, NO_UPGRADES, PRESET_MAX, START_STOCK, extSlots, extraSlotCost, normalizeDesigns, normalizeGear, normalizeModules, xpForRank,
+  EXTRA_SLOTS, EXT_SLOTS, GEM, MAPS, MODULE_SLOTS, NO_UPGRADES, PRESET_MAX, START_STOCK, extSlots, extraSlotCost, normalizeDesigns, normalizeGear, normalizeModules,
 } from '@seawar/shared';
+import { xpFor } from './niveis.ts';
 import { config } from '../src/config.ts';
 import { World, newShared, type WorldEvents } from '../src/game/world.ts';
 import { startServer } from './apoio.ts';
@@ -13,7 +14,7 @@ function setup() {
   const ev: WorldEvents = { near: () => {}, progress: () => {}, notify: (_s, t) => notices.push(t), to: () => {}, broadcast: () => {} };
   const world = new World(ev, false, MAPS.principal, newShared());
   const p = world.addPlayer({ accountId: 1, name: 'Naval', pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop', 'galeao'],
-    missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(20), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [] }, gold: 0, kills: 0, deaths: 0, xp: xpFor(20), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   return { world, p, notices, last: () => notices.at(-1) ?? '' };
 }
 

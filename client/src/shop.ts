@@ -95,7 +95,7 @@ export function renderShop() {
         </div>`; }).join('')}</div>`).join('')}
     </div></section>
     <section data-scat="suprimentos">
-    ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas. Escolha em Munição, na barra de baixo.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: posto + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
+    ${SHOP_ITEMS.map((it, i) => `${it.group !== SHOP_ITEMS[i - 1]?.group ? `<h4>${GROUP_TITLE[it.group]}</h4>${it.group === 'elite' ? '<p class="shop-note">Munição de elite: compre com pérolas. Escolha em Munição, na barra de baixo.</p>' : it.group === 'tripulacao' ? `<p class="shop-note">Valor de abordagem: força do nível + marujos (até o limite do navio) + sabres. <span data-bp></span></p>` : ''}` : ''}
       <div class="shop-row" data-stock="${it.key}">
         <div class="shop-ico">${ITEM_ICON[it.key]}</div>
         <div class="shop-info"><b>${it.name}</b><small>${it.desc}</small><small class="have">No porão: <b data-have></b></small></div>
@@ -152,7 +152,7 @@ export function renderShop() {
         <div class="shop-buy"><button class="shop-btn" data-extbuy="${k}"></button></div>
       </div>`; }).join('')}
     <h4>Módulos</h4>
-    <p class="shop-note">Depois de comprar, encaixe em Navio › Equipamento. Pagos em pérolas, que vêm de almirantes, do Leviatã, das Brumas, das missões piratas e, às vezes, de piratas.</p>
+    <p class="shop-note">Depois de comprar, encaixe em Navio › Equipamento. Pagos em pérolas, que vêm de almirantes, do Leviatã, das Brumas, das missões, dos Testes de Ascensão e, às vezes, de piratas.</p>
     ${MODULE_KEYS.map((k) => { const d = MODULES[k]; return `
       <div class="shop-row" data-module="${k}">
         <div class="shop-ico"><span class="shop-emoji">${d.icon}</span></div>

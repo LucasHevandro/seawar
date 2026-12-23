@@ -69,10 +69,8 @@ export interface PlayerShip extends ShipBase {
   /** fora de combate: conta até a próxima ponta de arpão forjada a bordo */
   forgeT: number;
   gold: number; kills: number; deaths: number; xp: number; level: number;
-  /** degrau dentro do nível (pontos de habilidade) */
+  /** força do nível, de 1 a 64 (pontos de habilidade, abordagem, prêmio de PvP): veja rankFor */
   rank: number;
-  /** a missão pirata do nível já está liberada (para avisar uma vez só) */
-  pathOpen: boolean;
   /** moeda rara, árvore de habilidades e módulos; `bonus` é a soma deles no navio em uso */
   pearls: number; skills: SkillState; modules: ModuleState; bonus: Bonus;
   /** cristais e equipamento (canhões e o nível deles, extensões, pontos forjados) */

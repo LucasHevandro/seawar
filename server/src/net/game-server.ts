@@ -4,7 +4,7 @@ import type { Server as HttpServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { RADAR_RADIUS, splitShip, cloneWorkshop, cloneCrew, cloneDesigns, RENAME_WAIT, USERNAME_RE, type AccountInfo, cloneSkills, cloneModules, divisionOf,
   isCannonKey, isSkillKey, isModuleKey, FORTS,
-  AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
+  AMMO, CHAT_MAX, MAPS, isBonusKey, type BonusMapKey, SEA_KEYS, VIEW_RADIUS, homeSea, playerLevel, cloneMissions, type MapDef, type MapKey, isAmmoKey, isMissionKey, isUseKey, isPassiveKey, cloneGear, USE_KEYS, isShipKey, isStockKey, isUpgradeKey,
   type ClientMsg, type ItemCooldowns, type MineSnap, type ChartMark, type RankEntry, type ServerMsg,
 } from '@seawar/shared';
 import type { AuthService } from '../auth.ts';
@@ -69,7 +69,7 @@ function onlyChanged(c: Conn, me: MeSnap): MeDelta {
 export class GameServer {
   /** o mar principal */
   readonly world: World;
-  /** mares de instância em andamento (Mar das Brumas) */
+  /** mares de instância em andamento (os mapas bônus) */
   private instances = new Set<World>();
   /** em que mar está cada capitão */
   private seaOf = new Map<PlayerShip, World>();
@@ -322,7 +322,7 @@ export class GameServer {
   private progressOf(s: PlayerShip, home = this.homeOf(s)): Progress {
     return ({ accountId: s.accountId, gold: s.gold, kills: s.kills, deaths: s.deaths, xp: s.xp,
       stock: { ...s.stock }, upgrades: { ...s.upgrades }, color: s.color, shipModel: s.model, fleet: [...s.fleet], pvpKills: s.pvpKills, ...home, pearls: s.pearls, skills: cloneSkills(s.skills),
-      modules: cloneModules(s.modules), crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, trophies: [...s.trophies], crew: cloneCrew(s.crew), designs: cloneDesigns(s.designs), missions: { active: { ...s.missions.active }, done: [...s.missions.done] } });
+      modules: cloneModules(s.modules), crystals: s.crystals, gear: cloneGear(s.gear), coins: { ...s.coins }, pieces: { ...s.pieces }, ach: { stats: { ...s.ach.stats }, done: [...s.ach.done], title: s.ach.title }, hires: { ...s.hires }, workshop: cloneWorkshop(s.ws), rep: { ...s.rep }, trophies: [...s.trophies], crew: cloneCrew(s.crew), designs: cloneDesigns(s.designs), missions: cloneMissions(s.missions) });
   }
 
   // ---------- conexões ----------
@@ -429,7 +429,7 @@ export class GameServer {
     if (!progress) { c.ws.close(4500); return; }
     if (c.ws.readyState !== WebSocket.OPEN) return; // fechou enquanto o banco respondia
     // volta ao mar onde estava, se ainda tiver nível para ele
-    const sea = this.seas.get(homeSea(progress.sea, playerLevel(progress.missions.done))) ?? this.world;
+    const sea = this.seas.get(homeSea(progress.sea, playerLevel(progress.xp, progress.missions.tests))) ?? this.world;
     const ship = sea.addPlayer({
       spot: sea.map.key === progress.sea ? progress.spot : null,
       accountId: account.id, name: account.username, color: progress.color, model: progress.shipModel, fleet: progress.fleet, missions: progress.missions, pvpKills: progress.pvpKills,
@@ -496,7 +496,7 @@ export class GameServer {
         world.commandRaid(me);
         break;
       case 'bonus':
-        if (msg.action === 'enter' || msg.action === 'leave' || msg.action === 'cancel') world.commandBonus(me, msg.action, isBonusKey(msg.key) ? msg.key : 'brumas');
+        if (msg.action === 'enter' || msg.action === 'leave' || msg.action === 'cancel') world.commandBonus(me, msg.action, isBonusKey(msg.key) ? msg.key : 'coracao');
         break;
       case 'region':
         world.commandRegion(me, msg.offer);

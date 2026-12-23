@@ -85,10 +85,10 @@ export interface ShipModelDef {
 }
 export const SHIP_MODELS: Record<ShipModelKey, ShipModelDef> = {
   sloop: { name: 'Chalupa', desc: 'Navio inicial, equilibrado.', hp: 25_000, ward: 5000, speed: 170, cannons: 20, level: 1, price: 0, scale: 1, crew: 10 },
-  escuna: { name: 'Escuna Ligeira', desc: 'O casco mais rápido: boa para fugir e perseguir.', hp: 40_000, ward: 10_000, speed: 197, cannons: 30, level: 1, price: 25_000, scale: 0.92, crew: 8 },
-  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos, casco reforçado e ainda ligeiro.', hp: 85_000, ward: 25_000, speed: 181, cannons: 55, level: 3, price: 120_000, pearls: 4500, scale: 1.12, crew: 16 },
-  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 160_000, ward: 55_000, speed: 166, cannons: 90, level: 5, price: 0, pearls: 25_000, scale: 1.3, crew: 24 },
-  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 280_000, ward: 100_000, speed: 152, cannons: 130, level: 7, price: 0, pearls: 60_000, scale: 1.5, crew: 36 },
+  escuna: { name: 'Escuna Ligeira', desc: 'O casco mais rápido: boa para fugir e perseguir.', hp: 40_000, ward: 10_000, speed: 197, cannons: 30, level: 5, price: 25_000, scale: 0.92, crew: 8 },
+  bergantim: { name: 'Bergantim', desc: 'Dois mastros altos, casco reforçado e ainda ligeiro.', hp: 85_000, ward: 25_000, speed: 181, cannons: 55, level: 12, price: 120_000, pearls: 4500, scale: 1.12, crew: 16 },
+  fragata: { name: 'Fragata', desc: 'Três mastros e bateria longa de canhões.', hp: 160_000, ward: 55_000, speed: 166, cannons: 90, level: 22, price: 0, pearls: 25_000, scale: 1.3, crew: 24 },
+  galeao: { name: 'Galeão de Guerra', desc: 'Fortaleza flutuante: lento, mas aguenta e bate forte.', hp: 280_000, ward: 100_000, speed: 152, cannons: 130, level: 32, price: 0, pearls: 60_000, scale: 1.5, crew: 36 },
 };
 export const SHIP_KEYS = Object.keys(SHIP_MODELS) as ShipModelKey[];
 export const isShipKey = (k: unknown): k is ShipModelKey => typeof k === 'string' && Object.hasOwn(SHIP_MODELS, k);
@@ -106,34 +106,19 @@ export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 export const PASSWORD_MIN = 8;
 export const CHAT_MAX = 140;
 
-// Experiência, nível e posto
-/** Um nível por mar. Sobe-se cumprindo a missão pirata do nível (veja missions.ts); mar novo é nível novo. */
-export const MAX_LEVEL = 8;
-/** Meta de experiência (total) de cada nível. Passar da meta é livre: a experiência continua somando. */
-export const XP_GOAL = [3000, 13_000, 27_000, 57_000, 95_000, 140_000, 230_000, 380_000] as const;
-export const xpGoal = (lvl: number) => XP_GOAL[Math.max(1, Math.min(MAX_LEVEL, lvl)) - 1]!;
+// Experiência e nível
+export const MAX_LEVEL = 40;
+/** Experiência para ir do nível `n` ao seguinte: a curva da planilha, 500 × n^2,45 arredondado na centena. */
+export const xpStep = (n: number) => Math.round(500 * Math.pow(n, 2.45) / 100) * 100;
+const LEVEL_XP: number[] = [0];
+for (let n = 1; n < MAX_LEVEL; n++) LEVEL_XP.push(LEVEL_XP[n - 1]! + xpStep(n));
+/** Experiência total com que se chega ao nível. */
+export const xpAt = (lvl: number) => LEVEL_XP[Math.max(1, Math.min(MAX_LEVEL, lvl)) - 1]!;
 /**
- * Posto: os degraus dentro de cada nível, para a etapa longa não ficar sem recompensa. Cada posto dá um ponto
- * de habilidade. Aqui, o posto em que cada nível termina (quem está no nível não passa dele).
+ * Força do capitão pelo nível, de 1 a 64: conta em pontos de habilidade (um a menos que ela), abordagem e prêmio de PvP.
+ * Cada nível vale 1 e cada Teste de Ascensão, mais 3.
  */
-export const LEVEL_RANK = [10, 15, 20, 25, 30, 40, 50, 60] as const;
-export const MAX_RANK = 60;
-export const topRank = (lvl: number) => LEVEL_RANK[Math.max(1, Math.min(MAX_LEVEL, lvl)) - 1]!;
-/** Posto em que se chega ao nível. */
-export const startRank = (lvl: number) => (lvl <= 1 ? 1 : topRank(lvl - 1));
-/** XP total de cada posto: vai de uma meta à outra, com degraus cada vez maiores dentro do nível. */
-const RANK_XP: number[] = Array.from({ length: MAX_RANK }, (_, i) => {
-  const rank = i + 1, lvl = LEVEL_RANK.findIndex((top) => rank <= top) + 1, step = (r: number) => Math.pow(r - 1, 1.5);
-  const from = lvl > 1 ? xpGoal(lvl - 1) : 0, a = step(startRank(lvl)), b = step(topRank(lvl));
-  return Math.ceil(from + (step(rank) - a) / (b - a) * (xpGoal(lvl) - from) - 1e-6);
-});
-export const xpForRank = (rank: number) => RANK_XP[Math.max(1, Math.min(MAX_RANK, rank)) - 1]!;
-export function rankFor(level: number, xp: number) {
-  const top = topRank(level);
-  let r = 1;
-  while (r < top && xp >= xpForRank(r + 1)) r++;
-  return r;
-}
+export const rankFor = (lvl: number) => { const l = Math.max(1, Math.min(MAX_LEVEL, lvl)); return l + 3 * Math.floor(l / 5); };
 // Reparo em alto-mar
 export const REPAIR = {
   /** segundos sem atirar nem levar dano antes de poder reparar */
@@ -179,8 +164,8 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'foguete', group: 'combate', name: 'Foguetes', desc: 'Tiro longo e forte no alvo, fora da recarga dos canhões.', pack: 10, price: 900 },
   { key: 'marujo', group: 'tripulacao', name: 'Marujos', desc: 'Tripulação de abordagem. Cada navio leva um limite; alguns caem em cada abordagem.', pack: 10, price: 800 },
   { key: 'sabre', group: 'tripulacao', name: 'Sabres', desc: 'Armam os marujos: cada marujo com sabre luta por dois.', pack: 10, price: 1500 },
-  { key: 'medalhao', group: 'outros', name: 'Medalhão do Motim', desc: 'Abre a Baía do Motim (raide, nível 5+) na barra, em Outros itens. Afundar lá dentro leva você de volta ao Mar do Farol.', pack: 1, price: 500, pearls: true },
-  { key: 'bilhete', group: 'outros', name: 'Bilhete das Brumas', desc: 'Abre o Mar das Brumas para você e seu grupo (na barra, em Outros itens).', pack: 1, price: 1500 },
+  { key: 'medalhao', group: 'outros', name: 'Medalhão do Motim', desc: 'Abre a Baía do Motim (raide, nível 25+) na barra, em Outros itens. Afundar lá dentro leva você de volta ao Mar do Farol.', pack: 1, price: 500, pearls: true },
+  { key: 'bilhete', group: 'outros', name: 'Bilhete das Brumas', desc: 'Abre uma expedição ao Coração das Brumas para você e seu grupo (na barra, em Outros itens).', pack: 1, price: 1500 },
 ];
 export const MAX_PACKS_PER_BUY = 10;
 

@@ -229,7 +229,7 @@ export abstract class Loja extends Oficina {
     if (action === 'accept') {
       if (prog != null) return;
       if (ms.done.includes(id)) { this.ev.notify(s, 'Você já cumpriu esta missão.', 'bad'); return; }
-      const why = missionBlock(id, s.level, s.xp, ms.done);
+      const why = missionBlock(id, s.level);
       if (why) { this.ev.notify(s, why, 'bad'); return; }
       if (def.faction && repTier(s.rep[def.faction] ?? 0) < REP.contracts) {
         this.ev.notify(s, `${def.name}: requer ser ${REP.names[REP.contracts]} da ${FACTIONS[def.faction].name}.`, 'bad'); return;
@@ -259,7 +259,6 @@ export abstract class Loja extends Oficina {
     if (def.reward.rep && def.faction) parts.push(this.addRep(s, def.faction, def.reward.rep));
     this.ev.notify(s, `Recompensa de "${def.name}": ${parts.join(', ')}.`, 'good');
     this.ev.score?.(s, LEAGUE.mission);
-    if (def.pirata) this.levelUp(s);
     this.gainXp(s, def.reward.xp);
     this.ev.progress(s);
   }

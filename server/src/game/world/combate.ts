@@ -1,6 +1,6 @@
 // Ordens de ataque, abordagem, tiros, dano e naufrágio.
 import {
-  ADMIRAL, AMMO, BOARD, BURN, HARPOON, PASSIVE, RAID, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardCrew, boardDefense, boardPower,
+  admiralQuota, AMMO, BOARD, BURN, HARPOON, PASSIVE, REP, REPAIR, SHIELD, SMOKE, absorb, dmgMul, plainSalvo, boardChance, boardCrew, boardDefense, boardPower,
   elementMul, factionHunting, hitChance, isAmmoKey, isBeast, monsterCombat, playerCombat, repTier, bigCrit, rollSalvo, respawnWait, splitReward, type AmmoDef, type AmmoKey,
   type CombatStats,
 } from '@seawar/shared';
@@ -49,7 +49,7 @@ export abstract class Combate extends Grupo {
 
   /** Chance de tomar o navio: diferença de nível + habilidade Abordador. */
   protected boardOdds(s: PlayerShip, t: NpcShip) { return boardChance(this.boardPowerOf(s), boardDefense(t.def.power), s.bonus.board); }
-  /** Valor de abordagem agora: posto + marujos que cabem no navio + sabres. */
+  /** Valor de abordagem agora: força do nível + marujos que cabem no navio + sabres. */
   boardPowerOf(s: PlayerShip) { const c = boardCrew(s.stock.marujo, s.stock.sabre, s.def.crew); return boardPower(s.rank, c.crew, c.sabres); }
   /** Marujos (e sabres junto) que caem na luta. */
   protected boardLoss(s: PlayerShip, frac: number) {
@@ -233,7 +233,7 @@ export abstract class Combate extends Grupo {
     if (killer?.kind === 'player') killer.kills++;
     if (s.kind === 'npc') {
       this.rewardMonster(s, killer?.kind === 'player' ? killer : undefined, boarded);
-      if (s.def.pirate && !s.def.admiral && this.map.persistent && ++this.pirateSunk >= (this.map.raid ? RAID.quota : ADMIRAL.quota) && !this.admiralAlive()) this.spawnAdmiral();
+      if (s.def.pirate && !s.def.admiral && this.map.persistent && ++this.pirateSunk >= admiralQuota(this.map.key) && !this.admiralAlive()) this.spawnAdmiral();
     }
     else if (killer?.kind === 'player') this.rewardPvp(killer, s);
     if (s.kind === 'player') { s.deaths++; s.attacking = s.repairing = false; s.shieldT = s.smokeT = 0; this.ev.progress(s); }

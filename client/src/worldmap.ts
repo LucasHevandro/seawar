@@ -1,8 +1,8 @@
 // Mapa-múndi: carta das rotas em cima (clique num mar para escolher) e a ficha do mar escolhido embaixo.
 import { esc } from './dom.ts';
 import {
-  ADMIRAL, BONUS_KEYS, BONUS_MAPS, BONUS_RULES, COINS, FORTS, FORT_KEYS, MAPS, MONSTERS, MONSTER_KEYS, PATCH, PIRATE_MISSIONS, SEA_KEYS, TOWERS,
-  missionDef, passageSide, piecesNeeded, seaBlock, type MapKey, type MeSnap,
+  TESTS, admiralQuota, BONUS_KEYS, BONUS_MAPS, BONUS_RULES, COINS, FORTS, FORT_KEYS, MAPS, MONSTERS, MONSTER_KEYS, PATCH, SEA_KEYS, TOWERS,
+  passageSide, piecesNeeded, seaBlock, type MapKey, type MeSnap,
 } from '@seawar/shared';
 import { clanState } from './clan.ts';
 import { seaSeal } from './minimap.ts';
@@ -77,17 +77,18 @@ function sheet(me: MeSnap, k: MapKey) {
   }
   const live = MONSTER_KEYS.filter((t) => (MONSTERS[t].sea ?? 'principal') === k).sort((a, b) => MONSTERS[a].power - MONSTERS[b].power);
   const row = (name: string, right: string, sub = '', cls = '') => `<li class="${cls}"><span>${name}${sub ? `<small>${sub}</small>` : ''}</span><em>${right}</em></li>`;
-  const foe = (t: (typeof live)[number]) => row(MONSTERS[t].name, `🛡️ ${fmt(MONSTERS[t].hp)}`);
+  const foe = (t: (typeof live)[number]) => row(MONSTERS[t].name, `🛡️ ${fmt(MONSTERS[t].hp)}`, `nível ${MONSTERS[t].power}`);
   // chefões e criaturas de evento não moram no mar (count 0); os almirantes entram à parte
   const beasts = live.filter((t) => MONSTERS[t].count > 0 && !MONSTERS[t].pirate).map(foe).join('');
   const ships = live.filter((t) => MONSTERS[t].count > 0 && MONSTERS[t].pirate).map(foe)
-    .concat(live.filter((t) => MONSTERS[t].admiral).map((t) => row(`⚑ ${MONSTERS[t].name}`, `🛡️ ${fmt(MONSTERS[t].hp)}`, `surge após ${ADMIRAL.quota} piratas afundados`, 'adm'))).join('');
+    .concat(live.filter((t) => MONSTERS[t].admiral).map((t) => row(`⚑ ${MONSTERS[t].name}`, `🛡️ ${fmt(MONSTERS[t].hp)}`, `surge após ${admiralQuota(k)} piratas afundados`, 'adm'))).join('');
   const forts = FORT_KEYS.filter((f) => FORTS[f].sea === k).map((f) => {
     const o = clanState.forts[f];
     return row(FORTS[f].name, o ? `<span class="flag sm" style="background:${esc(o.color)}"></span> [${esc(o.tag)}]${o.tower ? ` ${TOWERS[o.tower].icon}` : ''}` : '<span class="wm-none">sem dono</span>');
   }).join('');
+  const test = m.raid ? undefined : TESTS.find((t) => t.level === m.minLevel);
   const patch = m.patches?.[0]?.kind, extra = [
-    m.minLevel > 1 && !m.raid ? `🏴‍☠️ Abre com: <b>${esc(missionDef(PIRATE_MISSIONS[m.minLevel - 2]!).name)}</b>${why ? '' : ' (cumprida)'}` : '',
+    test ? `🏴‍☠️ Abre com o Teste de Ascensão: <b>${esc(test.name)}</b>${why ? '' : ' (vencido)'}` : '',
     m.pvp ? '⚔ Combate livre entre capitães' : '🕊 Mar de paz: capitães não se enfrentam',
     patch ? `${patch === 'algas' ? '🌿' : '❄'} <b>${PATCH[patch].name}</b>: ${patch === 'algas' ? 'prendem o casco' : 'empurram o navio'} (${PATCH[patch].mul > 1 ? '+' : ''}${Math.round((PATCH[patch].mul - 1) * 100)}% de velocidade)` : '',
     m.coin ? `<span class="obsidian coin-${m.coin}"></span> Moeda do mercado deste mar: <b>${COINS[m.coin].name[1]}</b>` : '',

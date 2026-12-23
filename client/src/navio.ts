@@ -2,7 +2,7 @@
 // e Propulsor). O servidor decide tudo; aqui se mostra o que está em `state.me` e se pede a mudança.
 import {
   AVATARS, AVATAR_KEYS, BONUS_KEYS, BONUS_MAPS, COINS, COIN_KEYS, DECKS, DECK_KEYS, DESIGNS, DESIGN_KEYS, DIVISIONS, EQUIP_CATS, EQUIP_KEYS, EXTENSIONS, EXTRA_SLOTS, EXT_KEYS, GEM, GEMS,
-  MODULES, MODULE_KEYS, PETS, PIECES, PIECE_KEYS, PLAIN, PRESET_MAX, PRESET_NAME_MAX, RENAME_WAIT, SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, STOCK_KEYS, UPGRADES, WARD, AMMO, CANNONS, CANNON_KEYS, HARPOON, achDef,
+  MODULES, MODULE_KEYS, PETS, PIECES, PIECE_KEYS, PLAIN, PRESET_MAX, PRESET_NAME_MAX, RENAME_WAIT, TESTS, SHIP_KEYS, SHIP_MODELS, SHOP_ITEMS, STOCK_KEYS, UPGRADES, WARD, AMMO, CANNONS, CANNON_KEYS, HARPOON, achDef,
   bonusOf, cannonAt, cannonSlots, plainSalvo, reloadOf, salvoDmg, spareCannons, bonusText, divisionOf, extSlots, extraSlotCost, gemName, modSlots, parseGem, pieceEffective, playerCombat, presetsOf, priceWith, shipStats, skillPoints, spentPoints,
   type AmmoKey, type AvatarKey, type Bonus, type BonusKey, type DesignKey, type EquipCat, type GemId, type ShipModelKey, type StockKey,
 } from '@seawar/shared';
@@ -137,7 +137,7 @@ function overviewHtml() {
   const row = (n: string, v: string, raw = false) => `<div class="stat"><span>${n}</span><b ${raw ? 'data-raw' : ''}>${v}</b></div>`;
   return `<div class="nv-cols">${profile}${design}<section><h4>Informação</h4><div class="nv-info">
     ${row('Número do capitão', acc ? String(acc.id) : '—', true)}${row('Capitão desde', acc ? new Date(acc.since).toLocaleDateString('pt-BR') : '—', true)}
-    ${row('Nível', String(me.lvl))}${row('Posto', String(me.rk))}${row('Experiência', fmt(me.xp))}${row('Pontos de liga', fmt(me.lp))}${row('Liga', div ? DIVISIONS[div].name : 'sem divisão')}
+    ${row('Nível', String(me.lvl))}${row('Testes de Ascensão', `${me.ms.tests ?? 0}/${TESTS.length}`)}${row('Experiência', fmt(me.xp))}${row('Pontos de liga', fmt(me.lp))}${row('Liga', div ? DIVISIONS[div].name : 'sem divisão')}
     ${row('Valor de abordagem', fmt(me.bp))}${row('Afundados', fmt(me.kills))}${row('Capitães vencidos', fmt(me.pk))}${row('Título', me.ach.title ? achDef(me.ach.title).title ?? '—' : 'sem título')}</div>
     ${btn('blue wide', 'data-act="access"', 'Editar dados de acesso')}</section></div>`;
 }

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AMMO,
   ELEMENTS, ELEMENT_KEYS, ELEMENT_MUL, FACTIONS, FACTION_KEYS, MAPS, MISSION_KEYS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REP,
-  START_STOCK, TICK_RATE, elementMul, factionHunting, missionDef, normalizeRep, repTier, xpForRank,
+  START_STOCK, TICK_RATE, elementMul, factionHunting, missionDef, normalizeRep, repTier,
 } from '@seawar/shared';
-import { doneFor } from './niveis.ts';
+import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -22,7 +22,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, level = 40) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level),
+    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpFor(level),
     stock: { ...START_STOCK, geada: 500, centelha: 500, lastro: 500 }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, { x: 900, y: 900 });
   return p;

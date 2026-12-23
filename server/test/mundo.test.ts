@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BONUS_MAPS, BONUS_RULES, GLINT, MAPS, MONSTERS, MONSTER_KEYS, NO_UPGRADES, REGION_SHOP, START_STOCK, TICK_RATE,
-  piecesNeeded, seaBlock, xpForRank, type BonusMapKey, type MapKey,
+  piecesNeeded, seaBlock, type BonusMapKey, type MapKey,
 } from '@seawar/shared';
-import { doneFor } from './niveis.ts';
+import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -24,7 +24,7 @@ function setup(map: MapKey = 'principal', populate = false) {
 let acc = 1;
 const captain = (w: World, rank = 32) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: doneFor(rank) }, gold: 1000, kills: 0, deaths: 0, xp: xpForRank(rank), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [], tests: testsAt(rank) }, gold: 1000, kills: 0, deaths: 0, xp: xpFor(rank), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   Object.assign(p, w.map.spawn);
   return p;
 };
@@ -32,18 +32,18 @@ const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TIC
 type Hit = { damage: (t: NpcShip | PlayerShip, n: number, by: number | null, at: null) => void };
 const hit = (w: World, t: NpcShip | PlayerShip, n: number, by: number | null) => (w as unknown as Hit).damage(t, n, by, null);
 
-test('Mar das Cinzas: passagem da Tormenta, a partir do nível 6', () => {
+test('Mar das Cinzas: passagem da Tormenta, a partir do nível 30', () => {
   assert.ok(MAPS.tormenta.passages.some((g) => g.to === 'cinzas'));
   assert.ok(MAPS.cinzas.passages.some((g) => g.to === 'tormenta'));
-  assert.match(seaBlock('cinzas', 5)!, /nível 6/);
-  assert.equal(seaBlock('cinzas', 6), null);
+  assert.match(seaBlock('cinzas', 29)!, /nível 30/);
+  assert.equal(seaBlock('cinzas', 30), null);
 });
 
 test('Mar das Cinzas: criaturas, piratas e forte próprios; almirante e chefes de mapa bônus não nascem soltos', () => {
   const { world } = setup('cinzas', true);
   const npcs = [...world.ships.values()].filter((o): o is NpcShip => o.kind === 'npc');
   const types = new Set(npcs.map((n) => n.type));
-  for (const k of ['cinzenta', 'vulcanica', 'tita', 'incendiario', 'forte_cinzas']) assert.ok(types.has(k as never), k);
+  for (const k of ['cinzenta', 'vulcanica', 'tita', 'naufrago', 'forte_cinzas']) assert.ok(types.has(k as never), k);
   for (const k of ['alm_cinzas', 'afogado', 'senhor_fenda']) assert.ok(!types.has(k as never), k);
   for (const k of MONSTER_KEYS) if (MONSTERS[k].sea === 'cinzas' && !MONSTERS[k].fort) assert.ok(MONSTERS[k].power >= 30, k);
   assert.equal(world.glints.length, GLINT.perSea);
@@ -118,7 +118,7 @@ test('mapa bônus de peças: pede o mapa completo, conta 15s e leva o grupo; ent
   world.commandBonus(p, 'enter', 'naufragios');
   assert.match(notices.at(-1)!, /Faltam peças: você tem 0\/6/);
   world.commandBonus(p, 'enter', 'fenda');
-  assert.match(notices.at(-1)!, /nível 6/);
+  assert.match(notices.at(-1)!, /nível 25/);
 
   p.pieces.naufragios = need;
   world.commandBonus(p, 'enter', 'naufragios');
@@ -208,10 +208,10 @@ test('moedas e peças ficam salvas', async () => {
   const p = (await repo.getProgress(reg.account.id))!;
   assert.deepEqual(p.coins, { obsidiana: 0, ambar: 0, estilha: 0, selo: 0, ficha: 0, insignia: 0, floco: 0, concha: 0, medalha: 0, vela: 0 });
   assert.equal(p.pieces?.naufragios, 0);
-  await repo.saveProgress({ ...p, coins: { obsidiana: 42, ambar: 3, estilha: 0, selo: 7, ficha: 2, insignia: 4, floco: 0, concha: 0, medalha: 0, vela: 0 }, pieces: { brumas: 0, naufragios: 5, fenda: 2, abismo: 1 } });
+  await repo.saveProgress({ ...p, coins: { obsidiana: 42, ambar: 3, estilha: 0, selo: 7, ficha: 2, insignia: 4, floco: 0, concha: 0, medalha: 0, vela: 0 }, pieces: { coracao: 0, naufragios: 5, fenda: 2, abismo: 1 } });
   const q = (await repo.getProgress(reg.account.id))!;
   assert.equal(q.coins?.obsidiana, 42);
-  assert.deepEqual(q.pieces, { brumas: 0, naufragios: 5, fenda: 2, abismo: 1 });
+  assert.deepEqual(q.pieces, { coracao: 0, naufragios: 5, fenda: 2, abismo: 1 });
   await repo.saveProgress({ ...q, coins: { obsidiana: -3 } as never, pieces: { naufragios: 1e9 } as never });
   const r = (await repo.getProgress(reg.account.id))!;
   assert.equal(r.coins?.obsidiana, 0);

@@ -84,6 +84,7 @@ export abstract class Oficina extends Tesouros {
         if (!g) return;
         const id = gemId(g.k, g.lvl);
         if (g.lvl >= GEM.maxLevel) return no('Essa gema já está no nível máximo.');
+        if (g.lvl >= GEM.highLevel && s.level < GEM.highPlayer) return no(`Gemas acima do nível ${GEM.highLevel} pedem capitão nível ${GEM.highPlayer}.`);
         if ((w.bag[id] ?? 0) < GEM.fuse) return no(`Fundir pede ${GEM.fuse} gemas iguais guardadas.`);
         const price = GEM.fuseGold(g.lvl);
         if (s.gold < price) return no(`Ouro insuficiente: fundir custa ${price}.`);

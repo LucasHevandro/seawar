@@ -262,7 +262,7 @@ export const sizeOf = (info: { k: number; m: string }) =>
 /** Cor do nível da criatura em relação ao capitão: cinza (fácil) → branco → laranja → vermelho (perigosa). */
 function levelColor(lv: number) {
   const mine = state.me?.lvl ?? 1, d = lv - mine;
-  return d < 0 ? '#a9b4b8' : d === 0 ? '#f4f0e0' : d === 1 ? '#ffb45a' : '#ff6a5a';
+  return d < -4 ? '#a9b4b8' : d <= 1 ? '#f4f0e0' : d <= 5 ? '#ffb45a' : '#ff6a5a';
 }
 
 /** Posso atacar este capitão agora? (mesma regra do servidor) */

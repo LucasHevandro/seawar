@@ -8,7 +8,7 @@ export const CAULDRON = {
   /** lance de dez: sai mais barato */
   pack: 10, packPearls: 10000,
   /** nível mínimo do capitão */
-  level: 2,
+  level: 5,
   /** design repetido vira pérolas */
   designRefund: 6000,
 } as const;

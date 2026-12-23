@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CAULDRON, CAULDRON_KEYS, CAULDRON_PRIZES, CENTER, MAPS, NO_UPGRADES, START_STOCK, WRECK, cauldronCost, rollCauldron, xpForRank,
+  CAULDRON, CAULDRON_KEYS, CAULDRON_PRIZES, CENTER, MAPS, NO_UPGRADES, START_STOCK, WRECK, cauldronCost, rollCauldron,
   type CauldronPrize, type CauldronPrizeKey, type ServerMsg,
 } from '@seawar/shared';
-import { doneFor } from './niveis.ts';
+import { xpFor, testsAt } from './niveis.ts';
 import { World, newShared, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
 function setup() {
@@ -16,7 +16,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, lvl = 20) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: doneFor(lvl) }, gold: 0, kills: 0, deaths: 0, xp: xpForRank(lvl), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [], tests: testsAt(lvl) }, gold: 0, kills: 0, deaths: 0, xp: xpFor(lvl), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
   return p;
 };
 const toPort = (p: PlayerShip) => Object.assign(p, { x: CENTER.x, y: CENTER.y, destX: null, destY: null });

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AMMO, AMULET, BOARD, FROST, CENTER, NO_UPGRADES, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
-  boardChance, boardCrew, boardDefense, boardPower, xpForRank, type ServerMsg,
+  boardChance, boardCrew, boardDefense, boardPower, type ServerMsg,
 } from '@seawar/shared';
-import { doneFor } from './niveis.ts';
+import { xpFor, testsAt } from './niveis.ts';
 import { World, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
 
 /** marca o alvo e manda atacar */
@@ -23,7 +23,7 @@ function setup() {
 let acc = 1;
 const player = (w: World, name: string, level = 12) =>
   w.addPlayer({ accountId: acc++, name, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: doneFor(level) }, gold: 5000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
+    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 5000, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES } });
 const ticks = (w: World, seconds: number) => { for (let i = 0; i < seconds * TICK_RATE; i++) w.tick(); };
 /** dois capitães em mar aberto, no alcance do ferro */
 function duel(w: World) {

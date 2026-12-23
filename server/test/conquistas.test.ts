@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ACHIEVEMENTS, MONSTERS, ACH_KEYS, HIRE, HIRES, MAPS, NO_UPGRADES, START_STOCK, TICK_RATE, normalizeAch, normalizeHires, xpForRank,
+  ACHIEVEMENTS, MONSTERS, ACH_KEYS, HIRE, HIRES, MAPS, NO_UPGRADES, START_STOCK, TICK_RATE, normalizeAch, normalizeHires,
 } from '@seawar/shared';
-import { doneFor } from './niveis.ts';
+import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -17,7 +17,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, level = 20, extra: Partial<Parameters<World['addPlayer']>[0]> = {}) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: doneFor(level) }, gold: 1_000_000, kills: 0, deaths: 0, xp: xpForRank(level),
+    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 1_000_000, kills: 0, deaths: 0, xp: xpFor(level),
     stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, pearls: 5000, ...extra });
   const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
@@ -105,7 +105,7 @@ test('oficiais: nível mínimo e falta de ouro', () => {
   const { world, last } = setup();
   const p = captain(world, 10, { gold: 10 });
   world.commandHire(p, 'intendente', 'gold');
-  assert.match(last(), /a partir do nível 3/);
+  assert.match(last(), /a partir do nível 15/);
   world.commandHire(p, 'artilheiro', 'gold');
   assert.match(last(), /Faltam/);
 });

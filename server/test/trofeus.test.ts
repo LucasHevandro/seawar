@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   CAPTAINS, CREW, DESIGNS, EXPEDITIONS, MAPS, NO_UPGRADES, REGION_SHOP, START_STOCK, TROPHIES, normalizeCrew, normalizeDesigns, normalizeShelf,
-  shelvesFor, tripHours, xpForRank,
+  shelvesFor, tripHours,
 } from '@seawar/shared';
-import { doneFor } from './niveis.ts';
+import { xpFor, testsAt } from './niveis.ts';
 import { AuthService } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
 import { World, type NpcShip, type PlayerShip, type WorldEvents } from '../src/game/world.ts';
@@ -20,7 +20,7 @@ function setup() {
 let acc = 1;
 const captain = (w: World, level = 40, extra: Partial<Parameters<World['addPlayer']>[0]> = {}) => {
   const p = w.addPlayer({ accountId: acc++, name: `Cap${acc}`, pvpKills: 0, color: '#fff', model: 'sloop', fleet: ['sloop'],
-    missions: { active: {}, done: doneFor(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpForRank(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, ...extra });
+    missions: { active: {}, done: [], tests: testsAt(level) }, gold: 100_000, kills: 0, deaths: 0, xp: xpFor(level), stock: { ...START_STOCK }, upgrades: { ...NO_UPGRADES }, ...extra });
   const h = w.map.spawn;
   Object.assign(p, { x: h.x, y: h.y });
   return p;
@@ -44,8 +44,8 @@ test('troféus: só entra na estante liberado, respeita o número de estantes e 
   assert.match(last(), /estantes estão cheias/);
   world.commandTrophy(p, 'casco_pirata', false);
   assert.equal(p.maxHp, hp0);
-  assert.equal(shelvesFor(7), 4);
-  assert.equal(shelvesFor(8), 5);
+  assert.equal(shelvesFor(35), 4);
+  assert.equal(shelvesFor(40), 5);
   assert.deepEqual(normalizeShelf(['presa_mil', 'x', 'presa_mil']), ['presa_mil']);
 });
 
@@ -56,7 +56,7 @@ test('Liga de Capitães: recrutar, enviar, esperar a volta (fora do jogo também
   assert.ok(p.crew.otavio === undefined || p.pearls < 0, 'Otávio pede pérolas que o capitão não tem');
   const low = captain(world, 9);
   world.commandCrew(low, 'recruit', 'iara');
-  assert.match(last(), /a partir do nível 2/);
+  assert.match(last(), /a partir do nível 5/);
 
   world.commandCrew(p, 'recruit', 'zuma');
   assert.match(last(), /Faltam/); // pede pérolas

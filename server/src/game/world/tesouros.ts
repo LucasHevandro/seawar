@@ -79,6 +79,7 @@ export abstract class Tesouros extends Base {
     if (this.map.persistent) this.glintT.push(rand(GLINT.respawn[0], GLINT.respawn[1]));
     const fort = this.holdsFortHere(s);
     this.glintReward(s, fort);
+    this.testStep(s, (g) => g.kind === 'glint');
     // forte do clã neste mar: às vezes o brilho rende duas vezes
     if (fort && Math.random() < FORT_PERKS.glintExtra) { this.ev.notify(s, '🏰 O forte do seu clã guarda este mar: o brilho rendeu em dobro.', 'good'); this.glintReward(s, fort); }
     this.ev.progress(s);

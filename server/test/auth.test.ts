@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthService, hashPassword, verifyPassword } from '../src/auth.ts';
 import { SqliteRepo } from '../src/db/sqlite.ts';
-import { MAX_STOCK, START_STOCK, spentPoints, xpForRank } from '@seawar/shared';
+import { MAX_STOCK, START_STOCK, spentPoints } from '@seawar/shared';
+import { xpFor } from './niveis.ts';
 
 test('hash de senha confere só com a senha certa', async () => {
   const h = await hashPassword('segredo123');
@@ -82,7 +83,7 @@ test('estoque e melhorias são salvos; dados estranhos no banco são corrigidos'
   assert.equal(r.sea, 'principal');
   await repo.saveProgress({ ...r, sea: 'tormenta' });
   assert.equal((await repo.getProgress(reg.account.id))!.sea, 'tormenta');
-  await repo.saveProgress({ ...r, sea: 'brumas' }); // instância não fica salva
+  await repo.saveProgress({ ...r, sea: 'coracao' }); // instância não fica salva
   assert.equal((await repo.getProgress(reg.account.id))!.sea, 'principal');
   await repo.close();
 });
@@ -104,9 +105,9 @@ test('frota e missões salvas; navio desconhecido ou não comprado volta para a 
   const r = (await repo.getProgress(reg.account.id))!;
   assert.deepEqual(r.fleet, ['sloop', 'fragata']);
   assert.equal(r.shipModel, 'sloop');
-  assert.deepEqual(r.missions, { active: {}, done: [] });
-  await repo.saveProgress({ ...r, missions: { active: { mar_aberto: 1 }, done: ['primeira_cacada'] } });
-  assert.deepEqual((await repo.getProgress(reg.account.id))!.missions, { active: { mar_aberto: 1 }, done: ['primeira_cacada'] });
+  assert.deepEqual(r.missions, { active: {}, done: [], tests: 0, prog: [] });
+  await repo.saveProgress({ ...r, missions: { active: { mar_aberto: 1 }, done: ['primeira_cacada'], tests: 2, prog: [7, 1] } });
+  assert.deepEqual((await repo.getProgress(reg.account.id))!.missions, { active: { mar_aberto: 1 }, done: ['primeira_cacada'], tests: 2, prog: [7, 1] });
   assert.equal(r.pvpKills, 0);
   await repo.saveProgress({ ...r, pvpKills: 4 });
   assert.equal((await repo.getProgress(reg.account.id))!.pvpKills, 4);
@@ -123,7 +124,7 @@ test('pérolas, habilidades e módulos são salvos; o banco não aceita mais que
   assert.equal(p.pearls, 0);
   assert.deepEqual(p.skills, { ranks: {}, respecs: 0 });
   assert.deepEqual(p.modules, { owned: {}, fit: {} });
-  await repo.saveProgress({ ...p, xp: xpForRank(4), pearls: 7, skills: { ranks: { mercador: 2 }, respecs: 1 },
+  await repo.saveProgress({ ...p, xp: xpFor(4), pearls: 7, skills: { ranks: { mercador: 2 }, respecs: 1 },
     modules: { owned: { leme_bronze: 1 }, fit: { sloop: ['leme_bronze'] } } });
   const q = (await repo.getProgress(reg.account.id))!;
   assert.equal(q.pearls, 7);
