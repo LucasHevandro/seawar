@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — economia, missões do dia, arpões e expedições
+## 0.7.0 — economia, missões do dia, arpões e expedições
 
 ### Expedições salvas
 - Quem sai no meio de uma expedição, cai ou pega o servidor reiniciando retoma depois: as ondas vencidas e o tempo que restava ficam guardados, sem pagar de novo. A onda pela metade recomeça.
