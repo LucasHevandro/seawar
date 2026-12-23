@@ -38,6 +38,10 @@ import { startEngrave } from './engrave.ts';
 /** Partes de `me` que podem faltar (e, se faltam, acabaram). */
 const OPTIONAL_ME = ['pt', 'run', 'bc', 'rg', 'brd'] as const;
 let lastHud = 0;
+/** Remendo no casco: faíscas verdes subindo. */
+const mendSparks = (x: number, y: number) => {
+  for (let i = 0; i < 18; i++) emit({ type: 'spark', x: x + rnd(-30, 30), y: y + rnd(-20, 20), z: rnd(10, 40), vz: rnd(30, 70), vx: 0, vy: 0, life: rnd(0.6, 1), size: rnd(2, 3.5), color: i % 2 ? '#7dff8a' : '#e6ffd9' });
+};
 const emitSmokeAt = (x: number, y: number) =>
   emit({ type: 'smoke', x, y, z: 18, vz: rnd(8, 20), vx: rnd(-30, 30), vy: rnd(-30, 30), life: rnd(0.8, 1.3), size: rnd(5, 9), grow: 16 });
 
@@ -148,6 +152,11 @@ function handle(m: ServerMsg) {
       effects.push({ kind: 'harpoon', color: HARPOONS[m.key].color, from: m.from, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 * 2.2 });
       break;
     }
+    case 'mend': {
+      effects.push({ kind: 'harpoon', color: '#7dff8a', from: m.from, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 * 2.2 });
+      setTimeout(() => { const s = state.ships.get(m.to); if (s) mendSparks(s.next.x, s.next.y); }, m.flight * 1000);
+      break;
+    }
     case 'rocket': {
       effects.push({ kind: 'rocket', x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 });
       for (let i = 0; i < 8; i++) emitSmokeAt(m.x1, m.y1);
@@ -158,8 +167,7 @@ function handle(m: ServerMsg) {
       if (!s) break;
       const { x, y } = s.next;
       buffRings(x, y, m.kind === 'kit' ? '#7dff8a' : m.kind === 'escudo' ? '#b58cff' : m.kind === 'amuleto' ? '#5fb8ff' : m.kind === 'fumaca' ? '#d8d8d8' : '#bfe8ff', m.kind === 'gelo' ? 50 : 75);
-      if (m.kind === 'kit') for (let i = 0; i < 18; i++)
-        emit({ type: 'spark', x: x + rnd(-30, 30), y: y + rnd(-20, 20), z: rnd(10, 40), vz: rnd(30, 70), vx: 0, vy: 0, life: rnd(0.6, 1), size: rnd(2, 3.5), color: i % 2 ? '#7dff8a' : '#e6ffd9' });
+      if (m.kind === 'kit') mendSparks(x, y);
       if (m.kind === 'amuleto') for (let i = 0; i < 26; i++) {
         const a = rnd(0, Math.PI * 2), r = rnd(20, 60);
         emit({ type: 'spark', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.6, z: rnd(10, 60), vz: rnd(30, 70), vx: 0, vy: 0, life: rnd(0.6, 1.1), size: rnd(2, 3.5), color: i % 2 ? '#5fb8ff' : '#dff2ff' });

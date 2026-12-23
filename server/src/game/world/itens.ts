@@ -1,9 +1,9 @@
 // Consumíveis da barra, minas, itens passivos e o reparo em alto-mar.
 import {
-  AMULET, BELL, BONUS_RULES, FROST, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, SMOKE, USE_COOLDOWN, isBeast, splitReward, type PassiveKey, type UseKey,
+  AMULET, BELL, MEND, BONUS_RULES, FROST, MINE, REPAIR, REPAIR_KIT, ROCKET, SHIELD, SMOKE, USE_COOLDOWN, isBeast, splitReward, type PassiveKey, type UseKey,
   dmgMul, plainSalvo, repairGold,
 } from '@seawar/shared';
-import { DT, USE_NAME, dist, type PlayerShip } from './comum.ts';
+import { DT, USE_NAME, dist, type PlayerShip, type Ship } from './comum.ts';
 import { Combate } from './combate.ts';
 
 export abstract class Itens extends Combate {
@@ -16,7 +16,7 @@ export abstract class Itens extends Combate {
     if (s.stock[item] <= 0) { this.ev.notify(s, `Sem ${name.plural}. Compre na loja.`, 'bad'); return; }
     if (s.itemCd[item] > 0) { this.ev.notify(s, `${name.one} em recarga: ${Math.ceil(s.itemCd[item])}s.`, 'bad'); return; }
     const ok = item === 'kit' ? this.useKit(s) : item === 'mina' ? this.useMine(s) : item === 'foguete' ? this.useRocket(s)
-      : item === 'escudo' ? this.useShield(s) : item === 'amuleto' ? this.useAmulet(s) : item === 'fumaca' ? this.useSmoke(s) : item === 'sino' ? this.useBell(s) : this.useFrost(s);
+      : item === 'escudo' ? this.useShield(s) : item === 'amuleto' ? this.useAmulet(s) : item === 'fumaca' ? this.useSmoke(s) : item === 'sino' ? this.useBell(s) : item === 'remendo' ? this.useMend(s) : this.useFrost(s);
     if (!ok) return;
     s.stock[item]--;
     s.itemCd[item] = USE_COOLDOWN[item];
@@ -36,6 +36,28 @@ export abstract class Itens extends Combate {
     }
     return true;
   }
+  /** Canhão de reparo: conserta o aliado marcado ou, sem um, o mais avariado por perto. */
+  protected useMend(s: PlayerShip) {
+    const t = s.targetId != null ? this.ships.get(s.targetId) : undefined, no = (why: string) => { this.ev.notify(s, why, 'bad'); return false; };
+    const can = (o: Ship): o is PlayerShip => o.kind === 'player' && o !== s && !o.dead && o.hp < o.maxHp && dist(o, s) <= MEND.range && this.allyOf(s.id, o);
+    let m: PlayerShip | null = null;
+    if (t?.kind === 'player' && this.allyOf(s.id, t)) { // marcou um aliado: é nele, ou o motivo de não dar
+      if (t.hp >= t.maxHp) return no(`O casco de ${t.name} já está inteiro.`);
+      if (dist(s, t) > MEND.range) return no(`Longe demais para o remendo (${Math.round(dist(s, t))} de ${MEND.range}).`);
+      if (t.mendT > 0) return no(`O remendo no casco de ${t.name} ainda está fresco: ${Math.ceil(t.mendT)}s.`);
+      m = t;
+    } else for (const o of this.ships.values()) if (can(o) && o.mendT <= 0 && (!m || o.hp / o.maxHp < m.hp / m.maxHp)) m = o;
+    if (!m) return no('Nenhum companheiro de grupo ou de clã avariado por perto.');
+    const flight = dist(s, m) / MEND.speed;
+    m.mendT = MEND.fresh;
+    m.hp = Math.min(m.maxHp, m.hp + this.mendOf(s, m));
+    if (m.combatT > 0) { s.combatT = Math.max(s.combatT, REPAIR.combatLock); this.stopRepair(s, 'Reparo interrompido: você entrou no combate.'); } // ajudar quem luta é lutar
+    this.ev.near(s, { type: 'mend', from: s.id, to: m.id, x1: s.x, y1: s.y, x2: m.x, y2: m.y, flight });
+    this.ev.notify(m, `${s.name} consertou o seu casco.`, 'good');
+    return true;
+  }
+  /** Casco que um remendo de `s` devolve a `m`. */
+  mendOf(s: PlayerShip, m: PlayerShip) { return Math.round(Math.min(m.maxHp * MEND.heal, s.maxHp * MEND.cap) * (1 + s.bonus.repair)); }
   /** Mina: cai na água atrás do navio e arma depois de um instante. */
   protected useMine(s: PlayerShip) {
     const mine = this.mines.filter((m) => m.owner === s.id);

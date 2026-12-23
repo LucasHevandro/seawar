@@ -259,6 +259,7 @@ export type ServerMsg =
   | { type: 'fx'; kind: 'amuleto' | 'fumaca' | 'gelo' | 'kit' | 'escudo'; id: number; from?: number }
   | { type: 'hit'; id: number; dmg: number; ammo: AmmoKey | 'foguete' | 'mina' | 'arpao'; crit?: 1; miss?: 1; wd?: number; dg?: 1 }
   | { type: 'harpoon'; key: HarpoonKey; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
+  | { type: 'mend'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number } // canhão de reparo
   | { type: 'rocket'; from: number; to: number; x1: number; y1: number; x2: number; y2: number; flight: number }
   | { type: 'blast'; x: number; y: number; r: number }                     // explosão de mina
   | { type: 'cauldron'; prizes: CauldronPrize[] }                          // o que saiu do caldeirão

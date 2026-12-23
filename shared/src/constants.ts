@@ -143,14 +143,14 @@ export const repairGold = (hp: number, level: number) => (level < REPAIR.freeBel
 // ---------- Loja ----------
 /** Itens com estoque. */
 export type StockKey = 'ferro' | 'corrente' | 'brasa' | 'peconha' | 'sangria' | 'presa' | 'geada' | 'cinza' | 'centelha' | 'lastro' | 'kit' | 'mina' | 'foguete' | 'escudo'
-  | 'amuleto' | 'fumaca' | 'gelo' | 'sino' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'arpao_longo' | 'arpao_farpado' | 'arpao_obsidiana' | 'medalhao';
+  | 'amuleto' | 'fumaca' | 'gelo' | 'sino' | 'polvora' | 'placa' | 'marujo' | 'sabre' | 'bilhete' | 'arpao' | 'arpao_longo' | 'arpao_farpado' | 'arpao_obsidiana' | 'medalhao' | 'remendo';
 export const STOCK_KEYS: StockKey[] = ['ferro', 'corrente', 'brasa', 'peconha', 'sangria', 'presa', 'geada', 'cinza', 'centelha', 'lastro', 'kit', 'mina', 'foguete', 'escudo',
-  'amuleto', 'fumaca', 'gelo', 'sino', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao', 'arpao_longo', 'arpao_farpado', 'arpao_obsidiana', 'medalhao'];
+  'amuleto', 'fumaca', 'gelo', 'sino', 'polvora', 'placa', 'marujo', 'sabre', 'bilhete', 'arpao', 'arpao_longo', 'arpao_farpado', 'arpao_obsidiana', 'medalhao', 'remendo'];
 export type Stock = Record<StockKey, number>;
 export const MAX_STOCK = 999_999;
 /** Estoque de uma conta nova (e de contas antigas que ainda não tinham o item). */
 export const START_STOCK: Stock = { ferro: 3000, corrente: 1200, brasa: 800, peconha: 0, sangria: 0, presa: 0, geada: 0, cinza: 0, centelha: 0, lastro: 0, kit: 2, mina: 3, foguete: 5, escudo: 1,
-  amuleto: 0, fumaca: 0, gelo: 0, sino: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30, arpao_longo: 0, arpao_farpado: 0, arpao_obsidiana: 0, medalhao: 0 };
+  amuleto: 0, fumaca: 0, gelo: 0, sino: 0, polvora: 0, placa: 0, marujo: 10, sabre: 0, bilhete: 0, arpao: 30, arpao_longo: 0, arpao_farpado: 0, arpao_obsidiana: 0, medalhao: 0, remendo: 0 };
 export const isStockKey = (k: unknown): k is StockKey => typeof k === 'string' && (STOCK_KEYS as string[]).includes(k);
 
 /** `pearls` e `dobrao`: o preço é em pérolas ou dobrões (munição de elite), sem desconto. */
@@ -173,6 +173,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { key: 'polvora', group: 'combate', name: 'Pólvora fina', desc: 'Item passivo: ligada na barra, gasta 1 por salva e dá mais dano e acerto aos canhões.', pack: 50, price: 1200 },
   { key: 'placa', group: 'combate', name: 'Placas de blindagem', desc: 'Item passivo: ligadas na barra, gastam 1 por golpe recebido e seguram parte do dano.', pack: 25, price: 1400 },
   { key: 'kit', group: 'combate', name: 'Kit de reparo', desc: 'Recupera parte do casco na hora, mesmo em combate.', pack: 1, price: 350 },
+  { key: 'remendo', group: 'combate', name: 'Balas de remendo', desc: 'Para o canhão de reparo: tábuas e piche que consertam o casco de um companheiro de grupo ou de clã, mesmo em combate.', pack: 5, price: 1500 },
   { key: 'amuleto', group: 'combate', name: 'Amuleto de coral', desc: 'Recarrega metade da Couraça na hora, mesmo em combate.', pack: 1, price: 600 },
   { key: 'escudo', group: 'combate', name: 'Escudo', desc: 'Reduz o dano recebido pela metade por alguns segundos.', pack: 1, price: 550 },
   { key: 'fumaca', group: 'combate', name: 'Bomba de fumaça', desc: 'Cobre o navio de fumaça: quem atira em você erra muito mais por alguns segundos.', pack: 1, price: 500 },
@@ -196,13 +197,13 @@ export const REPAIR_KIT = {
 
 // ---------- consumíveis de uso ----------
 /** Itens usados pela barra (tecla ou clique), cada um com recarga própria. */
-export type UseKey = 'kit' | 'mina' | 'foguete' | 'escudo' | 'amuleto' | 'fumaca' | 'gelo' | 'sino';
-export const USE_KEYS: UseKey[] = ['kit', 'mina', 'foguete', 'escudo', 'amuleto', 'fumaca', 'gelo', 'sino'];
+export type UseKey = 'kit' | 'mina' | 'foguete' | 'escudo' | 'amuleto' | 'fumaca' | 'gelo' | 'sino' | 'remendo';
+export const USE_KEYS: UseKey[] = ['kit', 'mina', 'foguete', 'escudo', 'amuleto', 'fumaca', 'gelo', 'sino', 'remendo'];
 export const isUseKey = (k: unknown): k is UseKey => typeof k === 'string' && (USE_KEYS as string[]).includes(k);
 /** Recarga de cada item, em segundos. */
-export const USE_COOLDOWN: Record<UseKey, number> = { kit: REPAIR_KIT.cooldown, mina: 4, foguete: 10, escudo: 45, amuleto: 30, fumaca: 40, gelo: 25, sino: 60 };
+export const USE_COOLDOWN: Record<UseKey, number> = { kit: REPAIR_KIT.cooldown, mina: 4, foguete: 10, escudo: 45, amuleto: 30, fumaca: 40, gelo: 25, sino: 60, remendo: 12 };
 export type ItemCooldowns = Record<UseKey, number>;
-export const NO_COOLDOWNS: ItemCooldowns = { kit: 0, mina: 0, foguete: 0, escudo: 0, amuleto: 0, fumaca: 0, gelo: 0, sino: 0 };
+export const NO_COOLDOWNS: ItemCooldowns = { kit: 0, mina: 0, foguete: 0, escudo: 0, amuleto: 0, fumaca: 0, gelo: 0, sino: 0, remendo: 0 };
 
 export const MINE = {
   /** dano no centro, em salvas comuns do dono; cai até a metade na borda da explosão */
@@ -237,6 +238,11 @@ export const SMOKE = { time: 6, dodge: 0.3 } as const;
 export const BELL = { range: 650, min: 120 } as const;
 /** Ao afundar, o navio volta ao mar aberto com esta fração do casco. */
 export const RESPAWN_HP = 0.4;
+/**
+ * Canhão de reparo: conserta `heal` do casco do aliado, no máximo `cap` do casco de quem atira (navio pequeno não
+ * enche um galeão), e o mesmo navio só aceita outro remendo depois de `fresh` segundos, venha de quem vier.
+ */
+export const MEND = { range: 450, speed: 700, heal: 0.15, cap: 0.35, fresh: 6 } as const;
 /** Corrente de gelo: prende o alvo (segundos) em criaturas e piratas, capitães e chefões. */
 export const FROST = { range: 450, npc: 3, player: 1.5, boss: 1.5 } as const;
 

@@ -1,7 +1,7 @@
 // Catálogo do que se usa pela barra de baixo (comandos, munição, arpão, canhões, itens e mapas)
 // e o estado de cada um agora: quantidade, recarga, em uso ou indisponível. A barra, os atalhos e
 // os menus suspensos leem daqui, por isso mostram sempre a mesma coisa.
-import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, type BonusMapKey, CARTAS, CAULDRON, FROST, HARPOON, HARPOONS, HARPOON_KEYS, type HarpoonKey, IRON, MAPS, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
+import { AMMO, AMMO_KEYS, AMULET, BELL, BOARD, BONUS, BONUS_MAPS, BONUS_RULES, type BonusMapKey, CARTAS, CAULDRON, FROST, HARPOON, HARPOONS, HARPOON_KEYS, type HarpoonKey, IRON, MAPS, MEND, MINE, MONSTERS, PASSIVE, PASSIVE_KEYS, PIECE_MAPS, RAID, REPAIR, REPAIR_KIT, ROCKET,
   SHIELD, SMOKE, USE_COOLDOWN, USE_KEYS, batteryOf, plainSalvo, reloadOf, salvoDmg,  isBeast, isBonusKey, isStockKey, pieceOf, piecesNeeded, pvpBlock,
   type AmmoKey, type MonsterKey, type PassiveKey, type UseKey, type Battery } from '@seawar/shared';
 import { send } from './net.ts';
@@ -82,6 +82,7 @@ export const ITEMS: ItemDef[] = [
     use: () => { if (state.me?.harp !== k) send({ type: 'harpoon', key: k }); else if (hunting()) send({ type: 'attack', on: true }); else toast('Arpão pronto: escolha um monstro e ataque.'); },
   })),
   { id: 'item:kit', name: 'Kit de reparo', desc: `Recupera ${Math.round(REPAIR_KIT.heal * 100)}% do casco na hora, mesmo em combate. Recarga de ${REPAIR_KIT.cooldown}s.`, icon: emoji('🧰'), pop: 'voce', short: 'Recupera casco na hora', use: () => send({ type: 'use', item: 'kit' }) },
+  { id: 'item:remendo', name: 'Canhão de reparo', desc: `Conserta ${Math.round(MEND.heal * 100)}% do casco de um companheiro de grupo ou de clã, até ${MEND.range} de distância: o que estiver marcado ou o mais avariado. Vale em combate. Recarga de ${USE_COOLDOWN.remendo}s.`, icon: emoji('🪛'), pop: 'outros', short: 'Conserta o casco de um aliado', use: () => send({ type: 'use', item: 'remendo' }) },
   { id: 'item:mina', name: 'Mina', desc: `Cai na água atrás do navio e explode quando um inimigo passa (${MINE.salvos} salvas comuns de dano em área). Até ${MINE.maxPerPlayer} no mar. Recarga de ${USE_COOLDOWN.mina}s.`, icon: emoji('💣'), pop: 'outros', short: 'Explode quando um inimigo passa', use: () => send({ type: 'use', item: 'mina' }) },
   { id: 'item:foguete', name: 'Foguete', desc: `Tiro que vale ${String(ROCKET.salvos).replace('.', ',')} salva comum do seu navio, alcance ${ROCKET.range}, fora da recarga dos canhões. Recarga de ${USE_COOLDOWN.foguete}s.`, icon: emoji('🚀'), pop: 'outros', short: 'Tiro extra no alvo', use: () => send({ type: 'use', item: 'foguete' }) },
   { id: 'item:escudo', name: 'Escudo', desc: `Reduz o dano recebido pela metade por ${SHIELD.time}s. Recarga de ${USE_COOLDOWN.escudo}s.`, icon: emoji('🛡️'), pop: 'voce', short: 'Metade do dano por alguns segundos', use: () => send({ type: 'use', item: 'escudo' }) },

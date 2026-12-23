@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AMMO, HARPOONS, MAPS, type HarpoonKey, AMULET, BOARD, FROST, CENTER, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
+  AMMO, HARPOONS, MAPS, type HarpoonKey, AMULET, BOARD, MEND, FROST, CENTER, PASSIVE, PVP, SHIP_MODELS, SHOP_ITEMS, SMOKE, START_STOCK, TICK_RATE, USE_COOLDOWN,
   boardChance, boardCrew, boardDefense, boardPower, type ServerMsg,
 } from '@seawar/shared';
 import { xpFor, testsAt } from './niveis.ts';
@@ -255,4 +255,29 @@ test('tipos de arpão: dano, alcance e estoque próprios; acabou o especial, vol
   assert.ok(notices.some((t) => /Acabaram os arpões farpados/.test(t)));
   world.commandHarpoon(p, 'arpao_farpado');
   assert.equal(p.harpoon, 'arpao'); assert.match(notices.at(-1)!, /Sem arpões farpados/);
+});
+
+test('canhão de reparo: só aliados, no alcance, com teto pelo casco de quem atira', () => {
+  const { world, notices } = setup(), { a, b } = duel(world), use = () => { a.itemCd.remendo = 0; world.commandUse(a, 'remendo'); };
+  a.stock.remendo = 9; b.hp = 1000;
+  use();
+  assert.deepEqual([b.hp, a.stock.remendo, a.itemCd.remendo], [1000, 9, 0], 'inimigo não se conserta, e nada é gasto');
+  world.commandPartyInvite(a, b.id); world.commandPartyAnswer(b, a.id, true);
+  assert.equal(a.partyId, b.partyId);
+  assert.ok(a.partyId != null);
+  use();
+  assert.equal(b.hp, 1000 + Math.round(b.maxHp * MEND.heal));
+  assert.deepEqual([a.stock.remendo, a.itemCd.remendo, b.mendT], [8, USE_COOLDOWN.remendo, MEND.fresh]);
+  use(); // remendo fresco
+  assert.equal(a.stock.remendo, 8);
+  world.commandTarget(a, b.id); use();
+  assert.match(notices.at(-1)!, /ainda está fresco/);
+  b.mendT = 0; b.x = a.x + MEND.range + 10; use();
+  assert.match(notices.at(-1)!, /Longe demais/);
+  // navio pequeno não enche um casco enorme; e ajudar quem luta põe em combate
+  Object.assign(b, { x: a.x + 100, maxHp: 1e6, hp: 10, combatT: 5 }); a.combatT = 0; use();
+  assert.equal(b.hp, 10 + Math.round(a.maxHp * MEND.cap));
+  assert.ok(a.combatT > 0);
+  Object.assign(b, { mendT: 0, hp: b.maxHp }); use();
+  assert.match(notices.at(-1)!, /já está inteiro/);
 });

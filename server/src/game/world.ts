@@ -84,6 +84,7 @@ export class World extends Instancias {
     if (s.harpoonCd > 0) s.harpoonCd = Math.max(0, s.harpoonCd - DT);
     if (s.boardCd > 0) s.boardCd = Math.max(0, s.boardCd - DT);
     if (s.shieldT > 0) s.shieldT = Math.max(0, s.shieldT - DT);
+    if (s.mendT > 0) s.mendT = Math.max(0, s.mendT - DT);
     if (s.smokeT > 0) s.smokeT = Math.max(0, s.smokeT - DT);
     if (s.stock.arpao >= HARPOON.reserve || s.combatT > 0) s.forgeT = 0;
     else if ((s.forgeT += DT) >= HARPOON.forge) { s.forgeT = 0; s.stock.arpao++; }

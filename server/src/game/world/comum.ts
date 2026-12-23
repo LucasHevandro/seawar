@@ -57,6 +57,8 @@ export interface PlayerShip extends ShipBase {
   shieldT: number;
   /** segundos de fumaça (mais esquiva) */
   smokeT: number;
+  /** segundos até aceitar outro remendo do canhão de reparo */
+  mendT: number;
   /** itens passivos ligados (pólvora, placas) */
   passives: Set<PassiveKey>;
   /** Couraça: barra azul que segura parte do dano antes do casco */
@@ -119,6 +121,7 @@ export interface PlayerInit {
 }
 
 export const USE_NAME: Record<UseKey, { one: string; plural: string }> = {
+  remendo: { one: 'Bala de remendo', plural: 'balas de remendo' },
   kit: { one: 'Kit de reparo', plural: 'kits de reparo' },
   mina: { one: 'Mina', plural: 'minas' },
   foguete: { one: 'Foguete', plural: 'foguetes' },
@@ -181,6 +184,7 @@ export const STOCK_NAME: Record<StockKey, [string, string]> = {
   placa: ['placa de blindagem', 'placas de blindagem'],
   marujo: ['marujo', 'marujos'],
   sabre: ['sabre', 'sabres'],
+  remendo: ['bala de remendo', 'balas de remendo'],
   kit: ['kit de reparo', 'kits de reparo'],
   mina: ['mina', 'minas'],
   foguete: ['foguete', 'foguetes'],

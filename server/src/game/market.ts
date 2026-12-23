@@ -25,7 +25,7 @@ interface Query { q: string; item?: StockKey; sort: MarketSort; page: number }
 const NAMES: Record<StockKey, string> = {
   ferro: 'balas de ferro',
   corrente: 'balas de corrente', brasa: 'balas de brasa', peconha: 'balas de peçonha', sangria: 'balas sangradoras', presa: 'balas de presa',
-  geada: 'balas de geada', cinza: 'balas de cinza viva', centelha: 'balas de centelha', lastro: 'balas de lastro', kit: 'kits de reparo', mina: 'minas', foguete: 'foguetes',
+  geada: 'balas de geada', cinza: 'balas de cinza viva', centelha: 'balas de centelha', lastro: 'balas de lastro', kit: 'kits de reparo', remendo: 'balas de remendo', mina: 'minas', foguete: 'foguetes',
   escudo: 'escudos', amuleto: 'amuletos de coral', fumaca: 'bombas de fumaça', sino: 'sinos das marés', gelo: 'correntes de gelo', polvora: 'sacos de pólvora',
   placa: 'placas de blindagem', marujo: 'marujos', sabre: 'sabres', bilhete: 'bilhetes das Brumas', arpao: 'arpões', arpao_longo: 'arpões de corda longa', arpao_farpado: 'arpões farpados', arpao_obsidiana: 'arpões de obsidiana', medalhao: 'medalhões do Motim',
 };

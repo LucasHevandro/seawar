@@ -42,6 +42,7 @@ const ITEM_ICON: Record<StockKey, string> = {
   placa: '<span class="shop-emoji">🔩</span>',
   marujo: '<span class="shop-emoji">👥</span>',
   sabre: '<span class="shop-emoji">🗡️</span>',
+  remendo: '<span class="shop-emoji">🪛</span>',
   kit: '<span class="shop-emoji">🧰</span>',
   mina: '<span class="shop-emoji">💣</span>',
   foguete: '<span class="shop-emoji">🚀</span>',

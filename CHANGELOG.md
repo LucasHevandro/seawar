@@ -12,6 +12,10 @@
 - A peça é comprada uma vez, serve a toda a frota e vai do nível 1 (capitão 10, 2.000 pérolas) ao 5 (capitão 38, 600 dobrões). Fica na aba "Proa, velas e núcleo" da loja.
 - A troca é na janela do navio, fora de combate, e as predefinições guardam as três.
 
+### Canhão de reparo
+- Item novo da barra: conserta 15% do casco de um companheiro de grupo ou de clã, a até 450 de distância, mesmo em combate. Vai no aliado marcado ou, sem um, no mais avariado por perto.
+- Gasta balas de remendo (loja, Suprimentos). Um navio pequeno conserta menos de um grande, o mesmo casco só aceita outro remendo depois de 6 segundos, e quem conserta alguém em luta também entra em combate.
+
 ### Designs de navio
 - Os 15 designs ganharam desenho próprio em cada um dos cinco navios, em vez do casco recolorido: velas pintadas com emblema, madeira, lampiões, bandeirolas, gelo, chapas de cobre ou espuma, conforme o design.
 - A figura de proa equipada aparece na proa do navio, para todos os capitães.
