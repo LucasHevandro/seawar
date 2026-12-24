@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — sons novos
+## 0.13.0 — sons novos
 
 - **Gravações reais:** canhões, madeira estourando, água, naufrágio, espadas, trovões e mar agora são gravações, todas de domínio público (lista em ASSETS.md).
 - **Combate:** navio maior soa mais grave e solta a salva em sequência; munições especiais têm um som a mais; bater numa muralha soa como pedra.
