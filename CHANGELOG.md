@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — tiros e arpões refeitos
+## 0.14.0 — tiros e arpões refeitos
 
 - **Canhões:** a salva corre pelo costado, com língua de fogo e fumaça em cada boca, e o navio recua. Navio com mais canhões mostra mais balas.
 - **Balas:** voam em arco com rastro e sombra, acompanham o alvo em movimento, e cada munição tem a sua cara.
