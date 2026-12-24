@@ -1,6 +1,6 @@
 // Ponto de entrada do cliente: login → conexão → loop de render.
 // O cliente só desenha e envia intenções; quem decide tudo é o servidor.
-import { HARPOONS, OPTIONAL_ME, SHIP_MODELS, isShipKey, joinShip, seaName, type MeSnap, type ServerMsg } from '@seawar/shared';
+import { HARPOONS, OPTIONAL_ME, joinShip, seaName, type MeSnap, type ServerMsg } from '@seawar/shared';
 import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
 import { initMarket, setMarket } from './market.ts';
@@ -14,7 +14,8 @@ startEngrave(); // emojis viram ícones gravados em latão; antes do idioma, que
 applyLang();
 import { initOficina } from './oficina.ts';
 import { clearToken, getToken, logout, showLogin } from './auth.ts';
-import { blastFx, buffRings, effects, emit, impact, muzzle, sinkFx, telePillar, missSplash, wardBubble } from './fx.ts';
+import { blastFx, buffRings, effects, emit, sinkFx, telePillar, wardBubble } from './fx.ts';
+import { fireSalvo, harpoonLands, impact, missSplash, stuffOf, throwHarpoon } from './tiros.ts';
 import { connect, disconnect, send } from './net.ts';
 import { hideWaiting, initUpdate, justUpdated, showWaiting, updateTo } from './update.ts';
 import { cancelLeave, checkLeave, initLeave, requestLeave, showLeft } from './leave.ts';
@@ -110,24 +111,9 @@ function handle(m: ServerMsg) {
       break;
     }
     case 'shot': {
-      const shooter = state.ships.get(m.from);
-      let sx = m.x1, sy = m.y1;
-      if (shooter && shooter.info.k === 0) { // dispara pela lateral voltada ao alvo
-        const a = shooter.next.a, dx = m.x2 - m.x1, dy = m.y2 - m.y1;
-        const side = Math.cos(a) * dy - Math.sin(a) * dx > 0 ? 1 : -1;
-        sx += Math.cos(a + side * Math.PI / 2) * 20; sy += Math.sin(a + side * Math.PI / 2) * 20;
-      }
-      const npc = shooter?.info.k === 1;
-      effects.push({ kind: 'ball', x1: sx, y1: sy, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000, ammo: m.ammo, npc });
-      // salva: navios com mais canhões soltam mais balas (só visual; o servidor rola cada uma)
-      const guns = !npc && shooter && isShipKey(shooter.info.m) ? SHIP_MODELS[shooter.info.m].cannons / 7 : 1;
-      for (let i = 1; i < Math.min(4, Math.ceil(guns / 5)); i++) {
-        const ox = rnd(-22, 22), oy = rnd(-22, 22), lag = rnd(40, 160);
-        effects.push({ kind: 'ball', x1: sx + ox * 0.4, y1: sy + oy * 0.4, x2: m.x2 + ox, y2: m.y2 + oy, t0: now + lag, dur: m.flight * 1000, ammo: m.ammo, npc });
-      }
-      const [snd, voice] = shotSound(shooter?.info, m.ammo);
-      play(snd, sx, sy, voice);
-      muzzle(sx, sy, Math.atan2(m.y2 - sy, m.x2 - sx), npc);
+      const [snd, voice] = shotSound(state.ships.get(m.from)?.info, m.ammo);
+      play(snd, m.x1, m.y1, voice);
+      fireSalvo(m);
       break;
     }
     case 'hit': {
@@ -139,7 +125,8 @@ function handle(m: ServerMsg) {
       const mineHit = m.id === state.myId, onTarget = m.id === state.me?.target;
       if (m.miss) { // a salva toda caiu na água (ou o alvo desviou)
         effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: m.dg ? 'Esquivou' : 'Errou', t0: now, dur: 900, color: m.dg ? '#9fe8ff' : '#c9d6e2', small: true });
-        if (!m.dg && m.ammo !== 'arpao' && m.ammo !== 'mina') missSplash(s.next.x, s.next.y);
+        if (m.ammo === 'arpao') harpoonLands(m.id, s.next.x, s.next.y, true, 'bicho');
+        if (!m.dg && m.ammo !== 'arpao' && m.ammo !== 'mina') missSplash(s.next.x, s.next.y, sizeOf(s.info));
         if (mineHit && m.dg) combatLog('Você esquivou de uma salva.', 'good');
         else if (onTarget) combatLog(`Sua salva ${m.dg ? 'foi esquivada por' : 'errou'} ${s.info.n}.`);
         break;
@@ -152,23 +139,24 @@ function handle(m: ServerMsg) {
       if (mineHit) underAttack();
       if (mineHit) combatLog(`Você levou ${m.dmg} de dano${m.wd ? ` (${m.wd} na Couraça)` : ''}${m.crit ? ', crítico' : ''}.`, 'bad');
       else if (onTarget) combatLog(`${s.info.n} levou ${m.dmg} de dano${m.crit ? ' (crítico!)' : ''}.`);
-      if (m.ammo !== 'mina') impact(s.next.x + rnd(-10, 10), s.next.y + rnd(-8, 8), m.ammo === 'foguete' ? 'brasa' : m.ammo === 'arpao' ? 'ferro' : m.ammo);
+      if (m.ammo === 'arpao') harpoonLands(m.id, s.next.x, s.next.y, false, stuffOf(s.info));
+      else if (m.ammo !== 'mina') impact(m.id, s.next.x, s.next.y, m.ammo === 'foguete' ? 'brasa' : m.ammo, stuffOf(s.info), !!m.crit);
       if (m.id === state.myId) cam.shake = Math.min(10, cam.shake + 5);
       break;
     }
     case 'harpoon': {
       play('arpao', m.x1, m.y1);
-      effects.push({ kind: 'harpoon', color: HARPOONS[m.key].color, from: m.from, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 * 2.2 });
+      throwHarpoon(m, HARPOONS[m.key].color);
       break;
     }
     case 'mend': {
-      effects.push({ kind: 'harpoon', color: '#7dff8a', from: m.from, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 * 2.2 });
+      throwHarpoon(m, '#7dff8a');
       setTimeout(() => { const s = state.ships.get(m.to); if (s) { mendSparks(s.next.x, s.next.y); play('remendo', s.next.x, s.next.y); } }, m.flight * 1000);
       break;
     }
     case 'rocket': {
       play('foguete', m.x1, m.y1);
-      effects.push({ kind: 'rocket', x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 });
+      effects.push({ kind: 'rocket', to: m.to, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 });
       for (let i = 0; i < 8; i++) emitSmokeAt(m.x1, m.y1);
       break;
     }

@@ -5,6 +5,7 @@ import {
 import {
   drawAirEffects, drawAirParticles, drawGroundEffects, drawGroundParticles, emit, updateParticles,
 } from './fx.ts';
+import { kickOf } from './tiros.ts';
 import { fillIcons, iconsReady, measureIcons } from './engrave.ts';
 import { t } from './i18n.ts';
 import { CENTER, EDGE, HARPOONS, VIEW_RADIUS, VISIT_RADIUS, passageSide, type Side, REGATTA, DIVISIONS, type Biome, DESIGNS, SEASONS, TOWERS, MAPS, seaBlock, type Passage, MONSTERS, SHIP_MODELS, isBeast, isMonsterKey, isShipKey, pvpBlock, type MineSnap, type MonsterDef, FORT, FORTS, type FortKey,
@@ -423,7 +424,12 @@ function drawShip(s: ShipView, pos: { x: number; y: number; a: number }, isMe: b
   if (info.b) drawAura(pos, size, now, !!mon?.admiral);
   const pet = info.pe && settings.gfx.pets ? movePet(s, pos, now) : null, over = !!pet && (info.pe === 'papagaio' || pet.y > pos.y);
   if (pet && !over) drawPet(s, pos, pet, now); // mais ao fundo que o navio
-  drawHull(info, pos, now, s.seed);
+  const kk = kickOf(info.id, now);
+  if (kk) { // recuo do canhão ou pancada: o casco sai do lugar e balança
+    const c = toScreen(pos.x, pos.y);
+    ctx.save(); ctx.translate(c.x + kk.x, c.y + kk.y * proj.K); ctx.rotate(kk.rot); ctx.translate(-c.x, -c.y);
+    drawHull(info, pos, now, s.seed); ctx.restore();
+  } else drawHull(info, pos, now, s.seed);
   if (pet && over) drawPet(s, pos, pet, now);
   // casco avariado: fumaça escura abaixo da metade, fogo abaixo de um quarto (navios)
   const frac = info.hp / info.mhp;

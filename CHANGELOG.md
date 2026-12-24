@@ -1,5 +1,15 @@
 # Mudanças
 
+## Em preparação — tiros e arpões refeitos
+
+- **Canhões:** a salva corre pelo costado, com língua de fogo e fumaça em cada boca, e o navio recua. Navio com mais canhões mostra mais balas.
+- **Balas:** voam em arco com rastro e sombra, acompanham o alvo em movimento, e cada munição tem a sua cara.
+- **Arpão:** haste de madeira com ponta farpada; a corda se desenrola no voo, estica quando crava e é recolhida, sempre presa ao navio.
+- **Impactos:** lascas de madeira, pedra ou água, conforme o alvo, que caem e boiam; quem leva o tiro balança.
+- **Água:** tiro errado levanta colunas de água em volta do casco; esteira e fumaça mais macias.
+- **Foguete:** chama, vareta e rastro de fumaça.
+- Só o desenho mudou: dano, alcance e tempo de voo são os mesmos.
+
 ## 0.13.0 — sons novos
 
 - **Gravações reais:** canhões, madeira estourando, água, naufrágio, espadas, trovões e mar agora são gravações, todas de domínio público (lista em ASSETS.md).

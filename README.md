@@ -47,6 +47,7 @@ server/   servidor autoritativo
 client/   jogo no navegador (Vite + TypeScript)
   src/render.ts   mar, navios, ilhas, minimapa (câmera isométrica)
   src/fx.ts       partículas e efeitos
+  src/tiros.ts    balas, arpões e foguetes: disparo, voo, impacto e tranco
   src/sprites.ts  carrega client/public/assets/manifest.json
   src/art.ts      arte procedural usada quando falta um sprite
   tools/bake.html gera sprites provisórios em 3D — veja ASSETS.md
