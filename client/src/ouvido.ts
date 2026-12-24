@@ -1,7 +1,6 @@
 // Escolhe o som de cada acontecimento do jogo: quem atirou, o que foi atingido, o que o aviso conta.
 import { MONSTERS, SHIP_MODELS, isShipKey, type MonsterKey, type ServerMsg, type ShipSnap } from '@seawar/shared';
-import type { Mood } from './mares-som.ts';
-import type { Sfx, Voice } from './sintese.ts';
+import type { Mood, Sfx, Voice } from './sons.ts';
 
 type Pick = [Sfx, Voice?];
 const beast = (s: ShipSnap) => { const d = MONSTERS[s.m as MonsterKey]; return d && !d.pirate && !d.fort && !d.admiral && s.m !== 'mercenario' ? d : null; };
@@ -16,13 +15,14 @@ export function shotSound(s: ShipSnap | undefined, ammo: string): Pick {
   if (beast(s)) return ['bicho', { size: sizeFor(s), pitch: pitchFor(s.m) }];
   return ['canhao', { ammo, size: sizeFor(s) }];
 }
-export function hitSound(m: Extract<ServerMsg, { type: 'hit' }>): Pick | null {
+export function hitSound(m: Extract<ServerMsg, { type: 'hit' }>, target?: ShipSnap): Pick | null {
   if (m.miss) return m.ammo === 'arpao' || m.ammo === 'mina' ? null : ['agua'];
   if (m.ammo === 'mina') return null; // a explosão já soou
   if (m.ammo === 'foguete') return ['explosao'];
   if (m.wd && m.wd >= m.dmg) return ['couraca'];
   if (m.ammo === 'arpao') return ['arpaoAcerto'];
-  return [m.crit ? 'critico' : 'acerto', { ammo: m.ammo }];
+  if (target?.fo) return ['pedra'];
+  return [target && beast(target) ? 'arpaoAcerto' : m.crit ? 'critico' : 'casco'];
 }
 export const sinkSound = (s: ShipSnap): Pick => s.fo ? ['torreCaiu'] : beast(s) ? [s.b ? 'chefe' : 'bichoMorto', { size: sizeFor(s), pitch: pitchFor(s.m) }] : ['naufragio'];
 /** Aviso só deste capitão (texto em português, como o servidor manda). */

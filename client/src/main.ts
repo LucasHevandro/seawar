@@ -134,7 +134,7 @@ function handle(m: ServerMsg) {
       const s = state.ships.get(m.id);
       if (!s) break;
       const color = m.ammo === 'brasa' || m.ammo === 'mina' ? '#ff8c42' : m.ammo === 'corrente' ? '#9ad1ff' : m.ammo === 'foguete' ? '#ffe36a' : m.ammo === 'arpao' ? '#e9eef2' : '#ffd166';
-      const snd = hitSound(m);
+      const snd = hitSound(m, s.info);
       if (snd) play(snd[0], s.next.x, s.next.y, snd[1]);
       const mineHit = m.id === state.myId, onTarget = m.id === state.me?.target;
       if (m.miss) { // a salva toda caiu na água (ou o alvo desviou)

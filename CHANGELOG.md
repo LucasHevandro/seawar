@@ -2,10 +2,12 @@
 
 ## Em preparação — sons novos
 
-- **Combate com peso:** canhões, impactos, explosões e naufrágios refeitos. Navio maior soa mais grave e solta salva mais longa, cada munição tem o seu tempero, e nenhum tiro sai igual ao outro.
+- **Gravações reais:** canhões, madeira estourando, água, naufrágio, espadas, trovões e mar agora são gravações, todas de domínio público (lista em ASSETS.md).
+- **Combate:** navio maior soa mais grave e solta a salva em sequência; munições especiais têm um som a mais; bater numa muralha soa como pedra.
 - **Som com direção:** o que acontece à esquerda vem da esquerda; longe, fica mais baixo, abafado e com eco.
 - **Ações que eram mudas:** arpão, foguete, abordagem, reparo, escudo, amuleto, fumaça, gelo, fogo a bordo, torres, criaturas, chefões e conquista de ilha.
-- **Cada mar com a sua voz:** ondas, vento e sons próprios (trovões na Tormenta, gelo no Degelo, sino na névoa das Brumas…) e um tema musical para cada um. A música ganha tambores no combate e metais contra chefões.
+- **Ambiente por mar:** ondas, vento, chuva e trovões na Tormenta, fogo na Fenda, noite no Sargaço, canhões ao longe na Baía do Motim…
+- **Música:** faixas de cruzeiro, de combate e de chefe, com passagem suave entre elas.
 - **Opções:** o volume do mar e do vento agora é separado do volume da música.
 - **Correção:** painel movido numa janela maior (como o minimapa) não começa mais fora da tela.
 

@@ -151,3 +151,27 @@ Folhas grandes pesam. 32 direções × 8 quadros de 224×216 ocupam cerca de 50 
 ## Ferramenta de desenvolvimento
 
 `POST /dev/save-asset`, usado pelo `bake.html`, só aceita conexões da própria máquina e fica **desligado em produção** (`npm start` ou `NODE_ENV=production`).
+
+## Sons
+
+As gravações ficam em `client/public/sons/` (AAC). Todas são de **domínio público (CC0)**, baixadas do OpenGameArt em 23/12/2026,
+com a licença conferida na página de cada pacote. O crédito não é obrigatório, mas fica registrado:
+
+| Uso | Pacote | Autor |
+|---|---|---|
+| Canhões, impactos, naufrágio | [Battle at Sea](https://opengameart.org/content/battle-at-sea) | Thimras |
+| Tiros e estouros | [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) | rubberduck |
+| Água | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck |
+| Madeira, metal, vidro | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck |
+| Criaturas | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) e [#2](https://opengameart.org/content/80-cc0-creture-sfx-2) | rubberduck |
+| Rugido grave | [Deep monster roar](https://opengameart.org/content/cc0-deep-monster-roar) | trazzz123 |
+| Espadas | [20 sword sound effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
+| Ondas | [Beach ocean waves](https://opengameart.org/content/beach-ocean-waves) | jasinski |
+| Chuva e trovão | [Rain, long thunder](https://opengameart.org/content/rain-long-thunder) | WuxiaScrub |
+| Mar, vento, fogo, noite | [Nature ambiences](https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min) | yorgen (AustralWaves) |
+| Música de cruzeiro | [Eyes of the Ocean](https://opengameart.org/content/eyes-of-the-ocean), [The Frigid Seas](https://opengameart.org/content/the-frigid-seas) | Tsorthan Grove, Joth |
+| Música de combate e de chefe | [Pirate Indenture](https://opengameart.org/content/pirate-indenture), [Chest of Adventure](https://opengameart.org/content/chest-of-adventure), [The Final Battle](https://opengameart.org/content/the-final-battle) | Eldritch Grim, Eldritch Grim, skrjablin |
+
+Para trocar um som, ponha outro arquivo com o mesmo nome (`canhao_1.aac`, `canhao_2.aac`…) e aumente `VERSION` em `client/src/sons.ts`;
+o número de versões de cada efeito está em `CLIPS`. Os laços (`LOOPS`) têm a duração anotada e repetem o primeiro segundo no fim.
+`client/tools/sons.html` toca tudo, para conferência.
