@@ -47,6 +47,7 @@ function applySaved() {
 
 /** Coluna da direita: carta náutica, evento e missões, um embaixo do outro, cada um com a altura que tiver.
     Painel que o jogador moveu sai da coluna, e os outros desviam dele. */
+const MIN_MISSIONS = 64;
 function stackRight() {
   const GAP = 6, z = scale(), narrow = innerWidth <= 1060;
   const box = (id: string) => {
@@ -59,6 +60,10 @@ function stackRight() {
   let next = 10;
   const chart = box('miniwrap');
   if (chart && !chart.moved) next = chart.b + GAP;
+  /** Altura livre acima da barra do navio para um painel que comece em `y` (tela estreita: os dois se cruzam). */
+  const dock = box('dock'), room = (p: { l: number; r: number }, y: number) => (dock && p.l < dock.r && p.r > dock.l && y < dock.b ? dock.t - GAP - y : Infinity);
+  /** Sem espaço, o painel some para não cobrir os atalhos. Ele continua medido, e volta quando couber. */
+  const fits = (id: string, ok: boolean) => { el(id)?.classList.toggle('no-room', !ok); return ok; };
   /** Põe o painel no primeiro lugar livre a partir de `next`. */
   const put = (id: string, prop: string) => {
     const p = box(id);
@@ -68,7 +73,17 @@ function stackRight() {
         const o = moved.find((m) => m.l < p.r && m.r > p.l && m.t < y + p.h && m.b > y);
         if ((hit = !!o)) y = o!.b + GAP;
       }
-      next = y + p.h + GAP;
+      if (id === 'eventBar') { // com pouco espaço, as missões valem mais que o evento
+        const ms = box('missionPanel'), after = y + p.h + GAP;
+        if (fits(id, room(p, y) >= p.h && (!ms || ms.moved || room(ms, after) >= MIN_MISSIONS))) next = after;
+      } else if (id === 'missionPanel') {
+        const left = room(p, y);
+        fits(id, left >= MIN_MISSIONS);
+        document.documentElement.style.setProperty('--mp-max', left === Infinity ? 'none' : `${Math.max(MIN_MISSIONS, Math.floor(left))}px`);
+      } else next = y + p.h + GAP;
+    } else if (p) {
+      fits(id, true);
+      if (id === 'missionPanel') document.documentElement.style.setProperty('--mp-max', 'none');
     }
     document.documentElement.style.setProperty(prop, `${Math.round(y)}px`);
   };

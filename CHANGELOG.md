@@ -1,5 +1,10 @@
 # Mudanças
 
+## Em preparação — ajustes em telas pequenas e no inglês
+
+- **Telas pequenas:** o painel de evento e o de missões não cobrem mais os atalhos da barra do navio. Quando falta espaço, o evento dá lugar às missões, que ganham rolagem.
+- **Inglês:** as abas do chat não ficam mais grudadas em telas estreitas, e os nomes dos fortes antigos no diário do clã voltaram a ser traduzidos.
+
 ## 0.12.0 — loja, missões, taverna e talentos redesenhados, castelos do navio e ilhas de clã
 
 - **Navio › Trocar navio ou design:** a tela mostra lado a lado todos os navios que você já tem e os seus designs. Clicar num navio assume o comando dele, fora de combate. A tela continua aberta depois da escolha, para acertar navio e design de uma vez.

@@ -1611,3 +1611,11 @@ body.in-run #tutor, body:not(.playing) #tutorArrow { display: none; }
 .il-side h4 { margin: 2px 0 6px; } .il-now { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-bottom: 8px; } .il-now b { font-weight: normal; }
 .il-build { display: flex; flex-direction: column; gap: 5px; margin-bottom: 5px; } .window .il-tw { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; padding: 5px 8px; text-align: left; } .window .il-tw b { font-weight: normal; } .il-tw small { grid-column: 1 / -1; opacity: .75; font-size: 12px; line-height: 1.25; } .il-tw:disabled { opacity: .55; }
 .il-foot { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 4px; } .il-help summary { cursor: pointer; }
+
+/* Tela pequena: painel sem lugar não cobre os atalhos, e as abas do chat não grudam em inglês */
+.no-room { visibility: hidden; }
+#missionPanel { max-height: var(--mp-max, none); overflow-y: auto; overflow-x: hidden; }
+#missionPanel::-webkit-scrollbar { width: 8px; }
+#missionPanel::-webkit-scrollbar-track { background: #1c130b; }
+#missionPanel::-webkit-scrollbar-thumb { background: #6a5434; }
+@media (max-width: 1060px) { #chat { width: 326px; } #chatTabs { column-gap: 4px; } }
