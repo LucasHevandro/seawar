@@ -152,7 +152,8 @@ export function initLayout() {
   });
   applyScale(); applyLock(); applySaved(); stackRight();
   onSettings(() => { applyScale(); applyLock(); applySaved(); stackRight(); });
-  const sizes = new ResizeObserver(stackRight);
+  // na tela de entrada os painéis estão escondidos e sem medida: quando aparecem (ou crescem), voltam para dentro da tela
+  const sizes = new ResizeObserver(() => { if (!document.querySelector('.ui.dragging')) applySaved(); stackRight(); });
   for (const { id } of PANELS) { const p = el(id); if (p) sizes.observe(p); }
   // ao redimensionar, os painéis movidos continuam dentro da tela
   addEventListener('resize', () => { applySaved(); stackRight(); });
