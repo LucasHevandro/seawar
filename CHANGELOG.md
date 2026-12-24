@@ -1,6 +1,6 @@
 # Mudanças
 
-## Em preparação — ajustes em telas pequenas e no inglês
+## 0.12.1 — ajustes em telas pequenas e no inglês
 
 - **Telas pequenas:** o painel de evento e o de missões não cobrem mais os atalhos da barra do navio. Quando falta espaço, o evento dá lugar às missões, que ganham rolagem.
 - **Inglês:** as abas do chat não ficam mais grudadas em telas estreitas, e os nomes dos fortes antigos no diário do clã voltaram a ser traduzidos.
