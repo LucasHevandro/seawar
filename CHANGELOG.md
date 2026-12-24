@@ -1,5 +1,13 @@
 # Mudanças
 
+## Em preparação — sons novos
+
+- **Combate com peso:** canhões, impactos, explosões e naufrágios refeitos. Navio maior soa mais grave e solta salva mais longa, cada munição tem o seu tempero, e nenhum tiro sai igual ao outro.
+- **Som com direção:** o que acontece à esquerda vem da esquerda; longe, fica mais baixo, abafado e com eco.
+- **Ações que eram mudas:** arpão, foguete, abordagem, reparo, escudo, amuleto, fumaça, gelo, fogo a bordo, torres, criaturas, chefões e conquista de ilha.
+- **Cada mar com a sua voz:** ondas, vento e sons próprios (trovões na Tormenta, gelo no Degelo, sino na névoa das Brumas…) e um tema musical para cada um. A música ganha tambores no combate e metais contra chefões.
+- **Opções:** o volume do mar e do vento agora é separado do volume da música.
+
 ## 0.12.1 — ajustes em telas pequenas e no inglês
 
 - **Telas pequenas:** o painel de evento e o de missões não cobrem mais os atalhos da barra do navio. Quando falta espaço, o evento dá lugar às missões, que ganham rolagem.

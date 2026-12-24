@@ -5,7 +5,8 @@ import { rnd } from './art.ts';
 import { initCareer } from './career.ts';
 import { initMarket, setMarket } from './market.ts';
 import { cauldronResult } from './cauldron.ts';
-import { initAudio, play } from './audio.ts';
+import { initAudio, play, setScene, setSea } from './audio.ts';
+import { announceSound, hitSound, moodOf, noticeSound, shotSound, sinkSound } from './ouvido.ts';
 import { onPhone, showPhoneNotice } from './celular.ts';
 import { applyLang, t } from './i18n.ts';
 initAudio();
@@ -54,6 +55,7 @@ function handle(m: ServerMsg) {
   switch (m.type) {
     case 'welcome':
       Object.assign(state, { myId: m.id, myName: m.name, acc: m.acc, world: m.world, islands: m.islands, ammo: m.ammo, mapKey: 'principal', mapName: '', passages: m.passages });
+      setSea('principal');
       state.ships.clear(); state.me = null; state.dest = state.hoverName = null; cam.look = null; resetClock(); resetTutor();
       prepareWorldArt();
       initDock();
@@ -62,6 +64,7 @@ function handle(m: ServerMsg) {
       break;
     case 'map': // o navio passou para outro mar
       Object.assign(state, { world: m.world, islands: m.islands, mapKey: m.key, mapName: m.name, passages: m.passages });
+      setSea(m.key); play('sino');
       state.ships.clear(); state.mines = []; state.mini = []; state.boss = null; state.dest = state.hoverName = null; cam.look = null;
       effects.length = 0;
       prepareWorldArt();
@@ -102,6 +105,7 @@ function handle(m: ServerMsg) {
       }
       for (const id of state.ships.keys()) if (!seen.has(id)) state.ships.delete(id);
       checkDest(now);
+      hearShip(now);
       if (now - lastHud >= 90) { lastHud = now; updateHud(); } // 10x por segundo basta para ler números
       break;
     }
@@ -121,6 +125,8 @@ function handle(m: ServerMsg) {
         const ox = rnd(-22, 22), oy = rnd(-22, 22), lag = rnd(40, 160);
         effects.push({ kind: 'ball', x1: sx + ox * 0.4, y1: sy + oy * 0.4, x2: m.x2 + ox, y2: m.y2 + oy, t0: now + lag, dur: m.flight * 1000, ammo: m.ammo, npc });
       }
+      const [snd, voice] = shotSound(shooter?.info, m.ammo);
+      play(snd, sx, sy, voice);
       muzzle(sx, sy, Math.atan2(m.y2 - sy, m.x2 - sx), npc);
       break;
     }
@@ -128,6 +134,8 @@ function handle(m: ServerMsg) {
       const s = state.ships.get(m.id);
       if (!s) break;
       const color = m.ammo === 'brasa' || m.ammo === 'mina' ? '#ff8c42' : m.ammo === 'corrente' ? '#9ad1ff' : m.ammo === 'foguete' ? '#ffe36a' : m.ammo === 'arpao' ? '#e9eef2' : '#ffd166';
+      const snd = hitSound(m);
+      if (snd) play(snd[0], s.next.x, s.next.y, snd[1]);
       const mineHit = m.id === state.myId, onTarget = m.id === state.me?.target;
       if (m.miss) { // a salva toda caiu na água (ou o alvo desviou)
         effects.push({ kind: 'dmg', x: s.next.x + rnd(-14, 14), y: s.next.y, z: 120, text: m.dg ? 'Esquivou' : 'Errou', t0: now, dur: 900, color: m.dg ? '#9fe8ff' : '#c9d6e2', small: true });
@@ -149,15 +157,17 @@ function handle(m: ServerMsg) {
       break;
     }
     case 'harpoon': {
+      play('arpao', m.x1, m.y1);
       effects.push({ kind: 'harpoon', color: HARPOONS[m.key].color, from: m.from, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 * 2.2 });
       break;
     }
     case 'mend': {
       effects.push({ kind: 'harpoon', color: '#7dff8a', from: m.from, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 * 2.2 });
-      setTimeout(() => { const s = state.ships.get(m.to); if (s) mendSparks(s.next.x, s.next.y); }, m.flight * 1000);
+      setTimeout(() => { const s = state.ships.get(m.to); if (s) { mendSparks(s.next.x, s.next.y); play('remendo', s.next.x, s.next.y); } }, m.flight * 1000);
       break;
     }
     case 'rocket': {
+      play('foguete', m.x1, m.y1);
       effects.push({ kind: 'rocket', x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, t0: now, dur: m.flight * 1000 });
       for (let i = 0; i < 8; i++) emitSmokeAt(m.x1, m.y1);
       break;
@@ -166,6 +176,7 @@ function handle(m: ServerMsg) {
       const s = state.ships.get(m.id);
       if (!s) break;
       const { x, y } = s.next;
+      play(m.kind === 'kit' ? 'remendo' : m.kind, x, y);
       buffRings(x, y, m.kind === 'kit' ? '#7dff8a' : m.kind === 'escudo' ? '#b58cff' : m.kind === 'amuleto' ? '#5fb8ff' : m.kind === 'fumaca' ? '#d8d8d8' : '#bfe8ff', m.kind === 'gelo' ? 50 : 75);
       if (m.kind === 'kit') mendSparks(x, y);
       if (m.kind === 'amuleto') for (let i = 0; i < 26; i++) {
@@ -193,6 +204,8 @@ function handle(m: ServerMsg) {
     case 'sunk': {
       const s = state.ships.get(m.id);
       if (s) {
+        const [snd, voice] = sinkSound(s.info);
+        play(snd, s.next.x, s.next.y, voice);
         sinkFx(s.next.x, s.next.y, s.info.k === 1);
         sinking.push({ info: { ...s.info, br: 0, sh: undefined }, x: s.next.x, y: s.next.y, a: s.next.a, t0: now, seed: s.seed });
         if (m.id === state.me?.target || m.by === state.myName) combatLog(`${s.info.n} afundou${m.by ? ` (por ${m.by})` : ''}.`, 'good');
@@ -206,16 +219,18 @@ function handle(m: ServerMsg) {
     case 'clans': setClanList(m.list, m.forts); break;
     case 'league': setLeague(m.league); break;
     case 'market': setMarket(m.market); break;
-    case 'cauldron': play('bubble'); cauldronResult(m.prizes); break;
+    case 'cauldron': play('caldeirao'); cauldronResult(m.prizes); break;
     case 'events': setEvents(m.events); break;
     case 'clanInvite': showClanInvite(m.clan, m.tag, m.from); sys(`${m.from} convidou você para o clã [${m.tag}] ${m.clan}.`, 'good'); break;
     case 'partyInvite': showInvite(m.from, m.name); sys(`${m.name} convidou você para um grupo de caça.`, 'good'); break;
-    case 'notice':
+    case 'notice': {
       sys(m.text, m.kind); toast(m.text, m.kind);
-      if (m.kind) play(m.kind === 'good' ? (/ouro|Saque|moedas/.test(m.text) ? 'coin' : 'good') : 'bad');
+      const snd = noticeSound(m.text, m.kind);
+      if (snd) play(snd);
       if (/^(Saque|Porão tomado|Parte do grupo)|Baú:|Conquista/.test(m.text)) combatLog(m.text, 'good');
       break;
-    case 'announce': sys(m.text, m.kind === 'boss' ? 'bad' : 'good'); toast(m.text, m.kind === 'boss' ? 'bad' : 'good'); break;
+    }
+    case 'announce': play(announceSound(m.text, m.kind)); sys(m.text, m.kind === 'boss' ? 'bad' : 'good'); toast(m.text, m.kind === 'boss' ? 'bad' : 'good'); break;
     case 'auth_error': clearToken(); kickedReason = m.reason; break;
     case 'kicked': if (m.build) { outdated = m.build; break; } kickedReason = m.reason; break;
     case 'restart': restarting = true; showWaiting(true); break;
@@ -224,6 +239,20 @@ function handle(m: ServerMsg) {
       Object.assign(state, { myName: m.name, acc: m.acc }); nameChanged(); break;
     }
   }
+}
+
+/** O que o próprio navio faz soar: água na proa, martelos no reparo, fogo a bordo e a música da luta. */
+let hearAt = 0, hearFrom: { x: number; y: number; t: number } | null = null, workAt = 0, fireAt = 0;
+function hearShip(now: number) {
+  if (now - hearAt < 400) return;
+  hearAt = now;
+  const s = state.ships.get(state.myId ?? -1), me = state.me;
+  if (!s || !me || s.info.d) { hearFrom = null; setScene(0, 0); return; }
+  const { x, y } = s.next, v = hearFrom ? Math.hypot(x - hearFrom.x, y - hearFrom.y) / ((now - hearFrom.t) / 1000) : 0;
+  hearFrom = { x, y, t: now };
+  setScene(Math.min(1, v / Math.max(60, me.spd)), moodOf(me.combat, state.ships.values()));
+  if (s.info.rp && now > workAt) { workAt = now + rnd(900, 1500); play('martelo', x, y); }
+  if (s.info.br && now > fireAt) { fireAt = now + 900; play('queimando', x, y); }
 }
 
 // ---------- sessão ----------

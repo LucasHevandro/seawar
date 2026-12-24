@@ -82,11 +82,13 @@ export function renderOptions() {
     ${check('audio', 'mute', t('Sem som'), t('desliga tudo de uma vez'))}
     <label class="opt range"><span>${t('Volume geral')} <b>${Math.round(settings.audio.master * 100)}%</b></span>
       <input type="range" data-range="audio.master" min="0" max="1" step="0.05" value="${settings.audio.master}"></label>
-    <label class="opt range"><span>${t('Música e mar')} <b>${Math.round(settings.audio.music * 100)}%</b></span>
+    <label class="opt range"><span>${t('Música')} <b>${Math.round(settings.audio.music * 100)}%</b></span>
       <input type="range" data-range="audio.music" min="0" max="1" step="0.05" value="${settings.audio.music}"></label>
+    <label class="opt range"><span>${t('Mar e vento')} <b>${Math.round(settings.audio.amb * 100)}%</b></span>
+      <input type="range" data-range="audio.amb" min="0" max="1" step="0.05" value="${settings.audio.amb}"></label>
     <label class="opt range"><span>${t('Efeitos')} <b>${Math.round(settings.audio.sfx * 100)}%</b></span>
       <input type="range" data-range="audio.sfx" min="0" max="1" step="0.05" value="${settings.audio.sfx}"></label>
-    <p class="shop-note">${t('Sons gerados no navegador: canhões, impactos, explosões, chegadas e a interface. O som começa depois do primeiro clique.')}</p>`;
+    <p class="shop-note">${t('Cada mar tem o seu som e a sua música, que muda no combate e contra chefes. O som começa depois do primeiro clique.')}</p>`;
   if (tab === 'chat') body = `
     <p class="shop-note">${t('Canais que aparecem na aba Todos (as abas de cada canal mostram sempre o seu).')}</p>
     ${(Object.keys(CHAT_SHOW_NAME) as ChatShowKey[]).map((k) => `<label class="opt"><input type="checkbox" data-chat="${k}" ${settings.chat.show[k] ? 'checked' : ''}><span>${t(CHAT_SHOW_NAME[k])}</span></label>`).join('')}

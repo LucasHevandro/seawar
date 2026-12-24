@@ -48,7 +48,7 @@ export interface Settings {
   /** chat: canais que aparecem na aba Todos e capitães ignorados (nomes em minúsculas) */
   chat: { show: Record<ChatShowKey, boolean>; ignore: string[] };
   /** volumes de 0 a 1 */
-  audio: { master: number; music: number; sfx: number; mute: boolean };
+  audio: { master: number; music: number; amb: number; sfx: number; mute: boolean };
   /** idioma da interface */
   lang: 'pt' | 'en';
 }
@@ -60,7 +60,7 @@ const DEFAULTS: Settings = {
   keys: { ...DEFAULT_KEYS },
   prefs: { confirmPearls: true, autoCenter: true, camFree: false, camSpeed: 1, zoom: 1, combatLog: true, alertAttack: true, alertMention: true, alertPrivate: true },
   chat: { show: { geral: true, mapa: true, grupo: true, cla: true, privado: true, sistema: true, combate: false }, ignore: [] },
-  audio: { master: 0.7, music: 0.4, sfx: 0.8, mute: false },
+  audio: { master: 0.7, music: 0.4, amb: 0.5, sfx: 0.8, mute: false },
   lang: 'pt',
 };
 export const ZOOM = { min: 0.6, max: 1.5, step: 1.12 } as const;
@@ -74,7 +74,7 @@ function load(): Settings {
     return {
       gfx: { ...DEFAULTS.gfx, ...raw.gfx }, ui: { ...DEFAULTS.ui, ...raw.ui },
       keys: { ...DEFAULTS.keys, ...raw.keys }, prefs: { ...DEFAULTS.prefs, ...raw.prefs },
-      audio: { ...DEFAULTS.audio, ...raw.audio }, lang: raw.lang === 'en' ? 'en' : 'pt',
+      audio: { ...DEFAULTS.audio, amb: raw.audio?.music ?? DEFAULTS.audio.amb, ...raw.audio }, lang: raw.lang === 'en' ? 'en' : 'pt', // música e mar já foram um volume só
       chat: { show: { ...DEFAULTS.chat.show, ...raw.chat?.show }, ignore: Array.isArray(raw.chat?.ignore) ? raw.chat.ignore.filter((n) => typeof n === 'string').slice(0, 100) : [] },
     };
   } catch { return structuredClone(DEFAULTS); }

@@ -302,7 +302,7 @@ export function updateDock() {
   live(xp).title = ended ? `Experiência: ${me.xp}` : test ? `Barra cheia. Teste de Ascensão do nível ${test.level}: ${test.goals.map(testGoalText).join(' · ')}` : `Experiência no nível ${me.lvl}: ${me.xp - from} de ${to - from}`;
   live(xp).cls('capped', !!test);
   $live('capLvl').textContent = String(me.lvl);
-  if (lastLvl && me.lvl > lastLvl) { xp.classList.remove('up'); void xp.offsetWidth; xp.classList.add('up'); play('level'); }
+  if (lastLvl && me.lvl > lastLvl) { xp.classList.remove('up'); void xp.offsetWidth; xp.classList.add('up'); play('nivel'); }
   lastLvl = me.lvl;
 
   // caçando monstro, o medidor é o do arpão

@@ -50,6 +50,7 @@ client/   jogo no navegador (Vite + TypeScript)
   src/sprites.ts  carrega client/public/assets/manifest.json
   src/art.ts      arte procedural usada quando falta um sprite
   tools/bake.html gera sprites provisórios em 3D — veja ASSETS.md
+  tools/sons.html toca cada som, ambiente e tema, para conferência
 ```
 
 O servidor decide tudo. O cliente só manda intenções (mover, mirar, trocar munição, conversar) e desenha o que o servidor envia.

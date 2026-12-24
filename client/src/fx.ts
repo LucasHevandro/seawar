@@ -50,7 +50,7 @@ export function wardBubble(x: number, y: number, r: number) {
 
 /** Pilar de luz subindo do mar onde um navio chegou. */
 export function telePillar(x: number, y: number) {
-  play('tele', x, y);
+  play('chegada', x, y);
   effects.push({ kind: 'pillar', x, y, t0: performance.now(), dur: 1400 });
   buffRings(x, y, '#bff6ff', 90);
 }
@@ -77,7 +77,6 @@ export function emit(p: ParticleInit) {
 }
 
 export function muzzle(x: number, y: number, ang: number, npc: boolean) {
-  play(npc ? 'cannonNpc' : 'cannon', x, y);
   if (!settings.gfx.shots) return; // disparos e explosões desligados nas opções
   if (npc) {
     for (let i = 0; i < 8; i++) emit({ type: 'foam', x, y, z: 6, vz: rnd(20, 50), vx: Math.cos(ang) * rnd(40, 90), vy: Math.sin(ang) * rnd(40, 90), life: 0.6, size: rnd(2, 4), air: true });
@@ -95,7 +94,6 @@ export const ELITE_COLOR: Partial<Record<AmmoKey, [string, string]>> = { peconha
   geada: ['#ffffff', '#8fd8ff'], cinza: ['#ffd9a8', '#7a6a78'], centelha: ['#fffde0', '#ffe45a'], lastro: ['#e8d4b0', '#9a7448'] };
 
 export function impact(x: number, y: number, ammo: AmmoKey) {
-  play('hit', x, y);
   if (!settings.gfx.shots) return;
   effects.push({ kind: 'boom', x, y, z: 18, t0: performance.now(), dur: 380, ammo });
   const col = ammo === 'brasa' ? ['#d08a4a', '#a0441e'] : ammo === 'corrente' ? ['#b8c0c4', '#7e8a92'] : ELITE_COLOR[ammo] ?? ['#d0a868', '#a0602a'];
@@ -113,7 +111,7 @@ export function impact(x: number, y: number, ammo: AmmoKey) {
 
 /** Explosão de mina: coluna d'água, fogo e anel no mar do tamanho da área atingida. */
 export function blastFx(x: number, y: number, r: number) {
-  play('boom', x, y);
+  play('explosao', x, y);
   const now = performance.now();
   effects.push({ kind: 'blastRing', x, y, r, t0: now, dur: 700 });
   if (!settings.gfx.shots) return;
@@ -130,7 +128,6 @@ export function blastFx(x: number, y: number, r: number) {
 }
 
 export function sinkFx(x: number, y: number, npc: boolean) {
-  play('sink', x, y);
   effects.push({ kind: 'sinkRing', x, y, t0: performance.now(), dur: 2000 });
   for (let i = 0; i < 36; i++) {
     const a = rnd(0, TAU), v = rnd(20, 130);
